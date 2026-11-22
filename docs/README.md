@@ -1,0 +1,99 @@
+# Watify documentation
+
+Start here. Watify is a non-commercial app for sharing and listening to music (web and Android over a FastAPI backend), built by a small team with AI coding agents for under 1,000 users on free tiers first (D-001, D-006). No application code exists yet (2026-11-22); the issues create it. Repository rules are in [AGENTS.md](../AGENTS.md).
+
+## Read in this order
+
+1. [Product vision](product/vision.md) for the why and the user journeys.
+2. [Architecture overview](architecture/overview.md) for the parts and the flows.
+3. [The plan](../plan.md) and [the decisions log](decisions-log.md) for what is being built and why.
+4. The document for the area you work on, listed below.
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [Glossary](glossary.md) | Terms used across the docs, from AAC-LC to WorkManager. |
+| [Product vision](product/vision.md) | Problem, personas, value proposition, MVP scope and non-goals, closed-beta metrics, ten user journeys. |
+| [Functional requirements](requirements/functional.md) | `FR-###` rows by area with priority, acceptance criteria and sources. |
+| [Non-functional requirements](requirements/non-functional.md) | `NFR-###` rows: performance, cold starts, security, privacy, portability, cost, accessibility, compatibility, maintainability, observability, backups, licensing, store rules. |
+| [Architecture overview](architecture/overview.md) | System context, containers, components, sequence diagrams, free-tier and VPS deployment views, cross-cutting rules. |
+| [Data model](architecture/data-model.md) | ER diagram and every table from plan.md § 3 (initial design; #6 makes it match the migration). |
+| [Audio pipeline](architecture/audio-pipeline.md) | `process_track` stages, the Analyzer interface, Essentia models, genre taxonomy, BPM octave handling, re-analysis, licensing and the swap path. |
+| [API overview](api/overview.md) | Conventions (auth, problem+json, keyset pagination, idempotency, rate limits, OpenAPI clients, versioning) and the endpoint catalogue. |
+| [Test strategy](testing/strategy.md) | Test layers and tools, what runs where, commands, fixtures, coverage, load tests, mobile E2E, Actions minutes (#40 keeps it in sync). |
+| [Deployment](operations/deployment.md) | Free-tier topology, environments, CD pipeline, migrations, rollback, secret names, provider settings, budget check, backups, incident checklist. |
+| [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
+| [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, Play checklist, testing, release flow. |
+
+Documents that later issues create (not there yet): `docs/spikes/001-free-tier.md` (#3), `docs/legal/` (#27), `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45), `docs/testing/load-results.md` (#44).
+
+## Plan, decisions and issues
+
+| Document | What it covers |
+|---|---|
+| [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
+| [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-030 with date, reason, alternatives, who decided and status. |
+| [ADR template](adr/0000-template.md) | The shape of a new decision record. |
+| [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
+| [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
+| [split-plan skill](../.agents/skills/split-plan/SKILL.md) | How a plan becomes reviewed issues (D-008, D-011). |
+
+### Decision records
+
+| ADR | Decision |
+|---|---|
+| [D-001](adr/0001-project-context.md) | Small-team MVP for under 1k users and 10k tracks, free-first budget. |
+| [D-002](adr/0002-backend-python-fastapi.md) | Backend in Python with FastAPI. |
+| [D-003](adr/0003-web-react-vite-spa.md) | Web as a React + Vite single-page app. |
+| [D-004](adr/0004-mobile-android-kotlin.md) | Android first, native Kotlin + Compose + Media3; iOS later. |
+| [D-005](adr/0005-audio-ml-non-commercial-essentia.md) | Non-commercial MVP with Essentia models behind a pluggable analyzer. |
+| [D-006](adr/0006-hosting-free-tier-vps-ready.md) | Free tiers first (Pages, R2, Neon, Fly), portable to one VPS, with move triggers. |
+| [D-007](adr/0007-private-repository.md) | The GitHub repository stays private, with the CI consequences. |
+| [D-008](adr/0008-issues-on-github.md) | Issues live in GitHub issues after the split is approved. |
+| [D-009](adr/0009-mvp-scope.md) | MVP scope including likes, playlists, follows and comments. |
+| [D-010](adr/0010-sign-in-methods.md) | Sign-in with email and password and with Google. |
+| [D-011](adr/0011-working-process.md) | Working process: AGENTS.md, shared skills, reviewed splits, one worker per issue, `./verify`. |
+| [D-012](adr/0012-monorepo-layout.md) | One monorepo: `backend/`, `web/`, `android/`, `infra/`, `docs/`. |
+| [D-013](adr/0013-python-toolchain.md) | Python 3.14 toolchain and libraries. |
+| [D-014](adr/0014-postgres-pgvector.md) | PostgreSQL with pgvector, pg_trgm, unaccent, citext. |
+| [D-015](adr/0015-postgres-job-queue-on-demand-worker.md) | Job queue in Postgres, worker woken on demand. |
+| [D-016](adr/0016-object-storage-r2.md) | Cloudflare R2 in production, SeaweedFS locally. |
+| [D-017](adr/0017-direct-upload-presigned-put.md) | Direct uploads with one presigned PUT, validated afterwards. |
+| [D-018](adr/0018-audio-delivery-progressive-aac.md) | Progressive AAC delivery with presigned URLs and Range requests. |
+| [D-019](adr/0019-duplicate-and-copyright-detection.md) | Duplicate detection with Chromaprint plus AcoustID lookup. |
+| [D-020](adr/0020-search-postgres-fts.md) | Search with Postgres full-text search and trigram fuzziness. |
+| [D-021](adr/0021-recommendations-content-first.md) | Content-embedding recommendations first, collaborative filtering later. |
+| [D-022](adr/0022-auth-tokens.md) | Short JWT access token, rotating refresh token. |
+| [D-023](adr/0023-same-origin-api-proxy.md) | Same-origin API proxy through a Pages Function. |
+| [D-024](adr/0024-web-stack-details.md) | Web stack details. |
+| [D-025](adr/0025-android-stack-details.md) | Android stack details. |
+| [D-026](adr/0026-test-strategy-docker.md) | Test strategy: everything runs in Docker. |
+| [D-027](adr/0027-ci-cd-github-actions.md) | CI/CD on GitHub Actions with a free-tier deploy. |
+| [D-028](adr/0028-observability-and-backups.md) | Observability, budget checks and backups. |
+| [D-029](adr/0029-moderation-baseline.md) | Moderation and legal baseline for user-generated content. |
+| [D-030](adr/0030-docker-compose-commands.md) | Project commands run through docker compose. |
+
+D-001 to D-011 are accepted; D-012 to D-030 are proposed and treated as the current intent until the user's review.
+
+## Research
+
+| Document | What it covers |
+|---|---|
+| [Stack research](../results/stack-researcher.md) | Backend, uploads, delivery, storage, database, search, auth, jobs, recommendations, web frontend options with sources. |
+| [Audio-ML research](../results/audio-ml-researcher.md) | Tempo, genre, embeddings, duplicate detection and vector storage options with licences. |
+| [Ops research](../results/ops-researcher.md) | CI, containers, tests, hosting prices, CD, observability, backups, security tooling. |
+| [Mobile research](../results/mobile-researcher.md) | Mobile frameworks, audio libraries, store rules and the store requirements checklist. |
+
+Facts the research marked "unconfirmed" stay marked unconfirmed in these docs; the spike (#3) resolves most of them.
+
+## How docs are kept current
+
+- **A pull request that changes behaviour updates the doc that describes it** in the same pull request: requirements, the API catalogue, the data model, the pipeline or the runbooks.
+- **A new decision** about how Watify is built gets an ADR in `docs/adr/` (copy the [template](adr/0000-template.md)) and a row in the [decisions log](decisions-log.md) with its reason, in the same pull request ([AGENTS.md](../AGENTS.md)). Docs then cite the new `D-xxx`.
+- **Every API change** regenerates `backend/openapi.json` and both clients; update [the API overview](api/overview.md) when an endpoint is added, removed or changes its auth.
+- **Issues that own a document**: #6 makes [the data model](architecture/data-model.md) match the real migration, #40 keeps [the test strategy](testing/strategy.md) in sync, #47 adds the tested rollback steps to [deployment](operations/deployment.md), #52 replaces the [VPS runbook](operations/vps-migration.md) draft with the dry-run result.
+- **Requirement IDs never change.** A dropped requirement becomes `Won't` with the reason in its acceptance criterion; new ones take the next free number.
+- **Open questions** at the end of each document are the backlog for decisions; when one is decided, the answer moves into the text with its `D-xxx`.
+- A finished plan moves to `docs/plan/done/` ([AGENTS.md](../AGENTS.md)).

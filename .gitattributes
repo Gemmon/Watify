@@ -1,0 +1,18 @@
+# Keep LF in every working copy (Windows included): shell scripts such as ./verify and
+# gradlew break on CRLF, and crew receipts are SHA-256 hashes of the exact bytes in briefs/.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.webp binary
+*.wav binary
+*.mp3 binary
+*.m4a binary
+*.flac binary
+*.jar binary

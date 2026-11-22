@@ -1,0 +1,220 @@
+#!/bin/sh
+# done when: the Watify planning package is complete and consistent
+# (done condition agreed with the user on 2026-11-22).
+# Read-only: runs on this machine, inside this folder, no network, writes no files.
+command -v node >/dev/null 2>&1 || { echo 'verify: node not found on PATH'; exit 2; }
+exec node - <<'EOF'
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const root = process.cwd();
+const fails = [];
+const passes = [];
+function check(name, fn) {
+  const errs = [];
+  try { fn(errs); } catch (e) { errs.push('error: ' + e.message); }
+  if (errs.length) {
+    fails.push(name);
+    console.log('FAIL ' + name);
+    errs.slice(0, 30).forEach(e => console.log('  - ' + e));
+    if (errs.length > 30) console.log('  ... ' + (errs.length - 30) + ' more');
+  } else {
+    passes.push(name);
+    console.log('PASS ' + name);
+  }
+}
+const exists = p => fs.existsSync(path.join(root, p));
+const read = p => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
+const cells = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(s => s.trim());
+const blank = s => s === undefined || s === '' || s === '-' || s === '—' || /^todo$/i.test(s);
+function section(text, heading) {
+  const lines = text.split('\n');
+  const i = lines.findIndex(l => l.trim() === '## ' + heading);
+  if (i < 0) return null;
+  const out = [];
+  for (let j = i + 1; j < lines.length && !/^## /.test(lines[j]); j++) out.push(lines[j]);
+  return out.join('\n').trim();
+}
+function walk(dir, out) {
+  for (const e of fs.readdirSync(path.join(root, dir || '.'), { withFileTypes: true })) {
+    if (['.git', '.claude', 'node_modules', 'loop'].includes(e.name)) continue;
+    const p = dir ? dir + '/' + e.name : e.name;
+    if (e.isSymbolicLink()) continue;
+    if (e.isDirectory()) walk(p, out); else out.push(p);
+  }
+  return out;
+}
+const files = walk('', []);
+
+// 1. rig setup
+check('1 rig setup (AGENTS.md, CLAUDE.md, split-plan)', errs => {
+  if (!exists('AGENTS.md')) errs.push('AGENTS.md missing');
+  else if (/TODO/.test(read('AGENTS.md'))) errs.push('AGENTS.md still contains TODO');
+  if (!exists('CLAUDE.md')) errs.push('CLAUDE.md missing');
+  else if (read('CLAUDE.md').split('\n')[0].trim() !== '@AGENTS.md') errs.push('CLAUDE.md first line is not @AGENTS.md');
+  if (!exists('.agents/skills/split-plan/SKILL.md')) errs.push('.agents/skills/split-plan/SKILL.md missing');
+});
+
+// 2. plan.md sections
+let planSections = [];
+check('2 plan.md numbered sections cover every area', errs => {
+  if (!exists('plan.md')) { errs.push('plan.md missing'); return; }
+  const heads = read('plan.md').split('\n').map(l => l.match(/^## (\d+)\. (.+)$/)).filter(Boolean);
+  if (!heads.length) { errs.push('plan.md has no "## <n>. <title>" sections'); return; }
+  planSections = heads.map(m => m[1]);
+  const dup = planSections.filter((s, i) => planSections.indexOf(s) !== i);
+  if (dup.length) errs.push('duplicate section numbers: ' + dup.join(', '));
+  const titles = heads.map(m => m[2].toLowerCase());
+  const topics = {
+    backend: /backend|\bapi\b/, web: /\bweb\b|frontend/, database: /database|postgres/, storage: /storage/,
+    'audio analysis': /audio analysis/, search: /search/, recommendations: /recommend/, mobile: /mobile|android/,
+    'ci/cd': /ci\/cd/, hosting: /hosting/, tests: /\btests?\b|testing/
+  };
+  for (const [t, re] of Object.entries(topics)) if (!titles.some(x => re.test(x))) errs.push('no numbered section heading covers: ' + t);
+});
+
+// 3. decisions log and ADRs
+check('3 decisions log rows have reasons, none pending, each links an ADR with Decision + Reason', errs => {
+  const f = 'docs/decisions-log.md';
+  if (!exists(f)) { errs.push(f + ' missing'); return; }
+  const rows = read(f).split('\n').filter(l => /^\|\s*D-\d{3}\s*\|/.test(l));
+  if (!rows.length) { errs.push('no D-### rows'); return; }
+  const ids = new Set();
+  for (const r of rows) {
+    const c = cells(r);
+    const id = c[0];
+    if (ids.has(id)) errs.push(id + ': duplicate id'); ids.add(id);
+    if (c.length !== 8) { errs.push(id + ': expected 8 columns, found ' + c.length); continue; }
+    if (blank(c[2])) errs.push(id + ': empty decision');
+    if (blank(c[3])) errs.push(id + ': empty reason');
+    if (!/^(accepted|superseded by D-\d{3})$/i.test(c[6])) errs.push(id + ': status "' + c[6] + '" is not accepted or "superseded by D-###"');
+    const m = c[7].match(/\]\((adr\/[^)\s]+\.md)\)/);
+    if (!m) { errs.push(id + ': ADR column has no link to adr/<file>.md'); continue; }
+    const adr = 'docs/' + m[1];
+    if (!exists(adr)) { errs.push(id + ': ' + adr + ' does not exist'); continue; }
+    const t = read(adr);
+    for (const h of ['Decision', 'Reason']) {
+      const s = section(t, h);
+      if (!s) errs.push(id + ': ' + adr + ' has no non-empty "## ' + h + '" section');
+    }
+  }
+});
+
+// 4. approved split
+check('4 issue split covers every plan section, each issue has Done when and a published link', errs => {
+  const f = 'docs/plan/issues.md';
+  if (!exists(f)) { errs.push(f + ' missing'); return; }
+  const rows = read(f).split('\n').filter(l => /^\|\s*\d+\s*\|/.test(l));
+  if (!rows.length) { errs.push('no issue rows'); return; }
+  const covered = new Set();
+  for (const r of rows) {
+    const c = cells(r);
+    const n = c[0];
+    if (c.length < 7) { errs.push('row ' + n + ': expected at least 7 columns'); continue; }
+    const s = [...c[2].matchAll(/plan\.md §\s*(\d+)/g)].map(m => m[1]);
+    if (!s.length) errs.push('row ' + n + ': Source has no "plan.md § <n>"');
+    s.forEach(x => covered.add(x));
+    if (blank(c[3])) errs.push('row ' + n + ': empty Done when');
+    if (!/https:\/\/github\.com\/Gemmon\/Watify\/issues\/\d+/.test(c[c.length - 1])) errs.push('row ' + n + ': no published GitHub issue link in the last column');
+  }
+  for (const s of planSections) if (!covered.has(s)) errs.push('plan.md § ' + s + ' is the Source of no issue');
+});
+
+// 5. docs from the docs-writer
+const DOCS = [
+  'docs/README.md', 'docs/glossary.md', 'docs/product/vision.md',
+  'docs/requirements/functional.md', 'docs/requirements/non-functional.md',
+  'docs/architecture/overview.md', 'docs/architecture/data-model.md', 'docs/architecture/audio-pipeline.md',
+  'docs/api/overview.md', 'docs/testing/strategy.md',
+  'docs/operations/deployment.md', 'docs/operations/vps-migration.md', 'docs/mobile/android.md'
+];
+check('5 documentation and requirements', errs => {
+  for (const d of DOCS) {
+    if (!exists(d)) errs.push(d + ' missing');
+    else if (read(d).trim().length < 500) errs.push(d + ' has under 500 characters');
+  }
+  const req = (f, prefix, min) => {
+    if (!exists(f)) return;
+    const rows = read(f).split('\n').filter(l => new RegExp('^\\|\\s*' + prefix + '-\\d{3}\\s*\\|').test(l));
+    if (rows.length < min) errs.push(f + ': ' + rows.length + ' ' + prefix + ' rows, need at least ' + min);
+    const ids = new Set();
+    for (const r of rows) {
+      const c = cells(r);
+      if (ids.has(c[0])) errs.push(f + ': duplicate ' + c[0]); ids.add(c[0]);
+      if (c.length < 5) { errs.push(c[0] + ': expected columns ID | Requirement | Priority | Acceptance criteria | Source'); continue; }
+      if (blank(c[1])) errs.push(c[0] + ': empty requirement');
+      if (!/^(must|should|could|won't)$/i.test(c[2])) errs.push(c[0] + ': priority "' + c[2] + '" is not Must, Should, Could or Won\'t');
+      if (blank(c[3])) errs.push(c[0] + ': empty acceptance criterion');
+    }
+  };
+  req('docs/requirements/functional.md', 'FR', 30);
+  req('docs/requirements/non-functional.md', 'NFR', 10);
+});
+
+// 6. roster and receipts
+check('6 roster has no empty cells and every result receipt matches its brief', errs => {
+  if (!exists('ROSTER.md')) { errs.push('ROSTER.md missing'); return; }
+  const lines = read('ROSTER.md').split('\n');
+  const start = lines.findIndex(l => /^\|\s*Member\s*\|/.test(l));
+  if (start < 0) { errs.push('ROSTER.md has no table starting with "| Member |"'); return; }
+  const members = [];
+  for (let i = start + 2; i < lines.length && lines[i].startsWith('|'); i++) {
+    const c = cells(lines[i]);
+    if (c.length !== 5) errs.push('ROSTER.md line ' + (i + 1) + ': expected 5 cells, found ' + c.length);
+    c.forEach((x, j) => { if (x === '') errs.push('ROSTER.md line ' + (i + 1) + ' (' + (c[0] || '?') + '): empty cell ' + (j + 1)); });
+    if (c[0]) members.push(c[0]);
+  }
+  for (const m of members) {
+    if (m === 'main') continue;
+    const b = 'briefs/' + m + '.md', r = 'results/' + m + '.md';
+    if (!exists(b)) { errs.push(m + ': ' + b + ' missing'); continue; }
+    if (!exists(r)) { errs.push(m + ': ' + r + ' missing'); continue; }
+    const h = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, b))).digest('hex');
+    const first = read(r).split('\n')[0].trim();
+    if (first.toLowerCase() !== ('receipt: sha256 ' + h)) errs.push(m + ': receipt line does not match sha256 ' + h + ' of ' + b);
+  }
+});
+
+// 7. relative Markdown links
+check('7 every relative Markdown link resolves', errs => {
+  for (const f of files.filter(x => x.endsWith('.md'))) {
+    let fence = false;
+    read(f).split('\n').forEach((line, i) => {
+      if (/^\s*(```|~~~)/.test(line)) { fence = !fence; return; }
+      if (fence) return;
+      const l = line.replace(/`[^`]*`/g, '');
+      for (const m of l.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+        const raw = m[1];
+        if (/^(https?:|mailto:|#)/i.test(raw)) continue;
+        let t = raw.split('#')[0];
+        if (!t) continue;
+        try { t = decodeURI(t); } catch (e) { errs.push(f + ':' + (i + 1) + ' -> ' + raw + ' (bad encoding)'); continue; }
+        const target = t.startsWith('/') ? path.join(root, t) : path.join(root, path.dirname(f), t);
+        if (!fs.existsSync(target)) errs.push(f + ':' + (i + 1) + ' -> ' + raw + ' (not found)');
+      }
+    });
+  }
+});
+
+// 8. no secrets
+check('8 no token or key patterns in repo files', errs => {
+  const pats = [
+    /gh[pousr]_[A-Za-z0-9]{30,}/, /github_pat_[A-Za-z0-9_]{30,}/, /AKIA[0-9A-Z]{16}/,
+    /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /xox[baprs]-[A-Za-z0-9-]{10,}/, /sk-[A-Za-z0-9_-]{32,}/, /AIza[0-9A-Za-z_-]{35}/
+  ];
+  for (const f of files) {
+    if (f === 'verify') continue;
+    const buf = fs.readFileSync(path.join(root, f));
+    if (buf.length > 5e6 || buf.includes(0)) continue;
+    const t = buf.toString('utf8');
+    for (const p of pats) if (p.test(t)) errs.push(f + ': matches ' + p);
+  }
+});
+
+console.log('');
+if (fails.length) {
+  console.log('verify: FAIL (' + fails.length + ' of ' + (fails.length + passes.length) + ' checks): ' + fails.join('; '));
+  process.exit(1);
+}
+console.log('verify: PASS (all ' + passes.length + ' checks)');
+EOF

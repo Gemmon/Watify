@@ -1,0 +1,10 @@
+# secrets: never commit
+.env
+.env.*
+!.env.example
+
+# rook-loop local state (rounds, budget, exit log)
+loop/
+
+# rig: Claude Code reads shared skills through this junction to .agents/skills
+.claude/skills

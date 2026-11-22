@@ -1,0 +1,121 @@
+# Test strategy
+
+> **Initial strategy; issue #40 keeps it in sync** with the test layers that actually run. Until #40 lands, no command below exists yet ([AGENTS.md](../../AGENTS.md): "Until an issue adds a command below, it does not run").
+
+Everything runs in Docker, the same on Windows, macOS, Linux and in CI, so a green local run predicts a green CI run (D-026, D-030). Sources: [plan.md § 13 and § 14](../../plan.md), D-026 and D-027 in [the decisions log](../decisions-log.md), and the issues in [the approved split](../plan/issues.md). Requirements under test: [functional](../requirements/functional.md) and [non-functional](../requirements/non-functional.md).
+
+## Layers and tools
+
+| Layer | Tool | Runs against | What it proves | Issue |
+|---|---|---|---|---|
+| Backend unit | pytest | Pure Python, no services | Domain rules: state machine, token rotation, taste-vector maths, MMR, BPM buckets | #4, #40 |
+| Backend integration | pytest + Testcontainers | Postgres + pgvector, SeaweedFS, Mailpit containers | SQL, migrations, presigned URLs with Range, email flows, queue and wake | #5, #8, #14, #40 |
+| Migrations | Alembic in CI | Fresh `pgvector/pgvector` container | `upgrade head`, `downgrade base`, `upgrade head` all succeed | #6 |
+| Audio and analysis | pytest on generated and CC0 fixtures | Worker image | -14 ± 1 LUFS, AAC-LC near 160 kbps, 1,000 peaks, BPM within ± 2 or flagged half/double, genre per fixture, duplicates held | #10, #11, #12 |
+| Full stack | `compose.test.yaml` | Real API and worker images plus Postgres, SeaweedFS, Mailpit | The `tests` and `lint` services pass in containers | #40 |
+| Contract | Schemathesis + oasdiff | API container from `backend/openapi.json` | No 5xx on generated requests; no breaking change without notice | #41 |
+| Web unit | Vitest + Testing Library + MSW | jsdom | Components, player store, client usage | #30 |
+| Web E2E | Playwright | Compose stack through `/api` | Journeys: register via Mailpit, persistent player, upload, discovery, safety and admin | #30 to #34, #42 |
+| Android unit and UI | JUnit, MockK, Turbine, Robolectric | JVM | ViewModels, repositories, authenticator, Compose screens | #35 |
+| Android E2E | Maestro flows in `android/maestro/` | Emulator against the compose stack | Login, playback, upload, discovery journey, safety | #36 to #38, #43 |
+| Recommendations | `python -m watify.recs.evaluate` | Seed data, synthetic sessions | hit-rate@10 above the popularity baseline | #25 |
+| Benchmarks | Scripts over the 10,000-track seed | Local Postgres | Search p95 under 200 ms, similar p95 under 100 ms | #22, #24 |
+| Load | k6 (`grafana/k6` image), scripts in `infra/k6/` | Compose stack | p95 thresholds for browse, search, stream redirect, upload | #44 |
+| Security | gitleaks, Semgrep Free, Trivy, Dependabot | Diff, source, images, manifests | No secrets, no fixable HIGH or CRITICAL image findings | #46 |
+
+Backend test layout: `tests/unit`, `tests/integration` (Testcontainers fixtures) and `tests/e2e` (#40).
+
+## What runs where
+
+| Suite | Local | PR CI | main | Nightly | On demand | Before release or move |
+|---|---|---|---|---|---|---|
+| Backend lint, types (ruff, pyright), unit, integration | yes | yes, when `backend/` changes | yes | | | |
+| Migrations up/down/up | yes | yes, when `backend/` changes | yes | | | |
+| Docker image builds (buildx, GHA cache) | yes | yes, per changed component | yes, then pushed | | | |
+| `openapi.json` drift check | yes | yes | yes | | | |
+| Contract (Schemathesis, oasdiff) | yes | yes | yes | | | |
+| Web lint, typecheck, unit, build | yes | yes, when `web/` changes | yes | | | |
+| Web E2E (Playwright) | yes | no (saves minutes) | yes | yes | yes | yes |
+| Android lint, unit, Robolectric, assembleDebug | yes | yes, when `android/` changes | yes | | | |
+| Android E2E (Maestro on emulator) | yes | no | no | no | yes (`workflow_dispatch`) | yes, before releases |
+| Recommendation evaluation | yes | yes, on seed data | yes | | | |
+| Search and similar benchmarks | yes | no | no | no | yes | yes, before launch |
+| k6 load | yes | no | no | no | yes | yes, before the VPS move and before launch |
+| Security scans | pre-commit gitleaks | yes | yes | Dependabot weekly | | |
+
+One always-running `ci-gate` job is green only when every triggered job passed; path filters keep unrelated jobs off a PR (D-027, #45). Main and nightly placement of Playwright comes from #42; Maestro only on demand and before releases comes from D-026 and #43.
+
+## Commands
+
+From [AGENTS.md](../../AGENTS.md) and D-030 (exist once #2 and #40 land):
+
+| Purpose | Command |
+|---|---|
+| Run the stack locally | `docker compose up --build --wait` |
+| All tests in containers | `docker compose -f compose.test.yaml run --rm tests` |
+| Typecheck and lint | `docker compose -f compose.test.yaml run --rm lint` |
+| Load test | `docker compose -f compose.test.yaml run --rm k6` (#44) |
+| Seed data | `docker compose run --rm api python -m watify.seed` (add `--tracks 10000` for benchmarks, #7) |
+| Clean reset | `docker compose down -v` (#2) |
+| Planning package check (exists now) | `sh ./verify` |
+
+Native commands a component may also document in its README: `uv run pytest` (backend), `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` (web, #30), `./gradlew lint testDebugUnitTest assembleDebug` (Android, #35).
+
+## Fixtures and their licensing
+
+| Fixture | How it is made | Licence record | Used by |
+|---|---|---|---|
+| Click tracks at 90, 120, 128 and 174 BPM | Generated by ffmpeg in `backend/tests/fixtures/generate.py` | Generated, no licence issue | BPM tests (#11) |
+| Sine and noise clips | Generated by ffmpeg | Generated | Transcode, loudness, peaks (#10) |
+| A long file and an over-limit file | Generated | Generated | Rejection tests (#9, #10) |
+| A re-encoded MP3 copy of a fixture | Generated | Generated | Duplicate tests (#12) |
+| A few CC0 music tracks, one for each of several top-level genres | Downloaded once | Source URL, licence and expected genre in `backend/tests/fixtures/LICENSES.md` | Genre tests (#11) |
+| Seed users, tracks, analysis rows (fake vectors allowed), likes, follows, playlists, listen events | `python -m watify.seed` | Synthetic | API tests, benchmarks, E2E (#7) |
+
+Research could not confirm the terms of common free-music sites (the Free Music Archive legal page returned 404; Jamendo and Freesound terms were not read), so only tracks with a clear CC0 statement go in, each recorded in `LICENSES.md` ([ops research § 3](../../results/ops-researcher.md)).
+
+## Coverage gates
+
+| Component | Gate | Source |
+|---|---|---|
+| Backend `watify/domain` | at least 80% coverage (line or branch is not specified); the `tests` service fails below it | D-026, #40 |
+| Web | none decided | open question |
+| Android | none decided | open question |
+
+## Performance and load
+
+| Check | Budget | Where | Source |
+|---|---|---|---|
+| Search | p95 under 200 ms on 10,000 seeded tracks | Local benchmark, `EXPLAIN ANALYZE` notes in the PR | plan.md § 8, #22 |
+| More like this | p95 under 100 ms at 10,000 tracks, `hnsw.ef_search` recorded | Local benchmark | plan.md § 9, #24 |
+| k6 scenarios | p95 under 300 ms for JSON endpoints, about 50 virtual users | Compose stack; results in `docs/testing/load-results.md` | #44 |
+
+k6 is never run against production without the owner's yes (#44). If search misses its budget, Meilisearch is considered (D-020).
+
+## Mobile E2E
+
+- Flows in `android/maestro/`: login, playback (`playback.yaml`), upload, discovery journey, safety (#36, #43).
+- Workflow: `workflow_dispatch` on a KVM-enabled Linux runner, emulator action, compose stack, debug APK, Maestro run, artifacts on failure only (#43).
+- Runs on demand and before each `android-v*` release, never on every PR, to save Actions minutes (D-026).
+- Maestro's licence and platform list were not stated on the pages research read (**unconfirmed**).
+
+## Actions minutes budget
+
+| Item | Minutes a month | Source |
+|---|---|---|
+| Allowance on a private GitHub Free repo | about 2,000 Linux minutes ($12 of compute) | D-007 |
+| Expected total | about 1,200 | plan.md § 14, D-027 |
+| Nightly backups | about 60 | D-028 |
+| Measured per run | recorded in `docs/operations/ci-minutes.md` | #45 |
+
+Levers when the budget is tight: path filters, buildx GHA cache, Playwright only on main and nightly, Maestro only on demand, concurrency groups that cancel superseded runs (#42, #43, #45). Emulator runs are the most expensive; macOS runners are not needed while mobile is Android-only (D-004, D-007).
+
+## Tool licences
+
+Schemathesis is MIT. Research did not confirm the licences of Testcontainers, Playwright, k6 and Trivy from the pages read (**unconfirmed**); the licensing review (#29) checks the ones that ship or run in CI.
+
+## Open questions
+
+1. Coverage gates for `web/` and `android/`.
+2. Whether Schemathesis and the full compose stack fit into every backend PR within the minute budget, or move to main only; #45 measures it.
+3. Fixed thresholds for the recommendation evaluation beyond "above the popularity baseline".
