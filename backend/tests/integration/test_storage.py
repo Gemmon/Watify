@@ -6,19 +6,11 @@ import httpx2 as httpx
 import pytest
 
 from tests.conftest import make_settings
-from watify.storage import Storage, cover_key, original_key, peaks_key, stream_key, track_prefix
+from watify.storage import Storage, original_key, peaks_key, track_prefix
 
 S3_ENDPOINT = os.environ.get("TEST_S3_ENDPOINT")
 
 requires_s3 = pytest.mark.skipif(not S3_ENDPOINT, reason="TEST_S3_ENDPOINT is not set")
-
-
-def test_key_layout() -> None:
-    assert original_key("t1") == "tracks/t1/original"
-    assert stream_key("t1") == "tracks/t1/stream.m4a"
-    assert peaks_key("t1") == "tracks/t1/peaks.json"
-    assert cover_key("t1", 512) == "tracks/t1/cover-512.webp"
-    assert track_prefix("t1") == "tracks/t1/"
 
 
 @pytest.fixture

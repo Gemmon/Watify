@@ -1,11 +1,8 @@
-import os
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tests.conftest import make_client, make_settings
-from watify.api import create_app
+from tests.conftest import make_client
 from watify.api.routers.health import check_database
 
 
@@ -62,12 +59,3 @@ def test_readyz_is_503_problem_when_the_database_is_unreachable(client: TestClie
     assert body["instance"] == "/readyz"
     assert body["request_id"] == response.headers["X-Request-ID"]
     assert "127.0.0.1" not in response.text  # no connection details leak
-
-
-@pytest.mark.skipif("TEST_DATABASE_URL" not in os.environ, reason="needs a real Postgres")
-def test_readyz_against_a_real_database() -> None:
-    app = create_app(make_settings(database_url=os.environ["TEST_DATABASE_URL"]))
-    with make_client(app) as client:
-        response = client.get("/readyz")
-
-    assert response.status_code == 200

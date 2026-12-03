@@ -1,16 +1,16 @@
 # Test strategy
 
-> **Initial strategy; issue #40 keeps it in sync** with the test layers that actually run. Until #40 lands, no command below exists yet ([AGENTS.md](../../AGENTS.md): "Until an issue adds a command below, it does not run").
+> **Issue #40 keeps this file in sync** with the backend test layers in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), job `backend`. Layers other than the backend ones are still planned and carry their issue number.
 
-Everything runs in Docker, the same on Windows, macOS, Linux and in CI, so a green local run predicts a green CI run (D-026, D-030). Sources: [plan.md § 13 and § 14](../../plan.md), D-026 and D-027 in [the decisions log](../decisions-log.md), and the issues in [the approved split](../plan/issues.md). Requirements under test: [functional](../requirements/functional.md) and [non-functional](../requirements/non-functional.md).
+Developers need no Docker (D-031): unit tests run natively, and CI runs everything that needs Postgres, SeaweedFS or image builds in service containers (D-026, D-027). Sources: [plan.md § 13 and § 14](../../plan.md), D-026 and D-027 in [the decisions log](../decisions-log.md), and the issues in [the approved split](../plan/issues.md). Requirements under test: [functional](../requirements/functional.md) and [non-functional](../requirements/non-functional.md).
 
 ## Layers and tools
 
 | Layer | Tool | Runs against | What it proves | Issue |
 |---|---|---|---|---|
-| Backend unit | pytest | Pure Python, no services | Domain rules: state machine, token rotation, taste-vector maths, MMR, BPM buckets | #4, #40 |
-| Backend integration | pytest with `TEST_DATABASE_URL` | Postgres + pgvector and SeaweedFS service containers in CI; a Neon dev branch locally; console mailer | SQL, migrations, presigned URLs with Range, email flows, queue and wake | #5, #8, #14, #40 |
-| Migrations | Alembic in CI | Fresh `pgvector/pgvector` container | `upgrade head`, `downgrade base`, `upgrade head` all succeed | #6 |
+| Backend unit | `pytest tests/unit` | Pure Python, no services, no environment variables | Domain rules: state machine, token rotation, taste-vector maths, MMR, BPM buckets; the app against fakes; settings, logging, offline migration SQL | #4, #40 |
+| Backend integration | `pytest tests/integration` | `TEST_DATABASE_URL` (Postgres + pgvector service container in CI, a Neon dev branch locally) and `TEST_S3_ENDPOINT` (SeaweedFS service container in CI); console mailer | SQL, migrations, presigned URLs with Range, email flows, queue and wake | #5, #8, #14, #40 |
+| Migrations | Alembic in CI (`ci.yml` step "Migrations upgrade, downgrade, upgrade") | Fresh `pgvector/pgvector` service container | `upgrade head`, `downgrade base`, `upgrade head` all succeed | #6 |
 | Audio and analysis | pytest on generated and CC0 fixtures | Worker image | -14 ± 1 LUFS, AAC-LC near 160 kbps, 1,000 peaks, BPM within ± 2 or flagged half/double, genre per fixture, duplicates held | #10, #11, #12 |
 | Images | `ci.yml` job `images` | Real API and worker images built with buildx | Both images build, and the API image answers `/healthz` with the commit in `X-Release` | #40, #45 |
 | Contract | Schemathesis + oasdiff | API container from `backend/openapi.json` | No 5xx on generated requests; no breaking change without notice | #41 |
@@ -23,13 +23,27 @@ Everything runs in Docker, the same on Windows, macOS, Linux and in CI, so a gre
 | Load | k6 (`grafana/k6` image), scripts in `infra/k6/` | Compose stack | p95 thresholds for browse, search, stream redirect, upload | #44 |
 | Security | gitleaks, Semgrep Free, Trivy, Dependabot | Diff, source, images, manifests | No secrets, no fixable HIGH or CRITICAL image findings | #46 |
 
-Backend test layout: `tests/unit`, `tests/integration` (need `TEST_DATABASE_URL`) and `tests/e2e` (#40).
+### Backend test layout
+
+```
+backend/tests/
+  conftest.py       shared fixtures and helpers (make_settings, make_client, app, client); both layers use it
+  database.py       Alembic and scratch-database helpers for integration tests
+  unit/             no services; runs everywhere
+  integration/      needs TEST_DATABASE_URL and/or TEST_S3_ENDPOINT
+```
+
+**Where a new test goes:** if it needs Postgres or S3 (`TEST_DATABASE_URL`, `TEST_S3_ENDPOINT`), it goes in `tests/integration/`; every other test goes in `tests/unit/`. Shared fixtures go in `tests/conftest.py`, never in a layer folder.
+
+- Everything under `tests/integration/` is marked `integration` automatically. Locally, such a test skips when its variable is unset (use `@needs_database` from `tests/database.py`, the `migrated_database_url` fixture, or a `skipif` on the S3 variable).
+- In CI, `WATIFY_REQUIRE_INTEGRATION=1` is set. Then `pytest` aborts if `TEST_DATABASE_URL` or `TEST_S3_ENDPOINT` is missing, and any integration test that skips is reported as a failure, so a silent skip cannot turn CI green.
+- `tests/e2e/` (full stack through the real API and web) does not exist yet; it arrives with the Playwright work (#42).
 
 ## What runs where
 
 | Suite | Local | PR CI | main | Nightly | On demand | Before release or move |
 |---|---|---|---|---|---|---|
-| Backend lint, types (ruff, pyright), unit, integration | yes | yes, when `backend/` changes | yes | | | |
+| Backend lint, types (ruff, pyright), unit with coverage gate, integration | yes (integration when the variables are set) | yes, when `backend/` changes | yes | | | |
 | Migrations up/down/up | yes | yes, when `backend/` changes | yes | | | |
 | Docker image builds (buildx, GHA cache) | yes | yes, per changed component | yes, then pushed | | | |
 | `openapi.json` drift check | yes | yes | yes | | | |
@@ -52,7 +66,10 @@ From [AGENTS.md](../../AGENTS.md) and D-031 (no Docker on developer machines):
 | Purpose | Command |
 |---|---|
 | Run the API locally | `uv run uvicorn --factory watify.api:create_app --reload` in `backend/` (on Windows add `--loop asyncio:SelectorEventLoop`) |
-| Backend tests | `uv run pytest` in `backend/` (database tests need `TEST_DATABASE_URL`) |
+| Backend unit tests | `uv run pytest tests/unit` in `backend/` |
+| Backend all tests | `uv run pytest -rs` in `backend/` (integration tests skip unless `TEST_DATABASE_URL` / `TEST_S3_ENDPOINT` are set) |
+| Backend coverage gate, as CI runs it | `uv run pytest tests/unit --cov=watify.domain --cov-report=term-missing --cov-fail-under=80` in `backend/` |
+| Backend integration, as CI runs it | `WATIFY_REQUIRE_INTEGRATION=1 uv run pytest tests/integration -rs` with both variables set |
 | Backend lint and types | `uv run ruff check . && uv run ruff format --check .` and `uv run pyright` in `backend/` |
 | Web lint, types, build | `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build` in `web/` |
 | Load test | the manual k6 workflow (#44) |
@@ -77,9 +94,11 @@ Research could not confirm the terms of common free-music sites (the Free Music 
 
 ## Coverage gates
 
+`watify/domain` holds pure domain rules and starts nearly empty. Coverage is measured on the package itself, so a file with no tests counts as 0%. An empty package passes (nothing to cover); the gate bites as soon as domain code lands without tests. `tests/unit/test_domain_purity.py` also keeps framework imports out of it.
+
 | Component | Gate | Source |
 |---|---|---|
-| Backend `watify/domain` | at least 80% coverage (line or branch is not specified); the `tests` service fails below it | D-026, #40 |
+| Backend `watify/domain` | at least 80% line coverage, measured on the unit tests: `ci.yml` step "Unit tests, 80% coverage gate on watify/domain" runs `pytest tests/unit --cov=watify.domain --cov-report=term-missing --cov-fail-under=80` and fails below it | D-026, #40 |
 | Web | none decided | open question |
 | Android | none decided | open question |
 
