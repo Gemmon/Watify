@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-03
-- Decided by: user, through the fallback already approved in plan.md § 14 ("ci-gate plus review discipline, or GitHub Pro for the owner") and D-031's consequences; confirmed by spike #3, which refuted assumption 7
+- Decided by: user on 2026-12-03, as a stopgap: the owner gets GitHub Pro within a few days, and then `ci-gate` becomes a required check (spike #3 refuted assumption 7)
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
@@ -19,7 +19,7 @@ D-027 made `ci-gate` "the one check to require", which assumes branch protection
 - Merge rule for people and agents: merge into `main` only when the branch's latest `ci-gate` is green; agents never push to `main` directly. Work reaches `main` through pull requests or integration branches (D-031).
 - The deploy guard stays as built: `deploy.yml` runs only after a green CI run on `main` and smoke-tests the exact commit (D-031), so a bad merge does not reach users. It turns `main` red instead.
 - `ci-gate` keeps its name and shape, so it can be made required the day protection becomes available.
-- Revisit, by buying GitHub Pro for the owner (about $4 a month), when either of these happens: someone outside the core team gets write access, or a red `main` reaches a deploy attempt more than once.
+- Temporary: the owner is getting GitHub Pro (expected by about 2026-12-06). Once it is active, protect `main` with a ruleset that requires `ci-gate` and record that as a new decision superseding this one.
 
 ## Reason
 
