@@ -3,7 +3,7 @@
 - Source: [plan.md § 1](../../plan.md#1-repository-tooling-and-local-stack) (the spike bullet)
 - Issues: [#3](https://github.com/Gemmon/Watify/issues/3) local part (assumptions 1, 5, 7, 8), [#57](https://github.com/Gemmon/Watify/issues/57) account part (assumptions 2, 3, 4, 6 and the real-machine part of 1)
 - Started: 2026-12-03
-- Throwaway code: [`spikes/`](../../spikes/) and [`.github/workflows/spike-001.yml`](../../.github/workflows/spike-001.yml); both are deleted once every row below has its verdict. Only this file and the decision rows stay.
+- Throwaway code: [`spikes/`](https://github.com/Gemmon/Watify/tree/cf51e67/spikes) and [`.github/workflows/spike-001.yml`](https://github.com/Gemmon/Watify/blob/cf51e67/.github/workflows/spike-001.yml); deleted before merge and kept at commit `cf51e67`, which the links point to. Only this file and the decision rows stay.
 
 Research marked these assumptions "unconfirmed" or risky; the spike settles each one before code depends on it. Numbering is the same in #3 and #57. Each section says what was checked, with which command or page, the numbers, and the verdict. A refuted assumption gets a row in the [decisions log](../decisions-log.md).
 
@@ -11,11 +11,11 @@ Research marked these assumptions "unconfirmed" or risky; the spike settles each
 
 | # | Assumption | Issue | Verdict | Decision |
 |---|---|---|---|---|
-| 1 | `essentia-tensorflow` installs on `python:3.14-slim` x86_64; Discogs-EffNet, Genre Discogs400 and TempoCNN load; CPU time and peak RAM for a 4-minute track fit Fly shared-cpu-1x 1 GB or 2x 2 GB | #3, #57 | Install: confirmed for CPython 3.14 with one extra apt package (`libatomic1`), from the wheel's ELF headers and the image's layers. Model load, CPU and RAM: **pending** the `Spike 001` run (see [Pending runs](#pending-runs)), then #57 on real machines | none so far |
+| 1 | `essentia-tensorflow` installs on `python:3.14-slim` x86_64; Discogs-EffNet, Genre Discogs400 and TempoCNN load; CPU time and peak RAM for a 4-minute track fit Fly shared-cpu-1x 1 GB or 2x 2 GB | #3, #57 | **Confirmed** (local part): installs on CPython 3.14 with `libatomic1`; all models load; a 4-minute track takes 7.5 CPU s and peaks at 586 MiB (cgroup) on 1 CPU / 1 GB, no OOM ([run 47200424134](https://github.com/Gemmon/Watify/actions/runs/47200424134)). Real Fly machines: #57 | none |
 | 2 | Neon resumes from scale-to-zero fast enough | #57 | not checked yet | |
 | 3 | Fly worker autostarts through Flycast, stops on exit, total cost within $5 | #57 | not checked yet | |
 | 4 | R2 presigned PUT with CORS, Range GET returns 206, pinned `Content-Type` | #57 | not checked yet | |
-| 5 | Procrastinate: licence, maintenance, and enqueue, retry with backoff and exit when idle on Postgres 18 | #3 | Licence (MIT) and maintenance: confirmed. Behaviour: confirmed with Procrastinate's in-memory connector; on Postgres 18 **pending** the `Spike 001` run | none so far |
+| 5 | Procrastinate: licence, maintenance, and enqueue, retry with backoff and exit when idle on Postgres 18 | #3 | Licence (MIT) and maintenance: confirmed. Behaviour: confirmed with Procrastinate's in-memory connector; on Postgres 18.7 every check passed too ([run 47200424134](https://github.com/Gemmon/Watify/actions/runs/47200424134)) | none |
 | 6 | Pages Function keeps cookies and `Set-Cookie`; `SameSite=Lax` refresh cookie works in three browsers | #57 | not checked yet | |
 | 7 | Branch protection and required checks work on a private repository under GitHub Free | #3 | **Refuted** | [D-032](../adr/0032-no-branch-protection-on-free.md) |
 | 8 | Actions minutes per run keep CI within the 2,000 included minutes | #3 | Confirmed for the jobs that exist (2 to 6 billed minutes per CI run, 5 per deploy); Android is an estimate | none |
@@ -50,7 +50,7 @@ Measured on 2026-12-03 on a Windows 11 machine without Docker or WSL, so nothing
 - The highest glibc symbol version any of them needs is `GLIBC_2.17`. `python:3.14-slim` is Debian with glibc well above that.
 - `_essentia` needs `libatomic.so.1`, which the wheel does not bundle.
 - The `python:3.14-slim` linux/amd64 image (Python 3.14.10, 4 layers, 41.5 MiB compressed) does not contain `libatomic.so.1`. I checked by streaming its layers from Docker Hub and listing the file names. It does contain `libstdc++.so.6`, `libgcc_s.so.1`, `libc.so.6`, `libdl.so.2` and `librt.so.1`.
-- Expected result, which the `Spike 001` run shows in its "Plain python:3.14-slim" step: `pip install` succeeds, but `import essentia` fails until `apt-get install libatomic1`. [`spikes/essentia/Dockerfile`](../../spikes/essentia/Dockerfile) installs it, and #11 must do the same in `backend/Dockerfile.worker`.
+- Expected result, which the `Spike 001` run shows in its "Plain python:3.14-slim" step: `pip install` succeeds, but `import essentia` fails until `apt-get install libatomic1`. [`spikes/essentia/Dockerfile`](https://github.com/Gemmon/Watify/blob/cf51e67/spikes/essentia/Dockerfile) installs it, and #11 must do the same in `backend/Dockerfile.worker`.
 
 **Models** (downloaded from `essentia.upf.edu/models/` and hashed on 2026-12-03; all files are dated 2023-05-16; weights are CC BY-NC-SA 4.0, D-005):
 
@@ -67,27 +67,34 @@ The models' JSON metadata settles two facts research had marked unconfirmed, and
 - Discogs-EffNet and Genre Discogs400 expect **16 kHz** input.
 - TempoCNN expects **11,025 Hz**, not 16 kHz. RhythmExtractor2013 and KeyExtractor run at 44.1 kHz. So "decode once to 16 kHz" (plan.md § 5) is really one decode plus resamples to 16 kHz and 11,025 Hz. #11 should resample from one decoded buffer.
 
-**Model load, CPU time and peak RAM: pending.** These need x86_64 Linux. [`spikes/essentia/analyze.py`](../../spikes/essentia/analyze.py) runs what `EssentiaAnalyzer` will run on a 4-minute track:
+**Model load, CPU time and peak RAM: confirmed** in [run 47200424134](https://github.com/Gemmon/Watify/actions/runs/47200424134) (GitHub-hosted x86_64 runner, 2026-12-03). These need x86_64 Linux. [`spikes/essentia/analyze.py`](https://github.com/Gemmon/Watify/blob/cf51e67/spikes/essentia/analyze.py) runs what `EssentiaAnalyzer` will run on a 4-minute track:
 
 - RhythmExtractor2013 and KeyExtractor at 44.1 kHz;
 - Discogs-EffNet and the Genre Discogs400 head at 16 kHz;
 - TempoCNN at 11,025 Hz.
 
-It reports CPU time (user plus system, all threads), wall time and peak RSS per stage, and the container's cgroup `memory.peak`. The `essentia` job of [`spike-001.yml`](../../.github/workflows/spike-001.yml) runs it twice in each of two containers:
+It reports CPU time (user plus system, all threads), wall time and peak RSS per stage, and the container's cgroup `memory.peak`. The `essentia` job of [`spike-001.yml`](https://github.com/Gemmon/Watify/blob/cf51e67/.github/workflows/spike-001.yml) runs it twice in each of two containers:
 
 - `--cpus=1 --cpuset-cpus=0 --memory=1g --memory-swap=1g`, standing in for Fly shared-cpu-1x with 1 GB;
 - `--cpus=2 --cpuset-cpus=0,1 --memory=2g --memory-swap=2g`, standing in for shared-cpu-2x with 2 GB.
 
-It reports `oom_killed` if a run runs out of memory. The cpuset makes TensorFlow see one or two CPUs, as it would on the Fly machine. Fill in the table from the run:
+It reports `oom_killed` if a run runs out of memory. The cpuset makes TensorFlow see one or two CPUs, as it would on the Fly machine. Results (wall time is the sum of the stages):
 
-| Limit | Run | Exit / OOM | Total CPU s | Wall s (container) | Peak RSS MiB | cgroup peak MiB | BPM (RE2013 / TempoCNN) |
+| Limit | Run | Exit / OOM | Total CPU s | Wall s (stages) | Peak RSS MiB | cgroup peak MiB | BPM (RE2013 / TempoCNN) |
 |---|---|---|---|---|---|---|---|
-| 1 CPU, 1 GB | 1 | pending | | | | | |
-| 1 CPU, 1 GB | 2 | pending | | | | | |
-| 2 CPU, 2 GB | 1 | pending | | | | | |
-| 2 CPU, 2 GB | 2 | pending | | | | | |
+| 1 CPU, 1 GB | 1 | 0 / no | 7.50 | 7.42 | 735 | 586 | 124 / 124 |
+| 1 CPU, 1 GB | 2 | 0 / no | 7.49 | 7.41 | 735 | 586 | 124 / 124 |
+| 2 CPU, 2 GB | 1 | 0 / no | 10.06 | 6.99 | 796 | 645 | 124 / 124 |
+| 2 CPU, 2 GB | 2 | 0 / no | 9.97 | 6.92 | 799 | 647 | 124 / 124 |
 
 The test track is synthetic by default: 240 s of 44.1 kHz stereo at 124 BPM, with kick, hi-hat, a chord and noise. Model CPU time depends on the track's length, not its content. A real CC0 track can be passed with the `track_url` input.
+
+What the run shows:
+
+- Every model loads (Discogs-EffNet, Genre Discogs400, TempoCNN). Both BPM estimators return 124, the key is A major, the embedding is `[240, 1280]` (one 1280-d row per patch, averaged to one vector by #11), and the top styles are Electronic sub-styles.
+- Discogs-EffNet is more than half the cost: 3.9 CPU s of 7.5. RhythmExtractor2013 is 2.1 s; everything else is under 0.4 s each.
+- A second CPU barely helps: wall time drops from 7.4 s to 7.0 s while CPU time rises to 10 s. **1 CPU and 1 GB is enough**, with about 400 MiB of headroom at the cgroup peak; at about 7.5 s per 4-minute track, analysis is not the bottleneck.
+- The analysis image (`python:3.14-slim`, the wheel and four models) is 826 MiB.
 
 ### Real machines (#57)
 
@@ -113,7 +120,7 @@ Checked by #57.
 - Releases: 3.12.0 on 2026-11-19 and 3.11.0 on 2026-11-10; eight releases in 2026 (3.7.2 to 3.12.0). The last push to the repository was 2026-11-30; it is not archived; 1,470 stars, 72 open issues. The top human contributor has 1,190 commits.
 - Requirements: Python >= 3.11, `psycopg[pool]`. Pure Python (`py3-none-any`), so there are no wheel constraints.
 
-**Behaviour.** [`spikes/procrastinate/spike.py`](../../spikes/procrastinate/spike.py) uses Procrastinate the way the worker would (plan.md § 2):
+**Behaviour.** [`spikes/procrastinate/spike.py`](https://github.com/Gemmon/Watify/blob/cf51e67/spikes/procrastinate/spike.py) uses Procrastinate the way the worker would (plan.md § 2):
 
 - enqueues 200 jobs, then drains them with `wait=False`;
 - runs two workers at once over 200 more jobs;
@@ -132,17 +139,17 @@ Results with Procrastinate 3.12.0's `InMemoryConnector`, run locally (`uv run --
 | Waiting worker exits once idle and the queue is empty | yes, after 9.16 s (it stayed up for the scheduled retries, then 3 s idle) |
 | Final statuses | 401 `succeeded`, 1 `failed` |
 
-On Postgres 18 the same script also applies Procrastinate's schema and measures the time to enqueue one job and the LISTEN/NOTIFY wake-up. That run is **pending**: the `procrastinate` job of `Spike 001` runs it against `pgvector/pgvector:pg18`, the same service container as `ci.yml`. Fill in from the run:
+On Postgres 18 the same script also applies Procrastinate's schema and measures the time to enqueue one job and the LISTEN/NOTIFY wake-up. The `procrastinate` job of `Spike 001` ran it against `pgvector/pgvector:pg18`, the same service container as `ci.yml` ([run 47200424134](https://github.com/Gemmon/Watify/actions/runs/47200424134)):
 
 | Check on Postgres 18 | Result |
 |---|---|
-| `server_version` / `apply_schema` seconds | pending |
-| Enqueue ms per job / drain 200 jobs with `wait=False` | pending |
-| Two workers, no double run / retry gaps / `failed` after max attempts | pending |
-| LISTEN/NOTIFY pick-up ms (default poll is 5 s) | pending |
-| Script exit code (0 = every check passed) | pending |
+| `server_version` / `apply_schema` seconds | 18.7 / 0.01 s |
+| Enqueue ms per job / drain 200 jobs with `wait=False` | 1.06 ms / 2.86 s |
+| Two workers, no double run / retry gaps / `failed` after max attempts | yes / 2.27 s and 4.03 s / yes, after 3 runs |
+| LISTEN/NOTIFY pick-up ms (default poll is 5 s) | 12 ms |
+| Script exit code (0 = every check passed) | 0; all 8 checks true; 402 `succeeded`, 1 `failed` as expected; the idle worker exited after 9.37 s |
 
-Facts for #5 (the queue issue), whichever way the Postgres run goes:
+Verdict: **confirmed**. Procrastinate works on Postgres 18, so #5 uses it and replaces the baseline's own `jobs` table (D-033) in its migration. Facts for #5:
 
 - `max_attempts` counts **retries**, not runs: `max_attempts=2` runs a job three times ("The maximum number of attempts the job should be retried", the `RetryStrategy` docstring).
 - The backoff is `wait + linear_wait * attempts + exponential_wait ** (attempts + 1)` seconds (`RetryStrategy.get_retry_decision` in 3.12.0). `exponential_wait=2` gives 2 s, 4 s, 8 s and so on.
@@ -213,13 +220,6 @@ Verdict: **confirmed**. The jobs that exist cost 2 to 6 billed minutes per CI ru
 
 The budget workflow (#50) and #45's measurements keep watching it. Cutting the fixed 2 minutes of `changes` plus `ci-gate` on docs-only pushes is a cheap win if the budget gets tight.
 
-## Pending runs
+## Spike runs and throwaway code
 
-What is left for #3 is the two `Spike 001` jobs. To run them:
-
-1. Push this branch: `git push -u origin docs/issue-3-spike`. The workflow has a `push` trigger limited to this branch and to `spikes/**` and its own file, so the push runs both jobs once. A `workflow_dispatch`-only file could not be dispatched before it is on `main`. Later runs: `gh workflow run spike-001.yml --repo github.com/Gemmon/Watify --ref docs/issue-3-spike -f part=all` (or `part=essentia` / `part=procrastinate`, `-f track_url=<CC0 audio URL>`).
-2. Read the results: `gh run list --repo github.com/Gemmon/Watify --workflow spike-001.yml`, then `gh run view <id> --repo github.com/Gemmon/Watify --log`. The same text is in the run's job summary.
-3. Copy the numbers into the two "pending" tables above, and turn the verdicts for 1 (local part) and 5 into confirmed or refuted. If the 1 GB run is OOM-killed, or Procrastinate fails a check on Postgres 18, add the decision row: for Procrastinate, the own `SKIP LOCKED` table (D-015).
-4. Delete `spikes/` and `.github/workflows/spike-001.yml` once #57 has used the essentia image or no longer needs it.
-
-Cost of one run: the essentia job builds a roughly 1 GB image and runs four 4-minute analyses, estimated at 10 to 20 billed minutes. The Procrastinate job is about 2.
+The `Spike 001` workflow ran once, on the push of `docs/issue-3-spike` ([run 47200424134](https://github.com/Gemmon/Watify/actions/runs/47200424134): essentia job and procrastinate job, both green, each under 2 minutes, far under the 10 to 20 minute estimate). The throwaway workflow and scripts (`.github/workflows/spike-001.yml`, `spikes/essentia/`, `spikes/procrastinate/`) were deleted before merge. They stay in history at commit `cf51e67`; #57 restores `spikes/essentia/` from there (`git checkout cf51e67 -- spikes/essentia`) to measure on real Fly machines.
