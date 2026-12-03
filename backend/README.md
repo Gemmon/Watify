@@ -9,6 +9,8 @@ The Watify API (FastAPI) and the audio analysis worker. They are one Python proj
 | `src/watify/logs.py` | structlog JSON logging |
 | `src/watify/db.py` | SQLAlchemy 2 async engine (psycopg 3), the per-request session, and the schema `metadata` with its naming convention |
 | `src/watify/migrations/` | Alembic environment and the migrations in `versions/` (schema v1: `0001_baseline.py`); configured by `alembic.ini` |
+| `src/watify/accounts/` | email and password accounts (#14): argon2id passwords, access JWTs and opaque tokens, in-process rate limits and the trusted client IP, terms acceptance, account emails; `deps.py` holds `current_user` and `require_current_terms` for other routers |
+| `src/watify/mail.py` | outgoing email: console sender (local, tests) and SMTP sender (`MAIL_BACKEND`) |
 | `src/watify/search_index.py` | keeps `tracks.search_document` current: refresh after writes, reindex after display-name changes and analyzer switches (D-020) |
 | `src/watify/seed.py` | development seed data, see [Seed data](#seed-data) |
 | `src/watify/export_openapi.py` | writes `openapi.json` |
