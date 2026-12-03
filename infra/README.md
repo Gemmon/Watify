@@ -9,4 +9,4 @@ Deployment and environment files that are not application code (D-012). Each arr
 | Cloudflare Pages Function proxying `/api/*` to the API (D-023) | #30 |
 | `compose.prod.yaml` with Caddy for the VPS move | #52 |
 
-The local `compose.yaml` and `compose.test.yaml` sit at the repository root (#2, #40). Configuration comes only from environment variables (D-006); no file here holds a secret.
+There is no local compose stack: developer machines run native commands and CI uses service containers (D-031). Configuration comes only from environment variables (D-006); no file here holds a secret.

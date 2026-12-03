@@ -56,6 +56,7 @@ Optional: `SENTRY_DSN_API` turns on error reporting for the API.
 | `CLOUDFLARE_API_TOKEN` | Cloudflare token with Pages edit | deploy job `web` |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard | deploy job `web` |
 | `SENTRY_DSN_API` (optional) | Sentry project `api` | API on Fly |
+| `PROXY_SHARED_SECRET` (arrives with #14) | A random value you generate | Pages Function (as `X-Proxy-Secret`) and API, so the API can trust the client IP the proxy forwards for rate limits |
 
 GitHub Free cannot hold environment secrets for a private repository, so these are repository secrets (D-031).
 

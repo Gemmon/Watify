@@ -41,3 +41,4 @@ android/**/build/
 
 # throwaway spike code (#3)
 spikes/
+.neon

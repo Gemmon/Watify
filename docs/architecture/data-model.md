@@ -11,7 +11,7 @@ One PostgreSQL database (18, or 17 if Neon does not offer 18) with the extension
 | Primary keys | UUIDv7 for every id exposed in the API; `bigint` identity for append-only logs | #6 |
 | Timestamps | `timestamptz` with `now()` defaults | #6 |
 | Status columns | Postgres enums or check constraints | #6 |
-| Foreign keys | Explicit `ON DELETE` on every key, chosen so account deletion (#16) leaves no row referencing the user except anonymised listen events | #6, #16 |
+| Foreign keys | Explicit `ON DELETE` on every key, chosen so account deletion (#16) leaves no row referencing the user except anonymised listen events and `listen_daily` rows; `banned_identities` keeps only a hashed email, no key | #6, #16 |
 | Column names | **Bold** = named in `plan.md § 3` or an issue body; plain = proposal for #6 to confirm | this document |
 | Embeddings | `halfvec(n)` with an HNSW index, one table per embedding model | D-014, #6 |
 
@@ -52,6 +52,13 @@ erDiagram
   users |o--o{ moderation_actions : takes
   users ||--o{ strikes : receives
   users |o--o{ audit_log : "acts in"
+  users |o--o{ listen_daily : "rolled up, null once anonymised"
+  tracks ||--o{ listen_daily : "rolled up"
+  banned_identities {
+    text email_sha256
+    text reason
+    int strike_count
+  }
   jobs {
     uuid id
     text kind
@@ -60,7 +67,7 @@ erDiagram
   }
 ```
 
-`track_embeddings_model` stands for one `track_embeddings_<model>` table per embedding model. `jobs` has no foreign keys.
+`track_embeddings_model` stands for one `track_embeddings_<model>` table per embedding model. `jobs` and `banned_identities` have no foreign keys.
 
 ## Accounts
 
@@ -75,9 +82,10 @@ erDiagram
 | **display_name** | text | no | Shown as artist name; trigram-indexed |
 | **bio** | text | yes | Profile field (plan.md § 6) |
 | avatar_key | text | yes | Storage key of the avatar (key layout not in plan.md § 4 yet) |
-| **role** | enum `user`, `admin` | no | Admin role gates `/admin/*` (#26) |
+| **role** | enum `user`, `admin` | no | Admin role gates `/admin/*` (#26); set only by the CLI `python -m watify.admin promote <email>`, which writes an `audit_log` row; no endpoint changes it |
 | **status** | enum `active`, `banned`, `deleted` | no | `deleted` blocks login while `delete_account` runs (#16) |
 | **upload_banned** | boolean | no | Set by the third upheld copyright strike (#26) |
+| profile_cleared_at | timestamptz | yes | Set when an admin clears the bio and avatar (#26); the action is in `audit_log` |
 | created_at, updated_at | timestamptz | no | |
 
 - Keys and indexes: unique `email`; GIN trigram index on `display_name` (D-020, #6).
@@ -254,9 +262,12 @@ erDiagram
 | **owner_id** | uuid FK users | no | |
 | title | text | no | |
 | **visibility** | enum `public`, `private` | no | Reports apply to public playlists (#19) |
+| removed_at | timestamptz | yes | Moderation removal; restorable (#26) |
+| removed_by | uuid FK users | yes | Admin who removed it; SET NULL when that admin is deleted |
 | created_at, updated_at | timestamptz | no | |
 
 - Cover: derived from the first tracks' covers (plan.md § 7); stored or computed is open.
+- A playlist with `removed_at` set is hidden from everyone but its owner by the visibility helper.
 - On delete of user: CASCADE.
 
 ### playlist_tracks
@@ -317,9 +328,9 @@ erDiagram
 | id | bigint identity | no | Primary key |
 | **user_id** | uuid FK users | yes | Set to null when the account is deleted (anonymised) |
 | **track_id** | uuid FK tracks | no | |
-| **event** | enum `start`, `progress`, `end`, `skip` | no | |
+| **event** | enum `start`, `end` | no | One `start` and one `end` per play; no periodic progress events |
 | **position_ms** | integer | no | |
-| **listened_ms** | integer | no | A play counts at 30,000 ms or more |
+| listened_ms | integer | yes | Set on `end` (completion, skip, stop or app close); a play counts at 30,000 ms or more. A `start` with no `end` after 24 hours is closed by the nightly job |
 | **source** | text | no | `search`, `playlist`, `recs:<shelf>`, `feed`, `track` (#18) |
 | **client_event_id** | uuid | no | Idempotency key from the client |
 | occurred_at | timestamptz | no | Client time |
@@ -327,6 +338,22 @@ erDiagram
 
 - Keys and indexes: unique (`user_id`, `client_event_id`); index (`user_id`, `occurred_at` desc); index `track_id`.
 - On delete of user: SET NULL (D-029, #16). On delete of track: CASCADE (proposal; open whether to keep anonymous counts).
+- Retention: rows older than 180 days roll up into `listen_daily` and are then deleted by the nightly job, so the table stays small on Neon's free storage (D-006, #18).
+
+### listen_daily
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| **day** | date | no | UTC day of `occurred_at` |
+| **user_id** | uuid FK users | yes | Null once the account is deleted (anonymised) |
+| **track_id** | uuid FK tracks | no | |
+| **plays** | integer | no | Plays with `listened_ms` ≥ 30,000 |
+| **listened_ms** | bigint | no | Sum over the day |
+| **completions** | integer | no | Plays that ended at the track's end |
+| **skips** | integer | no | Plays ended by a skip |
+
+- Keys and indexes: unique (`day`, `user_id`, `track_id`); index (`user_id`, `day` desc).
+- On delete of user: SET NULL. On delete of track: CASCADE.
 
 ### track_stats
 
@@ -384,7 +411,7 @@ erDiagram
 |---|---|---|---|
 | **id** | uuid | no | Primary key |
 | **reporter_id** | uuid FK users | yes | |
-| **target_type** | enum `track`, `comment`, `user`, `playlist` | no | |
+| **target_type** | enum `track`, `comment`, `user`, `playlist` | no | `user` targets the user profile (display name, bio, avatar) |
 | **target_id** | uuid | no | Polymorphic, no foreign key |
 | **reason** | enum `copyright`, `abuse`, `spam`, `other` | no | |
 | **details** | text | yes | |
@@ -402,7 +429,7 @@ erDiagram
 | moderator_id | uuid FK users | yes | |
 | report_id | uuid FK reports | yes | |
 | target_type, target_id | enum, uuid | no | |
-| **action** | enum `remove`, `restore`, `warn`, `ban`, `uphold_copyright_strike` | no | (#26) |
+| **action** | enum `remove`, `restore`, `clear_profile`, `warn`, `ban`, `uphold_copyright_strike` | no | `remove` and `restore` apply to tracks, comments and playlists; `clear_profile` clears a user's bio and avatar (#26) |
 | note | text | yes | |
 | created_at | timestamptz | no | |
 
@@ -419,7 +446,21 @@ erDiagram
 | upheld_at | timestamptz | no | |
 
 - Rule: the third upheld copyright strike sets `users.upload_banned` (D-029).
-- On delete of user: CASCADE.
+- On delete of user: CASCADE, after `delete_account` has written the user's `banned_identities` row when needed.
+
+### banned_identities
+
+Keeps the repeat-infringer rule working after an account is deleted (D-029).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| **email_sha256** | text | no | Primary key; SHA-256 hex of the normalised email (trimmed, lower-cased) |
+| **reason** | enum `copyright_strikes`, `ban` | no | |
+| **strike_count** | integer | no | Upheld copyright strikes at deletion |
+| created_at | timestamptz | no | |
+
+- Written by `delete_account` when the user had at least one upheld strike or `status = banned`; holds no other personal data.
+- Registration and Google sign-in hash the normalised email and refuse a match with the same generic error as other refusals.
 
 ### audit_log
 
@@ -460,6 +501,9 @@ erDiagram
 | When | What happens | Source |
 |---|---|---|
 | User deletes their account | Status `deleted`, refresh tokens revoked, `delete_account` job removes tracks (rows and storage prefixes), playlists, comments, likes, follows, blocks, impressions, taste, onboarding, identities and tokens, sets `listen_events.user_id` to null, then deletes the `users` row | plan.md § 6, D-029, #16 |
-| Moderator removes a track or comment | Status `removed` or `removed_at` set; restorable; hidden by the visibility helper | plan.md § 10, #26 |
+| User with an upheld strike or a ban deletes their account | As above, plus one `banned_identities` row (hashed email, reason, strike count) written before the `users` row goes | plan.md § 10, D-029, #16, #26 |
+| Moderator removes a track, comment or playlist | Status `removed` or `removed_at` set; restorable; hidden by the visibility helper | plan.md § 10, #26 |
+| Moderator clears a profile | `bio` and `avatar_key` set to null, avatar object deleted, `profile_cleared_at` set, action in `audit_log` | plan.md § 10, #26 |
+| Listen events turn 180 days old | Rolled up into `listen_daily`, then deleted | plan.md § 7, #18 |
 | Track processing succeeds | `original` object deleted after 7 days; its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set, keeping checksum and fingerprint for duplicate detection | D-016, D-019, #10 |
 | Draft never completed | Draft row and objects removed after 24 hours | #9 |

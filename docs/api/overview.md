@@ -26,10 +26,12 @@ REST over JSON (`application/json`), UTF-8, ids are UUIDv7 strings (#6), timesta
 | Access token | JWT, HS256 with a `kid` header, 15-minute lifetime, sent as `Authorization: Bearer <token>` | D-022, #14 |
 | Signing keys | From the `JWT_SIGNING_KEYS` environment secret; the `kid` allows rotation (procedure in [deployment](../operations/deployment.md)) | D-022, #49 |
 | Refresh token on the web | HttpOnly, Secure, SameSite=Strict cookie with `Path=/api/auth`; never visible to JavaScript | D-022, D-023 |
-| Refresh token on Android | Sent and returned in the JSON body when the request has `X-Client: android`; stored in encrypted DataStore | D-022, #14, #35 |
+| Refresh token on Android | With `X-Client: android` the API reads the refresh token only from the JSON body and ignores any cookie; a request that carries the refresh cookie never gets a refresh token in a response body, so web JavaScript cannot obtain one by adding the header; stored in encrypted DataStore | D-022, #14, #35 |
 | Rotation | Every `POST /auth/refresh` returns a new refresh token; replaying a used one revokes its family | D-022 |
-| Google, web | Authorization code with PKCE; state and nonce in a short-lived signed cookie | D-010, #15 |
+| Google, web | Authorization code with PKCE; state, nonce and PKCE verifier in a short-lived signed cookie, HttpOnly, Secure, `SameSite=Lax`, `Path=/api/auth/google` (Lax: Google's callback is a cross-site top-level navigation that drops Strict cookies) | D-010, #15 |
 | Google, Android | Credential Manager ID token posted to `/auth/google/token`, verified with google-auth against the web and Android client ids | D-025, #15 |
+| Google account linking | A Google identity links to an existing account only if that account's email is already verified; an unverified existing account is taken over: password cleared, every refresh-token family revoked, email marked verified. A Google email whose hash is in `banned_identities` is refused | D-010, D-029, #15 |
+| Client IP | The Pages Function sends `CF-Connecting-IP` as `X-Client-IP` together with `X-Proxy-Secret` (`PROXY_SHARED_SECRET`); the API uses `X-Client-IP` only when the secret matches (constant-time compare), otherwise the socket peer; rate limits key on this IP | D-023, #14 |
 | Terms gate | Upload and comment endpoints refuse users without an acceptance of the current terms version | D-029, #27 |
 
 ### Errors
@@ -68,7 +70,7 @@ Rate-limited endpoints answer HTTP 429 with a problem+json body. An in-process l
 
 | Endpoint group | Keyed by | Source |
 |---|---|---|
-| Register, login, refresh, password forgot and reset | IP and email | plan.md § 6, D-022, #14 |
+| Register, login, refresh, password forgot and reset | Client IP (see Authentication) and email | plan.md § 6, D-022, #14 |
 | Comment posting | User | plan.md § 7, #21 |
 | Track creation | User, as a daily upload quota (default 20) | plan.md § 4, #9 |
 
@@ -139,7 +141,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | POST | `/tracks/{id}/complete` | HEAD the object, set `uploaded`, enqueue `process_track` | Owner | #9 |
 | GET | `/tracks/{id}` | Status, metadata, analysis, presigned cover and peaks URLs | User (visibility rules) | #9 |
 | POST | `/tracks/{id}/publish` | Move a `ready` track to `published` | Owner | #9 |
-| GET | `/tracks/{id}/stream` | 302 to a 1-hour presigned GET of `stream.m4a` | User (published or own) | #10 |
+| GET | `/tracks/{id}/stream` | JSON `{url, expires_at}`: a 1-hour presigned GET of `stream.m4a`; no redirect, so an `<audio>` element can use the URL and audio never passes through the proxy | User (visibility helper: published, visibility allows the caller, no block either way; owners always) | #10 |
 | PUT | `/tracks/{id}/overrides` | Correct genre, style, BPM, or apply ×2 and ÷2 | Owner | #23 |
 | GET | `/tracks/{id}/similar` | More like this | User | #24 |
 | GET | `/tracks?genre=&style=&bpm_min=&bpm_max=&sort=` | Browse published tracks; sort `new` or `popular` | User | #23 |
@@ -157,7 +159,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 |---|---|---|---|---|
 | PUT | `/tracks/{id}/like` | Like | User | #18 |
 | DELETE | `/tracks/{id}/like` | Unlike | User | #18 |
-| POST | `/listens` | Batch of listen events with `client_event_id`, event, position_ms, listened_ms, source, occurred_at | User | #18 |
+| POST | `/listens` | Listen events `start` and `end` (with `client_event_id`, position_ms, source, occurred_at; `end` adds listened_ms); no periodic progress events | User | #18 |
 
 ### Playlists
 
@@ -192,9 +194,9 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
-| POST | `/reports` | Report a track, comment, user or playlist; reason copyright, abuse, spam or other | User | #26 |
+| POST | `/reports` | Report a track, comment, playlist or user profile; reason copyright, abuse, spam or other | User | #26 |
 | GET | `/admin/moderation` | Queue of open reports and held-for-review tracks with evidence | Admin | #26 |
-| POST | `/admin/moderation/{id}/actions` | Remove, restore, warn, ban, uphold copyright strike; audit-logged | Admin | #26 |
+| POST | `/admin/moderation/{id}/actions` | Remove or restore a track, comment or playlist; clear a profile's bio and avatar; warn; ban; uphold copyright strike; audit-logged | Admin | #26 |
 | (open) | path set in #5 | List `failed` jobs and retry one | Admin | #5 |
 | (open) | path set in #13 | Start `backfill_analysis(version, batch_size)` | Admin | #13 |
 
@@ -211,6 +213,10 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | POST | `/internal/cron` | Called by a scheduled GitHub Actions workflow; enqueues periodic jobs and wakes the worker | Secret (`CRON_SHARED_SECRET`) | #5 |
 | POST | `/wake` (worker) | Start draining the queue; returns 202 | Private | #5 |
 | GET | `/healthz` (worker) | Worker liveness | Private | #5 |
+
+The `/wake` endpoint answers 503 once an idle worker has started shutting down; `enqueue_and_wake()` retries on 503 or a connection error, and Fly's autostart brings up a fresh machine (#5).
+
+The first admin is not made through the API: `python -m watify.admin promote <email>` runs against the database and is logged (#26).
 
 ## Gaps in the catalogue
 

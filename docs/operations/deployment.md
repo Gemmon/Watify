@@ -38,9 +38,9 @@ flowchart LR
 
 | Environment | Runs on | Started by | Purpose |
 |---|---|---|---|
-| Local | `compose.yaml`: postgres (`pgvector/pgvector`), s3 (SeaweedFS + bucket init), mail (Mailpit), api (reload), worker (stays on), web (Vite with `/api` proxy) | `docker compose up --build --wait` | Development (#2) |
-| CI | `compose.test.yaml` with the real images plus `tests`, `lint`, `k6` services | GitHub Actions | The staging gate: there is no hosted staging in the free phase (D-027) |
-| Production | Pages + Fly + Neon + R2 | `deploy.yml` on every merge to main, GitHub environment `production` | Closed beta |
+| Local | Native processes, no Docker (D-031): API with `uv run uvicorn --reload`, web with `corepack pnpm dev` and its `/api` proxy, a personal Neon branch, console mailer, R2 dev prefix | The developer, following `docs/operations/local-dev.md` | Development (#2) |
+| CI | GitHub-hosted runners with Postgres + pgvector (and SeaweedFS from #8) service containers, plus the real API and worker image builds | `ci.yml` on every push | The staging gate: there is no hosted staging in the free phase (D-027) |
+| Production | Pages + Fly + Neon + R2 | `deploy.yml` after a green CI on main, repository secrets (D-031) | Closed beta |
 
 Per-PR preview deployments are not decided.
 
@@ -66,7 +66,7 @@ wrangler pages deploy web/dist --project-name watify
 curl -fsS -D - https://<pages-domain>/api/healthz | grep -i "x-release: $GITHUB_SHA"
 ```
 
-One artifact per commit goes from test to production; images go to Fly's registry instead of GHCR to avoid the private-package quota (D-007, D-027). Android releases have their own tag pipeline ([Android guide](../mobile/android.md)).
+One artifact per commit goes from test to production; Fly builds the image for each commit on its remote builders, so nothing is pushed to GHCR and the private-package quota is not used (D-007, D-027, D-031). Android releases have their own tag pipeline ([Android guide](../mobile/android.md)).
 
 ## Migrations
 
@@ -87,13 +87,14 @@ One artifact per commit goes from test to production; images go to Fly's registr
 
 ## Secrets
 
-Names only; values live in the GitHub `production` environment and, for runtime, in Fly app secrets set with `flyctl secrets set` (#49). Never in the repository ([AGENTS.md](../../AGENTS.md)).
+Names only; values live in GitHub repository secrets (environment secrets need GitHub Pro on a private repository, D-031) and, for runtime, in Fly app secrets that the deploy workflow stages from them (#49, [CI/CD setup](ci-cd.md)). Never in the repository ([AGENTS.md](../../AGENTS.md)).
 
 | Name | Used by | Created in |
 |---|---|---|
 | `DATABASE_URL` | API, worker, backup workflow (Neon direct connection) | #49 |
 | `JWT_SIGNING_KEYS` | API | #49 |
 | `CRON_SHARED_SECRET` | API and the scheduled cron workflow | #49 |
+| `PROXY_SHARED_SECRET` | Pages Function (sends it as `X-Proxy-Secret`) and API (trusts `X-Client-IP` only when it matches, constant-time compare) | #14 |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT` | API, worker, backup workflow | #49 |
 | `CLOUDFLARE_API_TOKEN` (scoped to Pages and R2), `CLOUDFLARE_ACCOUNT_ID` | Deploy workflow (wrangler) | #49 |
 | `FLY_API_TOKEN` | Deploy workflow | #49 |
@@ -111,11 +112,11 @@ Non-secret configuration read from the environment: `API_ORIGIN` (Pages Function
 D-022 asks for a documented rotation of the JWT signing keys. Draft until #14 fixes the format of `JWT_SIGNING_KEYS`:
 
 1. Generate a new random key with a new `kid`.
-2. Set `JWT_SIGNING_KEYS` to contain both keys, the new one marked for signing, in the GitHub environment and with `flyctl secrets set` on `watify-api`.
+2. Set `JWT_SIGNING_KEYS` to contain both keys, the new one marked for signing, in the GitHub repository secrets and with `flyctl secrets set` on `watify-api`.
 3. Wait at least 15 minutes (the access-token lifetime) so tokens signed with the old key expire.
 4. Remove the old key the same way.
 
-Refresh tokens are random values stored hashed, not signed with these keys, so users stay signed in. For `CRON_SHARED_SECRET`, update the GitHub environment and the API's Fly secret together.
+Refresh tokens are random values stored hashed, not signed with these keys, so users stay signed in. For `CRON_SHARED_SECRET`, update the GitHub repository secret and the API's Fly secret together. For `PROXY_SHARED_SECRET`, set the new value on the API first while it accepts both old and new for a few minutes, then on the Pages project.
 
 ## Provider settings
 
@@ -125,7 +126,7 @@ Refresh tokens are random values stored hashed, not signed with these keys, so u
 |---|---|---|---|
 | Region | `fra` | `fra` | plan.md § 15 |
 | Exposure | Public HTTPS | Flycast private address only | D-015, #47 |
-| Scaling | `auto_stop_machines`, `min_machines_running = 0` | Autostart on a request to `/wake`; the process exits after `WORKER_EXIT_WHEN_IDLE_SECONDS`, and the machine stops | D-006, D-015 |
+| Scaling | `auto_stop_machines = "stop"`, `min_machines_running = 0` | `auto_stop_machines = "off"`, `auto_start_machines = true`: Fly's proxy never stops it mid-job (a `/wake` returns 202 at once, so the proxy sees no traffic during a transcode); it autostarts on a request to `/wake`, and the machine stops only because the process exits after `WORKER_EXIT_WHEN_IDLE_SECONDS` | D-006, D-015 |
 | Release | `release_command = "alembic upgrade head"` | none | D-027 |
 | Size | shared-cpu-1x (512 MB at $3.69 a month if always on, ops research) | From the spike: shared-cpu-1x 1 GB ($6.70) or shared-cpu-2x 2 GB ($13.39), billed only while running | #3 |
 | Health checks | `/healthz` | `/healthz` | #4, #5 |
@@ -150,7 +151,7 @@ Autostart of a stopped machine through Flycast and staying inside the $5 allowan
 | CORS | `infra/r2-cors.json`: PUT and GET from the Pages origin and localhost | D-017, #8 |
 | Lifecycle | `infra/r2-lifecycle.json`: abort incomplete uploads after 1 day, expire `backups/` after 14 days (R2 lifecycle rules were **unconfirmed** on the pages research read) | plan.md § 4, #8 |
 | Presigned URLs | S3 endpoint only (not custom domains), no POST policies, expiry 1 s to 7 days | D-016, stack research |
-| Pages project | `watify`; Pages Function `infra/pages/functions/api/[[path]].ts` with `API_ORIGIN` | D-023, #30 |
+| Pages project | `watify` (`web/wrangler.toml`); Pages Function `web/functions/api/[[path]].ts` with `API_ORIGIN` and the `PROXY_SHARED_SECRET` secret | D-023, D-031, #30 |
 
 ## Budget thresholds and the weekly check
 
@@ -186,7 +187,7 @@ R2 beyond 10 GB costs $0.015 per GB-month; keeping only stream copies fits about
 | Retention | 14 days (bucket lifecycle) | D-028 |
 | Cost | About 60 Actions minutes a month | D-028 |
 | RPO / RTO | 24 hours / 4 hours, both derived ([non-functional requirements](../requirements/non-functional.md)) | NFR-042, NFR-043 |
-| Drill | Monthly restore into the local compose Postgres with a row-count check; steps and log in `docs/operations/backups.md` | D-028, #51 |
+| Drill | Monthly restore into a fresh Neon branch with a row-count check; steps and log in `docs/operations/backups.md` | D-028, #51 |
 
 Draft restore (the owner runs it, because only the owner has the age private key):
 
@@ -194,9 +195,9 @@ Draft restore (the owner runs it, because only the owner has the age private key
 # 1. download the newest dump with any S3 client pointed at R2_ENDPOINT
 # 2. decrypt with the owner's offline identity file
 age --decrypt -i <owner-identity-file> YYYY-MM-DD.dump.age > watify.dump
-# 3. restore into the local stack
-docker compose up -d --wait postgres
-docker compose exec -T postgres pg_restore --clean --if-exists --no-owner -U <db-user> -d watify < watify.dump
+# 3. restore into a fresh Neon branch (never the production branch)
+neon branches create --name restore-YYYY-MM-DD
+pg_restore --clean --if-exists --no-owner -d "<restore branch connection string>" watify.dump
 # 4. compare row counts with the script from #51
 ```
 

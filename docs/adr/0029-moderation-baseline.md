@@ -4,6 +4,7 @@
 - Date: 2026-11-22
 - Decided by: main agent recommendation from research; accepted by user 2026-11-22 at split review
 - Log: [decisions log](../decisions-log.md)
+- Amended: 2026-12-03 (PR #54 review): moderation covers playlists and profiles, the first admin comes from a CLI, and deletion after a strike or ban keeps a hashed banned identity.
 
 ## Context
 
@@ -11,7 +12,7 @@ D-009 makes Watify a user-generated-content app. Google Play's UGC and account-d
 
 ## Decision
 
-Terms of use (uploader warrants rights; versioned; accepted before the first upload or comment), privacy policy, copyright and takedown policy with a contact address; report a track, comment, playlist or user; block user (hides content both ways); admin role with a moderation queue (remove, restore, warn, ban); repeat-infringer rule (3 upheld copyright strikes = upload ban); in-app account deletion that deletes the whole account and its content, plus a public web deletion page; personal data export; a basic word filter on comments.
+Terms of use (uploader warrants rights; versioned; accepted before the first upload or comment), privacy policy, copyright and takedown policy with a contact address; report a track, comment, playlist or user profile; block user (hides content both ways); admin role with a moderation queue (remove and restore tracks, comments and playlists; clear a profile's bio and avatar; warn; ban; every action logged), the first admin promoted only from the command line (`python -m watify.admin promote <email>`, logged; no endpoint); repeat-infringer rule (3 upheld copyright strikes = upload ban); in-app account deletion that deletes the whole account and its content, plus a public web deletion page; deleting an account with an upheld strike or a ban keeps a `banned_identities` row (SHA-256 of the normalised email, reason, strike count), and registration and Google sign-in refuse a matching email; personal data export; a basic word filter on comments.
 
 ## Reason
 

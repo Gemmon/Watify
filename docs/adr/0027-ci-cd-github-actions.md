@@ -4,6 +4,7 @@
 - Date: 2026-11-22
 - Decided by: main agent recommendation from research; accepted by user 2026-11-22 at split review
 - Log: [decisions log](../decisions-log.md)
+- Amended: 2026-12-03 (D-031): images are built on Fly's remote builders at deploy time instead of being pushed to Fly's registry from CI, deploy runs from `deploy.yml` after a green CI on main, and secrets are repository secrets because GitHub Free has no environment secrets for a private repository.
 
 ## Context
 

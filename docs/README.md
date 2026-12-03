@@ -77,7 +77,7 @@ Documents that later issues create (not there yet): `docs/spikes/001-free-tier.m
 | [D-030](adr/0030-docker-compose-commands.md) | Project commands run through docker compose (superseded by D-031). |
 | [D-031](adr/0031-push-to-deploy-without-local-docker.md) | Push to deploy; no Docker on developer machines. |
 
-D-001 to D-011 are accepted; D-012 to D-030 are proposed and treated as the current intent until the user's review.
+All decisions are accepted; D-030 is superseded by D-031.
 
 ## Research
 
