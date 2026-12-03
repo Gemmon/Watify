@@ -1,0 +1,39 @@
+# Fly.io app for the Watify API (D-006, D-027). Deployed by .github/workflows/deploy.yml:
+#   flyctl deploy backend/ --config infra/fly.api.toml --dockerfile backend/Dockerfile.api
+#     --remote-only --ha=false --image-label <sha> --env RELEASE_SHA=<sha>
+# The image is built on Fly's builders, so no Docker is needed anywhere but there.
+# Secrets (DATABASE_URL, ...) are staged from GitHub repository secrets by the workflow.
+app = "watify-api"
+primary_region = "fra"
+kill_signal = "SIGTERM"
+kill_timeout = "10s"
+
+[env]
+  ENVIRONMENT = "production"
+  LOG_LEVEL = "INFO"
+  LOG_FORMAT = "json"
+  READINESS_TIMEOUT_SECONDS = "10"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  # Free tier: stop when idle, start on the next request (NFR-005).
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 100
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

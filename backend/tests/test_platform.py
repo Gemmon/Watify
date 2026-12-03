@@ -26,6 +26,21 @@ def test_settings_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> 
     assert "u:p@db" not in repr(settings)  # secrets are masked
 
 
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        (
+            "postgresql://u:p@ep-x.eu-central-1.aws.neon.tech/watify?sslmode=require",
+            "postgresql+psycopg://u:p@ep-x.eu-central-1.aws.neon.tech/watify?sslmode=require",
+        ),
+        ("postgres://u:p@db/w", "postgresql+psycopg://u:p@db/w"),
+        ("postgresql+psycopg://u:p@db/w", "postgresql+psycopg://u:p@db/w"),
+    ],
+)
+def test_database_url_gets_the_psycopg_driver(given: str, expected: str) -> None:
+    assert make_settings(database_url=given).database_url.get_secret_value() == expected
+
+
 def test_settings_ignore_a_dotenv_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / ".env").write_text("RELEASE_SHA=from-dotenv\n")
     monkeypatch.chdir(tmp_path)

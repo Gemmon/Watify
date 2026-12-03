@@ -20,17 +20,20 @@ Watify is an app for sharing and listening to music: upload tracks, stream them 
 
 ## Prerequisites
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose v2): every project command runs through it.
-- For native work on one component: [uv](https://docs.astral.sh/uv/) (backend), Node.js 22+ with corepack (web; pnpm is pinned in `web/package.json`), JDK 21 and Android Studio (android).
+No Docker needed (D-031): GitHub Actions runs the database-backed tests and image builds, and deploys `main`.
+
+- [uv](https://docs.astral.sh/uv/) for the backend (it installs Python 3.14 itself)
+- Node.js 22+ with corepack for the web (pnpm is pinned in `web/package.json`)
+- JDK 21 and Android Studio, only for Android work
 
 ## Quickstart
 
 ```sh
-cp .env.example .env
-docker compose up --build --wait
+cd backend && uv sync && uv run pytest && cd ..
+corepack pnpm --dir web install && corepack pnpm --dir web dev
 ```
 
-The compose stack arrives with issue #2; until then, use each component's native commands from its README.
+Push to any branch and CI checks it; a green push to `main` deploys. See [CI/CD setup](docs/operations/ci-cd.md).
 
 ## Before your first commit
 

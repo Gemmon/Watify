@@ -1,0 +1,147 @@
+# CD: after CI passes on main, deploy the API to Fly.io and the web client to
+# Cloudflare Pages, then check that /api/healthz on the new Pages deployment reports
+# the deployed commit (D-027, D-031). Run it by hand with an older SHA to roll back.
+#
+# Until the repository secrets below exist, the deploy jobs are skipped with a notice,
+# so CI on main stays green. One-time setup: docs/operations/ci-cd.md.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA or branch to deploy (an older SHA rolls back)
+        required: true
+        default: main
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      ready: ${{ steps.secrets.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || inputs.ref }}
+      - id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: secrets
+        name: Required secrets are set
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          missing=""
+          for name in FLY_API_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID DATABASE_URL; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice title=Deploy skipped::Missing repository secrets:$missing. See docs/operations/ci-cd.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  api:
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      SHA: ${{ needs.preflight.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.sha }}
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+      - name: Stage app secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN_API }}
+        run: |
+          # Values go through stdin, never the command line.
+          {
+            printf 'DATABASE_URL=%s\n' "$DATABASE_URL"
+            if [ -n "$SENTRY_DSN" ]; then printf 'SENTRY_DSN=%s\n' "$SENTRY_DSN"; fi
+          } | flyctl secrets import --stage --config infra/fly.api.toml
+      - name: Deploy API
+        run: |
+          flyctl deploy "$GITHUB_WORKSPACE/backend" \
+            --config "$GITHUB_WORKSPACE/infra/fly.api.toml" \
+            --dockerfile "$GITHUB_WORKSPACE/backend/Dockerfile.api" \
+            --remote-only --ha=false \
+            --image-label "$SHA" \
+            --env RELEASE_SHA="$SHA" \
+            --wait-timeout 300
+
+  web:
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      url: ${{ steps.deploy.outputs.deployment-url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.sha }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: pnpm build
+        working-directory: web
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.170.0"
+          workingDirectory: web
+          command: pages deploy --branch main --commit-hash ${{ needs.preflight.outputs.sha }}
+
+  smoke:
+    needs: [preflight, api, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: /api/healthz reports the deployed commit
+        env:
+          URL: ${{ needs.web.outputs.url }}
+          SHA: ${{ needs.preflight.outputs.sha }}
+        run: |
+          # The API may be stopped (scale to zero): give it time to start.
+          for attempt in $(seq 1 20); do
+            if curl -fsS -D headers.txt "$URL/api/healthz" -o body.json \
+              && grep -qi "^x-release: $SHA" headers.txt; then
+              cat body.json; echo; echo "healthy: $SHA"; exit 0
+            fi
+            echo "attempt $attempt: not ready yet"; sleep 6
+          done
+          cat headers.txt body.json 2>/dev/null || true
+          exit 1

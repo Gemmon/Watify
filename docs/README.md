@@ -23,6 +23,7 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [API overview](api/overview.md) | Conventions (auth, problem+json, keyset pagination, idempotency, rate limits, OpenAPI clients, versioning) and the endpoint catalogue. |
 | [Test strategy](testing/strategy.md) | Test layers and tools, what runs where, commands, fixtures, coverage, load tests, mobile E2E, Actions minutes (#40 keeps it in sync). |
 | [Deployment](operations/deployment.md) | Free-tier topology, environments, CD pipeline, migrations, rollback, secret names, provider settings, budget check, backups, incident checklist. |
+| [CI/CD setup](operations/ci-cd.md) | What runs on each push, how main deploys, the one-time owner setup (accounts and repository secrets), rollback (D-031). |
 | [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
 | [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, Play checklist, testing, release flow. |
 
@@ -73,7 +74,8 @@ Documents that later issues create (not there yet): `docs/spikes/001-free-tier.m
 | [D-027](adr/0027-ci-cd-github-actions.md) | CI/CD on GitHub Actions with a free-tier deploy. |
 | [D-028](adr/0028-observability-and-backups.md) | Observability, budget checks and backups. |
 | [D-029](adr/0029-moderation-baseline.md) | Moderation and legal baseline for user-generated content. |
-| [D-030](adr/0030-docker-compose-commands.md) | Project commands run through docker compose. |
+| [D-030](adr/0030-docker-compose-commands.md) | Project commands run through docker compose (superseded by D-031). |
+| [D-031](adr/0031-push-to-deploy-without-local-docker.md) | Push to deploy; no Docker on developer machines. |
 
 D-001 to D-011 are accepted; D-012 to D-030 are proposed and treated as the current intent until the user's review.
 

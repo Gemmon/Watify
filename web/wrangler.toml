@@ -1,0 +1,10 @@
+# Cloudflare Pages project for the web client (D-003, D-023). Deployed by
+# .github/workflows/deploy.yml with `wrangler pages deploy`; with this file present,
+# these settings win over the dashboard.
+name = "watify"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Where functions/api/[[path]].ts forwards /api/*. Must match the app in infra/fly.api.toml.
+API_ORIGIN = "https://watify-api.fly.dev"

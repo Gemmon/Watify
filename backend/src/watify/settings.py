@@ -7,8 +7,10 @@ environment, so the same image behaves the same everywhere.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DRIVER_PREFIXES = ("postgresql://", "postgres://")
 
 
 class Settings(BaseSettings):
@@ -25,6 +27,17 @@ class Settings(BaseSettings):
 
     sentry_dsn: SecretStr | None = None
     sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=1.0)
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _use_psycopg_driver(cls, value: object) -> object:
+        """Accept the plain `postgresql://` URL Neon shows; SQLAlchemy needs `+psycopg`."""
+        raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+        if isinstance(raw, str):
+            for prefix in _DRIVER_PREFIXES:
+                if raw.startswith(prefix):
+                    return "postgresql+psycopg://" + raw.removeprefix(prefix)
+        return value
 
 
 @lru_cache
