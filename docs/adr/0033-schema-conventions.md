@@ -1,8 +1,8 @@
-# D-032. Schema conventions for the Alembic baseline
+# D-033. Schema conventions for the Alembic baseline
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-03
-- Decided by: worker for #6 (claude-code); waiting for the user's review
+- Decided by: user, on the proposal of the worker for #6 (claude-code)
 - Log: [decisions log](../decisions-log.md)
 
 ## Context

@@ -41,7 +41,7 @@ Tests that need a real database run only when `TEST_DATABASE_URL` is set (Postgr
 
 ## Migrations
 
-Alembic, against `DATABASE_URL` (D-014, D-032). The schema is described in [docs/architecture/data-model.md](../docs/architecture/data-model.md), and a test compares that file with the migrated database, so update it in the same change.
+Alembic, against `DATABASE_URL` (D-014, D-033). The schema is described in [docs/architecture/data-model.md](../docs/architecture/data-model.md), and a test compares that file with the migrated database, so update it in the same change.
 
 ```sh
 uv run alembic upgrade head          # apply every migration

@@ -59,7 +59,7 @@ def ref(
 
 
 def one_of(column: str, values: Sequence[str], name: str | None = None) -> sa.CheckConstraint:
-    """Status-like columns are text with a check constraint (D-032): easy to expand."""
+    """Status-like columns are text with a check constraint (D-033): easy to expand."""
     allowed = ", ".join(f"'{value}'" for value in values)
     return sa.CheckConstraint(f"{column} IN ({allowed})", name=name or column)
 

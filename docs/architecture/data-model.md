@@ -2,18 +2,18 @@
 
 The schema as the Alembic baseline creates it: `backend/src/watify/migrations/versions/0001_baseline.py` (#6). Every table below exists in the database with exactly these columns, types and nullability; `backend/tests/test_migrations.py` compares this file with the migrated database in CI, so a migration that changes the schema updates this file in the same pull request.
 
-One PostgreSQL 18 database with the extensions `vector`, `pg_trgm`, `unaccent` and `citext` holds accounts, tracks, analysis, embeddings, search indexes, social data, behaviour logs, moderation and the job queue (D-014, D-015, D-020). Schema changes go only through Alembic, expand then contract ([AGENTS.md](../../AGENTS.md)); schema conventions are D-032.
+One PostgreSQL 18 database with the extensions `vector`, `pg_trgm`, `unaccent` and `citext` holds accounts, tracks, analysis, embeddings, search indexes, social data, behaviour logs, moderation and the job queue (D-014, D-015, D-020). Schema changes go only through Alembic, expand then contract ([AGENTS.md](../../AGENTS.md)); schema conventions are D-033.
 
 ## Conventions
 
 | Topic | Rule | Source |
 |---|---|---|
-| Primary keys | `uuid` with default `uuidv7()` (built into PostgreSQL 18) for every id the API exposes; `bigint` identity for append-only logs; composite keys for pure link tables | D-032 |
-| Timestamps | `timestamptz`, `now()` default where the row's creation sets it; `updated_at` is set by the write path | D-032 |
-| Status columns | `text` with a check constraint listing the allowed values, never a Postgres enum: adding a value is one constraint swap, which keeps expand/contract simple | D-032 |
-| Names | PostgreSQL's default names: `<table>_pkey`, `<table>_<column>_fkey`, `<table>_<columns>_key`, `<table>_<columns>_idx`; checks `<table>_<name>_check` (`watify.db.NAMING_CONVENTION`) | D-032 |
+| Primary keys | `uuid` with default `uuidv7()` (built into PostgreSQL 18) for every id the API exposes; `bigint` identity for append-only logs; composite keys for pure link tables | D-033 |
+| Timestamps | `timestamptz`, `now()` default where the row's creation sets it; `updated_at` is set by the write path | D-033 |
+| Status columns | `text` with a check constraint listing the allowed values, never a Postgres enum: adding a value is one constraint swap, which keeps expand/contract simple | D-033 |
+| Names | PostgreSQL's default names: `<table>_pkey`, `<table>_<column>_fkey`, `<table>_<columns>_key`, `<table>_<columns>_idx`; checks `<table>_<name>_check` (`watify.db.NAMING_CONVENTION`) | D-033 |
 | Foreign keys | Explicit `ON DELETE` on every key, chosen so deleting a `users` row (#16) leaves no row naming that user: owned rows cascade, evidence and listen data keep the row with the key set to null | #6, #16 |
-| Embeddings | `halfvec(1280)` (Discogs-EffNet), HNSW index with cosine distance, one table per embedding model | D-014, D-032 |
+| Embeddings | `halfvec(1280)` (Discogs-EffNet), HNSW index with cosine distance, one table per embedding model | D-014, D-033 |
 | Search | `tracks.search_document` maintained by `refresh_search_document(track_ids, active_model_version)`; see [Search](#search) | D-020 |
 
 Type cells use PostgreSQL's own type names (`timestamptz` = `timestamp with time zone`). "Null" says whether the column accepts null.
