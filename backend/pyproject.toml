@@ -5,6 +5,7 @@ description = "Watify API and audio analysis worker"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi>=0.165.1",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.4",

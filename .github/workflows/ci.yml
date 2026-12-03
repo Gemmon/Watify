@@ -30,6 +30,7 @@ jobs:
             backend:
               - 'backend/**'
               - 'infra/fly.*.toml'
+              - 'docs/architecture/data-model.md'
               - '.github/workflows/ci.yml'
             web:
               - 'web/**'
@@ -70,6 +71,13 @@ jobs:
         run: uv run pyright
       - name: OpenAPI is up to date
         run: uv run python -m watify.export_openapi --check
+      - name: Migrations upgrade, downgrade, upgrade
+        # On the fresh service container, the way Fly's release command will run them (#6).
+        run: |
+          export DATABASE_URL="$TEST_DATABASE_URL"
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
       - name: Tests
         run: uv run pytest -rs
 

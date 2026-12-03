@@ -1,12 +1,15 @@
 import asyncio
+import os
 import sys
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from alembic import command
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from tests.database import alembic_config, scratch_database
 from watify.api import create_app
 from watify.settings import Settings
 
@@ -32,6 +35,16 @@ def make_settings(**overrides: Any) -> Settings:
 
 def make_client(app: FastAPI, **kwargs: Any) -> TestClient:
     return TestClient(app, backend_options=BACKEND_OPTIONS, **kwargs)
+
+
+@pytest.fixture(scope="session")
+def migrated_database_url() -> Iterator[str]:
+    """A scratch database at `alembic upgrade head`, shared by the session's tests."""
+    if "TEST_DATABASE_URL" not in os.environ:
+        pytest.skip("needs TEST_DATABASE_URL (Postgres + pgvector)")
+    with scratch_database() as url:
+        command.upgrade(alembic_config(url), "head")
+        yield url
 
 
 @pytest.fixture
