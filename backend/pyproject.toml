@@ -4,7 +4,15 @@ version = "0.1.0"
 description = "Watify API and audio analysis worker"
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "fastapi>=0.165.1",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.4",
+    "sentry-sdk[fastapi]>=3.0.2",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "structlog>=26.1.0",
+    "uvicorn[standard]>=0.55.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.12.7,<0.13.0"]
@@ -12,6 +20,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.17.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.6",

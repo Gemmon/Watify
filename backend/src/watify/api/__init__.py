@@ -1,0 +1,95 @@
+"""The Watify HTTP API (D-002). Run it with `uvicorn --factory watify.api:create_app`."""
+
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from watify import __version__
+from watify.api.middleware import RequestContextMiddleware
+from watify.api.problems import Problem, install_problem_handlers
+from watify.api.routers import (
+    admin,
+    auth,
+    browse,
+    health,
+    internal,
+    moderation,
+    recs,
+    search,
+    social,
+    tracks,
+    uploads,
+    users,
+)
+from watify.db import create_engine
+from watify.logs import configure_logging
+from watify.sentry import init_sentry
+from watify.settings import Settings, get_settings
+
+DOMAIN_ROUTERS = (
+    auth,
+    users,
+    tracks,
+    uploads,
+    search,
+    browse,
+    recs,
+    social,
+    moderation,
+    admin,
+    internal,
+)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings.log_level, settings.log_format)
+    init_sentry(settings)
+
+    engine = create_engine(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        yield
+        await engine.dispose()
+
+    app = FastAPI(
+        title="Watify API",
+        version=__version__,
+        description="Share and listen to music. Every error is RFC 9457 application/problem+json.",
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.state.release_sha = settings.release_sha
+    app.state.readiness_timeout_seconds = settings.readiness_timeout_seconds
+    app.state.engine = engine
+    app.state.sessionmaker = async_sessionmaker[AsyncSession](engine, expire_on_commit=False)
+
+    install_problem_handlers(app)
+    app.add_middleware(RequestContextMiddleware, release_sha=settings.release_sha)
+
+    app.include_router(health.router)
+    for module in DOMAIN_ROUTERS:
+        app.include_router(module.router)
+
+    _register_problem_schema(app)
+    return app
+
+
+def _register_problem_schema(app: FastAPI) -> None:
+    """Put the Problem schema in components so every client generator gets one error type."""
+    original = app.openapi
+
+    def openapi() -> dict[str, object]:
+        if app.openapi_schema is None:
+            schema = original()
+            schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+            problem = Problem.model_json_schema(ref_template="#/components/schemas/{model}")
+            schemas.update(problem.pop("$defs", {}))
+            schemas["Problem"] = problem
+            app.openapi_schema = schema
+        return app.openapi_schema
+
+    app.openapi = openapi
