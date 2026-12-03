@@ -11,7 +11,12 @@ def test_seed_creates_the_rows_and_is_idempotent(migrated_database_url: str) -> 
     def counts() -> list[int]:
         with engine.connect() as connection:
             return [
-                connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
+                connection.execute(
+                    text(
+                        f"SELECT count(*) FROM {table}"
+                        + (" WHERE email LIKE '%@seed.watify.test'" if table == "users" else "")
+                    )
+                ).scalar_one()
                 for table in (
                     "users",
                     "tracks",
