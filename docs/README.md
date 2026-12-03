@@ -25,10 +25,11 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [Deployment](operations/deployment.md) | Free-tier topology, environments, CD pipeline, migrations, rollback, secret names, provider settings, budget check, backups, incident checklist. |
 | [Local development](operations/local-dev.md) | Personal Neon branch, running the API and web without Docker, console mailer, R2 dev prefix (D-031). |
 | [CI/CD setup](operations/ci-cd.md) | What runs on each push, how main deploys, the one-time owner setup (accounts and repository secrets), rollback (D-031). |
+| [Spike 001: free-tier assumptions](spikes/001-free-tier.md) | The research assumptions checked before code depends on them: essentia install and cost, Neon, Fly, R2, Procrastinate, Pages cookies, branch protection, Actions minutes (#3, #57). |
 | [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
 | [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, Play checklist, testing, release flow. |
 
-Documents that later issues create (not there yet): `docs/spikes/001-free-tier.md` (#3), `docs/legal/` (#27), `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45), `docs/testing/load-results.md` (#44).
+Documents that later issues create (not there yet): `docs/legal/` (#27), `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45), `docs/testing/load-results.md` (#44).
 
 ## Plan, decisions and issues
 
@@ -77,6 +78,7 @@ Documents that later issues create (not there yet): `docs/spikes/001-free-tier.m
 | [D-029](adr/0029-moderation-baseline.md) | Moderation and legal baseline for user-generated content. |
 | [D-030](adr/0030-docker-compose-commands.md) | Project commands run through docker compose (superseded by D-031). |
 | [D-031](adr/0031-push-to-deploy-without-local-docker.md) | Push to deploy; no Docker on developer machines. |
+| [D-032](adr/0032-no-branch-protection-on-free.md) | No branch protection while the repository is private on GitHub Free; merge only on a green `ci-gate`. |
 | [D-033](adr/0033-schema-conventions.md) | Schema conventions: PostgreSQL 18 `uuidv7()` ids, text + check constraints, default names, `halfvec(1280)`, hand-written migrations checked against the data-model doc. |
 
 All decisions are accepted; D-030 is superseded by D-031.

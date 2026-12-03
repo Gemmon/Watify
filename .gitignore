@@ -40,6 +40,6 @@ android/**/build/
 *.keystore
 *.jks
 
-# throwaway spike code (#3)
-spikes/
+# throwaway spike code (#3); anchored so docs/spikes/ (the write-ups) is tracked
+/spikes/
 .neon
