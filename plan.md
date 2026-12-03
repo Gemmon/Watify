@@ -201,7 +201,7 @@ Goal: every pull request is tested within the private repo's minute budget, and 
 - Main workflow (`deploy.yml`, after a green CI on main): Fly builds and deploys the API and worker on its remote builders, labelled with the SHA; Alembic migrations as Fly's release command; `wrangler pages deploy` the web build; smoke-test `/api/healthz` for the SHA; rollback by running the workflow with the previous SHA. Secrets are repository secrets, because GitHub Free has no environment secrets for a private repository (D-031).
 - Android release: on tag `android-v*`, build a signed AAB and upload to Play internal testing.
 - Budget: estimated about 1,200 of 2,000 Actions minutes a month; measured per run and recorded; emulator E2E only on demand.
-- Branch protection on a private Free repository is probably unavailable (spike verifies): ci-gate plus review discipline, or GitHub Pro for the owner.
+- Branch protection on a private Free repository is unavailable (spike #3, D-032): merge only on a green ci-gate, deploys only after green CI; GitHub Pro for the owner is the revisit step.
 
 ## 15. Hosting and operations
 

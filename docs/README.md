@@ -24,10 +24,11 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [Test strategy](testing/strategy.md) | Test layers and tools, what runs where, commands, fixtures, coverage, load tests, mobile E2E, Actions minutes (#40 keeps it in sync). |
 | [Deployment](operations/deployment.md) | Free-tier topology, environments, CD pipeline, migrations, rollback, secret names, provider settings, budget check, backups, incident checklist. |
 | [CI/CD setup](operations/ci-cd.md) | What runs on each push, how main deploys, the one-time owner setup (accounts and repository secrets), rollback (D-031). |
+| [Spike 001: free-tier assumptions](spikes/001-free-tier.md) | The research assumptions checked before code depends on them: essentia install and cost, Neon, Fly, R2, Procrastinate, Pages cookies, branch protection, Actions minutes (#3, #57). |
 | [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
 | [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, Play checklist, testing, release flow. |
 
-Documents that later issues create (not there yet): `docs/spikes/001-free-tier.md` (#3), `docs/legal/` (#27), `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45), `docs/testing/load-results.md` (#44).
+Documents that later issues create (not there yet): `docs/legal/` (#27), `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45), `docs/testing/load-results.md` (#44).
 
 ## Plan, decisions and issues
 
@@ -35,7 +36,7 @@ Documents that later issues create (not there yet): `docs/spikes/001-free-tier.m
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-030 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-032 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -76,6 +77,7 @@ Documents that later issues create (not there yet): `docs/spikes/001-free-tier.m
 | [D-029](adr/0029-moderation-baseline.md) | Moderation and legal baseline for user-generated content. |
 | [D-030](adr/0030-docker-compose-commands.md) | Project commands run through docker compose (superseded by D-031). |
 | [D-031](adr/0031-push-to-deploy-without-local-docker.md) | Push to deploy; no Docker on developer machines. |
+| [D-032](adr/0032-no-branch-protection-on-free.md) | No branch protection while the repository is private on GitHub Free; merge only on a green `ci-gate`. |
 
 All decisions are accepted; D-030 is superseded by D-031.
 
