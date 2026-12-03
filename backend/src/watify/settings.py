@@ -1,6 +1,6 @@
 """Configuration, read only from environment variables (D-006).
 
-No `.env` file is loaded here: docker compose and the hosts put variables into the
+No `.env` file is loaded here: the shell (`uv run --env-file`) and the hosts put variables into the
 environment, so the same image behaves the same everywhere.
 """
 
@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     r2_addressing_style: Literal["path", "virtual"] = Field(
         default="path", description="'path' for SeaweedFS, 'virtual' for R2"
     )
+
+    mail_backend: Literal["console", "smtp"] = "console"
 
     sentry_dsn: SecretStr | None = None
     sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=1.0)
