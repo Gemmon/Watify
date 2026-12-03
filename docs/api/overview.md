@@ -1,0 +1,223 @@
+# API overview
+
+The Watify API is one FastAPI service (D-002) used by the web SPA and the Android app. This page sets the conventions every endpoint follows and lists the endpoints the plan and the issues define. The generated OpenAPI document, `backend/openapi.json` (created by #4), is the source of truth once it exists; this page is the map.
+
+- Status: initial version, 2026-11-22, from [plan.md § 2, § 4 to § 10](../../plan.md) and the issue bodies in [the approved split](../plan/issues.md).
+- Related: [architecture overview](../architecture/overview.md), [data model](../architecture/data-model.md), [functional requirements](../requirements/functional.md).
+
+## Conventions
+
+### Transport and base URL
+
+| Client | Base URL | Why | Source |
+|---|---|---|---|
+| Web SPA | `/api` on the Pages origin, forwarded by the Pages Function to `API_ORIGIN` | First-party refresh cookie and no CORS on free domains | D-023, #30 |
+| Android | `https://<pages-domain>/api` through the same Pages Function proxy as the web (`prod`), `http://10.0.2.2:8000` (`dev`, cleartext only there) | No cookie needed; the refresh token travels in the JSON body | D-023, #35 |
+| Local web dev | Vite dev proxy `/api` to the `api` service | Same shape as production | plan.md § 11, #30 |
+
+Paths below are written as the API sees them (`/auth/login`); the web calls them under `/api` (`/api/auth/login`). The deployed health check `/api/healthz` reaching the API's `/healthz` (#2, #47) implies the proxy strips the `/api` prefix; #30 confirms it.
+
+REST over JSON (`application/json`), UTF-8, ids are UUIDv7 strings (#6), timestamps ISO 8601 with offset.
+
+### Authentication
+
+| Item | Rule | Source |
+|---|---|---|
+| Access token | JWT, HS256 with a `kid` header, 15-minute lifetime, sent as `Authorization: Bearer <token>` | D-022, #14 |
+| Signing keys | From the `JWT_SIGNING_KEYS` environment secret; the `kid` allows rotation (procedure in [deployment](../operations/deployment.md)) | D-022, #49 |
+| Refresh token on the web | HttpOnly, Secure, SameSite=Strict cookie with `Path=/api/auth`; never visible to JavaScript | D-022, D-023 |
+| Refresh token on Android | Sent and returned in the JSON body when the request has `X-Client: android`; stored in encrypted DataStore | D-022, #14, #35 |
+| Rotation | Every `POST /auth/refresh` returns a new refresh token; replaying a used one revokes its family | D-022 |
+| Google, web | Authorization code with PKCE; state and nonce in a short-lived signed cookie | D-010, #15 |
+| Google, Android | Credential Manager ID token posted to `/auth/google/token`, verified with google-auth against the web and Android client ids | D-025, #15 |
+| Terms gate | Upload and comment endpoints refuse users without an acceptance of the current terms version | D-029, #27 |
+
+### Errors
+
+Every error is RFC 9457 `application/problem+json` (plan.md § 2, #4). Example:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Too Many Requests",
+  "status": 429,
+  "detail": "Too many login attempts. Try again later.",
+  "instance": "/auth/login"
+}
+```
+
+The `type` URIs, any extension members (for example a request id) and the status code chosen for each validation rule are defined in #4; only 401, 403 and 429 are fixed by the issues so far. Auth errors stay generic so they never reveal whether an email has an account (plan.md § 6). Stack traces never reach clients.
+
+### Pagination
+
+Every list that can grow uses keyset (cursor) pagination with one shared `Page[T]` response model (plan.md § 2, #4): the client passes the opaque cursor from the previous page and the API returns the next page plus the next cursor, or none at the end. Offsets are not used. Field names (`items`, `next_cursor` or similar) are fixed in #4.
+
+### Idempotency
+
+| Operation | Mechanism | Source |
+|---|---|---|
+| Listen events | Each event carries a `client_event_id`; a resent batch adds nothing | plan.md § 7, #18 |
+| Upload complete | A retry after success returns the same state and queues no second job | #9 |
+| Account deletion | `delete_account` can run twice with the same end state | #16 |
+| Likes, follows, blocks | `PUT` and `DELETE` on a sub-resource, naturally idempotent | #18, #20, #26 |
+| Worker tasks | Every task is idempotent and retried with backoff | D-015, #5 |
+
+### Rate limits
+
+Rate-limited endpoints answer HTTP 429 with a problem+json body. An in-process limiter is enough while one API machine runs; revisit on the VPS (plan.md § 2).
+
+| Endpoint group | Keyed by | Source |
+|---|---|---|
+| Register, login, refresh, password forgot and reset | IP and email | plan.md § 6, D-022, #14 |
+| Comment posting | User | plan.md § 7, #21 |
+| Track creation | User, as a daily upload quota (default 20) | plan.md § 4, #9 |
+
+The numeric limits (other than the upload quota) and whether a `Retry-After` header is sent are not decided yet.
+
+### OpenAPI export and generated clients
+
+| Step | Command or tool | Source |
+|---|---|---|
+| Export | `uv run python -m watify.export_openapi` writes a stable, sorted `backend/openapi.json` | plan.md § 2, #4 |
+| Drift check | CI fails when `backend/openapi.json` is stale | plan.md § 2, #45 |
+| Web client | openapi-ts (hey-api) via `pnpm gen:api` from `../backend/openapi.json`; CI fails when stale | D-024, #30 |
+| Android client | openapi-generator (`kotlin`, `jvm-retrofit2`, `kotlinx_serialization`) Gradle task from `../backend/openapi.json` | D-025, #35 |
+| Rule | Every API change regenerates `openapi.json` and both clients in the same PR; generated clients are never edited by hand | AGENTS.md, D-012 |
+
+### Versioning and breaking changes
+
+- No URL version prefix is decided; the API is versioned by the commit SHA it reports in `X-Release` (plan.md § 2).
+- An oasdiff check compares a PR's `openapi.json` with main's and fails on a breaking change such as a removed response field (#41).
+- Changes are additive first (expand), and removals come one release later (contract), the same rule as database migrations ([AGENTS.md](../../AGENTS.md)).
+- Open: Android builds in the field lag behind the API; how long a removed field must survive for old app versions is not decided.
+
+## Endpoint catalogue
+
+Auth column: **Public** (no token), **User** (valid access token), **Owner** (user who owns the resource), **Admin** (admin role), **Refresh** (refresh cookie or body), **Secret** (shared-secret header), **Private** (worker, reachable only through Flycast).
+
+### Health
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| GET | `/healthz` | Process is up; carries `X-Release` | Public | #4 |
+| GET | `/readyz` | Database reachable (`SELECT 1`) | Public | #4 |
+
+### Auth
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| POST | `/auth/register` | Create an account with terms acceptance, send verification email | Public | #14 |
+| POST | `/auth/verify` | Confirm the email with the signed token | Public | #14 |
+| POST | `/auth/login` | Email and password login; returns access token and refresh token | Public | #14 |
+| POST | `/auth/refresh` | Rotate the refresh token, return a new access token | Refresh | #14 |
+| POST | `/auth/logout` | Revoke the refresh token | Refresh | #14 |
+| POST | `/auth/password/forgot` | Send a reset link (same response for unknown emails) | Public | #14 |
+| POST | `/auth/password/reset` | Set a new password with the reset token | Public | #14 |
+| GET | `/auth/google/start` | Start the web Google flow (PKCE, state, nonce) | Public | #15 |
+| GET | `/auth/google/callback` | Finish the web Google flow, set the refresh cookie, redirect to the app | Public | #15 |
+| POST | `/auth/google/token` | Android: exchange a Credential Manager ID token for Watify tokens | Public | #15 |
+
+### Me: profile, account, export, personal lists
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| GET | `/me` | Own profile | User | #16 |
+| PATCH | `/me` | Update display name, bio, avatar (presigned PUT for the avatar) | User | #16 |
+| (open) | path set in #16 | Change email (re-verification) and change password | User | #16 |
+| DELETE | `/me` | Delete the account (password or recent re-auth); enqueues `delete_account` | User | #16 |
+| GET | `/me/export` | Personal data as JSON | User | #16 |
+| PUT | `/me/onboarding-genres` | Store at least 3 onboarding genres | User | #25 |
+| GET | `/me/likes` | Liked tracks | User | #18 |
+| GET | `/me/feed` | New uploads of followed users, keyset paginated | User | #20 |
+| GET | `/me/recommendations?shelf=` | Shelves `for_you`, `because_you_listened`, `popular_in_genres` | User | #25 |
+
+### Tracks and uploads
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| POST | `/tracks` | Create a draft; returns presigned PUT for the original and optionally the cover | User (terms, quota, not upload-banned) | #9 |
+| POST | `/tracks/{id}/complete` | HEAD the object, set `uploaded`, enqueue `process_track` | Owner | #9 |
+| GET | `/tracks/{id}` | Status, metadata, analysis, presigned cover and peaks URLs | User (visibility rules) | #9 |
+| POST | `/tracks/{id}/publish` | Move a `ready` track to `published` | Owner | #9 |
+| GET | `/tracks/{id}/stream` | 302 to a 1-hour presigned GET of `stream.m4a` | User (published or own) | #10 |
+| PUT | `/tracks/{id}/overrides` | Correct genre, style, BPM, or apply ×2 and ÷2 | Owner | #23 |
+| GET | `/tracks/{id}/similar` | More like this | User | #24 |
+| GET | `/tracks?genre=&style=&bpm_min=&bpm_max=&sort=` | Browse published tracks; sort `new` or `popular` | User | #23 |
+
+### Browse and search
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| GET | `/genres` | 15 top-level genres with styles and counts (cached) | User | #23 |
+| GET | `/search?q=&genre=&style=&bpm_min=&bpm_max=&key=&sort=` | Tracks (ts_rank plus trigram) and a users section; sort `relevance`, `new` or `popular`; cursor | User | #22 |
+
+### Likes and listens
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| PUT | `/tracks/{id}/like` | Like | User | #18 |
+| DELETE | `/tracks/{id}/like` | Unlike | User | #18 |
+| POST | `/listens` | Batch of listen events with `client_event_id`, event, position_ms, listened_ms, source, occurred_at | User | #18 |
+
+### Playlists
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| POST, GET, PATCH, DELETE | `/playlists`, `/playlists/{id}` | Create, read, rename, delete; visibility public or private | User; changes Owner | #19 |
+| POST | `/playlists/{id}/tracks` | Add a track | Owner | #19 |
+| DELETE | `/playlists/{id}/tracks/{position}` | Remove the track at a position | Owner | #19 |
+| POST | `/playlists/{id}/reorder` | Move from one position to another, keeping positions contiguous | Owner | #19 |
+
+### Users and follows
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| PUT | `/users/{id}/follow` | Follow | User | #20 |
+| DELETE | `/users/{id}/follow` | Unfollow | User | #20 |
+| GET | `/users/{id}/followers` | Followers | User | #20 |
+| GET | `/users/{id}/following` | Following | User | #20 |
+| PUT | `/users/{id}/block` | Block (hides content both ways) | User | #26 |
+| DELETE | `/users/{id}/block` | Unblock | User | #26 |
+
+### Comments
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| GET | `/tracks/{id}/comments` | Comments with one level of replies | User | #21 |
+| POST | `/tracks/{id}/comments` | Post a comment or reply (`parent_id`); terms gate, word filter, rate limit | User (terms) | #21 |
+| PATCH | `/comments/{id}` | Edit own comment | Owner (author) | #21 |
+| DELETE | `/comments/{id}` | Delete own comment, or any comment on own track | Owner (author or track owner) | #21 |
+
+### Reports and moderation
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| POST | `/reports` | Report a track, comment, user or playlist; reason copyright, abuse, spam or other | User | #26 |
+| GET | `/admin/moderation` | Queue of open reports and held-for-review tracks with evidence | Admin | #26 |
+| POST | `/admin/moderation/{id}/actions` | Remove, restore, warn, ban, uphold copyright strike; audit-logged | Admin | #26 |
+| (open) | path set in #5 | List `failed` jobs and retry one | Admin | #5 |
+| (open) | path set in #13 | Start `backfill_analysis(version, batch_size)` | Admin | #13 |
+
+### Legal
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| GET | `/legal/{doc}` | Current version of the terms, privacy policy or takedown policy | Public | #27 |
+
+### Internal
+
+| Method | Path | Purpose | Auth | Issue |
+|---|---|---|---|---|
+| POST | `/internal/cron` | Called by a scheduled GitHub Actions workflow; enqueues periodic jobs and wakes the worker | Secret (`CRON_SHARED_SECRET`) | #5 |
+| POST | `/wake` (worker) | Start draining the queue; returns 202 | Private | #5 |
+| GET | `/healthz` (worker) | Worker liveness | Private | #5 |
+
+## Gaps in the catalogue
+
+Not defined by any issue yet (also listed in `results/docs-writer.md`):
+
+- Public profile read (`GET /users/{id}` with uploads and public playlists) used by the profile pages (#33).
+- Listing a user's playlists.
+- Editing a published track's metadata and deleting a single track.
+- Re-issuing an upload URL after the 15-minute PUT URL expired.
+- Data behind the public account-deletion page (#16 mentions "public page route data" without a path).

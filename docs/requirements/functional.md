@@ -1,0 +1,223 @@
+# Functional requirements
+
+What Watify must do for the MVP, grouped by area. Every row traces to [plan.md](../../plan.md) (`plan.md § <n>`), a decision in [the decisions log](../decisions-log.md) (`D-xxx`) and/or an issue of [the approved split](../plan/issues.md) (`#<n>`). Quality attributes (latency, security, privacy, cost, store rules) are in [non-functional.md](non-functional.md). Terms are explained in the [glossary](../glossary.md).
+
+- Status: initial version, 2026-11-22, written before any application code exists. The issues' `Done when` lines are the binding acceptance tests; when an issue changes one, update the matching row here in the same pull request.
+- IDs are stable. Never renumber; retire a row by changing its priority to `Won't` and saying why in the acceptance criterion.
+
+## How priorities were assigned
+
+The inputs do not assign MoSCoW priorities, so this file derives them with one rule:
+
+| Priority | Rule |
+|---|---|
+| Must | In the MVP scope (D-009, D-010, D-029, `plan.md` "In scope") and needed for a closed-beta journey or a store rule. |
+| Should | Planned in an issue, but the beta can open with a workaround if it slips. |
+| Could | Mentioned in the plan as polish; nothing depends on it. |
+| Won't | Listed under "Not in the MVP" in `plan.md` or deferred by a decision. |
+
+## Accounts and auth
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-001 | Users register with email and password and accept the current terms version in the same request. | Must | `POST /auth/register` without terms acceptance is refused with a problem+json 4xx, and with it creates an unverified user plus a `terms_acceptances` row for the current version. | plan.md § 6, D-010, D-029, #14 |
+| FR-002 | After registration the API sends a verification email over SMTP with a signed, single-use link valid for 24 hours. | Must | In the compose stack the link arrives in Mailpit, following it once marks the account verified, and following it a second time or after 24 hours is refused. | plan.md § 6, D-010, #14 |
+| FR-003 | Users log in with email and password and receive a 15-minute access JWT and a 30-day refresh token. | Must | A valid login returns an access token whose `exp` is 15 minutes after `iat` and a refresh token, set as a cookie for the web and returned in the JSON body when the request carries `X-Client: android`. | plan.md § 6, D-022, #14 |
+| FR-004 | Every refresh rotates the refresh token. | Must | `POST /auth/refresh` with a valid refresh token returns a new access token and a new refresh token, and the old refresh token is not accepted again. | plan.md § 6, D-022, #14 |
+| FR-005 | Presenting an already-rotated refresh token revokes its whole token family. | Must | After a rotated token is replayed, that request returns 401 and the newest refresh token of the same family also returns 401. | plan.md § 6, D-022, #14 |
+| FR-006 | Logout revokes the current refresh token. | Must | After `POST /auth/logout`, refreshing with the same token returns 401. | plan.md § 6, #14 |
+| FR-007 | Users reset a forgotten password through an emailed single-use link. | Must | `POST /auth/password/forgot` puts a reset link in Mailpit, `POST /auth/password/reset` with its token sets the new password, and the old password no longer logs in. | plan.md § 6, D-010, #14 |
+| FR-008 | Auth responses never reveal whether an email has an account. | Must | Login with an unknown email and login with a wrong password return the same status and problem body, and forgot-password returns the same response for known and unknown emails. | plan.md § 6, #14 |
+| FR-009 | Register, login, refresh and password reset are rate-limited per IP and per email. | Must | Exceeding the configured limit on any of these endpoints returns HTTP 429 with a problem+json body. | plan.md § 6, D-022, #14 |
+| FR-010 | Web users sign in with Google through the authorization-code flow with PKCE, state and nonce, run by the API. | Must | `GET /auth/google/start` redirects to Google with a code challenge, state and nonce, and a valid return to `GET /auth/google/callback` sets the refresh cookie and redirects into the app. | plan.md § 6, D-010, #15 |
+| FR-011 | Android users sign in with Google through Credential Manager and post the Google ID token to the API. | Must | `POST /auth/google/token` accepts valid ID tokens issued for the web and the Android client ids and returns 401 for a wrong audience, an expired token or an unverified email. | plan.md § 6, D-025, #15 |
+| FR-012 | A Google identity links to an existing account only when Google reports the email as verified. | Must | Signing in with a verified Google email equal to an existing user's email adds an `auth_identities` row to that user and creates no second account. | plan.md § 6, D-010, #15 |
+| FR-013 | Accounts first created through Google accept the terms before they can post. | Must | A Google-created account is refused upload and comment until it accepts the current terms version. | D-029, #15 |
+
+## Profile, deletion and export
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-014 | Users view and edit their profile: display name, bio and an avatar uploaded through a presigned PUT. | Must | `PATCH /me` with a new display name and bio returns 200, and `GET /me` then returns the new values and a presigned avatar URL that serves the uploaded image. | plan.md § 6, #16 |
+| FR-015 | Users change their email address; the change takes effect only after the new address is verified. | Must | After a change request the old address still logs in, and the new address logs in only after the link sent to it in Mailpit is followed. | plan.md § 6, #16 |
+| FR-016 | Users change their password. | Must | After a password change, login with the old password fails and login with the new one succeeds. | plan.md § 6, #16, #34 |
+| FR-017 | Users delete their account in the app after re-entering their password or re-authenticating recently. | Must | `DELETE /me` without the re-authentication is refused, and with it returns success, marks the account deleted and makes its refresh tokens return 401. | plan.md § 6, D-029, #16 |
+| FR-018 | Account deletion removes the user's content and storage objects and anonymises their listen events. | Must | After the `delete_account` job, no database row references the user except anonymised listen events and no storage object remains under the prefixes of their tracks. | plan.md § 6, D-029, #16 |
+| FR-019 | A public web page lets a person delete their account without installing the app. | Must | A Playwright test deletes an account from the public deletion page and that account can no longer log in. | plan.md § 6, § 11, D-029, #16, #34 |
+| FR-020 | Users export their personal data as JSON. | Must | `GET /me/export` returns JSON that contains the user's profile, track metadata, likes, playlists, follows and comments. | plan.md § 6, D-029, #16 |
+
+## Upload and processing
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-021 | An uploader creates a draft track and receives a presigned PUT URL for the original file and optionally one for a cover. | Must | `POST /tracks` with title, description, tags and visibility returns a track in `draft` and a PUT URL that expires after 15 minutes and only accepts the declared content type. | plan.md § 4, D-017, #9 |
+| FR-022 | Uploading requires acceptance of the current terms version. | Must | `POST /tracks` from a user without an acceptance of the current terms version is refused with a problem+json 4xx and creates no draft. | plan.md § 10, D-029, #9, #27 |
+| FR-023 | Completing an upload checks the object size, queues processing and is idempotent. | Must | `POST /tracks/{id}/complete` sets `uploaded` and queues exactly one `process_track` job for an object of at most 200 MB, returns the same state without a second job when repeated, and sets `rejected` and deletes the object when it is larger. | plan.md § 4, D-017, #9 |
+| FR-024 | One state machine owns every track transition between draft, uploaded, processing, ready, published, rejected, failed, held_for_review and removed. | Must | API tests walk draft to uploaded to processing to ready to published, and a request for an illegal transition returns an error and leaves the state unchanged. | plan.md § 4, #9 |
+| FR-025 | Each user has a configurable daily upload quota with a default of 20. | Must | With the default quota, the 21st `POST /tracks` by one user on one day is refused with a problem+json error and creates no draft. | plan.md § 4, #9 |
+| FR-026 | The worker validates content with ffprobe and rejects files without an audio stream or longer than 20 minutes. | Must | A non-audio fixture and an over-length fixture both end in `rejected` with a stored reason, and their original objects are deleted. | plan.md § 4, D-017, #10 |
+| FR-027 | The worker transcodes each accepted upload once to AAC-LC 160 kbps, 48 kHz stereo `.m4a` with faststart, loudness-normalised to -14 LUFS. | Must | ffprobe reports the stream file as AAC-LC near 160 kbps and its integrated loudness measures -14 ± 1 LUFS. | plan.md § 4, D-018, #10 |
+| FR-028 | The worker produces waveform peaks (1,000 bins, JSON) and WebP covers at 512 and 256 pixels. | Must | After processing, `peaks.json` holds 1,000 values and, when a cover was uploaded, `cover-512.webp` and `cover-256.webp` exist under the track's key prefix. | plan.md § 4, D-018, #10 |
+| FR-029 | Originals are deleted 7 days after successful processing and the stream file is kept as the master copy. | Must | A test that advances the clock 7 days past success finds the `original` object deleted and `stream.m4a` still present. | plan.md § 4, D-016, #10 |
+| FR-030 | Drafts that are never completed are removed after 24 hours together with their objects. | Should | The periodic cleanup job deletes a draft older than 24 hours and every storage object under its prefix. | #9 |
+| FR-031 | The uploader sees processing status and, once ready, the analysis results and media URLs. | Must | `GET /tracks/{id}` returns the status and, for a `ready` track, BPM, key, genre and presigned cover and peaks URLs that return 200. | plan.md § 4, #9 |
+| FR-032 | The uploader publishes a ready track. | Must | `POST /tracks/{id}/publish` on a `ready` track moves it to `published` and sets `published_at`. | plan.md § 4, #9 |
+
+## Playback and streaming
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-033 | `GET /tracks/{id}/stream` redirects to a presigned GET URL valid for 1 hour, for published tracks and the caller's own tracks only. | Must | For a published track the endpoint answers 302 with a Location that serves the `.m4a`, and for another user's unpublished track it answers with a problem+json 4xx and no redirect. | plan.md § 4, D-018, #10 |
+| FR-034 | Players seek with HTTP Range requests on the stream URL. | Must | A GET with a Range header on the presigned stream URL returns HTTP 206 with the requested byte range. | plan.md § 4, D-018, #8, #10 |
+| FR-035 | Clients replace an expired stream URL during a long session without stopping the queue. | Should | A web or Android session that plays past the 1-hour expiry fetches a new URL through the API and playback continues. | #31, #36 |
+| FR-036 | Adaptive streaming (HLS). | Won't | The MVP stores one progressive `.m4a` per track and serves no HLS playlists; HLS is reconsidered only if buffering problems show in data. | plan.md (Not in the MVP), D-018 |
+
+## Audio analysis
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-037 | Every processed track gets BPM with confidence and an octave flag, key and scale, loudness, top-3 styles with scores, a top-level genre, a top style and an embedding. | Must | After processing a fixture, its `track_analysis` row has non-null bpm, bpm_confidence, key, scale, loudness_lufs, top_genre and top_style, three genre entries, and an embedding row exists for the track. | plan.md § 5, D-005, #11 |
+| FR-038 | BPM detection is accurate on click-track fixtures, allowing half or double time when flagged. | Must | For the 90, 120, 128 and 174 BPM click tracks the stored BPM is within ± 2, or exactly half or double with the octave flag set. | plan.md § 5, #11 |
+| FR-039 | Genres are grouped under the 15 top-level Discogs genres. | Must | Every stored `top_genre` is one of the 15 headings and each CC0 genre fixture gets the top-level genre recorded for it in `LICENSES.md`. | plan.md § 5, D-005, #11 |
+| FR-040 | Every analysis row records analyzer, model_id and model_version. | Must | No `track_analysis` row has a null analyzer, model_id or model_version. | plan.md § 5, D-005, #11 |
+| FR-041 | Exact and near duplicates of existing Watify tracks are held for review with the matched track id. | Must | Uploading a fixture twice and a re-encoded MP3 copy of it puts the second and third uploads in `held_for_review` with `matched_track_id`, and a different fixture is not held. | plan.md § 5, D-019, #12 |
+| FR-042 | An AcoustID lookup flags uploads that match a known released recording, and is skipped cleanly when no key is set. | Should | With a key configured a matching recording is stored as evidence and the track is held, and with `ACOUSTID_API_KEY` unset processing completes without error. | plan.md § 5, D-019, #12 |
+| FR-043 | Uploaders correct genre, style and BPM (including ×2 and ÷2), and corrections are stored apart from the analysis as labelled data. | Must | `PUT /tracks/{id}/overrides` by the owner changes the genre and BPM shown in track JSON, browse and search while the `track_analysis` row stays unchanged, and the same call by another user returns 403. | plan.md § 5, § 8, #23 |
+| FR-044 | A backfill runs a new analyzer version beside the old one, and a config switch moves reads to it. | Should | After a backfill with a fake v2 analyzer, v1 and v2 rows coexist and setting `ACTIVE_ANALYZER_VERSION` to v2 makes search, browse and recommendations read v2. | plan.md § 5, D-005, #13 |
+
+## Browse by genre and BPM
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-045 | `GET /genres` lists the 15 top-level genres with their styles and track counts. | Must | On seed data the response holds 15 genres whose styles and counts match the seeded published tracks. | plan.md § 8, #23 |
+| FR-046 | `GET /tracks` filters published tracks by genre, style and BPM range and sorts by new or popular. | Must | On seed data every returned track has the requested effective genre and an effective BPM inside the range, in the requested order. | plan.md § 8, #23 |
+| FR-047 | Browse groups tracks into BPM buckets: under 80, 80-99, 100-119, 120-139, 140-159 and 160+. | Must | The browse page shows the six buckets with counts equal to the number of seeded published tracks in each range. | plan.md § 8, #23 |
+| FR-048 | Tracks with the octave flag show both BPM values. | Should | A seeded track analysed at 87 BPM with the octave flag set shows 87 and 174 on its track page and in browse lists. | plan.md § 8 |
+| FR-049 | Effective genre and BPM are the uploader override when present, otherwise the active analysis. | Must | A track whose BPM was overridden from 87 to 174 is counted in the 160+ bucket and matches a search filter of 170-180 BPM. | plan.md § 8, #22, #23 |
+
+## Search
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-050 | `GET /search` finds published tracks by title, artist display name and tags. | Must | On seed data, queries for a known title, a known artist and a known tag each return the matching track. | plan.md § 8, D-020, #22 |
+| FR-051 | Search tolerates typos through trigram similarity. | Must | On seed data the query `tehcno` returns tracks tagged or titled `techno`. | plan.md § 8, D-020, #22 |
+| FR-052 | Search filters by genre, style, BPM range and key, and sorts by relevance, new or popular. | Must | Every result of a filtered query on seed data matches all requested filters exactly. | plan.md § 8, D-020, #22 |
+| FR-053 | Search, browse, feed and lists return only published, visible content from users who are not blocked. | Must | An unpublished track, a private track, a removed track and a track by a blocked user are all absent from the affected user's search results. | plan.md § 8, § 10, #26 |
+| FR-054 | Search returns matching users by display name in a separate section. | Should | A query for a seeded user's display name with one typo returns that user in the users section of the response. | #22 |
+
+## Recommendations
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-055 | "More like this" returns nearest neighbours of a track on the active embedding, diversified with MMR, with at most 2 tracks per uploader in the top 10. | Must | On seed data `GET /tracks/{id}/similar` never returns an unpublished track, a blocked user's track or the caller's own track, and no uploader has more than 2 of the first 10 results. | plan.md § 9, D-021, #24 |
+| FR-056 | New users pick at least 3 genres at onboarding to solve cold start. | Must | `PUT /me/onboarding-genres` with fewer than 3 genres is refused, and with 3 or more stores them in `onboarding_genres`. | plan.md § 9, #25 |
+| FR-057 | Each user has a taste vector: the recency-weighted mean of embeddings of liked (weight 3), completed (1) and skipped (-0.5) tracks, refreshed after event batches and nightly. | Must | A unit test computes the expected vector for a known history, and the user's `user_taste` row changes after a new like is processed. | plan.md § 9, D-021, #25 |
+| FR-058 | "For you" blends taste-vector neighbours, new uploads of followed users and popular tracks in onboarding genres, excluding recently played tracks. | Must | A new user with onboarding genres gets 20 recommendations, none of them recently played or by a blocked user. | plan.md § 9, D-021, #25 |
+| FR-059 | "Because you listened to X" shows neighbours of recently completed tracks. | Must | After a user completes track X, `GET /me/recommendations` with shelf `because_you_listened` returns tracks similar to X labelled with X. | plan.md § 9, D-021, #25 |
+| FR-060 | Recommendation impressions and clicks are logged per shelf. | Must | Showing a shelf writes `rec_impressions` rows with shelf, position and track, and a play started from it sends listen events with source `recs:<shelf>`. | plan.md § 9, D-021, #25, #33 |
+| FR-061 | An offline evaluation compares hit-rate@10 on held-out listens with a popularity baseline in CI. | Should | `python -m watify.recs.evaluate` on synthetic sessions prints both hit-rates and the recommender's value is above the baseline. | plan.md § 9, D-021, #25 |
+| FR-062 | Collaborative filtering (implicit ALS) as a hybrid signal. | Won't | No ALS model runs in the MVP; it is reconsidered at about 50k listen events. | plan.md § 9, D-021 |
+
+## Likes and listen history
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-063 | Users like and unlike tracks and list their likes. | Must | After `PUT /tracks/{id}/like` the track appears in `GET /me/likes`, and after `DELETE /tracks/{id}/like` it does not. | plan.md § 7, #18 |
+| FR-064 | Clients send listen events in batches: start, progress every 30 seconds, end and skip, each with position, listened ms, source and a client event id. | Must | `POST /listens` stores each event once, and resending the same batch adds no rows. | plan.md § 7, D-021, #18 |
+| FR-065 | A play counts only when at least 30 seconds were listened, and `track_stats` is updated by a job. | Must | After the stats job runs, a 29-second listen leaves the play count unchanged and a 30-second listen increments it by one. | plan.md § 7, #18 |
+
+## Playlists
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-066 | Users create, rename and delete playlists that are public or private. | Must | API tests create a private playlist, rename it and delete it, and another user cannot read it while it is private. | plan.md § 7, #19 |
+| FR-067 | Users add, remove and reorder playlist tracks, keeping positions contiguous. | Must | After add, remove and `POST /playlists/{id}/reorder` calls, the playlist's positions form a gap-free sequence without duplicates. | plan.md § 7, #19 |
+| FR-068 | A playlist's cover is built from the covers of its first tracks. | Could | A playlist with tracks returns a cover derived from the covers of its first tracks. | plan.md § 7 |
+| FR-069 | Blocked users do not see each other's playlists. | Must | When A blocks B, B cannot read A's public playlists and A's playlist lists omit B's playlists. | plan.md § 7, #19 |
+
+## Follows and feed
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-070 | Users follow and unfollow other users and see follower and following lists. | Must | After `PUT /users/{id}/follow` the target's followers list and the caller's following list include each other, and after `DELETE /users/{id}/follow` neither does. | plan.md § 7, #20 |
+| FR-071 | A feed shows followed users' newly published tracks, newest first, with keyset pagination. | Must | `GET /me/feed` returns followed users' published tracks ordered by `published_at` descending, excludes blocked users, and paging through its cursors returns each track once. | plan.md § 7, #20 |
+| FR-072 | Direct messaging between users. | Won't | The MVP API has no messaging endpoints. | plan.md (Not in the MVP) |
+
+## Comments
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-073 | Users comment on tracks after accepting the terms, with one level of replies. | Must | A reply with `parent_id` of a top-level comment is stored, while a reply to a reply and a comment from a user without terms acceptance are refused. | plan.md § 7, D-029, #21 |
+| FR-074 | Authors edit and delete their own comments, and track owners delete comments on their tracks. | Must | `PATCH /comments/{id}` and `DELETE /comments/{id}` succeed for the author, `DELETE` succeeds for the track owner, and both are refused with 403 for anyone else. | plan.md § 7, #21 |
+| FR-075 | A configurable word filter rejects comments that contain listed words. | Must | Posting a comment that contains a listed word returns a problem+json 4xx and stores nothing. | plan.md § 7, D-029, #21 |
+| FR-076 | Comment posting is rate-limited per user. | Must | Exceeding the configured comment limit returns HTTP 429. | plan.md § 7, #21 |
+
+## Reporting, blocking and moderation
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-077 | Users report a track, comment, user or public playlist with a reason (copyright, abuse, spam, other) and details. | Must | `POST /reports` creates a report that then appears in `GET /admin/moderation`. | plan.md § 10, D-029, #26 |
+| FR-078 | Users block and unblock other users, and a block hides content in both directions. | Must | After A blocks B, neither sees the other's tracks, comments or playlists in feed, search, comments, playlists or recommendations. | plan.md § 7, § 10, D-029, #26 |
+| FR-079 | Admins work one moderation queue of open reports and held-for-review tracks with duplicate evidence. | Must | A held track and a new report both appear in `GET /admin/moderation`, the held track with its matched track id. | plan.md § 10, D-019, #26, #34 |
+| FR-080 | Admins remove, restore, warn, ban and uphold copyright strikes, and every action is written to the audit log. | Must | Each action sent to `POST /admin/moderation/{id}/actions` changes the target's state and adds one `audit_log` row naming the admin. | plan.md § 10, D-029, #26 |
+| FR-081 | Three upheld copyright strikes ban the user from uploading. | Must | After the third upheld strike the user's `POST /tracks` is refused. | plan.md § 10, D-029, #26 |
+| FR-082 | Removed content disappears from every read path. | Must | A removed track no longer appears in search, browse, feed, playlists or recommendations, and its stream endpoint does not redirect. | plan.md § 10, #26 |
+
+## Legal and consent
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-083 | The app serves the terms of use, privacy policy and copyright and takedown policy, each versioned, with the owner-approved contact address. | Must | `GET /legal/{doc}` returns the current version and text of each of the three documents, and the takedown policy shows the contact email approved in #28. | plan.md § 10, D-029, #27, #28 |
+| FR-084 | Acceptance is stored per user and terms version, and a new version requires re-acceptance before posting. | Must | After the terms version is raised, a user who accepted only the old version is refused upload and comment until they accept the new one. | plan.md § 10, D-029, #27 |
+| FR-085 | The licensing review closes before Watify opens beyond the team or earns money. | Must | The decisions log holds the review row from #29 before any invitation outside the team is sent. | plan.md § 10, D-005, D-007, #29, #53 |
+| FR-086 | Monetisation. | Won't | No payment, subscription or advertising feature exists in the MVP. | plan.md (Not in the MVP), D-005 |
+
+## Web client
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-087 | The web app reaches the API only through the same-origin `/api/*` proxy. | Must | In the browser's network log every API call goes to `/api/...` on the Pages origin and none goes to the Fly hostname. | plan.md § 11, D-023, #30 |
+| FR-088 | The web app keeps the access token in memory and refreshes it silently on load and after a 401. | Must | Reloading the page while logged in restores the session through `POST /api/auth/refresh` without asking for credentials. | D-022, #30 |
+| FR-089 | One audio element in the root layout keeps playing across navigation, with a queue that supports play, pause, seek, next, previous, shuffle and repeat. | Must | A Playwright test starts a track, navigates across three pages while playback continues, and uses next and previous on the queue. | plan.md § 11, D-024, #31 |
+| FR-090 | The player exposes Media Session metadata and actions, keyboard shortcuts and a canvas waveform with click-to-seek. | Should | With a track playing, `navigator.mediaSession.metadata` holds its title, and clicking the middle of the waveform moves playback to about half the duration. | plan.md § 11, D-024, #31 |
+| FR-091 | The web player batches listen events every 30 seconds and flushes them with `sendBeacon` on page hide. | Must | During a Playwright test the API receives start, progress and end events, and hiding the page delivers the pending batch. | plan.md § 11, #31 |
+| FR-092 | The upload screen shows upload progress, processing status and analysis results with correction controls. | Must | A Playwright test uploads a fixture with title and cover, sees progress, waits for `ready`, sees BPM, key and genre, and corrects genre and BPM. | plan.md § 11, #32 |
+| FR-093 | Discovery screens cover home shelves with onboarding, search with filters and a BPM range slider, genre and BPM browse, track, profile and library pages. | Must | A Playwright journey searches, filters by BPM range, opens a track, sees More like this, likes it, adds it to a playlist, follows its uploader and sees that uploader's next upload in the feed. | plan.md § 11, #33 |
+| FR-094 | Settings, report and block dialogs, the admin moderation queue, legal pages and the public deletion page exist on the web. | Must | Playwright tests change the password, report a comment, remove it as an admin, block a user, and delete an account from settings and from the public page. | plan.md § 11, D-029, #34 |
+
+## Android client
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-095 | Android users register and log in with email and with Google, and tokens are stored encrypted. | Must | On an emulator a user registers and logs in by email and by Google, and the DataStore file holds no plaintext token. | plan.md § 12, D-022, D-025, #35 |
+| FR-096 | Playback continues in the background with notification and lock-screen controls, handles audio focus and pauses when headphones disconnect. | Must | On an emulator playback continues for 10 minutes with the screen off and the app in the background, notification and lock-screen controls work, and a headphone disconnect pauses playback. | plan.md § 12, D-025, #36 |
+| FR-097 | Streamed audio is cached in a bounded LRU cache. | Should | Replaying a track that was fully played in the same session issues no new network request for the cached bytes. | plan.md § 12, D-025, #36 |
+| FR-098 | Android uploads a picked file in a background WorkManager job with a progress notification and retries. | Must | A test picks a fixture, uploads it in the background with a progress notification until the track is `ready`, and a killed upload is retried. | plan.md § 12, D-017, #37 |
+| FR-099 | Android sends listen events in batches through WorkManager. | Must | Listen events from an emulator session arrive at `POST /listens` in batches with unique client event ids. | plan.md § 12, D-025, #36 |
+| FR-100 | The app asks for `POST_NOTIFICATIONS` in context rather than at first launch. | Must | On Android 13 or later the permission prompt does not appear at first launch and appears when a notification-showing feature is first used. | plan.md § 12, D-025, #36 |
+| FR-101 | Android screens mirror the web: home, search with filters, browse, track detail, library, profile, upload, settings with in-app deletion, report and block. | Must | A Maestro journey searches, filters by BPM, opens a track, sees More like this, likes it, adds it to a playlist, follows the uploader, reports and blocks a user and deletes the account in-app. | plan.md § 12, D-029, #38 |
+| FR-102 | iOS app, Android Auto and offline downloads. | Won't | The MVP ships no iOS build, no `MediaLibraryService` and no download feature; iOS later also needs Sign in with Apple. | plan.md (Not in the MVP), D-004, D-010 |
+
+## Administration
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-103 | Admin endpoints require the admin role. | Must | Every `/admin/*` request from a signed-in non-admin user returns 403. | plan.md § 10, #26 |
+| FR-104 | Jobs that fail after their retry limit end in `failed`, and an admin can retry them. | Must | A job that fails beyond its maximum attempts is listed as `failed` for an admin, and the retry action runs it again. | plan.md § 2, D-015, #5 |
+| FR-105 | Periodic jobs are enqueued by a scheduled GitHub Actions call to `POST /internal/cron` with a shared secret. | Must | A call with a wrong secret is refused and enqueues nothing, and a call with the right secret enqueues the periodic jobs and wakes the worker. | plan.md § 2, D-015, #5 |
+| FR-106 | Admins start a resumable, idempotent analysis backfill for a new analyzer version. | Should | Interrupting `backfill_analysis(version, batch_size)` and starting it again ends with exactly one row per track for the new version. | plan.md § 5, #13 |
+
+## Open questions
+
+Not decided in the inputs; each is listed in `results/docs-writer.md` too.
+
+1. Can an unverified account log in, or only after verification? `plan.md § 6` lists "verification email → login" but no issue states the rule.
+2. Owners cannot edit a published track's metadata or delete a single track: no issue defines these endpoints.
+3. Whether a password change or email change revokes the user's other refresh tokens.
+4. What "completed" means for the taste vector (D-021 weight 1): a completion percentage threshold is not set. The recency weighting (half-life) is not set either.
+5. Issue #24's `Done when` says similar tracks are "ordered by embedding distance", while `plan.md § 9` and D-021 re-rank with MMR, which changes that order. FR-055 tests the filters and the uploader cap, not the order.
+6. "Not own" in "More like this" (`plan.md § 9`) is read here as "not the caller's own tracks".
+7. What happens to an upload whose 15-minute presigned URL expired before the client finished (#9 lists it as a rejected path): new draft or re-issued URL.
+8. Whether the data export (FR-020) also includes listen history and the user's audio files.
+9. How the "Non-Music" Discogs heading is treated in browse (shown, hidden or held for review).
+10. Numeric rate limits, the word-filter list and who maintains it.
