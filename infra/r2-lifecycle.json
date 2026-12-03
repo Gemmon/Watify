@@ -1,0 +1,19 @@
+{
+  "rules": [
+    {
+      "id": "abort-incomplete-uploads-after-1-day",
+      "enabled": true,
+      "abortMultipartUploadsTransition": {
+        "condition": { "type": "Age", "maxAge": 86400 }
+      }
+    },
+    {
+      "id": "expire-backups-after-14-days",
+      "enabled": true,
+      "conditions": { "prefix": "backups/" },
+      "deleteObjectsTransition": {
+        "condition": { "type": "Age", "maxAge": 1209600 }
+      }
+    }
+  ]
+}

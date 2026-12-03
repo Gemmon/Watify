@@ -13,6 +13,9 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-edi
 FROM python:3.14-slim
 RUN useradd --create-home --uid 10001 watify
 COPY --from=build --chown=watify:watify /app/.venv /app/.venv
+# Migrations ship in the package; this file lets `alembic upgrade head` run in the image
+# (Fly's release command, #47).
+COPY --chown=watify:watify alembic.ini /app/alembic.ini
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER watify
 WORKDIR /app

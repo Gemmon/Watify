@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 
 from fastapi import Request
-from sqlalchemy import text
+from sqlalchemy import MetaData, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -12,6 +12,22 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from watify.settings import Settings
+
+# Constraint and index names match PostgreSQL's own defaults (`users_pkey`,
+# `tracks_owner_id_fkey`, `users_email_key`), so names written by migrations and names
+# derived from models agree; check constraints get `<table>_<name>_check`.
+# The baseline migration is built with these names: never change them.
+NAMING_CONVENTION = {
+    "pk": "%(table_name)s_pkey",
+    "fk": "%(table_name)s_%(column_0_name)s_fkey",
+    "uq": "%(table_name)s_%(column_0_N_name)s_key",
+    "ck": "%(table_name)s_%(constraint_name)s_check",
+    "ix": "%(table_name)s_%(column_0_N_name)s_idx",
+}
+
+# Alembic's target_metadata and the base for ORM models. The schema itself is defined
+# by the migrations in `watify/migrations/versions/` (docs/architecture/data-model.md).
+metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
 def create_engine(settings: Settings) -> AsyncEngine:

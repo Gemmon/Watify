@@ -7,7 +7,9 @@ The Watify API (FastAPI) and the audio analysis worker. They are one Python proj
 | `src/watify/api/` | the HTTP API: `create_app()` factory, request middleware, problem+json errors, pagination, one router per domain in `routers/` |
 | `src/watify/settings.py` | configuration, read only from environment variables (names in the root `.env.example`) |
 | `src/watify/logs.py` | structlog JSON logging |
-| `src/watify/db.py` | SQLAlchemy 2 async engine (psycopg 3) and the per-request session |
+| `src/watify/db.py` | SQLAlchemy 2 async engine (psycopg 3), the per-request session, and the schema `metadata` with its naming convention |
+| `src/watify/migrations/` | Alembic environment and the migrations in `versions/` (schema v1: `0001_baseline.py`); configured by `alembic.ini` |
+| `src/watify/search_index.py` | keeps `tracks.search_document` current: refresh after writes, reindex after display-name changes and analyzer switches (D-020) |
 | `src/watify/export_openapi.py` | writes `openapi.json` |
 | `tests/` | pytest tests |
 | `Dockerfile.api` | API image (uvicorn) |
@@ -35,7 +37,22 @@ uv run uvicorn --factory watify.api:create_app --reload
 
 On Windows without `--reload`, add `--loop asyncio:SelectorEventLoop`: psycopg's async driver cannot use Windows' default event loop. Set `LOG_FORMAT=console` for readable logs.
 
-Tests that need a real database run only when `TEST_DATABASE_URL` is set.
+Tests that need a real database run only when `TEST_DATABASE_URL` is set (Postgres 18 with pgvector; the user must be allowed to create databases, because the migration tests work in scratch databases they create and drop).
+
+## Migrations
+
+Alembic, against `DATABASE_URL` (D-014, D-033). The schema is described in [docs/architecture/data-model.md](../docs/architecture/data-model.md), and a test compares that file with the migrated database, so update it in the same change.
+
+```sh
+uv run alembic upgrade head          # apply every migration
+uv run alembic downgrade -1          # undo the last one (never in production)
+uv run alembic revision --rev-id 0002 -m "add something"   # new, empty migration
+uv run alembic upgrade head --sql    # print the SQL without a database
+```
+
+- Write migrations by hand; autogenerate refuses to run until ORM models describe the schema.
+- Expand, then contract: the previous release must keep working on the new schema. Add columns nullable or with a default, backfill, switch reads, and drop the old column in a later release. Check constraints change with `ADD CONSTRAINT ... NOT VALID` then `VALIDATE CONSTRAINT`.
+- CI runs `upgrade head`, `downgrade base`, `upgrade head` on a fresh Postgres on every push.
 
 The project-wide commands run through Docker; see the root [README](../README.md).
 
