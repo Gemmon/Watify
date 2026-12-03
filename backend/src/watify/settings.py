@@ -25,6 +25,17 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "console"] = "json"
 
+    # Object storage over the S3 API only (D-006, D-016): SeaweedFS locally and in CI,
+    # Cloudflare R2 in production. The R2_ prefix is historical; any S3 endpoint works.
+    r2_endpoint: str = "http://localhost:8333"
+    r2_access_key_id: SecretStr = SecretStr("local-access-key")
+    r2_secret_access_key: SecretStr = SecretStr("local-secret-key")
+    r2_bucket: str = "watify-media"
+    r2_region: str = Field(default="auto", description="R2 uses 'auto'; SeaweedFS accepts any")
+    r2_addressing_style: Literal["path", "virtual"] = Field(
+        default="path", description="'path' for SeaweedFS, 'virtual' for R2"
+    )
+
     sentry_dsn: SecretStr | None = None
     sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=1.0)
 
