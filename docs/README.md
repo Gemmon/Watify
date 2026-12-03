@@ -76,8 +76,9 @@ Documents that later issues create (not there yet): `docs/spikes/001-free-tier.m
 | [D-029](adr/0029-moderation-baseline.md) | Moderation and legal baseline for user-generated content. |
 | [D-030](adr/0030-docker-compose-commands.md) | Project commands run through docker compose (superseded by D-031). |
 | [D-031](adr/0031-push-to-deploy-without-local-docker.md) | Push to deploy; no Docker on developer machines. |
+| [D-032](adr/0032-schema-conventions.md) | Schema conventions: PostgreSQL 18 `uuidv7()` ids, text + check constraints, default names, `halfvec(1280)`, hand-written migrations checked against the data-model doc. |
 
-All decisions are accepted; D-030 is superseded by D-031.
+All decisions are accepted except D-032, which is proposed and waits for review; D-030 is superseded by D-031.
 
 ## Research
 

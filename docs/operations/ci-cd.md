@@ -6,7 +6,7 @@ How code gets from a push to the hosted app (D-027, D-031), and the one-time own
 
 | Push to | Workflow | What runs |
 |---|---|---|
-| any branch | [`ci.yml`](../../.github/workflows/ci.yml) | For the parts the push changed: backend lint, strict types, OpenAPI drift check and tests against Postgres 18 with pgvector; API and worker image builds, and the API image must answer `/healthz`; web lint, typecheck and build. `ci-gate` sums it up. |
+| any branch | [`ci.yml`](../../.github/workflows/ci.yml) | For the parts the push changed: backend lint, strict types, OpenAPI drift check, the migration round trip (`alembic upgrade head`, `downgrade base`, `upgrade head`) and tests against Postgres 18 with pgvector; API and worker image builds, and the API image must answer `/healthz`; web lint, typecheck and build. `ci-gate` sums it up. |
 | `main` | `ci.yml`, then [`deploy.yml`](../../.github/workflows/deploy.yml) | Everything above, then, only if CI is green: API to Fly.io (`watify-api`, built on Fly's builders), web to Cloudflare Pages (`watify`), and a smoke test that `/api/healthz` on the new deployment reports the commit SHA in `X-Release`. |
 
 The working flow: commit on a branch such as `skeleton_development`, push, wait for a green `ci-gate`, merge into `main`, push `main`. The deploy follows by itself.
@@ -68,7 +68,7 @@ Push a commit to `main` (or run Actions → Deploy → Run workflow on `main`). 
 
 | What | Arrives with |
 |---|---|
-| Database migrations as Fly's release command | #6 |
+| Database migrations as Fly's release command (`alembic upgrade head`; Alembic, the migrations and `alembic.ini` are in the API image since #6) | #47 |
 | Worker app (`watify-worker`) | #5 |
 | Object storage (R2) secrets | #8 |
 | Android build in CI | #48, when Android is back in scope |
