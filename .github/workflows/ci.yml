@@ -101,6 +101,11 @@ jobs:
           uv run alembic upgrade head
           uv run alembic downgrade base
           uv run alembic upgrade head
+      - name: Seed data (twice: it must be idempotent)
+        run: |
+          export DATABASE_URL="$TEST_DATABASE_URL"
+          uv run python -m watify.seed
+          uv run python -m watify.seed
       - name: Unit tests, 80% coverage gate on watify/domain
         run: uv run pytest tests/unit -rs --cov=watify.domain --cov-report=term-missing --cov-fail-under=80
       - name: Integration tests (Postgres and SeaweedFS, none may skip)

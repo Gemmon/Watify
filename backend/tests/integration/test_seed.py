@@ -1,0 +1,41 @@
+from sqlalchemy import create_engine, text
+
+from tests.database import needs_database
+from watify.seed import TRACKS, USERS, seed
+
+
+@needs_database
+def test_seed_creates_the_rows_and_is_idempotent(migrated_database_url: str) -> None:
+    engine = create_engine(migrated_database_url)
+
+    def counts() -> list[int]:
+        with engine.connect() as connection:
+            return [
+                connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
+                for table in (
+                    "users",
+                    "tracks",
+                    "track_analysis",
+                    "likes",
+                    "follows",
+                    "playlist_tracks",
+                    "listen_events",
+                )
+            ]
+
+    with engine.begin() as connection:
+        seed(connection, extra_tracks=20)
+    first = counts()
+    assert first[0] == len(USERS)
+    assert first[1] == len(TRACKS) + 20
+    assert first[2] == len(TRACKS)
+    assert all(n > 0 for n in first)
+    with engine.begin() as connection:
+        seed(connection, extra_tracks=20)
+    assert counts() == first
+    with engine.connect() as connection:
+        bpms = (
+            connection.execute(text("SELECT bpm FROM track_analysis ORDER BY bpm")).scalars().all()
+        )
+    assert set(bpms) == {90.0, 120.0, 128.0, 174.0}
+    engine.dispose()

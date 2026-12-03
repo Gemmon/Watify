@@ -10,6 +10,7 @@ The Watify API (FastAPI) and the audio analysis worker. They are one Python proj
 | `src/watify/db.py` | SQLAlchemy 2 async engine (psycopg 3), the per-request session, and the schema `metadata` with its naming convention |
 | `src/watify/migrations/` | Alembic environment and the migrations in `versions/` (schema v1: `0001_baseline.py`); configured by `alembic.ini` |
 | `src/watify/search_index.py` | keeps `tracks.search_document` current: refresh after writes, reindex after display-name changes and analyzer switches (D-020) |
+| `src/watify/seed.py` | development seed data, see [Seed data](#seed-data) |
 | `src/watify/export_openapi.py` | writes `openapi.json` |
 | `tests/` | pytest tests |
 | `Dockerfile.api` | API image (uvicorn) |
@@ -62,3 +63,14 @@ The project-wide commands run through Docker; see the root [README](../README.md
 - **Every response** carries `X-Request-ID` (an incoming safe one is reused) and `X-Release` (`RELEASE_SHA`). Every log line of a request carries the same `request_id`; query strings are never logged.
 - **Lists that can grow** use keyset pagination: `PageParams` dependency, `keyset_after(...)`, `build_page(...)` returning `Page[T]` with `items` and `next_cursor`.
 - **Health:** `/healthz` touches nothing; `/readyz` runs `SELECT 1` within `READINESS_TIMEOUT_SECONDS` and answers 503 otherwise.
+
+## Seed data
+
+`uv run python -m watify.seed` (against `DATABASE_URL`: a Neon dev branch locally, the Postgres service in CI) inserts, idempotently (fixed UUIDv5 ids, `ON CONFLICT DO NOTHING`):
+
+- users `admin`, `uploader1`, `uploader2`, `listener1`, `listener2` (`<key>@seed.watify.test`, no password, so they cannot log in; `admin` has role `admin`);
+- five published tracks with analysis rows (BPM 128, 120, 90, 174, 120; genres Electronic, Hip Hop, Rock), `track_stats`, follows, likes, one playlist (`listener1`) and listen events.
+
+`--tracks N` also inserts N bulk tracks (benchmarks, #22 and #24). The command refuses to run when `ENVIRONMENT=production` or `NEON_BRANCH` is `main` or `production`; `--force` overrides.
+
+Audio fixtures: `uv run python -m tests.fixtures.generate` writes click tracks at 90, 120, 128 and 174 BPM, sine and noise clips and a 20-minute file to `tests/fixtures/generated/` (git-ignored). Licences: `tests/fixtures/LICENSES.md`.
