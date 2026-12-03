@@ -1,0 +1,56 @@
+# Run once per clone: uvx pre-commit install
+# Check everything: uvx pre-commit run --all-files
+# The prettier and eslint hooks use web/'s own pinned tools: run `corepack pnpm --dir web install` first.
+# The ktlint hook needs a JDK (21) on PATH.
+
+# briefs/ holds crew briefs whose SHA-256 receipts must not change (./verify check 6);
+# results/ holds research output kept as written.
+exclude: ^(briefs/|results/|web/pnpm-lock\.yaml$|backend/uv\.lock$)
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+        files: ^backend/
+      - id: ruff-format
+        files: ^backend/
+
+  - repo: https://github.com/macisamuele/language-formatters-pre-commit-hooks
+    rev: v2.16.0
+    hooks:
+      - id: pretty-format-kotlin
+        args: [--autofix]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier (web)
+        language: system
+        entry: node web/node_modules/prettier/bin/prettier.cjs --write --ignore-unknown
+        files: ^web/
+        exclude: ^web/src/api/generated/
+        types: [text]
+      - id: eslint
+        name: eslint (web)
+        language: system
+        entry: node web/node_modules/eslint/bin/eslint.js --max-warnings=0
+        files: ^web/.*\.[jt]sx?$
+        exclude: ^web/src/api/generated/
