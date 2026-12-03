@@ -2,7 +2,7 @@
 
 - Plan: [plan.md](../../plan.md) (2026-11-22). Split with `split-plan` ([.agents/skills/split-plan/SKILL.md](../../.agents/skills/split-plan/SKILL.md)).
 - Destination: GitHub issues on `Gemmon/Watify` (D-008). Published only after the user's yes; the Issue column then links each published issue. After publishing, GitHub is the source of truth for issue state; this file is the approved split.
-- Published 2026-11-22 as Gemmon/Watify issues #1 to #53; every GitHub number equals its draft number, so the references below are the real issue numbers. `Depends on` (inside the bodies) is ordinary ordering inside the team. `Waits on` marks a step that needs someone outside the team (the owner, Google); `Blocked by` marks the issues that cannot start before such a step is done.
+- Published 2026-11-22 as Gemmon/Watify issues #1 to #53; every GitHub number equals its draft number, so the references below are the real issue numbers. `Depends on` (inside the bodies) is ordinary ordering inside the team. `Waits on` marks a step that needs someone outside the team (the owner, Google); `Blocked by` marks the issues that cannot start before such a step is done. Added 2026-12-03: #57, the account part of the spike split out of #3 (GitHub numbers 54 to 56 are pull requests).
 - Revised 2026-12-03 after the PR #54 review and D-031 (no Docker on developer machines): dependency fixes (#5, #9, #10, #11, #12, #16, #19, #20, #22, #24, #34, #39, #41, #44, #47, #48, #50, #51, #53), the #21/#26 cycle removed by narrowing #26, the terms core moved from #27 into #14, the spike split so its local part (#3) needs no accounts, compose-based steps (#2, #7, #30, #40, #42, #43, #44, #51) moved to native runs and CI, and the security fixes (stream URL as JSON, Android refresh token, Google linking, SameSite=Lax state cookie, trusted client IP, worker shutdown, listen events start/end). GitHub issue bodies are updated from this file.
 - Worker models, one line each: **claude-opus-5-5** for logic where mistakes are costly (security, concurrency, data model, audio ML, recommendations, deploy); **claude-sonnet-5-5** for CRUD endpoints, screens, tests and configuration; **claude-haiku-5-5** for mechanical configuration; **owner** for steps only a human with the accounts can do.
 
@@ -61,6 +61,7 @@
 | 51 | Nightly backups and restore drill | plan.md § 15 | The nightly workflow stores an age-encrypted pg_dump in R2 `backups/` with 14-day retention, and the documented restore of the latest dump into a fresh Neon branch succeeds with matching row counts. | | #49 | claude-sonnet-5-5 · medium | [#51](https://github.com/Gemmon/Watify/issues/51) |
 | 52 | VPS migration runbook and dry run | plan.md § 15 | `docs/operations/vps-migration.md` covers provisioning, `infra/compose.prod.yaml` with Caddy, the data move, the proxy switch and rollback, and a dry run with a restored backup on a local VM or compose passes the smoke test. | | | claude-sonnet-5-5 · high | [#52](https://github.com/Gemmon/Watify/issues/52) |
 | 53 | Closed beta launch decision | plan.md § 15 | The owner ticks every item of the launch checklist in the issue and confirms the first beta users are invited. | owner | #28, #29, #49 | owner | [#53](https://github.com/Gemmon/Watify/issues/53) |
+| 57 | Spike, account part: Neon, Fly, R2, Pages | plan.md § 1 | `docs/spikes/001-free-tier.md` records assumptions 2, 3, 4 and 6, and the real-machine part of assumption 1, as confirmed or refuted, each with the command or page used and measured numbers; every refuted one has a new row in `docs/decisions-log.md`, and the worker machine size is written down for #47. | | #49 | claude-opus-5-5 · high | [#57](https://github.com/Gemmon/Watify/issues/57) |
 
 ## Issue bodies
 
@@ -114,10 +115,10 @@ Source: plan.md § 1
 Done when: `docs/spikes/001-free-tier.md` records assumptions 1, 5, 7 and 8 below as confirmed or refuted, each with the command or page used and measured numbers, and every refuted one has a new row in `docs/decisions-log.md`.
 Worker: claude-opus-5-5 · high
 
-The checks that need no Fly or Cloudflare account. The rest (Neon resume time, Fly, R2, Pages) are in the account spike issue that is blocked by #49.
+The checks that need no Fly or Cloudflare account. The rest (Neon resume time, Fly, R2, Pages) are in #57, which is blocked by #49.
 
 **Assumptions to check (research marked them unconfirmed or risky)**
-1. `essentia-tensorflow` installs on `python:3.14-slim` x86_64 (else the newest CPython it ships wheels for, D-013); Discogs-EffNet, Genre Discogs400 and TempoCNN models load; CPU time and peak RAM for a 4-minute track in a throwaway GitHub Actions job with `docker run --cpus=1 --memory=1g` and `--cpus=2 --memory=2g` (stand-ins for Fly shared-cpu-1x 1 GB and shared-cpu-2x 2 GB; the account spike confirms on real machines).
+1. `essentia-tensorflow` installs on `python:3.14-slim` x86_64 (else the newest CPython it ships wheels for, D-013); Discogs-EffNet, Genre Discogs400 and TempoCNN models load; CPU time and peak RAM for a 4-minute track in a throwaway GitHub Actions job with `docker run --cpus=1 --memory=1g` and `--cpus=2 --memory=2g` (stand-ins for Fly shared-cpu-1x 1 GB and shared-cpu-2x 2 GB; #57 confirms on real machines).
 5. Procrastinate: licence, recent releases, and against Postgres 18 (CI service container or a Neon dev branch): enqueue, retry with backoff, and the worker exiting when idle. If any fails, use the own SKIP LOCKED table (D-015).
 7. Branch protection and required checks on a private repository under GitHub Free (check on Gemmon/Watify with `gh api`).
 8. Actions minutes for the backend and web CI jobs that exist (`.github/workflows/ci.yml`), plus an estimate for Android.
@@ -881,13 +882,13 @@ Worker: claude-haiku-5-5 · medium
 Source: plan.md § 14
 Done when: Merging to main deploys API, worker and web, runs migrations once, and `/api/healthz` on the Pages domain reports the merged commit SHA; redeploying the previous SHA rolls back.
 Blocked by: #49
-Depends on: #5, #6, #11, #45
+Depends on: #5, #6, #11, #45, #57
 Worker: claude-opus-5-5 · high
 
 **What to change**
 - `infra/fly.api.toml` and `.github/workflows/deploy.yml` exist since D-031 (API remote build with `--ha=false` and `RELEASE_SHA`, Pages deploy, `/api/healthz` smoke test for the SHA, manual rollback by SHA, repository secrets). Left:
 - `release_command = "alembic upgrade head"` in `infra/fly.api.toml` (#6).
-- `infra/fly.worker.toml`: Flycast only, `auto_stop_machines = "off"`, `auto_start_machines = true` (the machine stops only when the process exits, #5), size from the account spike; deploy job for it; `WORKER_WAKE_URL` on the API.
+- `infra/fly.worker.toml`: Flycast only, `auto_stop_machines = "off"`, `auto_start_machines = true` (the machine stops only when the process exits, #5), size from #57; deploy job for it; `WORKER_WAKE_URL` on the API.
 - Sentry release in the deploy; `PROXY_SHARED_SECRET` staged on Fly and set on Pages (#14).
 - `docs/operations/deployment.md` rollback steps (redeploy the previous SHA; migrations are expand/contract).
 
@@ -1001,4 +1002,31 @@ Worker: owner
 - [ ] Load test results acceptable (#44).
 
 **Decisions:** D-009, D-029
+<!-- /issue -->
+
+<!-- issue:57 -->
+### 57. Spike, account part: Neon, Fly, R2, Pages
+
+Source: plan.md § 1
+Done when: `docs/spikes/001-free-tier.md` records assumptions 2, 3, 4 and 6 below, and the real-machine part of assumption 1, as confirmed or refuted, each with the command or page used and measured numbers; every refuted one has a new row in `docs/decisions-log.md`, and the worker machine size is written down for #47.
+Blocked by: #49
+Depends on: #3
+Worker: claude-opus-5-5 · high
+
+The checks that need the Neon, Fly.io and Cloudflare accounts. The local part, with the same numbering, is #3.
+
+**Assumptions to check (research marked them unconfirmed or risky)**
+1. Real machines: CPU time and peak RAM for a 4-minute track with the essentia analyzer image from #3, on Fly shared-cpu-1x 1 GB and shared-cpu-2x 2 GB in `fra`. Pick the worker size.
+2. Neon: how long scale-to-zero takes to resume (first query after idle), measured from a Fly machine in `fra`; Neon scales to zero after the worker exits. PostgreSQL 18.7 with `vector`, `pg_trgm`, `unaccent` and `citext` in `eu-central-1` is already confirmed (#3); only cite it.
+3. Fly: a stopped worker machine autostarts on an HTTP request to its Flycast address; the machine stops when the process exits; the API machine auto-stops; total monthly cost at the expected load stays within the $5 allowance.
+4. R2: presigned PUT from a browser with the CORS rule; presigned GET with a Range header returns 206; whether a `Content-Type` pinned in the presigned PUT is enforced.
+6. The Pages Function forwards `/api/*` with cookies and `Set-Cookie` intact, and a `SameSite=Lax` refresh cookie works in Chrome, Firefox and Safari on `watify.pages.dev`.
+
+Already in place on 2026-12-03 (cite in the write-up): the API runs on Fly (`watify-api`) and the web on Pages (`watify`), and a green push to main deploys both with the `/api/healthz` smoke test passing.
+
+**Implementation recommendation**
+- Throwaway apps, buckets and code live in `spikes/` or carry a `spike-` prefix, and are deleted after the write-up; only the write-up and decision rows stay.
+- Run measurements from GitHub Actions (`workflow_dispatch`) or the Fly and Cloudflare dashboards; developer machines have no Docker and no flyctl (D-031).
+
+**Decisions:** D-006, D-014, D-015, D-016, D-023, D-027, D-031
 <!-- /issue -->
