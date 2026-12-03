@@ -1,6 +1,6 @@
 # D-030. Project commands run through docker compose
 
-- Status: accepted
+- Status: superseded by D-031 (2026-12-03: no Docker on developer machines; CI runs the infrastructure-backed checks)
 - Date: 2026-11-22
 - Decided by: main agent recommendation from research; accepted by user 2026-11-22 at split review
 - Log: [decisions log](../decisions-log.md)

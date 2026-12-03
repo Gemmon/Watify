@@ -11,7 +11,7 @@ How well Watify must work: performance, availability on the free tier, security,
 |---|---|---|---|---|
 | NFR-001 | Search answers fast on the MVP catalogue size. | Must | The benchmark script over the 10,000-track seed reports p95 under 200 ms for `GET /search` with text and filters, with `EXPLAIN ANALYZE` notes in the PR. | plan.md § 8, D-020, #22 |
 | NFR-002 | "More like this" answers fast on the MVP catalogue size. | Must | The benchmark over 10,000 seeded tracks reports p95 under 100 ms for `GET /tracks/{id}/similar`, with the chosen `hnsw.ef_search` recorded in the PR. | plan.md § 9, D-021, #24 |
-| NFR-003 | JSON endpoints hold their latency under MVP-scale load. | Should | `docker compose -f compose.test.yaml run --rm k6` runs the browse, search, stream-redirect and upload scenarios (about 50 virtual users) with p95 under 300 ms for JSON endpoints, and the results are recorded in `docs/testing/load-results.md`. | plan.md § 13, D-026, #44 |
+| NFR-003 | JSON endpoints hold their latency under MVP-scale load. | Should | The manual k6 workflow runs the browse, search, stream-redirect and upload scenarios (about 50 virtual users) with p95 under 300 ms for JSON endpoints, and the results are recorded in `docs/testing/load-results.md`. | plan.md § 13, D-026, #44 |
 | NFR-004 | Audio analysis has bounded CPU and memory per track. | Should | Processing a 20-minute fixture decodes once to 16 kHz mono, analyses bounded windows, streams through ffmpeg pipes, stays inside the worker machine's memory and records its timing. | plan.md § 5, #10, #11 |
 
 ## Availability and cold starts
@@ -19,7 +19,7 @@ How well Watify must work: performance, availability on the free tier, security,
 | ID | Requirement | Priority | Acceptance criteria | Source |
 |---|---|---|---|---|
 | NFR-005 | The API and the database scale to zero when idle and recover on the next request. | Must | After the Fly API machine has auto-stopped and Neon has suspended, one request to `/api/healthz` and one to `/readyz` succeed without manual action, and the cold-start and resume times measured in #3 are recorded in `docs/spikes/001-free-tier.md`. | plan.md § 15, D-006, #3, #47 |
-| NFR-006 | The on-demand worker never loses a job. | Must | An integration test where the wake call fails still runs the job on the next wake or `/internal/cron` call, and the worker exits after `WORKER_EXIT_WHEN_IDLE_SECONDS` of no work. | plan.md § 2, D-015, #5 |
+| NFR-006 | The on-demand worker never loses a job, including one enqueued while it shuts down. | Must | An integration test where the wake call fails still runs the job on the next wake or `/internal/cron` call; a job enqueued while the worker is shutting down (its `/wake` answers 503) is picked up by the queue re-check before exit or by the retried wake, not by the nightly cron; and the worker exits after `WORKER_EXIT_WHEN_IDLE_SECONDS` of no work. | plan.md § 2, D-015, #5 |
 | NFR-007 | Liveness and readiness are separately observable and every response names its release. | Must | `/healthz` returns 200 while the database is unreachable and `/readyz` does not, and every API response carries `X-Release` with the commit SHA. | plan.md § 2, D-028, #4 |
 | NFR-008 | Analysis waits are visible, because growing waits are a D-006 move trigger. | Should | An admin view or the weekly budget report shows the time between enqueue and start for `process_track` jobs over the last week. | D-006, plan.md § 15 |
 
@@ -29,7 +29,7 @@ How well Watify must work: performance, availability on the free tier, security,
 |---|---|---|---|---|
 | NFR-009 | Passwords are hashed with argon2id. | Must | Every stored password hash starts with `$argon2id$`, and no plaintext password appears in the database or in captured logs during the auth tests. | plan.md § 6, D-013, D-022, #14 |
 | NFR-010 | Tokens follow D-022: HS256 access JWTs with a key id and 15-minute lifetime, random 256-bit refresh tokens stored only as hashes, 30-day refresh lifetime. | Must | A JWT with an unknown `kid`, a bad signature or a past `exp` returns 401, the `refresh_tokens` table holds no raw token value, and a refresh token older than 30 days returns 401. | D-022, #14 |
-| NFR-011 | No token is readable by page JavaScript on the web, and Android stores tokens encrypted. | Must | The refresh cookie is set with `HttpOnly`, `Secure`, `SameSite=Strict` and `Path=/api/auth`, `localStorage` and `sessionStorage` hold no token, and the Android DataStore file is encrypted with a Keystore-backed key. | D-022, D-023, D-025, #30, #35 |
+| NFR-011 | No token is readable by page JavaScript on the web, and Android stores tokens encrypted. | Must | The refresh cookie is set with `HttpOnly`, `Secure`, `SameSite=Strict` and `Path=/api/auth`, `localStorage` and `sessionStorage` hold no token, and the Android DataStore file is encrypted with a Keystore-backed key; a `POST /auth/refresh` that carries the refresh cookie and `X-Client: android` returns no refresh token in its body. | D-022, D-023, D-025, #14, #30, #35 |
 | NFR-012 | Auth and posting endpoints are rate-limited; an in-process limiter is enough while one API machine runs. | Must | API tests receive HTTP 429 past the configured limit on register, login, refresh, password reset and comment posting. | plan.md § 2, § 6, D-022, #14, #21 |
 | NFR-013 | Every object-level action checks ownership or role (OWASP API "broken object-level authorization" class). | Must | API tests call each owner-only or admin-only endpoint (publish, complete, overrides, comment edit, playlist edit, admin actions, private playlist read) as another user and get 403 or 404 with no state change. | #9, #19, #21, #23, #26 |
 | NFR-014 | Input is validated on the server and errors never leak internals. | Must | Schemathesis against the API container reports zero 5xx responses, no error body contains a stack trace, and uploaded content is judged by ffprobe, never by the client's content type alone. | plan.md § 2, D-017, D-026, #41 |
@@ -63,7 +63,7 @@ How well Watify must work: performance, availability on the free tier, security,
 | NFR-027 | Watify runs at $0 inside the free tiers and warns before a limit is hit. | Must | The weekly budget workflow prints Neon storage and compute-hours, R2 storage and Fly usage, and opens or updates a GitHub issue when Neon storage passes 800 MB, compute-hours pass 80, R2 passes 8 GB or the Fly bill passes $5. | plan.md § 15, D-006, D-028, #50 |
 | NFR-028 | GitHub Actions stays within the private repository's 2,000 minutes a month (estimate about 1,200). | Must | `docs/operations/ci-minutes.md` records measured minutes per PR type, and the monthly projection including nightly and backup jobs is below 2,000. | plan.md § 14, D-007, D-027, #45 |
 | NFR-029 | The Pages proxy carries only small JSON requests (Workers Free: 100k requests a day); audio and uploads go straight to R2. | Must | During a play test and an upload test, no audio or file bytes pass through `/api/*`. | D-023, D-017, D-018 |
-| NFR-030 | The free phase uses at most 3 Fly machines and no hosted staging. | Should | `flyctl` lists at most 3 machines across `watify-api` and `watify-worker`, and the compose stack in CI is the only pre-production gate. | D-006, D-027 |
+| NFR-030 | The free phase uses at most 3 Fly machines and no hosted staging. | Should | `flyctl` lists at most 3 machines across `watify-api` and `watify-worker`, and CI is the only pre-production gate. | D-006, D-027 |
 
 ## Accessibility
 
@@ -87,7 +87,7 @@ How well Watify must work: performance, availability on the free tier, security,
 | NFR-036 | CI runs only the components a PR touches and one `ci-gate` job decides merge readiness. | Must | A PR touching only `web/` runs web jobs plus ci-gate, and ci-gate is green only when every triggered job passes. | plan.md § 14, D-027, #45 |
 | NFR-037 | The OpenAPI contract is the single source for both clients and breaking changes are caught. | Must | A PR with a stale `backend/openapi.json` fails the drift check, and a PR that removes a response field fails the oasdiff check. | AGENTS.md, D-024, D-025, D-026, #41, #45 |
 | NFR-038 | Migrations are expand/contract and reversible. | Must | CI runs `alembic upgrade head`, `alembic downgrade base` and `alembic upgrade head` on a fresh `pgvector/pgvector` container, and no migration drops a column the previous release still reads. | AGENTS.md, plan.md § 3, #6 |
-| NFR-039 | Every project command runs the same way on Windows, macOS, Linux and CI through docker compose. | Must | `docker compose up --build --wait`, the `tests` service and the `lint` service pass on a clean clone on a Windows machine and in CI. | AGENTS.md, D-030, #2, #40 |
+| NFR-039 | Every project command runs natively on Windows, macOS and Linux without Docker, and CI runs the same commands. | Must | On a clean clone on a Windows machine, the backend and web commands in AGENTS.md pass and the API answers `/readyz` against a Neon dev branch; the same commands pass in CI. | AGENTS.md, D-031, #2, #40 |
 
 ## Observability
 
@@ -101,7 +101,7 @@ How well Watify must work: performance, availability on the free tier, security,
 | ID | Requirement | Priority | Acceptance criteria | Source |
 |---|---|---|---|---|
 | NFR-042 | A nightly encrypted database backup gives an RPO of at most 24 hours (derived). | Must | The nightly workflow stores `backups/YYYY-MM-DD.dump.age` in R2 every night, encrypted to `BACKUP_AGE_RECIPIENT`, and objects older than 14 days are gone. | plan.md § 15, D-028, #51 |
-| NFR-043 | A monthly restore drill proves the backups and keeps the RTO within 4 hours (derived target). | Must | The documented restore of the latest dump into the local compose Postgres succeeds with matching row counts, and the drill log records its duration. | plan.md § 15, D-028, #51 |
+| NFR-043 | A monthly restore drill proves the backups and keeps the RTO within 4 hours (derived target). | Must | The documented restore of the latest dump into a fresh Neon branch succeeds with matching row counts, and the drill log records its duration. | plan.md § 15, D-028, #51 |
 
 ## Licensing compliance
 

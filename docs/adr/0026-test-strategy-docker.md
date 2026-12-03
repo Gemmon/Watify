@@ -4,6 +4,7 @@
 - Date: 2026-11-22
 - Decided by: main agent recommendation from research; accepted by user 2026-11-22 at split review
 - Log: [decisions log](../decisions-log.md)
+- Amended: 2026-12-03 (D-031): developer machines no longer need Docker. Integration tests use `TEST_DATABASE_URL` (CI service containers, a Neon dev branch locally) instead of Testcontainers, there is no `compose.test.yaml`, and E2E runs against the API and web started in the CI job.
 
 ## Context
 

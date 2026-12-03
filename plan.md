@@ -34,20 +34,20 @@ flowchart LR
 | API | Python 3.14, FastAPI, SQLAlchemy 2, Alembic | Fly.io shared-cpu-1x, auto-stop | docker compose | D-002, D-013 |
 | Worker | same Python project, ffmpeg, Essentia, Chromaprint | Fly.io machine woken on demand | docker compose, always on | D-005, D-015 |
 | Database and queue | PostgreSQL 18 (or 17) + pgvector, pg_trgm, unaccent, citext | Neon Free (Frankfurt) | docker compose | D-014, D-015 |
-| Object storage | S3 API: R2 (prod), SeaweedFS (local, tests) | R2 | R2 | D-016 |
+| Object storage | S3 API: R2 (prod and a dev prefix for local runs), SeaweedFS (CI tests) | R2 | R2 | D-016, D-031 |
 | Web | React + TypeScript + Vite, TanStack, Tailwind + shadcn/ui | Cloudflare Pages + Pages Function proxy | same | D-003, D-023, D-024 |
 | Android | Kotlin, Compose, Media3, Hilt, Retrofit | Google Play internal testing | same | D-004, D-025 |
-| CI/CD | GitHub Actions, Fly registry, wrangler | GitHub-hosted runners (private repo) | same | D-007, D-027 |
+| CI/CD | GitHub Actions, Fly remote builders, wrangler | GitHub-hosted runners (private repo) | same | D-007, D-027, D-031 |
 
 ## 1. Repository, tooling and local stack
 
-Goal: anyone on Windows, macOS or Linux clones the repo and has the whole stack running with one command.
+Goal: anyone on Windows, macOS or Linux clones the repo and runs the API and web natively, without Docker; GitHub Actions runs everything that needs containers (D-031).
 
-- Monorepo layout (D-012): `backend/` (one uv project, package `watify`, two Dockerfiles: `Dockerfile.api` slim, `Dockerfile.worker` with ffmpeg, fpcalc and models), `web/` (pnpm), `android/` (Gradle wrapper, version catalog), `infra/` (compose files, `fly.api.toml`, `fly.worker.toml`, Pages Function, R2 CORS JSON), `docs/`, `.github/workflows/`.
-- `compose.yaml` for development: `postgres` (`pgvector/pgvector`, same major as Neon), `s3` (SeaweedFS with a bucket-init job), `mail` (Mailpit), `api` (reload), `worker`, `web` (Vite dev server with `/api` proxy). Health checks on every service so `docker compose up --build --wait` returns only when all are healthy (D-030).
+- Monorepo layout (D-012): `backend/` (one uv project, package `watify`, two Dockerfiles: `Dockerfile.api` slim, `Dockerfile.worker` with ffmpeg, fpcalc and models), `web/` (pnpm), `android/` (Gradle wrapper, version catalog), `infra/` (`fly.api.toml`, `fly.worker.toml`, Pages Function, R2 CORS JSON), `docs/`, `.github/workflows/`.
+- Local development without Docker (D-031, replaces D-030): a personal Neon branch per developer in `.env.local`, the API with `uv run uvicorn --reload`, the web with `corepack pnpm dev` and its `/api` proxy, a console mail sender, and a dev prefix in the R2 bucket; written up in `docs/operations/local-dev.md` (#2).
 - `.env.example` documents every variable; config is read only from the environment (D-006 portability rules).
 - pre-commit hooks: ruff, prettier/eslint, ktlint, gitleaks, end-of-file fixes.
-- Docker must be installed on every developer machine (it is not yet on the planning machine).
+- Developer machines need no Docker and, while Android is deferred, no JDK (D-031).
 - A first spike checks the assumptions that were "unconfirmed" in research before code depends on them: essentia-tensorflow install and per-track CPU/RAM on x86_64, Neon's Postgres major and extensions, Fly autostart through Flycast, R2 presigned PUT + CORS + Range, Procrastinate on Neon, cookie handling in the Pages Function proxy, branch protection on a private Free repo, Actions minutes per run.
 
 ## 2. Backend API foundation
@@ -60,7 +60,7 @@ Goal: a FastAPI service with configuration, logging, errors, health checks, Open
 - `python -m watify.export_openapi` writes `backend/openapi.json`; CI fails when it is stale (D-024, D-025 generate clients from it).
 - Pagination: keyset (cursor) everywhere a list can grow.
 - Rate limiting on auth and posting endpoints (in-process limiter is enough with one API machine; revisit on the VPS).
-- Job queue in Postgres (D-015): Procrastinate if the spike confirms it, else an own `jobs` table with `SELECT ... FOR UPDATE SKIP LOCKED`. Tasks are idempotent, retried with exponential backoff, and end in `failed` for admin retry. `enqueue_and_wake()` inserts the job and fires `POST WORKER_WAKE_URL`; the worker drains the queue and exits after `WORKER_EXIT_WHEN_IDLE_SECONDS`. Periodic jobs are enqueued by a scheduled GitHub Actions call to `POST /internal/cron` (shared secret).
+- Job queue in Postgres (D-015): Procrastinate if the spike confirms it, else an own `jobs` table with `SELECT ... FOR UPDATE SKIP LOCKED`. Tasks are idempotent, retried with exponential backoff, and end in `failed` for admin retry. `enqueue_and_wake()` inserts the job and fires `POST WORKER_WAKE_URL`; the worker drains the queue and exits after `WORKER_EXIT_WHEN_IDLE_SECONDS`. To close the shutdown race, an idle worker first stops accepting wakes (`/wake` answers 503), checks the queue once more and exits only if it is empty; `enqueue_and_wake()` retries the wake a few times with backoff on 503 or a connection error, and Fly's autostart then starts a fresh machine. Periodic jobs are enqueued by a scheduled GitHub Actions call to `POST /internal/cron` (shared secret).
 
 ## 3. Database and data model
 
@@ -73,9 +73,9 @@ Main tables (v1):
 | Accounts | `users` (citext email, display name, role, status), `auth_identities` (provider, subject), `refresh_tokens` (hash, family, expiry, revoked), `email_tokens`, `terms_acceptances` (user, terms version) |
 | Tracks | `tracks` (owner, title, description, tags, status, visibility, duration, published_at, search_document), `track_files` (kind: original, stream, cover, peaks; storage key, size, sha256; Chromaprint fingerprint on the original's row, D-019) |
 | Analysis | `track_analysis` (track, analyzer, model_id, model_version, bpm, bpm_confidence, octave_flag, key, scale, loudness_lufs, genres JSONB top-3, top_genre, top_style), `track_embeddings_<model>` (track, `halfvec(n)`, HNSW index), `track_overrides` (uploader corrections of genre and BPM) |
-| Social | `likes`, `playlists`, `playlist_tracks` (position), `follows`, `comments` (parent for one level of replies), `blocks` |
-| Behaviour | `listen_events` (user, track, event, position_ms, listened_ms, source, client_event_id), `track_stats` (play counts), `user_taste` (vector per model), `rec_impressions`, `onboarding_genres` |
-| Moderation | `reports`, `moderation_actions`, `strikes`, `audit_log` |
+| Social | `likes`, `playlists` (visibility, removed_at, removed_by), `playlist_tracks` (position), `follows`, `comments` (parent for one level of replies), `blocks` |
+| Behaviour | `listen_events` (user, track, event `start` or `end`, position_ms, listened_ms, source, client_event_id; 180-day retention), `listen_daily` (daily per-user-per-track roll-up), `track_stats` (play counts), `user_taste` (vector per model), `rec_impressions`, `onboarding_genres` |
+| Moderation | `reports` (track, comment, playlist or user profile), `moderation_actions`, `strikes`, `banned_identities` (hashed email kept after deletion for the repeat-infringer rule), `audit_log` |
 | Queue | Procrastinate tables or `jobs` |
 
 - Search columns: `tracks.search_document` tsvector (`simple` + unaccent) over title, uploader display name, tags and effective genre/style, maintained by one database function the write paths call plus a reindex job (not a GENERATED column: it cannot read other tables); trigram index on titles and display names (D-020).
@@ -89,7 +89,7 @@ Goal: files go straight between clients and object storage; the API only signs U
 - Storage adapter over the S3 API (boto3); one private bucket `watify-media`; key layout `tracks/{track_id}/original`, `tracks/{track_id}/stream.m4a`, `tracks/{track_id}/peaks.json`, `tracks/{track_id}/cover-{size}.webp`, `backups/` (D-016).
 - Upload flow (D-017): `POST /tracks` creates a draft and returns a presigned PUT (content type pinned, 15 min). Client uploads, then calls `POST /tracks/{id}/complete`. API checks size with HEAD (≤ 200 MB), sets `uploaded`, enqueues `process_track`. States: `draft → uploaded → processing → ready → published` with `rejected`, `failed`, `held_for_review`, `removed`. Per-user daily upload quota.
 - Worker `process_track` (D-018): ffprobe validation (audio stream, ≤ 20 min), two-pass loudnorm to -14 LUFS, AAC-LC 160 kbps 48 kHz `.m4a` with faststart, peaks JSON (1,000 bins, numpy), cover resized to WebP 512 and 256 (Pillow), then analysis (§ 5). Originals deleted 7 days after success.
-- `GET /tracks/{id}/stream` returns 302 to a presigned GET (1 hour); clients seek with Range requests. Covers and peaks URLs are returned presigned in track JSON.
+- `GET /tracks/{id}/stream` returns JSON `{url, expires_at}` with a presigned GET valid for 1 hour (no redirect: an `<audio>` element cannot send the Bearer header, and the Pages proxy never follows redirects, so audio bytes never pass through it); clients set the audio source to that URL and seek with Range requests. Access goes through the shared visibility helper: the track is published, its visibility allows the caller and no block exists either way; owners always. Covers and peaks URLs are returned presigned in track JSON.
 - R2 bucket CORS rule allows PUT and GET from the Pages origin; lifecycle rule aborts stale uploads and expires `backups/` after 14 days.
 
 ## 5. Audio analysis pipeline
@@ -108,12 +108,13 @@ Goal: every published track gets BPM, key, loudness, genre and style, an embeddi
 
 Goal: secure, portable accounts with email + password and Google (D-010, D-022).
 
-- Register with terms acceptance → verification email (signed token, 24 h, sent over SMTP; Mailpit locally) → login.
+- Register with terms acceptance → verification email (signed token, 24 h, sent over SMTP; the console mailer logs it locally and in tests) → login.
 - argon2id hashes; access JWT 15 min (HS256 with key id); refresh token 30 days, hashed, rotated on use, reuse revokes the family; logout revokes.
 - Web: access token in memory; refresh token in an HttpOnly, Secure, SameSite=Strict cookie on `/api/auth`, possible because the web reaches the API same-origin through the Pages Function proxy (D-023).
-- Google: web uses the authorization-code flow with PKCE, state and nonce, handled by the API (Authlib); Android uses Credential Manager and posts the Google ID token to `/auth/google/token`, verified with google-auth against both client ids; accounts link by verified email.
-- Rate limits on register, login, refresh and reset; generic error messages (no account enumeration).
-- Account management: profile (display name, avatar, bio), change email and password, data export (JSON), account deletion (in-app and a public web page; deletes content and storage objects, revokes tokens, anonymises listen events) (D-029).
+- Android: requests carry `X-Client: android`; the API then reads the refresh token only from the JSON body and ignores any cookie, and a request that carries the refresh cookie never gets a refresh token in a response body, so page JavaScript can never obtain one (D-022).
+- Google: web uses the authorization-code flow with PKCE, state and nonce, handled by the API (Authlib); state, nonce and PKCE verifier live in a short-lived HttpOnly, Secure, `SameSite=Lax` cookie on `Path=/api/auth/google` (Lax, because Google's callback is a cross-site top-level navigation that would drop a Strict cookie); Android uses Credential Manager and posts the Google ID token to `/auth/google/token`, verified with google-auth against both client ids. A Google identity links to an existing account only when that account's email is already verified; if the existing account is unverified, Google sign-in takes it over: the password is cleared, every refresh-token family is revoked and the email is marked verified (blocks pre-account takeover).
+- Rate limits on register, login, refresh and reset, keyed by client IP and email; generic error messages (no account enumeration). The Pages Function sends the client IP from `CF-Connecting-IP` as `X-Client-IP` with `X-Proxy-Secret` (`PROXY_SHARED_SECRET`); the API trusts `X-Client-IP` only when the secret matches (constant-time compare), otherwise it uses the socket peer.
+- Account management: profile (display name, avatar, bio), change email and password, data export (JSON), account deletion (in-app and a public web page; deletes content and storage objects, revokes tokens, anonymises listen events; a user with an upheld copyright strike or a ban leaves a `banned_identities` row, the SHA-256 of the normalised email with the reason and strike count, and registration and Google sign-in refuse a matching email) (D-029).
 - Owner task: Google Cloud OAuth consent screen and client ids (web, Android with debug and upload-key SHA-1).
 
 ## 7. Social features
@@ -121,7 +122,7 @@ Goal: secure, portable accounts with email + password and Google (D-010, D-022).
 Goal: likes, playlists, follows with a feed, and comments, all respecting blocks (D-009).
 
 - Likes: like, unlike, list; a like is the strongest positive signal for recommendations.
-- Listen events: clients send batches (start, progress every 30 s, end, skip, with position, listened ms, source context, client event id for idempotency); a play counts at ≥ 30 s listened; `track_stats` updated by a job.
+- Listen events: a play sends `start` and `end`; `end` carries `listened_ms` and is sent on completion, skip, stop or app close; both carry position, source context and a client event id for idempotency; no periodic progress events. A `start` with no `end` after 24 hours is closed by the nightly job. A play counts at ≥ 30 s listened; `track_stats` updated by a job. Retention: raw events older than 180 days roll up into a daily per-user-per-track aggregate (`listen_daily`) and are deleted, which keeps Neon storage bounded (D-006).
 - Playlists: public or private; add, remove, reorder with contiguous positions; cover from the first tracks.
 - Follows: follow, unfollow, lists; feed of followed users' newly published tracks (keyset pagination).
 - Comments: flat with one level of replies; edit and delete own; track owners can delete comments on their tracks; word filter; rate limit; terms accepted before the first comment.
@@ -153,7 +154,8 @@ Goal: "More like this", "For you" and "Because you listened to X", based on audi
 Goal: meet Google Play's UGC and account-deletion rules and handle infringing uploads responsibly (D-019, D-029).
 
 - Terms of use (uploader warrants rights; versioned; accepted before the first upload or comment), privacy policy, copyright and takedown policy with a contact address, all served by the app.
-- Report a track, comment, playlist or user; block a user; admin role with a moderation queue (held-for-review uploads, reports) and actions (remove, restore, warn, ban); repeat-infringer rule: 3 upheld copyright strikes ban uploads; audit log.
+- Report a track, comment, playlist or user profile; block a user; admin role with a moderation queue (held-for-review uploads, reports) and actions (remove and restore tracks, comments and playlists; clear a profile's bio and avatar; warn; ban); repeat-infringer rule: 3 upheld copyright strikes ban uploads, and it survives account deletion through `banned_identities`; every action in the audit log.
+- The first admin is made with a CLI command, `python -m watify.admin promote <email>`, run against the database and logged; no endpoint grants the admin role.
 - Legal texts are drafted by a worker and approved by the owner (waiting issue). Not legal advice.
 - Licensing review before opening beyond the team or earning money: AGPL (Essentia, worker source), CC BY-NC-SA model weights, Discogs taxonomy terms, AcoustID non-commercial terms (D-005, D-007).
 
@@ -162,8 +164,8 @@ Goal: meet Google Play's UGC and account-deletion rules and handle infringing up
 Goal: a React SPA with a player that never stops on navigation, and screens for every MVP feature (D-003, D-024).
 
 - Vite + React + TypeScript strict, pnpm, TanStack Router and Query, client generated by openapi-ts from `backend/openapi.json`, Tailwind + shadcn/ui, Sentry.
-- `infra/pages/functions/api/[[path]].ts` proxies `/api/*` to the Fly API (D-023); local dev uses Vite's proxy.
-- Player: one `HTMLAudioElement` in the root layout, Zustand queue store (play, pause, seek, next, previous, shuffle, repeat), Media Session API metadata and actions, canvas waveform from peaks, keyboard shortcuts, listen events batched and flushed with `sendBeacon` on page hide.
+- `web/functions/api/[[path]].ts` proxies `/api/*` to the Fly API with `redirect: "manual"` (D-023, D-031); local dev uses Vite's proxy.
+- Player: one `HTMLAudioElement` in the root layout whose source is the presigned URL from `GET /tracks/{id}/stream`, Zustand queue store (play, pause, seek, next, previous, shuffle, repeat), Media Session API metadata and actions, canvas waveform from peaks, keyboard shortcuts, listen events (`start`, `end`) with the `end` sent by `sendBeacon` on page hide.
 - Screens: auth (register, verify, login, Google, reset), home (For you, feed, popular by genre), search with filters (BPM range slider), genre and BPM browse, track page (waveform, More like this, comments), profile (uploads, playlists, follow), library (likes, playlists), upload (picker, progress, processing status, analysis results with corrections), settings (profile, password, delete account, export), report and block dialogs, admin moderation queue, legal pages, public account-deletion page.
 - Accessibility: keyboard-operable player and dialogs, labelled controls, prefers-reduced-motion.
 
@@ -171,22 +173,22 @@ Goal: a React SPA with a player that never stops on navigation, and screens for 
 
 Goal: a native Android app with background playback, uploads from the device and the same features as the web (D-004, D-025).
 
-- Kotlin 2, Compose Material 3, Navigation Compose, Hilt, Retrofit + OkHttp + kotlinx.serialization with an openapi-generator client; build variants `dev` (compose stack via `10.0.2.2`) and `prod` (`https://<pages-domain>/api`, the same proxy as the web, so a VPS move needs no app release; D-023).
+- Kotlin 2, Compose Material 3, Navigation Compose, Hilt, Retrofit + OkHttp + kotlinx.serialization with an openapi-generator client; build variants `dev` (the locally running API via `10.0.2.2`) and `prod` (`https://<pages-domain>/api`, the same proxy as the web, so a VPS move needs no app release; D-023).
 - Auth: email + password and Credential Manager Google sign-in; tokens in encrypted DataStore; OkHttp authenticator refreshes the access token.
 - Playback: Media3 ExoPlayer in a `MediaSessionService` (foreground service type `mediaPlayback`, permission `FOREGROUND_SERVICE_MEDIA_PLAYBACK`), notification and lock-screen controls, queue, audio focus and becoming-noisy handling, SimpleCache for streamed audio; `MediaLibraryService` later for Android Auto.
-- Upload: Storage Access Framework picker (`audio/*`), metadata form, WorkManager foreground job streaming the file to the presigned PUT with a progress notification, retry with backoff.
-- Listen events batched through WorkManager; POST_NOTIFICATIONS asked in context.
+- Upload: Storage Access Framework picker (`audio/*`), metadata form, WorkManager foreground job (foreground service type `dataSync`, permission `FOREGROUND_SERVICE_DATA_SYNC`) streaming the file to the presigned PUT with a progress notification, retry with backoff.
+- Listen events (`start`, `end`) sent as ordinary, non-foreground WorkManager work with a network constraint; POST_NOTIFICATIONS asked in context.
 - Screens mirror the web: home, search with filters, browse, track detail, library, profile, upload, settings (in-app account deletion), report and block.
 - Store tasks (owner): Play Console developer account, app, Data safety form, UGC and foreground-service declarations, privacy-policy and account-deletion URLs, internal-testing testers.
 
-## 13. Tests (Docker-based)
+## 13. Tests
 
-Goal: one command runs every suite in containers, the same locally and in CI (D-026).
+Goal: unit tests run natively on any machine; CI runs every suite against real services in service containers (D-026, D-031).
 
-- Backend: pytest unit tests; integration tests with Testcontainers (Postgres + pgvector, SeaweedFS, Mailpit); coverage ≥ 80% on domain modules; analysis tests on generated fixtures.
-- `compose.test.yaml`: builds the real images and runs `tests` and `lint` services; `docker compose -f compose.test.yaml run --rm tests`.
+- Backend: pytest unit tests; integration tests against `TEST_DATABASE_URL` (a Postgres + pgvector service container in CI, a Neon dev branch locally) and SeaweedFS as a CI service container; emails through the console mailer; coverage ≥ 80% on domain modules; analysis tests on generated fixtures.
+- CI also builds the real API and worker images and checks the API image answers `/healthz`.
 - Contract: Schemathesis against the API container from `openapi.json` (no 5xx), oasdiff breaking-change check on PRs.
-- Web: Vitest + Testing Library + MSW; Playwright journeys against the compose stack (main and nightly, traces on failure).
+- Web: Vitest + Testing Library + MSW; Playwright journeys against the API and web started in the CI job (main and nightly, traces on failure).
 - Android: JUnit, MockK, Turbine, Robolectric on every PR; Maestro flows on an emulator on demand and before releases.
 - Load: k6 scenarios (browse, search, stream redirect, upload) before the VPS move and before launch.
 
@@ -196,7 +198,7 @@ Goal: every pull request is tested within the private repo's minute budget, and 
 
 - PR workflow: path filters per component plus one always-running `ci-gate` job; backend lint, types, tests; web lint, types, tests, build; Android lint, unit tests, assemble; Docker builds with buildx and GHA cache; `openapi.json` drift check; contract tests.
 - Security: Dependabot (uv, npm, gradle, docker, actions), Semgrep Free, Trivy on images (fail on fixable HIGH/CRITICAL), gitleaks.
-- Main workflow: build API and worker images once, push to Fly's registry tagged with the SHA, Alembic migrations as Fly's release command, deploy API and worker, `wrangler pages deploy` the web build, smoke-test `/api/healthz` for the SHA; rollback by redeploying the previous SHA. GitHub `production` environment holds the secrets.
+- Main workflow (`deploy.yml`, after a green CI on main): Fly builds and deploys the API and worker on its remote builders, labelled with the SHA; Alembic migrations as Fly's release command; `wrangler pages deploy` the web build; smoke-test `/api/healthz` for the SHA; rollback by running the workflow with the previous SHA. Secrets are repository secrets, because GitHub Free has no environment secrets for a private repository (D-031).
 - Android release: on tag `android-v*`, build a signed AAB and upload to Play internal testing.
 - Budget: estimated about 1,200 of 2,000 Actions minutes a month; measured per run and recorded; emulator E2E only on demand.
 - Branch protection on a private Free repository is probably unavailable (spike verifies): ci-gate plus review discipline, or GitHub Pro for the owner.
@@ -205,10 +207,10 @@ Goal: every pull request is tested within the private repo's minute budget, and 
 
 Goal: run at $0 with visible limits, real backups and a rehearsed path to a VPS (D-006, D-028).
 
-- Owner creates accounts: Cloudflare (R2 bucket, Pages project, scoped token), Neon (Frankfurt), Fly.io (card, `watify-api`, `watify-worker`, deploy token), Sentry, a transactional email provider (free tier, SMTP), AcoustID app key; secrets go into the GitHub `production` environment.
-- Fly: API `auto_stop_machines` with `min_machines_running = 0`; worker reachable only through Flycast, autostart on `/wake`, exits when idle; region `fra` next to Neon `aws-eu-central-1`.
+- Owner creates accounts: Cloudflare (R2 bucket, Pages project, scoped token), Neon (Frankfurt), Fly.io (card, `watify-api`, `watify-worker`, deploy token), Sentry, a transactional email provider (free tier, SMTP), AcoustID app key; secrets go into GitHub repository secrets (environment secrets need GitHub Pro on a private repository, D-031).
+- Fly: API `auto_stop_machines` with `min_machines_running = 0`; worker reachable only through Flycast with `auto_stop_machines = "off"` and `auto_start_machines = true`, so the proxy never stops it mid-job: it autostarts on `/wake` and stops only because the process exits when idle; region `fra` next to Neon `aws-eu-central-1`.
 - Observability: Sentry in all four components with release = SHA; JSON logs; a weekly budget workflow reports Neon storage and compute-hours, R2 storage and Fly usage against the move thresholds (Neon > ~800 MB, compute-hours low, Fly bill > $5, analysis waits growing).
-- Backups: nightly pg_dump → age-encrypted → R2 `backups/` (14 days); monthly restore drill into the local compose stack.
+- Backups: nightly pg_dump → age-encrypted → R2 `backups/` (14 days); monthly restore drill into a fresh Neon branch.
 - VPS migration runbook, dry-run before it is needed: Hetzner x86 VPS, cloud-init (Docker, ufw, unattended upgrades), `infra/compose.prod.yaml` with Caddy (TLS), pg_dump/pg_restore from Neon, switch the Pages proxy's `API_ORIGIN` (web and Android both follow), rollback by switching back; images move to GHCR with retention or the repo goes public; the VPS origin needs a hostname for TLS (buy a domain, about $10/year, or use an IP-based name such as sslip.io): decided in the runbook issue.
 - Closed beta launch: owner checklist (legal texts approved, licensing review done, deploy green, backups verified, moderation queue staffed, Play internal testing live).
 
@@ -218,7 +220,7 @@ Rough sequencing for a small team; issues carry the exact order through `Depends
 
 | Milestone | Content | Plan sections |
 |---|---|---|
-| M0 Foundations | skeleton, compose stack, API skeleton, schema, queue, external accounts, spike | § 1, § 2, § 3, § 15 (accounts) |
+| M0 Foundations | skeleton, local development without Docker, API skeleton, schema, queue, external accounts, spike | § 1, § 2, § 3, § 15 (accounts) |
 | M1 Upload → analyse → play | storage, upload, transcode, analyzer, duplicates, email auth, web skeleton, player, upload UI | § 4, § 5, § 6, § 11 |
 | M2 Discover | search, browse, likes, playlists, follows, comments, recommendations, web discovery screens | § 7, § 8, § 9, § 11 |
 | M3 Android | skeleton, playback service, upload, screens, Play internal testing | § 12 |

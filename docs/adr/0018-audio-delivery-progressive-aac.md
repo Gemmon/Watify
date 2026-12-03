@@ -4,6 +4,7 @@
 - Date: 2026-11-22
 - Decided by: main agent recommendation from research; accepted by user 2026-11-22 at split review
 - Log: [decisions log](../decisions-log.md)
+- Amended: 2026-12-03 (PR #54 review): the stream endpoint returns JSON `{url, expires_at}` instead of a 302 and checks visibility first.
 
 ## Context
 
@@ -11,7 +12,7 @@ Music needs no adaptive bitrate at MVP scale; HLS adds files, signing complexity
 
 ## Decision
 
-The worker transcodes every upload once to AAC-LC 160 kbps, 48 kHz stereo `.m4a` with faststart, loudness-normalised to -14 LUFS integrated (two-pass ffmpeg loudnorm), and computes waveform peaks (about 1,000 bins, JSON) with numpy. `GET /tracks/{id}/stream` answers 302 to a presigned GET URL valid for 1 hour; players use HTTP Range requests for seeking.
+The worker transcodes every upload once to AAC-LC 160 kbps, 48 kHz stereo `.m4a` with faststart, loudness-normalised to -14 LUFS integrated (two-pass ffmpeg loudnorm), and computes waveform peaks (about 1,000 bins, JSON) with numpy. `GET /tracks/{id}/stream` returns JSON `{url, expires_at}` with a presigned GET URL valid for 1 hour (not a 302: a media element cannot send the bearer token, and the proxy passes redirects through unchanged), after the shared visibility check (published, visible to the caller, no block either way; the owner always); players use `url` as the media source and HTTP Range requests for seeking.
 
 ## Reason
 

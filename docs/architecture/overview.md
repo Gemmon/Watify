@@ -49,7 +49,7 @@ flowchart LR
   PG[("Neon Postgres: data, pgvector, FTS, job queue")]
   SPA -- "same-origin JSON" --> PF
   PF -- "API_ORIGIN" --> API
-  AND -- "HTTPS JSON" --> API
+  AND -- "HTTPS JSON, /api/*" --> PF
   SPA -- "presigned PUT and GET" --> R2
   AND -- "presigned PUT and GET" --> R2
   API --> PG
@@ -61,8 +61,8 @@ flowchart LR
 
 | Container | Technology | Responsibility | Decision |
 |---|---|---|---|
-| Web SPA | React + TypeScript strict, Vite, TanStack Router and Query, Tailwind + shadcn/ui, Zustand, openapi-ts client | All web screens; one persistent `HTMLAudioElement` player; listen-event batching | D-003, D-024 |
-| Pages Function proxy | `infra/pages/functions/api/[[path]].ts` | Forwards `/api/*` (method, path, query, body, cookies, `Set-Cookie`) to `API_ORIGIN` so the refresh cookie is first-party | D-023 |
+| Web SPA | React + TypeScript strict, Vite, TanStack Router and Query, Tailwind + shadcn/ui, Zustand, openapi-ts client | All web screens; one persistent `HTMLAudioElement` player; listen events (`start`, `end`) | D-003, D-024 |
+| Pages Function proxy | `web/functions/api/[[path]].ts` | Forwards `/api/*` (method, path, query, body, cookies, `Set-Cookie`) to `API_ORIGIN` so the refresh cookie is first-party; never follows redirects (`redirect: "manual"`); sends the client IP as `X-Client-IP` with `X-Proxy-Secret` | D-023, D-031 |
 | Android app | Kotlin 2, Compose Material 3, Hilt, Retrofit + OkHttp, Media3, WorkManager | All screens, background playback service, background uploads; talks to the API through the same Pages Function proxy as the web (`https://<pages-domain>/api`) | D-004, D-025 |
 | API | Python 3.14, FastAPI, SQLAlchemy 2 async, psycopg 3, Alembic, pydantic v2 | Auth, all REST endpoints, URL signing, state machine, enqueue and wake | D-002, D-013 |
 | Worker | Same Python project, `Dockerfile.worker` with ffmpeg, fpcalc and models, x86_64 | Drains the Postgres queue: processing, analysis, duplicates, recommendations refresh, stats, deletion, cleanup, backfill | D-005, D-013, D-015 |
@@ -78,13 +78,13 @@ flowchart LR
 | Pagination helper | API | Keyset cursors and a shared `Page[T]` response model | plan.md § 2, #4 |
 | Storage adapter | `watify.storage` | `presign_put`, `presign_get`, `head`, `delete`, `delete_prefix` over boto3; never logs presigned URLs | D-016, #8 |
 | Track state machine | API, one module | Owns every transition between draft, uploaded, processing, ready, published, rejected, failed, held_for_review, removed | plan.md § 4, #9 |
-| Queue and `enqueue_and_wake()` | API and worker | Insert the job in the caller's transaction, then fire `POST {WORKER_WAKE_URL}/wake` with a short timeout, ignoring failures | D-015, #5 |
-| Worker process | `python -m watify.worker` | `POST /wake` (202) and `GET /healthz`; drains jobs; exits after `WORKER_EXIT_WHEN_IDLE_SECONDS` when set | D-015, #5 |
+| Queue and `enqueue_and_wake()` | API and worker | Insert the job in the caller's transaction, then fire `POST {WORKER_WAKE_URL}/wake` with a short timeout; on 503 or a connection error retry a few times with backoff (Fly autostart then starts a fresh machine); after the retries the job still runs at the next wake or cron | D-015, #5 |
+| Worker process | `python -m watify.worker` | `POST /wake` (202) and `GET /healthz`; drains jobs; when idle for `WORKER_EXIT_WHEN_IDLE_SECONDS` (if set) it stops accepting wakes (`/wake` answers 503), checks the queue once more and exits only if it is empty | D-015, #5 |
 | Task registry | Worker | `process_track`, `delete_account`, `refresh_taste`, track stats, cleanup of drafts and originals, `backfill_analysis`; idempotent, exponential backoff with jitter, `failed` after max attempts | D-015, #5, #9, #13, #16, #18, #25 |
 | Analyzer registry | Worker, analyzer module | `Analyzer` protocol plus `EssentiaAnalyzer`; `ACTIVE_ANALYZER_VERSION` picks what reads use | D-005, #11, #13 |
 | Visibility helper | API | One function used by every read path so blocks, removals, privacy and publication apply everywhere | #26 |
 | Recommendation service | API (reads) and worker (taste refresh) | kNN on the active embedding, MMR, candidate blending, impression logging | D-021, #24, #25 |
-| Mailer | API | SMTP with plain-text and HTML templates; Mailpit locally | D-010, #14 |
+| Mailer | API | SMTP with plain-text and HTML templates; a console sender locally and in tests | D-010, #14 |
 
 ## Main flows
 
@@ -128,16 +128,17 @@ sequenceDiagram
   participant API as API
   participant R2 as R2
   P->>API: GET /tracks/{id}/stream (Bearer token)
-  API->>API: visibility check (published or own, not blocked, not removed)
-  API-->>P: 302 Location = presigned GET (1 hour)
+  API->>API: visibility helper (published, visibility allows caller, no block either way, not removed; owners always)
+  API-->>P: 200 JSON {url, expires_at} = presigned GET (1 hour)
+  Note over P: the player sets its audio source to url
   P->>R2: GET stream.m4a with Range
   R2-->>P: 206 Partial Content
   P->>R2: further Range requests on seek
-  P->>API: POST /listens (batched start, progress every 30 s, end, skip)
+  P->>API: POST /listens (start, then end with listened_ms on completion, skip, stop or close)
   Note over P,API: when the URL expires mid-session the player asks the API again
 ```
 
-Decisions: D-018 (progressive AAC, 302 to presigned GET, Range), D-021 (listen events), D-024 and D-025 (players).
+Decisions: D-018 (progressive AAC, presigned GET returned as JSON, Range), D-021 (listen events), D-024 and D-025 (players). The URL is returned as JSON rather than a 302 because an `<audio>` element cannot send the Bearer header, and a redirect followed by the proxy would stream audio through it (D-023).
 
 ### Sign-in with refresh (web)
 
@@ -162,7 +163,7 @@ sequenceDiagram
   Note over API,DB: a replayed (already used) token revokes the whole family and returns 401
 ```
 
-Android follows the same rotation but sends `X-Client: android` and keeps the refresh token in the JSON body, stored in encrypted DataStore; an OkHttp authenticator refreshes on 401 (D-022, D-025, #14, #35). Google sign-in adds the authorization-code flow with PKCE on the web and Credential Manager ID tokens on Android ([API overview](../api/overview.md)).
+Android follows the same rotation but sends `X-Client: android` and keeps the refresh token in the JSON body, stored in encrypted DataStore; an OkHttp authenticator refreshes on 401 (D-022, D-025, #14, #35). In that mode the API reads the refresh token only from the body and ignores cookies, and a request carrying the refresh cookie never gets a token in the body, so web JavaScript cannot extract one. Google sign-in adds the authorization-code flow with PKCE on the web (state cookie `SameSite=Lax`) and Credential Manager ID tokens on Android; a Google identity links only to an account whose email is already verified, and takes over an unverified one ([API overview](../api/overview.md)).
 
 ### Recommendation refresh
 
@@ -204,7 +205,7 @@ flowchart TB
   end
   subgraph FLY["Fly.io Free plan, fra"]
     A1["watify-api: shared-cpu-1x, auto_stop, min_machines_running = 0, release_command alembic upgrade head"]
-    W1["watify-worker: Flycast only, autostart on /wake, exits when idle, size from spike"]
+    W1["watify-worker: Flycast only, auto_stop off, autostart on /wake, exits when idle, size from spike"]
   end
   N1[("Neon Free, aws-eu-central-1: database watify")]
   GHA["GitHub Actions: CI, deploy, cron, backup, budget"]

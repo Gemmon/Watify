@@ -37,7 +37,7 @@ function section(text, heading) {
 }
 function walk(dir, out) {
   for (const e of fs.readdirSync(path.join(root, dir || '.'), { withFileTypes: true })) {
-    if (['.git', '.claude', 'node_modules', 'loop'].includes(e.name)) continue;
+    if (['.git', '.claude', 'node_modules', 'loop', '.venv', '.gradle', '.kotlin', 'build', 'dist'].includes(e.name)) continue;
     const p = dir ? dir + '/' + e.name : e.name;
     if (e.isSymbolicLink()) continue;
     if (e.isDirectory()) walk(p, out); else out.push(p);

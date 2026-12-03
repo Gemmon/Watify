@@ -8,3 +8,37 @@ loop/
 
 # rig: Claude Code reads shared skills through this junction to .agents/skills
 .claude/skills
+
+# editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Python (backend/)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node (web/)
+node_modules/
+dist/
+*.local
+*.log
+
+# Android (android/)
+.gradle/
+.kotlin/
+local.properties
+android/**/build/
+*.keystore
+*.jks
+
+# throwaway spike code (#3)
+spikes/
+.neon

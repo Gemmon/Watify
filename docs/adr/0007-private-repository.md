@@ -4,6 +4,7 @@
 - Date: 2026-11-22
 - Decided by: user (research: results/ops-researcher.md sections 1, 2, 8)
 - Log: [decisions log](../decisions-log.md)
+- Amended: 2026-12-03 (PR #54 review): branch protection on a private Free repository is checked in the spike (#3), not the CI issue.
 
 ## Context
 
@@ -23,7 +24,7 @@ User's choice. Consequences accepted with it: GitHub Free gives ~2,000 Linux Act
 
 ## Consequences
 
-- Branch protection and required checks are, to our knowledge, not available on private repositories under GitHub Free (to verify in the CI issue); the team relies on the ci-gate check and review discipline, or upgrades the owner to GitHub Pro.
+- Branch protection and required checks are, to our knowledge, not available on private repositories under GitHub Free (checked in the spike, #3); the team relies on the ci-gate check and review discipline, or upgrades the owner to GitHub Pro.
 - Minutes budget: about 1,200 of 2,000 minutes/month expected (plan.md section 14).
 
 ## Sources

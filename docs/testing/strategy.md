@@ -9,21 +9,21 @@ Everything runs in Docker, the same on Windows, macOS, Linux and in CI, so a gre
 | Layer | Tool | Runs against | What it proves | Issue |
 |---|---|---|---|---|
 | Backend unit | pytest | Pure Python, no services | Domain rules: state machine, token rotation, taste-vector maths, MMR, BPM buckets | #4, #40 |
-| Backend integration | pytest + Testcontainers | Postgres + pgvector, SeaweedFS, Mailpit containers | SQL, migrations, presigned URLs with Range, email flows, queue and wake | #5, #8, #14, #40 |
+| Backend integration | pytest with `TEST_DATABASE_URL` | Postgres + pgvector and SeaweedFS service containers in CI; a Neon dev branch locally; console mailer | SQL, migrations, presigned URLs with Range, email flows, queue and wake | #5, #8, #14, #40 |
 | Migrations | Alembic in CI | Fresh `pgvector/pgvector` container | `upgrade head`, `downgrade base`, `upgrade head` all succeed | #6 |
 | Audio and analysis | pytest on generated and CC0 fixtures | Worker image | -14 ± 1 LUFS, AAC-LC near 160 kbps, 1,000 peaks, BPM within ± 2 or flagged half/double, genre per fixture, duplicates held | #10, #11, #12 |
-| Full stack | `compose.test.yaml` | Real API and worker images plus Postgres, SeaweedFS, Mailpit | The `tests` and `lint` services pass in containers | #40 |
+| Images | `ci.yml` job `images` | Real API and worker images built with buildx | Both images build, and the API image answers `/healthz` with the commit in `X-Release` | #40, #45 |
 | Contract | Schemathesis + oasdiff | API container from `backend/openapi.json` | No 5xx on generated requests; no breaking change without notice | #41 |
 | Web unit | Vitest + Testing Library + MSW | jsdom | Components, player store, client usage | #30 |
-| Web E2E | Playwright | Compose stack through `/api` | Journeys: register via Mailpit, persistent player, upload, discovery, safety and admin | #30 to #34, #42 |
+| Web E2E | Playwright | API and web started in the CI job, through `/api` | Journeys: register via the console mailer's link, persistent player, upload, discovery, safety and admin | #30 to #34, #42 |
 | Android unit and UI | JUnit, MockK, Turbine, Robolectric | JVM | ViewModels, repositories, authenticator, Compose screens | #35 |
-| Android E2E | Maestro flows in `android/maestro/` | Emulator against the compose stack | Login, playback, upload, discovery journey, safety | #36 to #38, #43 |
+| Android E2E | Maestro flows in `android/maestro/` | Emulator against the API started in the CI job | Login, playback, upload, discovery journey, safety | #36 to #38, #43 |
 | Recommendations | `python -m watify.recs.evaluate` | Seed data, synthetic sessions | hit-rate@10 above the popularity baseline | #25 |
 | Benchmarks | Scripts over the 10,000-track seed | Local Postgres | Search p95 under 200 ms, similar p95 under 100 ms | #22, #24 |
 | Load | k6 (`grafana/k6` image), scripts in `infra/k6/` | Compose stack | p95 thresholds for browse, search, stream redirect, upload | #44 |
 | Security | gitleaks, Semgrep Free, Trivy, Dependabot | Diff, source, images, manifests | No secrets, no fixable HIGH or CRITICAL image findings | #46 |
 
-Backend test layout: `tests/unit`, `tests/integration` (Testcontainers fixtures) and `tests/e2e` (#40).
+Backend test layout: `tests/unit`, `tests/integration` (need `TEST_DATABASE_URL`) and `tests/e2e` (#40).
 
 ## What runs where
 
@@ -47,16 +47,17 @@ One always-running `ci-gate` job is green only when every triggered job passed; 
 
 ## Commands
 
-From [AGENTS.md](../../AGENTS.md) and D-030 (exist once #2 and #40 land):
+From [AGENTS.md](../../AGENTS.md) and D-031 (no Docker on developer machines):
 
 | Purpose | Command |
 |---|---|
-| Run the stack locally | `docker compose up --build --wait` |
-| All tests in containers | `docker compose -f compose.test.yaml run --rm tests` |
-| Typecheck and lint | `docker compose -f compose.test.yaml run --rm lint` |
-| Load test | `docker compose -f compose.test.yaml run --rm k6` (#44) |
-| Seed data | `docker compose run --rm api python -m watify.seed` (add `--tracks 10000` for benchmarks, #7) |
-| Clean reset | `docker compose down -v` (#2) |
+| Run the API locally | `uv run uvicorn --factory watify.api:create_app --reload` in `backend/` (on Windows add `--loop asyncio:SelectorEventLoop`) |
+| Backend tests | `uv run pytest` in `backend/` (database tests need `TEST_DATABASE_URL`) |
+| Backend lint and types | `uv run ruff check . && uv run ruff format --check .` and `uv run pyright` in `backend/` |
+| Web lint, types, build | `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build` in `web/` |
+| Load test | the manual k6 workflow (#44) |
+| Seed data | `uv run python -m watify.seed` in `backend/` (add `--tracks 10000` for benchmarks, #7) |
+| Clean reset | recreate your Neon dev branch (#2) |
 | Planning package check (exists now) | `sh ./verify` |
 
 Native commands a component may also document in its README: `uv run pytest` (backend), `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` (web, #30), `./gradlew lint testDebugUnitTest assembleDebug` (Android, #35).
@@ -95,7 +96,7 @@ k6 is never run against production without the owner's yes (#44). If search miss
 ## Mobile E2E
 
 - Flows in `android/maestro/`: login, playback (`playback.yaml`), upload, discovery journey, safety (#36, #43).
-- Workflow: `workflow_dispatch` on a KVM-enabled Linux runner, emulator action, compose stack, debug APK, Maestro run, artifacts on failure only (#43).
+- Workflow: `workflow_dispatch` on a KVM-enabled Linux runner, emulator action, the API started in the job, debug APK, Maestro run, artifacts on failure only (#43).
 - Runs on demand and before each `android-v*` release, never on every PR, to save Actions minutes (D-026).
 - Maestro's licence and platform list were not stated on the pages research read (**unconfirmed**).
 
@@ -112,10 +113,10 @@ Levers when the budget is tight: path filters, buildx GHA cache, Playwright only
 
 ## Tool licences
 
-Schemathesis is MIT. Research did not confirm the licences of Testcontainers, Playwright, k6 and Trivy from the pages read (**unconfirmed**); the licensing review (#29) checks the ones that ship or run in CI.
+Schemathesis is MIT. Research did not confirm the licences of Playwright, k6 and Trivy from the pages read (**unconfirmed**); the licensing review (#29) checks the ones that ship or run in CI.
 
 ## Open questions
 
 1. Coverage gates for `web/` and `android/`.
-2. Whether Schemathesis and the full compose stack fit into every backend PR within the minute budget, or move to main only; #45 measures it.
+2. Whether Schemathesis and the image builds fit into every backend PR within the minute budget, or move to main only; #45 measures it.
 3. Fixed thresholds for the recommendation evaluation beyond "above the popularity baseline".

@@ -7,14 +7,15 @@ Decisions: `docs/adr/`, one file per decision, plus one row in `docs/decisions-l
 
 ## Commands
 
-The application code does not exist yet; the first issues of the plan create it. Until an issue adds a command below, it does not run.
+No Docker on developer machines (D-031): run native commands locally; GitHub Actions runs everything that needs Postgres or image builds, and deploys every green push to `main`.
 
-- Run locally: `docker compose up --build --wait` (created by the issue "Docker compose dev stack", plan.md § 1).
-- Test: `docker compose -f compose.test.yaml run --rm tests` (created by the issue "Test strategy and compose test stack", plan.md § 13).
-- Typecheck and lint: `docker compose -f compose.test.yaml run --rm lint` (same issue).
-- Planning package check, exists now: `sh ./verify` (rook-loop done-check; read-only).
+- Backend (in `backend/`): `uv run pytest`, `uv run ruff check . && uv run ruff format --check .`, `uv run pyright`, `uv run python -m watify.export_openapi` after any API change. Run the API: `uv run uvicorn --factory watify.api:create_app --reload`.
+- Web (in `web/`): `corepack pnpm install`, then `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm dev`.
+- All hooks: `uvx pre-commit run --all-files` (after `corepack pnpm --dir web install`; skip ktlint with `SKIP=pretty-format-kotlin` while there is no JDK).
+- CI: `.github/workflows/ci.yml` on every push; the check that counts is `ci-gate`. Deploy: `.github/workflows/deploy.yml`; setup in `docs/operations/ci-cd.md`.
+- Planning package check: `sh ./verify` (rook-loop done-check; read-only).
 
-Every command runs through Docker so it behaves the same on Windows, macOS, Linux and in CI. A component may also document its native commands (`uv run pytest`, `pnpm test`, `./gradlew test`) in its own README.
+Tests that need a database run when `TEST_DATABASE_URL` points at a Postgres; in CI they always do.
 
 ## How work moves here
 
@@ -46,7 +47,7 @@ Shared skills live in `.agents/skills/`, one folder each, with a `SKILL.md` insi
 ## Rules
 
 - Never commit `.env`, tokens or keys. Secrets live in GitHub environment secrets and provider secret stores; docs and issues name a secret, never hold its value.
-- Portability (D-006): the same Docker images run locally, in CI and on every host; configuration comes only from environment variables; object storage is reached only through the S3 API; the job queue lives in Postgres; no provider-specific SDK in application code (no Neon serverless driver, no Fly Machines API, no hosted auth). Moving from the free tier to a VPS must stay a half-day job.
+- Portability (D-006): the same Docker images run in CI and on every host (developer machines need no Docker, D-031); configuration comes only from environment variables; object storage is reached only through the S3 API; the job queue lives in Postgres; no provider-specific SDK in application code (no Neon serverless driver, no Fly Machines API, no hosted auth). Moving from the free tier to a VPS must stay a half-day job.
 - Licensing (D-005): Watify is non-commercial. The Essentia code (AGPL-3.0) and Essentia/Discogs-EffNet model weights (CC BY-NC-SA 4.0) may be used only while that holds, and only behind the pluggable analyzer interface. Before any monetisation or opening beyond the team, the licensing review issue must be closed.
 - User-generated content (D-009, D-029): every feature that lets users publish (tracks, comments, playlists, profiles) ships with reporting, blocking and moderation hooks, and with terms accepted before posting.
 - Every API change regenerates `openapi.json`, and the web and Android clients are generated from it; never hand-edit generated clients.

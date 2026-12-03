@@ -40,13 +40,13 @@ Terms used across the Watify documentation, the [plan](../plan.md), the [decisio
 | held_for_review | The track state for uploads flagged as a duplicate or a known recording; nothing in it is published until a moderator decides. | D-019, #12 |
 | Hit-rate@10 | The share of held-out listens whose track appears in the top 10 recommendations; compared with a popularity baseline. | plan.md § 9, #25 |
 | HNSW | Hierarchical Navigable Small World, the approximate nearest-neighbour index pgvector uses for fast similarity search. | D-014, #24 |
-| Idempotency | An operation that gives the same result when repeated: upload `complete`, listen batches, account deletion and every worker task are idempotent. | D-015, #9, #18 |
+| Idempotency | An operation that gives the same result when repeated: upload `complete`, listen events (by `client_event_id`), account deletion and every worker task are idempotent. | D-015, #9, #18 |
 | Impression | A record that a recommended track was shown on a shelf at a position (`rec_impressions`); clicks are matched through the listen source. | D-021, #25 |
 | Keyset pagination | Paging with an opaque cursor built from the last row's sort key instead of an offset, so pages stay fast and stable as rows are added. | plan.md § 2 |
-| Listen event | A client report of `start`, `progress` (every 30 s), `end` or `skip` with position, listened ms and source; a play counts at 30 s or more. | plan.md § 7 |
+| Listen event | A client report of a play's `start` or `end` with position and source; the `end` carries listened ms and is sent on completion, skip, stop or app close; a play counts at 30 s or more. Raw events are kept 180 days, then rolled up into `listen_daily`. | plan.md § 7 |
 | Loudness normalisation | Adjusting each track to the same perceived loudness (-14 LUFS integrated, -1 dBTP) with ffmpeg's two-pass `loudnorm`, so tracks play at similar volume. | D-018, #10 |
 | LUFS | Loudness Units relative to Full Scale, the EBU R128 measure of perceived loudness. | D-018 |
-| Mailpit | A local SMTP server with a web UI that catches all email in development and tests. | plan.md § 1 |
+| Console mailer | The mail sender for local runs and tests (`MAIL_BACKEND=console`): it logs each email with its links instead of sending it. | plan.md § 1, D-031 |
 | Media3 | The AndroidX media library (ExoPlayer, MediaSession); Watify's Android player and service are built on it. | D-004, D-025 |
 | Media Session API | The browser API that shows track metadata and handles OS media keys for the web player. | D-024 |
 | MediaSessionService | The Media3 service class that keeps playback running in the background with notification and lock-screen controls. | D-025, #36 |
@@ -76,12 +76,11 @@ Terms used across the Watify documentation, the [plan](../plan.md), the [decisio
 | Spike | Issue #3: a short investigation that confirms or refutes the "unconfirmed" research facts before code depends on them. | plan.md § 1, #3 |
 | Strike | A recorded, upheld copyright violation against a user; the third upheld copyright strike bans uploads. | D-029, #26 |
 | Taste vector | A per-user embedding: the recency-weighted mean of liked (weight 3), completed (1) and skipped (-0.5) tracks' embeddings, refreshed by a job. | D-021 |
-| Testcontainers | A library that starts real services (Postgres with pgvector, SeaweedFS, Mailpit) in Docker for integration tests. | D-026 |
 | Track status | One of `draft`, `uploaded`, `processing`, `ready`, `published`, `rejected`, `failed`, `held_for_review`, `removed`, changed only by the state machine. | plan.md § 4, #9 |
 | tsvector | Postgres' full-text search document type; tracks get one over title, artist, tags and genre labels with the `simple` config and unaccent. | D-020 |
 | UGC | User-generated content. Because users upload and comment, Google Play requires terms before posting, reporting, blocking and moderation. | D-009, D-029 |
 | unaccent and citext | Postgres extensions: `unaccent` strips accents for search, `citext` makes email comparison case-insensitive. | D-014 |
 | Upload quota | The per-user daily limit on new tracks (configurable, default 20). | plan.md § 4, #9 |
 | Visibility helper | The one API function every read path uses so that blocks, removals, privacy and publication rules apply everywhere. | #26 |
-| Worker wake | The API's `POST {WORKER_WAKE_URL}/wake` after enqueueing a job; the worker drains the queue and exits after `WORKER_EXIT_WHEN_IDLE_SECONDS`. | D-015, #5 |
-| WorkManager | The Android library for deferrable background work; Watify uses it for uploads and listen-event batches. | D-025 |
+| Worker wake | The API's `POST {WORKER_WAKE_URL}/wake` after enqueueing a job, retried with backoff on 503 or a connection error; the worker drains the queue and, when idle for `WORKER_EXIT_WHEN_IDLE_SECONDS`, stops accepting wakes, re-checks the queue and exits only if it is empty. | D-015, #5 |
+| WorkManager | The Android library for deferrable background work; Watify uses it for uploads (foreground, `dataSync`) and listen events (ordinary work). | D-025 |
