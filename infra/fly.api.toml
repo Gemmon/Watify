@@ -13,6 +13,8 @@ kill_timeout = "10s"
   LOG_LEVEL = "INFO"
   LOG_FORMAT = "json"
   READINESS_TIMEOUT_SECONDS = "10"
+  # Links in account emails (#14); the Pages domain from web/wrangler.toml.
+  PUBLIC_WEB_URL = "https://watify.pages.dev"
 
 [http_service]
   internal_port = 8000

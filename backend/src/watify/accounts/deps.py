@@ -1,0 +1,83 @@
+"""FastAPI dependencies for signed-in requests.
+
+- `current_user`: a valid `Authorization: Bearer <access token>` of an active account.
+- `require_current_terms`: as above, and the account has accepted the current terms
+  version; every endpoint that lets a user publish uses it (D-029; tracks #9, comments #21).
+  Otherwise it answers 403 with the problem type `terms-not-accepted`.
+"""
+
+from dataclasses import dataclass
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from watify.accounts.ratelimit import RateLimiter
+from watify.accounts.service import TERMS_NOT_ACCEPTED, has_accepted_current_terms
+from watify.accounts.tokens import AccessTokenSigner, InvalidAccessToken
+from watify.api.problems import ProblemError
+from watify.db import get_session
+
+_bearer = HTTPBearer(auto_error=False, description="Access token from /auth/login or /auth/refresh")
+
+
+@dataclass(frozen=True)
+class CurrentUser:
+    id: UUID
+    email: str
+    role: str
+
+
+def get_signer(request: Request) -> AccessTokenSigner:
+    signer: AccessTokenSigner | None = request.app.state.access_tokens
+    if signer is None:
+        raise ProblemError(503, "Sign-in is not configured on this server.")
+    return signer
+
+
+def get_rate_limiter(request: Request) -> RateLimiter:
+    limiter: RateLimiter = request.app.state.rate_limiter
+    return limiter
+
+
+def _unauthorized(detail: str) -> ProblemError:
+    return ProblemError(401, detail, headers={"WWW-Authenticate": "Bearer"})
+
+
+async def current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    signer: Annotated[AccessTokenSigner, Depends(get_signer)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> CurrentUser:
+    if credentials is None:
+        raise _unauthorized("Sign in to do this.")
+    try:
+        user_id = signer.verify(credentials.credentials)
+    except InvalidAccessToken as exc:
+        raise _unauthorized("The access token is not valid or has expired.") from exc
+    row = (
+        await session.execute(
+            text("SELECT id, email, role FROM users WHERE id = :id AND status = 'active'"),
+            {"id": user_id},
+        )
+    ).first()
+    if row is None:
+        raise _unauthorized("The account is not active.")
+    return CurrentUser(id=row.id, email=row.email, role=row.role)
+
+
+async def require_current_terms(
+    user: Annotated[CurrentUser, Depends(current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> CurrentUser:
+    if not await has_accepted_current_terms(session, user.id):
+        raise ProblemError(
+            403,
+            "Accept the current terms of use before posting.",
+            type_=TERMS_NOT_ACCEPTED,
+            title="Terms not accepted",
+        )
+    return user

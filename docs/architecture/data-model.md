@@ -1,6 +1,6 @@
 # Data model
 
-The schema as the Alembic baseline creates it: `backend/src/watify/migrations/versions/0001_baseline.py` (#6). Every table below exists in the database with exactly these columns, types and nullability; `backend/tests/test_migrations.py` compares this file with the migrated database in CI, so a migration that changes the schema updates this file in the same pull request.
+The schema as the Alembic migrations create it: `backend/src/watify/migrations/versions/0001_baseline.py` (#6), then `0002_accounts_terms.py` (#14). Every table below exists in the database with exactly these columns, types and nullability; `backend/tests/test_migrations.py` compares this file with the migrated database in CI, so a migration that changes the schema updates this file in the same pull request.
 
 One PostgreSQL 18 database with the extensions `vector`, `pg_trgm`, `unaccent` and `citext` holds accounts, tracks, analysis, embeddings, search indexes, social data, behaviour logs, moderation and the job queue (D-014, D-015, D-020). Schema changes go only through Alembic, expand then contract ([AGENTS.md](../../AGENTS.md)); schema conventions are D-033.
 
@@ -26,6 +26,7 @@ erDiagram
   users ||--o{ refresh_tokens : holds
   users ||--o{ email_tokens : receives
   users ||--o{ terms_acceptances : accepts
+  terms_versions ||--o{ terms_acceptances : "accepted as"
   users ||--o{ tracks : owns
   tracks ||--o{ track_files : stores
   tracks ||--o{ track_analysis : "analysed as"
@@ -133,7 +134,7 @@ erDiagram
 | purpose | text | no | `verify`, `reset` or `email_change` |
 | token_hash | bytea | no | Single-use, stored hashed (#14) |
 | new_email | citext | yes | Set exactly when `purpose = 'email_change'` (check constraint, #16) |
-| expires_at | timestamptz | no | 24 hours for verification (plan.md § 6) |
+| expires_at | timestamptz | no | 24 hours for verification (plan.md § 6), 1 hour for a password reset (#14) |
 | used_at | timestamptz | yes | |
 | created_at | timestamptz | no | |
 
@@ -144,10 +145,23 @@ erDiagram
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | user_id | uuid | no | FK `users`, ON DELETE CASCADE |
-| terms_version | text | no | Version served by `GET /legal/{doc}`; #14 adds `terms_versions` and the foreign key to it |
+| terms_version | text | no | FK `terms_versions`, ON DELETE RESTRICT (an accepted version is never deleted) |
 | accepted_at | timestamptz | no | |
 
-- Keys and indexes: primary key (`user_id`, `terms_version`).
+- Keys and indexes: primary key (`user_id`, `terms_version`); index `terms_version`.
+- Written at registration for the version the user accepted (#14); #27 adds re-acceptance of a newer version.
+
+### terms_versions
+
+Every published version of the terms of use (D-029). The current version is the one with the newest `published_at` that is not in the future; `require_current_terms` (`watify.accounts.deps`) refuses posting with a 403 `terms-not-accepted` problem until the user has accepted it.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| version | text | no | Primary key; seeded with `2026-12-03-placeholder` by migration 0002, until #27 publishes the drafted texts |
+| published_at | timestamptz | no | Default `now()`; a future value schedules the version |
+| created_at | timestamptz | no | Default `now()` |
+
+- Keys and indexes: index `published_at`.
 
 ## Tracks
 
