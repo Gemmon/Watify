@@ -128,8 +128,10 @@ def seed(connection: Connection, extra_tracks: int = 0) -> None:
         for position, track in enumerate(members):
             connection.execute(
                 text(
+                    # ON CONFLICT cannot use the deferrable primary key as its arbiter.
                     "INSERT INTO playlist_tracks (playlist_id, position, track_id) "
-                    "VALUES (:p, :pos, :t) ON CONFLICT DO NOTHING"
+                    "SELECT :p, :pos, :t WHERE NOT EXISTS ("
+                    "SELECT 1 FROM playlist_tracks WHERE playlist_id = :p AND position = :pos)"
                 ),
                 {"p": playlist_id, "pos": position, "t": _id("track", track)},
             )
