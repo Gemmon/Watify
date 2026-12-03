@@ -1,7 +1,7 @@
 import asyncio
 import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from typing import Any
 
 import pytest
@@ -35,6 +35,33 @@ def make_settings(**overrides: Any) -> Settings:
 
 def make_client(app: FastAPI, **kwargs: Any) -> TestClient:
     return TestClient(app, backend_options=BACKEND_OPTIONS, **kwargs)
+
+
+# CI sets this, so a skipped integration test is a failure there, never a quiet pass (#40).
+REQUIRE_INTEGRATION = os.environ.get("WATIFY_REQUIRE_INTEGRATION") == "1"
+REQUIRED_SERVICES = ("TEST_DATABASE_URL", "TEST_S3_ENDPOINT")
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Mark everything under tests/integration; in CI the services must be configured."""
+    integration = [item for item in items if "integration" in item.path.parts]
+    for item in integration:
+        item.add_marker(pytest.mark.integration)
+    missing = [name for name in REQUIRED_SERVICES if name not in os.environ]
+    if REQUIRE_INTEGRATION and integration and missing:
+        raise pytest.UsageError(f"WATIFY_REQUIRE_INTEGRATION=1 but {', '.join(missing)} is not set")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[None]
+) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    """With WATIFY_REQUIRE_INTEGRATION=1, an integration test that skips fails instead."""
+    report = yield
+    if REQUIRE_INTEGRATION and report.skipped and item.get_closest_marker("integration"):
+        report.outcome = "failed"
+        report.longrepr = f"integration test skipped in CI: {report.longrepr}"
+    return report
 
 
 @pytest.fixture(scope="session")

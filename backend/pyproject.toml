@@ -26,6 +26,7 @@ dev = [
     "httpx2>=2.17.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
 
@@ -43,3 +44,7 @@ pythonVersion = "3.14"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "integration: needs TEST_DATABASE_URL or TEST_S3_ENDPOINT (added to everything under tests/integration)",
+]

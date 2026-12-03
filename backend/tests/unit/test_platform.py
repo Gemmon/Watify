@@ -12,7 +12,7 @@ from watify import export_openapi, sentry
 from watify.api import create_app
 from watify.settings import Settings
 
-BACKEND = Path(__file__).resolve().parents[1]
+BACKEND = Path(__file__).resolve().parents[2]
 
 
 def test_settings_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
