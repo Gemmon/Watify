@@ -1,0 +1,119 @@
+# Local development without Docker
+
+No Docker on developer machines (D-031). You run the API and the web client natively against a personal Neon branch; CI runs everything that needs service containers or image builds. Works on Windows (Git Bash), macOS and Linux.
+
+## What you need once
+
+- `uv` (Python 3.14 is fetched by uv), Node.js 22 or newer (pnpm runs through `corepack pnpm`), and the Neon CLI (`neon`), signed in to the team's Neon project (ask the owner to invite you; setup is in [CI/CD setup](ci-cd.md) and [Deployment](deployment.md)).
+- A clean clone: `git clone` the repo, then `uv sync` in `backend/` and `corepack pnpm install` in `web/`.
+
+## 1. A personal Neon branch
+
+Every developer has their own branch of the Neon project, so nobody shares data or breaks anyone's schema.
+
+```sh
+neon checkout dev-<name> --create   # branch named dev-<name>, e.g. dev-kasia
+neon env pull                       # writes DATABASE_URL for that branch
+```
+
+Put the result in `.env.local` at the repo root. It is git-ignored (`.env.*`); never commit it, and never paste its values into issues or chat.
+
+```sh
+cp .env.example .env.local          # start from the template, then fill in the pulled values
+```
+
+`.env.local` needs at least `DATABASE_URL`. Variables:
+
+| Variable | Needed for | Local value |
+| --- | --- | --- |
+| `DATABASE_URL` | API | The Neon dev branch URL. The plain `postgresql://` form Neon shows is accepted; the code adds the `+psycopg` driver. |
+| `TEST_DATABASE_URL` | Database tests | The same dev branch URL. Tests that need a database are skipped while it is unset. |
+| `LOG_FORMAT` | API | `console` for readable logs (default `json`). |
+| `MAIL_BACKEND` | API | `console` (default). See "Email". |
+| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_REGION`, `R2_ADDRESSING_STYLE` | Uploads and streaming (`watify.storage`) | See "Object storage". |
+| `API_ORIGIN` | Web dev proxy | `http://localhost:8000` (default). |
+| `WORKER_EXIT_WHEN_IDLE_SECONDS` | Worker | Leave unset so the worker stays on. |
+
+`.env.example` lists every variable with a placeholder.
+
+### Dev branches expire
+
+`neon.ts` gives new non-default branches a 7-day TTL. When yours is gone (the API cannot connect, `/readyz` returns 503), create it again and refresh the file:
+
+```sh
+neon checkout dev-<name> --create
+neon env pull
+```
+
+Then run the migrations again (once Alembic lands, `uv run alembic upgrade head` in `backend/`). Nothing on a dev branch is worth keeping.
+
+## 2. Run the API
+
+From `backend/`:
+
+```sh
+uv run --env-file ../.env.local uvicorn --factory watify.api:create_app
+```
+
+On Windows this form (no `--reload`) needs the selector loop, because psycopg's async driver cannot use Windows' default event loop:
+
+```sh
+uv run --env-file ../.env.local uvicorn --factory watify.api:create_app --loop asyncio:SelectorEventLoop
+```
+
+With `--reload`, uvicorn picks its own loop and the flag is not needed (see `backend/README.md`).
+
+Check it (any shell):
+
+```sh
+curl -i http://localhost:8000/healthz   # 200, no database needed
+curl -i http://localhost:8000/readyz    # 200 when the Neon branch answers, 503 otherwise
+```
+
+`/readyz` returning 200 proves `DATABASE_URL` works end to end. The first request after a pause can take a second or two while the Neon compute wakes up.
+
+## 3. Run the web client
+
+From `web/`, in a second terminal, with the API running:
+
+```sh
+corepack pnpm dev    # http://localhost:5173
+```
+
+The dev server proxies `/api/*` to `http://localhost:8000` and removes the `/api` prefix, exactly like the Cloudflare Pages Function does in production (D-023). So `http://localhost:5173/api/readyz` reaches the API's `/readyz`, and the browser sees one origin, as in production. To point the web at another API, set `API_ORIGIN` in the shell before `corepack pnpm dev`.
+
+## 4. Run the worker
+
+The worker arrives with the analysis issues. With `WORKER_EXIT_WHEN_IDLE_SECONDS` unset it stays on and polls the Postgres job queue (D-006); on Fly the same variable makes it exit when idle. Run it the same way as the API, with `uv run --env-file ../.env.local`, once its entry point exists.
+
+## Email: the console mailer
+
+`MAIL_BACKEND=console` (the default) does not send anything. Each email is written to the API log with its recipient, subject, body and a `links` list, so you click the verification or reset link straight from the terminal. Set `LOG_FORMAT=console` to read it comfortably. SMTP stays the production sender (`MAIL_BACKEND=smtp`, with `SMTP_*` and `MAIL_FROM`); it is implemented with the email flows in #14.
+
+Status: the mail interface and the console sender exist (`backend/src/watify/mail.py`, with a unit test). No endpoint sends mail yet; the verification email shows up in the API log once #14 lands.
+
+## Object storage
+
+Local runs use the real R2 bucket `watify-media` through the S3 API only (D-006, D-016), with no local emulator. To keep dev data out of production data:
+
+- Set `R2_ADDRESSING_STYLE=virtual` and `R2_REGION=auto` for R2.
+- Planned: `R2_KEY_PREFIX=dev/<name>/` puts every key your runs write under that prefix. `watify.storage` does not read it yet; until it does, use a separate dev bucket or delete what you uploaded.
+- Use an R2 API token the owner scoped to this bucket for development (never the production token), kept in `.env.local`.
+- Delete your prefix when you are done.
+
+`watify.storage` (#8) reads these variables; the upload and stream endpoints come with #9 and #10. The storage integration tests run against SeaweedFS in CI, and locally only when `TEST_S3_ENDPOINT` points at an S3 endpoint.
+
+## Database tests
+
+```sh
+cd backend
+TEST_DATABASE_URL="<dev branch URL>" uv run pytest
+```
+
+Or load the file: `uv run --env-file ../.env.local pytest`. Without `TEST_DATABASE_URL` the database tests are skipped and the rest run. CI always has a Postgres 18 + pgvector service container, so CI covers what you skip.
+
+## Checks before you push
+
+- Backend (in `backend/`): `uv run ruff check . && uv run ruff format --check .`, `uv run pyright`, `uv run pytest`.
+- Web (in `web/`): `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`.
+- Hooks: `uvx pre-commit run --all-files`.
