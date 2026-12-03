@@ -43,3 +43,6 @@ android/**/build/
 # throwaway spike code (#3); anchored so docs/spikes/ (the write-ups) is tracked
 /spikes/
 .neon
+
+# Generated audio fixtures
+backend/tests/fixtures/generated/
