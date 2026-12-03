@@ -1,0 +1,138 @@
+# Throwaway: spike #3 (docs/spikes/001-free-tier.md). Delete with spikes/ after the write-up.
+# Runs once when this branch is pushed (a workflow_dispatch-only file cannot be dispatched before it is
+# on main), and manually after that. Results land in the job log and the run's job summary.
+# - essentia: assumption 1, essentia-tensorflow on python:3.14-slim x86_64 under Docker limits that stand in
+#   for Fly shared-cpu-1x 1 GB and shared-cpu-2x 2 GB; #57 repeats it on real Fly machines.
+# - procrastinate: assumption 5, Procrastinate against the same Postgres 18 service container as ci.yml.
+name: Spike 001
+
+on:
+  push:
+    branches: [docs/issue-3-spike]
+    paths: ["spikes/**", ".github/workflows/spike-001.yml"]
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "Which part to run"
+        type: choice
+        options: [all, essentia, procrastinate]
+        default: all
+      track_url:
+        description: "Optional URL of a ~4-minute CC0 audio file; empty = synthetic 4-minute track"
+        required: false
+        default: ""
+      repeats:
+        description: "Runs per limit"
+        required: false
+        default: "2"
+
+permissions:
+  contents: read
+
+jobs:
+  procrastinate:
+    if: inputs.part != 'essentia' # empty on push: both parts run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: spike
+          POSTGRES_PASSWORD: spike
+          POSTGRES_DB: spike
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U spike"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Procrastinate 3.12.0 against Postgres 18
+        env:
+          SPIKE_DATABASE_URL: postgresql://spike:spike@localhost:5432/spike
+        run: |
+          set +e
+          uv run --no-project --python 3.14 --with procrastinate==3.12.0 --with "psycopg[binary]" \
+            python spikes/procrastinate/spike.py > report.json
+          rc=$?
+          cat report.json
+          { echo "## Procrastinate (exit $rc)"; echo '```json'; cat report.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
+  essentia:
+    if: inputs.part != 'procrastinate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Runner
+        run: |
+          {
+            echo "## Runner"
+            echo '```'
+            nproc; free -m; grep -m1 "model name" /proc/cpuinfo; docker --version
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Plain python:3.14-slim, wheel only (expected to fail on libatomic.so.1)
+        run: |
+          {
+            echo "## Plain python:3.14-slim + pip install"
+            echo '```'
+            docker run --rm python:3.14-slim sh -c \
+              'pip install -q --root-user-action=ignore essentia-tensorflow==2.1b6.dev1438 && python -c "import essentia.standard; print(\"import ok\")"' 2>&1 \
+              | tail -n 5 || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build spike image (adds libatomic1 and the pinned models)
+        run: |
+          start=$(date +%s)
+          docker build -t essentia-spike spikes/essentia
+          {
+            echo "## Spike image"
+            echo "- build: $(( $(date +%s) - start )) s"
+            echo "- size: $(( $(docker image inspect -f '{{.Size}}' essentia-spike) / 1048576 )) MiB"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Test track
+        env:
+          TRACK_URL: ${{ inputs.track_url }}
+        run: |
+          mkdir -p work
+          if [ -n "$TRACK_URL" ]; then
+            curl -fsSL "$TRACK_URL" -o "work/track.${TRACK_URL##*.}"
+            ls work
+          else
+            docker run --rm -v "$PWD/work:/work" essentia-spike python /spike/analyze.py synth /work/track.wav
+          fi
+
+      - name: Measure under limits
+        env:
+          REPEATS: ${{ inputs.repeats || '2' }}
+        run: |
+          track=$(ls work | head -n 1)
+          echo "## Measurements (track: $track)" >> "$GITHUB_STEP_SUMMARY"
+          for spec in "1 0 1g" "2 0,1 2g"; do
+            set -- $spec
+            for i in $(seq 1 "$REPEATS"); do
+              name="cpus$1-mem$3-run$i"
+              docker run --name "$name" --cpus="$1" --cpuset-cpus="$2" --memory="$3" --memory-swap="$3" \
+                -v "$PWD/work:/work:ro" essentia-spike \
+                python /spike/analyze.py measure "/work/$track" > "work/$name.json" || true
+              state=$(docker inspect -f 'exit={{.State.ExitCode}} oom_killed={{.State.OOMKilled}}' "$name")
+              wall=$(docker inspect -f '{{.State.StartedAt}} {{.State.FinishedAt}}' "$name")
+              {
+                echo "### $name ($state)"
+                echo "container start/finish: $wall"
+                echo '```json'
+                cat "work/$name.json"
+                echo '```'
+              } | tee -a "$GITHUB_STEP_SUMMARY"
+              docker rm "$name" > /dev/null
+            done
+          done
