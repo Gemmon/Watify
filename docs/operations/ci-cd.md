@@ -67,13 +67,14 @@ The deploy workflow stages `DATABASE_URL` and `SENTRY_DSN_API` today. Staging th
 
 ### 5. Check it
 
+Every API deploy first runs `alembic upgrade head` as Fly's `release_command` (`infra/fly.api.toml`); a failed migration stops the deploy and the previous version keeps running.
+
 Push a commit to `main` (or run Actions → Deploy → Run workflow on `main`). The `smoke` job prints `healthy: <sha>`; the app answers at `https://watify.pages.dev` (or the project's own `*.pages.dev` name), the API at `/api/healthz`.
 
 ## Not covered yet
 
 | What | Arrives with |
 |---|---|
-| Database migrations as Fly's release command (`alembic upgrade head`; Alembic, the migrations and `alembic.ini` are in the API image since #6) | #47 |
 | Worker app (`watify-worker`) | #5 |
 | Object storage (R2) secrets | #8 |
 | Android build in CI | #48, when Android is back in scope |
