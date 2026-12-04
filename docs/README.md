@@ -97,7 +97,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-046](adr/0046-web-player-listen-flush-and-e2e.md) | Web player: listen events flushed on `pagehide` with a keepalive fetch that carries the bearer token; the player e2e runs in Chrome. |
 | [D-047](adr/0047-worker-on-fly-flycast-and-cron.md) | Worker on Fly: 1 GB machine behind Flycast only, created and deployed by the workflow after the API, skipped with a notice while the org token or R2 secrets are missing; secrets staged from GitHub; `/internal/cron` called every six hours. |
 
-All decisions are accepted except D-047 (proposed); D-030 is superseded by D-031.
+All decisions are accepted; D-030 is superseded by D-031.
 
 ## Research
 
