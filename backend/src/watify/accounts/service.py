@@ -115,6 +115,27 @@ async def has_accepted_current_terms(session: AsyncSession, user_id: UUID) -> bo
     return bool(accepted.scalar_one())
 
 
+async def accept_current_terms(session: AsyncSession, user_id: UUID, terms_version: str) -> None:
+    """Record that the user accepted `terms_version`, which must be the current version."""
+    current = await current_terms(session)
+    if current is None or current.version != terms_version:
+        raise ProblemError(
+            409,
+            "These terms are not the current ones. Show the current terms and try again.",
+            type_=TERMS_OUTDATED,
+            title="Terms outdated",
+            extensions={"current_terms_version": current.version if current else None},
+        )
+    await session.execute(
+        text(
+            "INSERT INTO terms_acceptances (user_id, terms_version) VALUES (:user_id, :version) "
+            "ON CONFLICT DO NOTHING"
+        ),
+        {"user_id": user_id, "version": terms_version},
+    )
+    await session.commit()
+
+
 # --- tokens -----------------------------------------------------------------------------
 
 

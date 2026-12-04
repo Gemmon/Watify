@@ -27,10 +27,11 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [CI/CD setup](operations/ci-cd.md) | What runs on each push, how main deploys, the one-time owner setup (accounts and repository secrets), rollback (D-031). |
 | [CI minutes](operations/ci-minutes.md) | Measured Actions minutes per run, and the runs that proved the path filters and the gate. |
 | [Spike 001: free-tier assumptions](spikes/001-free-tier.md) | The research assumptions checked before code depends on them: essentia install and cost, Neon, Fly, R2, Procrastinate, Pages cookies, branch protection, Actions minutes (#3, #57). |
+| [Legal drafts](legal/terms.md) | Drafts of the [terms of use](legal/terms.md), [privacy policy](legal/privacy.md) and [copyright and takedown policy](legal/copyright.md), pending owner approval (#28); served by `GET /legal/{doc}` (#27, D-038). |
 | [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
 | [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, Play checklist, testing, release flow. |
 
-Documents that later issues create (not there yet): `docs/legal/` (#27), `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45), `docs/testing/load-results.md` (#44).
+Documents that later issues create (not there yet): `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45), `docs/testing/load-results.md` (#44).
 
 ## Plan, decisions and issues
 
@@ -84,6 +85,7 @@ Documents that later issues create (not there yet): `docs/legal/` (#27), `docs/o
 | [D-034](adr/0034-email-password-account-details.md) | Email and password account details: registration, verification, tokens, rate limits, password rules. |
 | [D-035](adr/0035-procrastinate-queue-details.md) | Procrastinate queue details: copied schema, after-commit wake, retries, idle exit, dead-worker recovery. |
 | [D-037](adr/0037-upload-api-and-track-states.md) | Upload API and track states: draft and presigned PUTs, checks at completion, transition table, processing hook, rolling daily quota, stale drafts, visibility filter. |
+| [D-038](adr/0038-legal-texts-versioning.md) | Legal texts ship with the API and are published as terms versions; `GET /legal/{doc}`, `POST /me/terms`. |
 | [D-039](adr/0039-web-skeleton-and-auth-screens.md) | Web skeleton: TanStack Router and Query, Tailwind and shadcn/ui, generated API client, access token in memory with one shared silent refresh. |
 | [D-040](adr/0040-ci-trigger-and-gate-rules.md) | CI triggers on push only; `ci-gate` always runs, skipped jobs do not count, and it is the one check to require. |
 

@@ -5,6 +5,18 @@ export type ClientOptions = {
 };
 
 /**
+ * AcceptTermsRequest
+ */
+export type AcceptTermsRequest = {
+    /**
+     * Terms Version
+     *
+     * The version being accepted; must be the current one (`GET /auth/terms`).
+     */
+    terms_version: string;
+};
+
+/**
  * Accepted
  */
 export type Accepted = {
@@ -80,6 +92,38 @@ export type Health = {
      * Status
      */
     status?: 'ok';
+};
+
+/**
+ * LegalDocument
+ */
+export type LegalDocument = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Doc
+     *
+     * One of: terms, privacy, copyright.
+     */
+    doc: string;
+    /**
+     * Media Type
+     *
+     * Format of `content`.
+     */
+    media_type?: string;
+    /**
+     * Published At
+     */
+    published_at: string;
+    /**
+     * Version
+     *
+     * The terms version this text belongs to.
+     */
+    version: string;
 };
 
 /**
@@ -821,6 +865,73 @@ export type RunCronResponses = {
 };
 
 export type RunCronResponse = RunCronResponses[keyof RunCronResponses];
+
+export type GetLegalDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Doc
+         */
+        doc: string;
+    };
+    query?: never;
+    url: '/legal/{doc}';
+};
+
+export type GetLegalDocumentErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetLegalDocumentError = GetLegalDocumentErrors[keyof GetLegalDocumentErrors];
+
+export type GetLegalDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: LegalDocument;
+};
+
+export type GetLegalDocumentResponse = GetLegalDocumentResponses[keyof GetLegalDocumentResponses];
+
+export type AcceptTermsData = {
+    body: AcceptTermsRequest;
+    path?: never;
+    query?: never;
+    url: '/me/terms';
+};
+
+export type AcceptTermsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AcceptTermsError = AcceptTermsErrors[keyof AcceptTermsErrors];
+
+export type AcceptTermsResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AcceptTermsResponse = AcceptTermsResponses[keyof AcceptTermsResponses];
 
 export type ReadyzData = {
     body?: never;

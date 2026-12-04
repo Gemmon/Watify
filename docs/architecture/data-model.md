@@ -146,7 +146,7 @@ erDiagram
 | accepted_at | timestamptz | no | |
 
 - Keys and indexes: primary key (`user_id`, `terms_version`); index `terms_version`.
-- Written at registration for the version the user accepted (#14); #27 adds re-acceptance of a newer version.
+- Written at registration for the version the user accepted (#14); `POST /me/terms` records re-acceptance of a newer version (#27).
 
 ### terms_versions
 
@@ -154,7 +154,7 @@ Every published version of the terms of use (D-029). The current version is the 
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
-| version | text | no | Primary key; seeded with `2026-12-03-placeholder` by migration 0002, until #27 publishes the drafted texts |
+| version | text | no | Primary key; seeded with `2026-12-03-placeholder` by migration 0002; migration 0004 adds `2026-12-04-draft`, the drafted texts of #27 (D-038) |
 | published_at | timestamptz | no | Default `now()`; a future value schedules the version |
 | created_at | timestamptz | no | Default `now()` |
 
