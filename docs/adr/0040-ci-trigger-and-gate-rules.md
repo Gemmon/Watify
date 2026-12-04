@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-04
-- Decided by: worker for #45, within D-027 and D-031; the human can overrule
+- Decided by: user at review (2026-12-04), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
