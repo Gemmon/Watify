@@ -1,6 +1,20 @@
 {
   "components": {
     "schemas": {
+      "AcceptTermsRequest": {
+        "properties": {
+          "terms_version": {
+            "description": "The version being accepted; must be the current one (`GET /auth/terms`).",
+            "title": "Terms Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "terms_version"
+        ],
+        "title": "AcceptTermsRequest",
+        "type": "object"
+      },
       "Accepted": {
         "properties": {
           "message": {
@@ -103,6 +117,43 @@
           "release"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "LegalDocument": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "doc": {
+            "description": "One of: terms, privacy, copyright.",
+            "title": "Doc",
+            "type": "string"
+          },
+          "media_type": {
+            "default": "text/markdown",
+            "description": "Format of `content`.",
+            "title": "Media Type",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "version": {
+            "description": "The terms version this text belongs to.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "doc",
+          "version",
+          "published_at",
+          "content"
+        ],
+        "title": "LegalDocument",
         "type": "object"
       },
       "LoginRequest": {
@@ -1412,6 +1463,119 @@
         "summary": "Enqueue the periodic jobs and wake the worker",
         "tags": [
           "internal"
+        ]
+      }
+    },
+    "/legal/{doc}": {
+      "get": {
+        "description": "`doc` is one of: terms, privacy, copyright. Markdown, versioned with the terms.",
+        "operationId": "getLegalDocument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc",
+            "required": true,
+            "schema": {
+              "title": "Doc",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalDocument"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The current version of the terms, privacy policy or copyright policy",
+        "tags": [
+          "legal"
+        ]
+      }
+    },
+    "/me/terms": {
+      "post": {
+        "description": "Records that the signed-in user accepted the current version, which unlocks the posting endpoints again after a new version was published.",
+        "operationId": "acceptTerms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept the current terms version",
+        "tags": [
+          "legal"
         ]
       }
     },

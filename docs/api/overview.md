@@ -204,7 +204,8 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
-| GET | `/legal/{doc}` | Current version of the terms, privacy policy or takedown policy | Public | #27 |
+| GET | `/legal/{doc}` | Current version of the terms (`terms`), privacy policy (`privacy`) or copyright and takedown policy (`copyright`), as Markdown | Public | #27 |
+| POST | `/me/terms` | Accept the current terms version (409 `terms-outdated` for another one) | User | #27 |
 
 ### Internal
 
