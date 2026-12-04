@@ -348,7 +348,7 @@ def test_events_older_than_180_days_roll_up_into_daily_rows(
     listener = create_user(db)
     headers = bearer(app, listener)
     track = create_track(db, create_user(db))
-    old_day = "now() - interval '181 days'"
+    old_day = "(now() - interval '181 days')"
 
     post_listens(
         client,
