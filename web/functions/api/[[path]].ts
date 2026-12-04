@@ -9,11 +9,15 @@
  * - Cookies and Set-Cookie pass through unchanged.
  * - Cloudflare's ray id becomes X-Request-ID when the client sent none, so one id
  *   follows the request into the API logs.
- * - Client IP forwarding for rate limits is decided with #14 (needs a shared secret).
+ * - The client IP for rate limits (#14): Cloudflare's CF-Connecting-IP goes out as
+ *   X-Client-IP with X-Proxy-Secret = PROXY_SHARED_SECRET (a Pages secret). The API trusts
+ *   X-Client-IP only when that secret matches. Both headers from the client are dropped
+ *   first, so nobody picks their own rate-limit key.
  */
 
 interface Env {
   API_ORIGIN: string
+  PROXY_SHARED_SECRET?: string
 }
 
 const PROBLEM_HEADERS = { 'content-type': 'application/problem+json' }
@@ -29,6 +33,13 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   headers.set('x-forwarded-proto', url.protocol.replace(':', ''))
   const ray = request.headers.get('cf-ray')
   if (ray && !headers.has('x-request-id')) headers.set('x-request-id', ray)
+  headers.delete('x-client-ip')
+  headers.delete('x-proxy-secret')
+  const clientIp = request.headers.get('cf-connecting-ip')
+  if (clientIp && env.PROXY_SHARED_SECRET) {
+    headers.set('x-client-ip', clientIp)
+    headers.set('x-proxy-secret', env.PROXY_SHARED_SECRET)
+  }
 
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
   try {

@@ -4,13 +4,17 @@ No `.env` file is loaded here: the shell (`uv run --env-file`) and the hosts put
 environment, so the same image behaves the same everywhere.
 """
 
+import json
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _DRIVER_PREFIXES = ("postgresql://", "postgres://")
+
+# HS256 keys shorter than the 256-bit hash output weaken the signature (RFC 7518 § 3.2).
+MIN_SIGNING_KEY_BYTES = 32
 
 
 class Settings(BaseSettings):
@@ -36,7 +40,27 @@ class Settings(BaseSettings):
         default="path", description="'path' for SeaweedFS, 'virtual' for R2"
     )
 
+    # Accounts (D-010, D-022). JWT_SIGNING_KEYS is a JSON map of key id to key; tokens are
+    # signed with JWT_ACTIVE_KID (optional with one key) and verified with any listed key,
+    # so keys rotate without signing anyone out (docs/operations/auth-keys.md).
+    jwt_signing_keys: Annotated[dict[str, SecretStr], NoDecode] = Field(
+        default_factory=dict[str, SecretStr]
+    )
+    jwt_active_kid: str | None = None
+    # Shared with the Pages Function: X-Client-IP is trusted only with this secret (D-023).
+    proxy_shared_secret: SecretStr | None = None
+    # Where links in emails point: the web app serves /verify-email and /reset-password.
+    public_web_url: str = "http://localhost:5173"
+
     mail_backend: Literal["console", "smtp"] = "console"
+    mail_from: str = "Watify <noreply@watify.local>"
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, gt=0, lt=65536)
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_security: Literal["starttls", "tls", "none"] = Field(
+        default="starttls", description="'starttls' on 587, 'tls' on 465, 'none' for local relays"
+    )
 
     sentry_dsn: SecretStr | None = None
     sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -51,6 +75,48 @@ class Settings(BaseSettings):
                 if raw.startswith(prefix):
                     return "postgresql+psycopg://" + raw.removeprefix(prefix)
         return value
+
+    @field_validator("jwt_signing_keys", mode="before")
+    @classmethod
+    def _parse_signing_keys(cls, value: object) -> object:
+        """JSON from the environment; empty means none."""
+        if isinstance(value, str):
+            return json.loads(value) if value.strip() else {}
+        return value
+
+    @field_validator(
+        "jwt_active_kid",
+        "proxy_shared_secret",
+        "smtp_host",
+        "smtp_user",
+        "smtp_password",
+        mode="before",
+    )
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        """`NAME=` in an env file means unset, never an empty secret that would match."""
+        raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+        return None if raw == "" else value
+
+    @field_validator("public_web_url")
+    @classmethod
+    def _no_trailing_slash(cls, value: str) -> str:
+        return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def _check_auth_and_mail(self) -> Self:
+        for kid, key in self.jwt_signing_keys.items():
+            if len(key.get_secret_value().encode()) < MIN_SIGNING_KEY_BYTES:
+                raise ValueError(
+                    f"JWT_SIGNING_KEYS[{kid!r}] is shorter than {MIN_SIGNING_KEY_BYTES} bytes"
+                )
+        if self.jwt_active_kid is not None and self.jwt_active_kid not in self.jwt_signing_keys:
+            raise ValueError("JWT_ACTIVE_KID names no key in JWT_SIGNING_KEYS")
+        if self.jwt_active_kid is None and len(self.jwt_signing_keys) > 1:
+            raise ValueError("JWT_ACTIVE_KID is required when JWT_SIGNING_KEYS has several keys")
+        if self.mail_backend == "smtp" and not self.smtp_host:
+            raise ValueError("MAIL_BACKEND=smtp needs SMTP_HOST")
+        return self
 
 
 @lru_cache

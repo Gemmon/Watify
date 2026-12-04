@@ -7,6 +7,8 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from watify import __version__
+from watify.accounts.ratelimit import RateLimiter
+from watify.accounts.tokens import make_signer
 from watify.api.middleware import RequestContextMiddleware
 from watify.api.problems import Problem, install_problem_handlers
 from watify.api.routers import (
@@ -25,6 +27,7 @@ from watify.api.routers import (
 )
 from watify.db import create_engine
 from watify.logs import configure_logging
+from watify.mail import make_mail_sender
 from watify.sentry import init_sentry
 from watify.settings import Settings, get_settings
 
@@ -66,6 +69,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.readiness_timeout_seconds = settings.readiness_timeout_seconds
     app.state.engine = engine
     app.state.sessionmaker = async_sessionmaker[AsyncSession](engine, expire_on_commit=False)
+    app.state.access_tokens = make_signer(settings)
+    app.state.rate_limiter = RateLimiter()
+    app.state.mail_sender = make_mail_sender(settings)
 
     install_problem_handlers(app)
     app.add_middleware(RequestContextMiddleware, release_sha=settings.release_sha)

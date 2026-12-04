@@ -30,6 +30,9 @@ cp .env.example .env.local          # start from the template, then fill in the 
 | `TEST_DATABASE_URL` | Database tests | The same dev branch URL. Tests that need a database are skipped while it is unset. |
 | `LOG_FORMAT` | API | `console` for readable logs (default `json`). |
 | `MAIL_BACKEND` | API | `console` (default). See "Email". |
+| `JWT_SIGNING_KEYS`, `JWT_ACTIVE_KID` | Sign-in | Leave empty: local runs use a built-in dev key. See [auth-keys.md](auth-keys.md). |
+| `PUBLIC_WEB_URL` | Links in account emails | `http://localhost:5173` (default, the Vite dev server). |
+| `PROXY_SHARED_SECRET` | Rate limits behind the Pages proxy | Leave unset: the socket peer counts. |
 | `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_REGION`, `R2_ADDRESSING_STYLE` | Uploads and streaming (`watify.storage`) | See "Object storage". |
 | `API_ORIGIN` | Web dev proxy | `http://localhost:8000` (default). |
 | `WORKER_EXIT_WHEN_IDLE_SECONDS` | Worker | Leave unset so the worker stays on. |
@@ -88,9 +91,9 @@ The worker arrives with the analysis issues. With `WORKER_EXIT_WHEN_IDLE_SECONDS
 
 ## Email: the console mailer
 
-`MAIL_BACKEND=console` (the default) does not send anything. Each email is written to the API log with its recipient, subject, body and a `links` list, so you click the verification or reset link straight from the terminal. Set `LOG_FORMAT=console` to read it comfortably. SMTP stays the production sender (`MAIL_BACKEND=smtp`, with `SMTP_*` and `MAIL_FROM`); it is implemented with the email flows in #14.
+`MAIL_BACKEND=console` (the default) does not send anything. Each email is written to the API log with its recipient, subject, body and a `links` list, so you open the verification or reset link straight from the terminal. Set `LOG_FORMAT=console` to read it comfortably. The links point at the web app (`PUBLIC_WEB_URL`): `/verify-email?token=...` and `/reset-password?token=...`; until those pages exist, post the token yourself, for example `curl -X POST localhost:8000/auth/verify -H 'content-type: application/json' -d '{"token":"..."}'`.
 
-Status: the mail interface and the console sender exist (`backend/src/watify/mail.py`, with a unit test). No endpoint sends mail yet; the verification email shows up in the API log once #14 lands.
+To send real mail, set `MAIL_BACKEND=smtp` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURITY` and `MAIL_FROM` (any SMTP relay; `backend/src/watify/mail.py`).
 
 ## Object storage
 

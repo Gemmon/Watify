@@ -56,9 +56,14 @@ Optional: `SENTRY_DSN_API` turns on error reporting for the API.
 | `CLOUDFLARE_API_TOKEN` | Cloudflare token with Pages edit | deploy job `web` |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard | deploy job `web` |
 | `SENTRY_DSN_API` (optional) | Sentry project `api` | API on Fly |
-| `PROXY_SHARED_SECRET` (arrives with #14) | A random value you generate | Pages Function (as `X-Proxy-Secret`) and API, so the API can trust the client IP the proxy forwards for rate limits |
+| `JWT_SIGNING_KEYS` (#14) | You generate it: `{"<kid>":"<random value>"}`, see [auth-keys.md](auth-keys.md) | API on Fly; without it sign-in answers 503 |
+| `JWT_ACTIVE_KID` (#14, only while rotating) | The kid that signs new tokens | API on Fly |
+| `PROXY_SHARED_SECRET` (#14) | A random value you generate (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) | API on Fly, and the Pages Function as a Pages secret of the same name (`corepack pnpm --dir web exec wrangler pages secret put PROXY_SHARED_SECRET --project-name watify`); the API trusts the client IP the proxy forwards for rate limits only when the two match |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` (#14) | The transactional email provider you pick (any SMTP relay) | API on Fly, with `MAIL_BACKEND=smtp`; until then account emails only reach the API log |
 
 GitHub Free cannot hold environment secrets for a private repository, so these are repository secrets (D-031).
+
+The deploy workflow stages `DATABASE_URL` and `SENTRY_DSN_API` today. Staging the account secrets above (each only when set, plus `MAIL_BACKEND=smtp` when `SMTP_HOST` is set) is a change to `deploy.yml` still to make; until it lands, set them once with `fly secrets set --app watify-api` (they persist across deploys).
 
 ### 5. Check it
 
