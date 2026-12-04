@@ -132,6 +132,10 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "$out"
+          if echo "$out" | grep -qi "no machines"; then
+            # A new app before its first deploy: it exists, it just has nothing running.
+            echo "ready=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           if echo "$out" | grep -qi "could not find app"; then
             # Fly answers the same for a missing app and for one the token may not see.
             echo "::notice title=Worker deploy skipped::Fly app $APP does not exist, or the deploy token cannot see it. Create it (fly apps create $APP) and set FLY_API_TOKEN_WORKER to a deploy token for it (fly tokens create deploy --app $APP), or make FLY_API_TOKEN an org token. See docs/operations/ci-cd.md."
