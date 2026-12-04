@@ -61,6 +61,8 @@ async def list_likes(
         params |= {"after_at": after[0], "after_id": after[1]}
     rows = (
         await session.execute(
+            # Only constants and fixed code choices are interpolated; user values are bound.
+            # nosemgrep: avoid-sqlalchemy-text
             text(
                 f"SELECT {tracks.TRACK_COLUMNS}, l.created_at AS liked_at "
                 "FROM likes l JOIN tracks t ON t.id = l.track_id "
@@ -92,6 +94,8 @@ class RecordResult:
     ignored: int
 
 
+# Only constants and fixed code choices are interpolated; user values are bound.
+# nosemgrep: avoid-sqlalchemy-text
 _VISIBLE_IDS = text(
     f"SELECT t.id FROM tracks t WHERE t.id = ANY(:ids) AND {track_visible('t')}"
 ).bindparams(bindparam("ids", type_=ARRAY(PG_UUID(as_uuid=True))))
