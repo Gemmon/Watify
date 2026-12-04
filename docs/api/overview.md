@@ -152,7 +152,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
 | GET | `/genres` | 15 top-level genres with styles and counts (cached) | User | #23 |
-| GET | `/search?q=&genre=&style=&bpm_min=&bpm_max=&key=&sort=` | Tracks (ts_rank plus trigram) and a users section; sort `relevance`, `new` or `popular`; cursor | User | #22 |
+| GET | `/search?q=&genre=&style=&bpm_min=&bpm_max=&key=&sort=&cursor=&limit=` | Published public tracks (word match plus typo-tolerant trigram match, filters on the effective genre, style, BPM and key) and a users section on the first page; sort `relevance`, `new` or `popular`; keyset cursor; see [search](../architecture/search.md) | User (a token is optional; blocks apply when sent) | #22 |
 
 ### Likes and listens
 

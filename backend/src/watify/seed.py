@@ -3,6 +3,8 @@
 Writes only rows of the migration-0001 schema, with plain SQL, and is idempotent: every row has
 a fixed id (UUIDv5) and is inserted with ON CONFLICT DO NOTHING, so a second run changes nothing.
 Seeded accounts have no password and cannot log in; they exist for data and queries.
+Every seeded track gets an analysis row of the active analyzer version (ACTIVE_ANALYZER_VERSION)
+and a search document, so search and browse find it (#22).
 
 Refuses to run against production: ENVIRONMENT=production, or NEON_BRANCH naming the production
 branch (`main`, `production`), unless `--force` is given.
@@ -10,17 +12,59 @@ branch (`main`, `production`), unless `--force` is given.
 
 import argparse
 import os
+import random
 import sys
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import Connection, bindparam, create_engine, text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from watify.settings import Settings
 
 NAMESPACE = uuid.UUID("5a7e1f00-0000-4000-8000-000000000007")
 PRODUCTION_BRANCHES = {"main", "production"}
-MODEL_VERSION = "seed-1"
+# The analyzer version the analysis rows carry, so the active version finds them.
+MODEL_VERSION = str(Settings.model_fields["active_analyzer_version"].default)
+BULK_USERS = 200
+BULK_BATCH = 2_000
+
+# Discogs-style genres and their styles, for bulk tracks (#22 benchmark).
+BULK_GENRES = {
+    "Electronic": ["Techno", "House", "Trance", "Ambient", "Drum n Bass", "Electro"],
+    "Rock": ["Indie Rock", "Punk", "Hard Rock", "Alternative Rock"],
+    "Hip Hop": ["Boom Bap", "Trap", "Instrumental"],
+    "Jazz": ["Bebop", "Fusion", "Smooth Jazz"],
+    "Pop": ["Synth-pop", "Indie Pop", "Europop"],
+    "Funk / Soul": ["Disco", "Soul", "Funk"],
+    "Classical": ["Baroque", "Modern", "Romantic"],
+    "Reggae": ["Dub", "Roots Reggae", "Ska"],
+}
+# fmt: off
+BULK_ADJECTIVES = [
+    "Midnight", "Golden", "Electric", "Silent", "Broken", "Velvet", "Neon", "Hollow", "Crimson",
+    "Distant", "Burning", "Frozen", "Lazy", "Wild", "Cosmic", "Rusty", "Gentle", "Heavy",
+]
+BULK_NOUNS = [
+    "Dreams", "Highway", "Garden", "Machine", "Ocean", "Shadows", "Signal", "Rain", "Fire",
+    "Echoes", "Horizon", "Memory", "Engine", "Silence", "Skyline", "Mirror", "Thunder", "Letter",
+]
+BULK_TAGS = [
+    "chill", "dark", "energetic", "live", "instrumental", "remix", "lofi", "vocal", "acoustic",
+    "party", "focus", "night", "summer", "demo", "club", "warm",
+]
+BULK_FIRST = [
+    "Nova", "Echo", "Luna", "Atlas", "Mono", "Delta", "Orion", "Pixel", "Sable", "Tundra",
+    "Vesper", "Zephyr", "Cobalt", "Ember", "Willow", "Marlow", "Quartz", "Saffron",
+]
+BULK_LAST = [
+    "Collective", "Project", "Sound", "Quartet", "Club", "Orchestra", "Society", "Duo", "Lab",
+    "Tapes", "Union", "Radio",
+]
+# fmt: on
+BULK_KEYS = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 
 # (key, display name, role)
 USERS = [
@@ -57,7 +101,8 @@ def check_not_production(environment: str, neon_branch: str | None, force: bool)
         )
 
 
-def seed(connection: Connection, extra_tracks: int = 0) -> None:
+def seed(connection: Connection, extra_tracks: int = 0, model_version: str = MODEL_VERSION) -> None:
+    """Insert the seed rows; `model_version` is the active analyzer version of the database."""
     now = datetime.now(UTC)
     for key, name, role in USERS:
         connection.execute(
@@ -91,7 +136,7 @@ def seed(connection: Connection, extra_tracks: int = 0) -> None:
             {
                 "id": _id("analysis", key),
                 "track": track_id,
-                "mv": MODEL_VERSION,
+                "mv": model_version,
                 "bpm": bpm,
                 "genre": genre,
             },
@@ -152,19 +197,111 @@ def seed(connection: Connection, extra_tracks: int = 0) -> None:
                     "now": now,
                 },
             )
+    seeded = [_id("track", key) for key, *_ in TRACKS]
     if extra_tracks:
-        # Bulk rows for benchmarks (#22, #24): deterministic ids, so reruns add nothing.
-        owner = _id("user", "uploader1")
+        seeded += _seed_bulk(connection, extra_tracks, now, model_version)
+    _refresh_search_documents(connection, seeded, model_version)
+
+
+def _bulk_user_name(k: int) -> str:
+    return f"{BULK_FIRST[k % len(BULK_FIRST)]} {BULK_LAST[(k // len(BULK_FIRST)) % len(BULK_LAST)]}"
+
+
+def _seed_bulk(
+    connection: Connection, count: int, now: datetime, model_version: str
+) -> list[uuid.UUID]:
+    """Varied rows for benchmarks and search tests (#22, #24): deterministic ids and content
+    per number, so reruns add nothing and a larger run extends a smaller one.
+
+    Each track has its own title, one to three tags, a genre, style, BPM and key in its analysis
+    of the active analyzer version, a play count, and one of `BULK_USERS` uploaders whose
+    names repeat in word form ("Nova Collective", "Echo Project").
+    """
+    connection.execute(
+        text(
+            "INSERT INTO users (id, email, email_verified_at, display_name) "
+            "VALUES (:id, :email, :now, :name) ON CONFLICT DO NOTHING"
+        ),
+        [
+            {
+                "id": _id("user", f"bulk{k}"),
+                "email": f"bulk{k}@bulk.watify.test",
+                "now": now,
+                "name": _bulk_user_name(k),
+            }
+            for k in range(BULK_USERS)
+        ],
+    )
+    genres = list(BULK_GENRES)
+    seeded: list[uuid.UUID] = []
+    for first in range(1, count + 1, BULK_BATCH):
+        tracks: list[dict[str, Any]] = []
+        analyses: list[dict[str, Any]] = []
+        stats: list[dict[str, Any]] = []
+        for n in range(first, min(first + BULK_BATCH, count + 1)):
+            rng = random.Random(f"bulk-{n}")
+            genre = rng.choice(genres)
+            style = rng.choice(BULK_GENRES[genre])
+            track_id = _id("bulk", str(n))
+            seeded.append(track_id)
+            tracks.append(
+                {
+                    "id": track_id,
+                    "owner": _id("user", f"bulk{rng.randrange(BULK_USERS)}"),
+                    "title": f"{rng.choice(BULK_ADJECTIVES)} {rng.choice(BULK_NOUNS)} {n}",
+                    "tags": rng.sample(BULK_TAGS, rng.randint(1, 3)),
+                    "published_at": now - timedelta(minutes=n * 7),
+                }
+            )
+            analyses.append(
+                {
+                    "id": _id("bulk-analysis", str(n)),
+                    "track": track_id,
+                    "mv": model_version,
+                    "bpm": float(rng.randint(60, 180)),
+                    "key": rng.choice(BULK_KEYS),
+                    "scale": rng.choice(["major", "minor"]),
+                    "genre": genre,
+                    "style": style,
+                }
+            )
+            stats.append({"track": track_id, "plays": int(rng.paretovariate(1.2)) - 1})
         connection.execute(
             text(
-                "INSERT INTO tracks (id, owner_id, title, status, duration_ms, published_at) "
-                "VALUES (:id, :owner, :title, 'published', 180000, :now) ON CONFLICT DO NOTHING"
+                "INSERT INTO tracks (id, owner_id, title, tags, status, duration_ms, published_at) "
+                "VALUES (:id, :owner, :title, :tags, 'published', 180000, :published_at) "
+                "ON CONFLICT DO NOTHING"
             ),
-            [
-                {"id": _id("bulk", str(n)), "owner": owner, "title": f"Bulk track {n}", "now": now}
-                for n in range(1, extra_tracks + 1)
-            ],
+            tracks,
         )
+        connection.execute(
+            text(
+                "INSERT INTO track_analysis (id, track_id, analyzer, model_id, model_version, "
+                "bpm, key, scale, top_genre, top_style) "
+                "VALUES (:id, :track, 'seed', 'seed', :mv, :bpm, :key, :scale, :genre, :style) "
+                "ON CONFLICT DO NOTHING"
+            ),
+            analyses,
+        )
+        connection.execute(
+            text(
+                "INSERT INTO track_stats (track_id, play_count, like_count) "
+                "VALUES (:track, :plays, 0) ON CONFLICT DO NOTHING"
+            ),
+            stats,
+        )
+    return seeded
+
+
+def _refresh_search_documents(
+    connection: Connection, ids: list[uuid.UUID], model_version: str
+) -> None:
+    """Fill `tracks.search_document` of the seeded tracks, in batches of SQL function calls."""
+    refresh = text("SELECT refresh_search_document(:ids, :mv)").bindparams(
+        bindparam("ids", type_=ARRAY(PG_UUID(as_uuid=True)))
+    )
+    for start in range(0, len(ids), BULK_BATCH):
+        connection.execute(refresh, {"ids": ids[start : start + BULK_BATCH], "mv": model_version})
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -176,7 +313,7 @@ def main(argv: list[str] | None = None) -> None:
     check_not_production(settings.environment, os.environ.get("NEON_BRANCH"), args.force)
     engine = create_engine(settings.database_url.get_secret_value())
     with engine.begin() as connection:
-        seed(connection, args.tracks)
+        seed(connection, args.tracks, settings.active_analyzer_version)
     print("seeded", file=sys.stderr)
 
 
