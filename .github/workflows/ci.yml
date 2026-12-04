@@ -221,6 +221,8 @@ jobs:
       DATABASE_URL: postgresql+psycopg://watify:watify@localhost:5432/watify
       API_LOG_FILE: ${{ github.workspace }}/api.log
       WORKER_LOG_FILE: ${{ github.workspace }}/worker.log
+      # The worker analyses each upload (#11, D-045); same model cache as the backend job.
+      ANALYZER_MODELS_DIR: ${{ github.workspace }}/.analyzer-models
       R2_ENDPOINT: http://localhost:8333
       R2_ACCESS_KEY_ID: ci-access-key
       R2_SECRET_ACCESS_KEY: ci-secret-key
@@ -247,10 +249,16 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - name: Install API, apply migrations, create the bucket
+      - name: Cache the analyzer model files
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .analyzer-models
+          key: analyzer-models-${{ hashFiles('backend/src/watify/analysis/models.py') }}
+      - name: Install API and worker (with the analysis group), apply migrations, create the bucket
         working-directory: backend
         run: |
-          uv sync --locked
+          uv sync --locked --group analysis
+          uv run python -m watify.analysis.models "$ANALYZER_MODELS_DIR"
           uv run alembic upgrade head
           uv run python -c "from watify.settings import Settings; from watify.storage import Storage; Storage(Settings()).ensure_bucket()"
       - name: Start the worker
