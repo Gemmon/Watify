@@ -223,4 +223,3 @@ Only the database is backed up; media objects in R2 have no copy (open question 
 - How the web rollback is done (rebuild the previous SHA or a Pages rollback).
 - Which secrets go to which Fly app (the table above shows usage, not a decided split).
 - Whether the cron workflow calls the API through the Pages proxy or the Fly hostname, and how often it runs beyond nightly.
-- Which transactional email provider is used (D-010 leaves it to its issue).

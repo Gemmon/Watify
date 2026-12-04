@@ -84,6 +84,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-033](adr/0033-schema-conventions.md) | Schema conventions: PostgreSQL 18 `uuidv7()` ids, text + check constraints, default names, `halfvec(1280)`, hand-written migrations checked against the data-model doc. |
 | [D-034](adr/0034-email-password-account-details.md) | Email and password account details: registration, verification, tokens, rate limits, password rules. |
 | [D-035](adr/0035-procrastinate-queue-details.md) | Procrastinate queue details: copied schema, after-commit wake, retries, idle exit, dead-worker recovery. |
+| [D-036](adr/0036-gmail-smtp-for-closed-beta.md) | Gmail SMTP sends account email during the closed beta; a domain and Resend later. |
 | [D-037](adr/0037-upload-api-and-track-states.md) | Upload API and track states: draft and presigned PUTs, checks at completion, transition table, processing hook, rolling daily quota, stale drafts, visibility filter. |
 | [D-038](adr/0038-legal-texts-versioning.md) | Legal texts ship with the API and are published as terms versions; `GET /legal/{doc}`, `POST /me/terms`. |
 | [D-039](adr/0039-web-skeleton-and-auth-screens.md) | Web skeleton: TanStack Router and Query, Tailwind and shadcn/ui, generated API client, access token in memory with one shared silent refresh. |
