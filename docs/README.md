@@ -37,7 +37,7 @@ Documents that later issues create (not there yet): `docs/legal/` (#27), `docs/o
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-033 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-035 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -80,6 +80,8 @@ Documents that later issues create (not there yet): `docs/legal/` (#27), `docs/o
 | [D-031](adr/0031-push-to-deploy-without-local-docker.md) | Push to deploy; no Docker on developer machines. |
 | [D-032](adr/0032-no-branch-protection-on-free.md) | No branch protection while the repository is private on GitHub Free; merge only on a green `ci-gate`. |
 | [D-033](adr/0033-schema-conventions.md) | Schema conventions: PostgreSQL 18 `uuidv7()` ids, text + check constraints, default names, `halfvec(1280)`, hand-written migrations checked against the data-model doc. |
+| [D-034](adr/0034-email-password-account-details.md) | Email and password account details: registration, verification, tokens, rate limits, password rules. |
+| [D-035](adr/0035-procrastinate-queue-details.md) | Procrastinate queue details: copied schema, after-commit wake, retries, idle exit, dead-worker recovery. |
 
 All decisions are accepted; D-030 is superseded by D-031.
 

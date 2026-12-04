@@ -2,11 +2,13 @@
 
 The tsvector reads other tables (the uploader's display name, the effective genre and
 style), so it cannot be a GENERATED column. Write paths call `refresh_search_documents`
-for the tracks they touched, in their own transaction; the reindex task
-(`reindex_owner_tracks` after a display-name change, `reindex_all_tracks` after an
-analyzer switch) is registered with the job queue in #5. All of them call the SQL
-function `refresh_search_document(track_ids, active_model_version)` from the baseline
-migration.
+for the tracks they touched, in their own transaction; the reindex jobs
+(`search.reindex_owner_tracks` after a display-name change, `search.reindex_all_tracks`
+after an analyzer switch) run `reindex_owner_tracks` and `reindex_all_tracks` in the
+worker with ACTIVE_ANALYZER_VERSION. All of them call the SQL function
+`refresh_search_document(track_ids, active_model_version)` from the baseline migration.
+
+    await enqueue_and_wake(session, "search.reindex_owner_tracks", {"owner_id": str(user_id)})
 """
 
 from collections.abc import Sequence
@@ -16,6 +18,8 @@ from sqlalchemy import bindparam, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from watify import queue
 
 REINDEX_BATCH_SIZE = 500
 
@@ -78,3 +82,21 @@ async def reindex_all_tracks(
         updated += await refresh_search_documents(session, batch, active_model_version)
         await session.commit()
         after = batch[-1]
+
+
+@queue.task("search.reindex_owner_tracks")
+async def reindex_owner_tracks_job(context: queue.JobContext, owner_id: str) -> int:
+    """Job: refresh the tracks of `owner_id` (a UUID string) after a display-name change."""
+    resources = queue.resources(context)
+    async with resources.sessionmaker() as session:
+        return await reindex_owner_tracks(
+            session, UUID(owner_id), resources.settings.active_analyzer_version
+        )
+
+
+@queue.task("search.reindex_all_tracks")
+async def reindex_all_tracks_job(context: queue.JobContext) -> int:
+    """Job: refresh every track after an analyzer switch (ACTIVE_ANALYZER_VERSION)."""
+    resources = queue.resources(context)
+    async with resources.sessionmaker() as session:
+        return await reindex_all_tracks(session, resources.settings.active_analyzer_version)

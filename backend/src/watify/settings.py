@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     release_sha: str = Field(default="dev", description="Commit SHA reported in X-Release")
 
     database_url: SecretStr = SecretStr("postgresql+psycopg://watify:watify@localhost:5432/watify")
+    # Neon's direct (non-pooled) endpoint. The worker needs it for LISTEN/NOTIFY, which
+    # Neon's PgBouncer pooler does not support (spike 001 § 5); unset = DATABASE_URL.
+    database_url_unpooled: SecretStr | None = None
     readiness_timeout_seconds: float = Field(default=5.0, gt=0)
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
@@ -62,10 +65,23 @@ class Settings(BaseSettings):
         default="starttls", description="'starttls' on 587, 'tls' on 465, 'none' for local relays"
     )
 
+    # Job queue and worker (D-015, D-035). WORKER_WAKE_URL is the worker's base URL;
+    # the API posts to {WORKER_WAKE_URL}/wake. Unset: no wake, the worker finds new jobs
+    # through LISTEN/NOTIFY or its poll.
+    worker_wake_url: str | None = None
+    # Set on Fly: the worker exits after this many idle seconds. Unset: it stays on (VPS).
+    worker_exit_when_idle_seconds: float | None = Field(default=None, gt=0)
+    worker_port: int = Field(default=8080, ge=0, le=65535)
+    # Shared secret of POST /internal/cron (X-Cron-Secret). Unset: every call is refused.
+    cron_shared_secret: SecretStr | None = None
+
+    # The analyzer version whose results are shown and indexed (D-033: configuration).
+    active_analyzer_version: str = "1"
+
     sentry_dsn: SecretStr | None = None
     sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=1.0)
 
-    @field_validator("database_url", mode="before")
+    @field_validator("database_url", "database_url_unpooled", mode="before")
     @classmethod
     def _use_psycopg_driver(cls, value: object) -> object:
         """Accept the plain `postgresql://` URL Neon shows; SQLAlchemy needs `+psycopg`."""
@@ -85,6 +101,10 @@ class Settings(BaseSettings):
         return value
 
     @field_validator(
+        "database_url_unpooled",
+        "worker_wake_url",
+        "worker_exit_when_idle_seconds",
+        "cron_shared_secret",
         "jwt_active_kid",
         "proxy_shared_secret",
         "smtp_host",
@@ -117,6 +137,11 @@ class Settings(BaseSettings):
         if self.mail_backend == "smtp" and not self.smtp_host:
             raise ValueError("MAIL_BACKEND=smtp needs SMTP_HOST")
         return self
+
+    @property
+    def worker_database_url(self) -> SecretStr:
+        """The URL the worker's queue connection uses: unpooled when set (LISTEN/NOTIFY)."""
+        return self.database_url_unpooled or self.database_url
 
 
 @lru_cache

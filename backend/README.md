@@ -8,9 +8,11 @@ The Watify API (FastAPI) and the audio analysis worker. They are one Python proj
 | `src/watify/settings.py` | configuration, read only from environment variables (names in the root `.env.example`) |
 | `src/watify/logs.py` | structlog JSON logging |
 | `src/watify/db.py` | SQLAlchemy 2 async engine (psycopg 3), the per-request session, and the schema `metadata` with its naming convention |
-| `src/watify/migrations/` | Alembic environment and the migrations in `versions/` (schema v1: `0001_baseline.py`); configured by `alembic.ini` |
+| `src/watify/migrations/` | Alembic environment and the migrations in `versions/` (schema v1: `0001_baseline.py`; accounts and terms: `0002_accounts_terms.py`; the job queue: `0003_procrastinate_queue.py`, from the copy of Procrastinate's schema in `sql/`); configured by `alembic.ini` |
 | `src/watify/accounts/` | email and password accounts (#14): argon2id passwords, access JWTs and opaque tokens, in-process rate limits and the trusted client IP, terms acceptance, account emails; `deps.py` holds `current_user` and `require_current_terms` for other routers |
 | `src/watify/mail.py` | outgoing email: console sender (local, tests) and SMTP sender (`MAIL_BACKEND`) |
+| `src/watify/queue.py` | the job queue on Procrastinate (D-015, D-035): `@task`, `enqueue`, `enqueue_and_wake`, retries with backoff, the periodic jobs of `POST /internal/cron` |
+| `src/watify/worker.py` | `python -m watify.worker`: runs the jobs, serves `POST /wake` and `GET /healthz`, exits when idle if `WORKER_EXIT_WHEN_IDLE_SECONDS` is set |
 | `src/watify/search_index.py` | keeps `tracks.search_document` current: refresh after writes, reindex after display-name changes and analyzer switches (D-020) |
 | `src/watify/seed.py` | development seed data, see [Seed data](#seed-data) |
 | `src/watify/export_openapi.py` | writes `openapi.json` |
@@ -37,6 +39,8 @@ Run the API locally (needs a Postgres for `/readyz`; `/healthz` works without on
 ```sh
 uv run uvicorn --factory watify.api:create_app --reload
 ```
+
+Run the worker: `uv run python -m watify.worker` (needs a migrated database).
 
 On Windows without `--reload`, add `--loop asyncio:SelectorEventLoop`: psycopg's async driver cannot use Windows' default event loop. Set `LOG_FORMAT=console` for readable logs.
 

@@ -92,6 +92,7 @@ Names only; values live in GitHub repository secrets (environment secrets need G
 | Name | Used by | Created in |
 |---|---|---|
 | `DATABASE_URL` | API, worker, backup workflow (Neon direct connection) | #49 |
+| `DATABASE_URL_UNPOOLED` | Worker's queue connection (LISTEN/NOTIFY needs Neon's direct endpoint; falls back to `DATABASE_URL` when unset) | #49 |
 | `JWT_SIGNING_KEYS` | API | #49 |
 | `CRON_SHARED_SECRET` | API and the scheduled cron workflow | #49 |
 | `PROXY_SHARED_SECRET` | Pages Function (sends it as `X-Proxy-Secret`) and API (trusts `X-Client-IP` only when it matches, constant-time compare) | #14 |
@@ -105,7 +106,7 @@ Names only; values live in GitHub repository secrets (environment secrets need G
 | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_WEB_CLIENT_SECRET`, `GOOGLE_ANDROID_CLIENT_ID` | API (Google sign-in) | #17 |
 | `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON` | Android release workflow | #39 |
 
-Non-secret configuration read from the environment: `API_ORIGIN` (Pages Function), `WORKER_WAKE_URL`, `WORKER_EXIT_WHEN_IDLE_SECONDS` (set on Fly, unset locally and on the VPS), `ACTIVE_ANALYZER_VERSION`, `RELEASE_SHA`, `SENTRY_DSN` inside each app (D-015, #4, #5, #11). `.env.example` lists every variable with placeholders (plan.md § 1).
+Non-secret configuration read from the environment: `API_ORIGIN` (Pages Function), `WORKER_WAKE_URL` (the worker's base URL, on the API), `WORKER_EXIT_WHEN_IDLE_SECONDS` (set on Fly, unset locally and on the VPS), `WORKER_PORT` (default 8080), `ACTIVE_ANALYZER_VERSION`, `RELEASE_SHA`, `SENTRY_DSN` inside each app (D-015, #4, #5, #11). `.env.example` lists every variable with placeholders (plan.md § 1).
 
 ### Key rotation (draft)
 

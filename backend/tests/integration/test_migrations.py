@@ -1,4 +1,4 @@
-"""The Alembic baseline matches docs/architecture/data-model.md and round-trips (#6)."""
+"""The migrations match docs/architecture/data-model.md and round-trip (#6, #5)."""
 
 import uuid
 

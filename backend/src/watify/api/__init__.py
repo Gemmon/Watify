@@ -28,6 +28,7 @@ from watify.api.routers import (
 from watify.db import create_engine
 from watify.logs import configure_logging
 from watify.mail import make_mail_sender
+from watify.queue import WAKE_URL_INFO_KEY
 from watify.sentry import init_sentry
 from watify.settings import Settings, get_settings
 
@@ -68,7 +69,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.release_sha = settings.release_sha
     app.state.readiness_timeout_seconds = settings.readiness_timeout_seconds
     app.state.engine = engine
-    app.state.sessionmaker = async_sessionmaker[AsyncSession](engine, expire_on_commit=False)
+    # Every session knows where to wake the worker: queue.enqueue_and_wake reads it.
+    app.state.sessionmaker = async_sessionmaker[AsyncSession](
+        engine,
+        expire_on_commit=False,
+        info={WAKE_URL_INFO_KEY: settings.worker_wake_url},
+    )
     app.state.access_tokens = make_signer(settings)
     app.state.rate_limiter = RateLimiter()
     app.state.mail_sender = make_mail_sender(settings)

@@ -63,7 +63,7 @@ Terms used across the Watify documentation, the [plan](../plan.md), the [decisio
 | Play internal testing | The Google Play testing track that delivers builds to a list of the team's testers; Watify's MVP distribution channel. | D-025, #39 |
 | Presigned URL | A time-limited URL signed with storage credentials that lets a client PUT or GET one object directly: uploads expire after 15 minutes, streams after 1 hour. | D-016, D-017, D-018 |
 | problem+json | `application/problem+json` (RFC 9457), the error body format of every API error. | plan.md § 2 |
-| Procrastinate | A Python task queue that stores jobs in Postgres; used if the spike confirms it, otherwise an own `jobs` table. | D-015 |
+| Procrastinate | A Python task queue that stores jobs in Postgres; Watify's job queue since the spike confirmed it (`watify.queue`, tables `procrastinate_*`). | D-015, D-035 |
 | Range request | An HTTP request for part of a file (`Range: bytes=...`), answered with 206; players use it to seek. | D-018 |
 | Refresh token family | All refresh tokens descended from one login by rotation; replaying a used token revokes the whole family. | D-022 |
 | Release command | A Fly.io command run once before a new release takes traffic; Watify runs `alembic upgrade head` there. | D-027 |
