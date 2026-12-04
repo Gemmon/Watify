@@ -1,8 +1,8 @@
 # D-049. Search endpoint: candidate union, tiered relevance, effective-value filters and transaction-local typo threshold
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-04
-- Decided by: worker for #22 (proposal, waiting for the user's review)
+- Decided by: user at review (2026-12-04), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
