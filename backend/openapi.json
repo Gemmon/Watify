@@ -647,6 +647,34 @@
         "title": "Page[QueueItem]",
         "type": "object"
       },
+      "Page_Track_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null at the end",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[Track]",
+        "type": "object"
+      },
       "Problem": {
         "additionalProperties": true,
         "description": "An RFC 9457 problem details object.",
@@ -1018,6 +1046,55 @@
         ],
         "title": "ResetPasswordRequest",
         "type": "object"
+      },
+      "SearchResults": {
+        "properties": {
+          "tracks": {
+            "$ref": "#/components/schemas/Page_Track_"
+          },
+          "users": {
+            "description": "Users whose display name matches `q`, best first (at most 5). Only on the first page of a search with `q`; empty on later pages and without `q`",
+            "items": {
+              "$ref": "#/components/schemas/SearchUser"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tracks",
+          "users"
+        ],
+        "title": "SearchResults",
+        "type": "object"
+      },
+      "SearchUser": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "SearchUser",
+        "type": "object"
+      },
+      "Sort": {
+        "enum": [
+          "relevance",
+          "new",
+          "popular"
+        ],
+        "title": "Sort",
+        "type": "string"
       },
       "TargetType": {
         "description": "What a report or moderator action points at; `user` is the profile (D-029).",
@@ -2779,6 +2856,226 @@
         "summary": "Report a track, comment, playlist or user profile",
         "tags": [
           "moderation"
+        ]
+      }
+    },
+    "/search": {
+      "get": {
+        "description": "`q` matches title, artist, tags, genre and style, and tolerates typos (`tehcno` finds `techno`). The filters are exact on the effective value: the uploader's correction where there is one, else the analysis. Without `q`, the tracks are the filtered list, newest first. Only published public tracks are returned, and never those of users the caller blocked or who blocked the caller. Sorts: `relevance` (exact word matches before typo matches), `new`, `popular` (plays of 30 s or more).",
+        "operationId": "search",
+        "parameters": [
+          {
+            "description": "Words to search for; typos are fine",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words to search for; typos are fine",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Exact genre, case-insensitive (`Electronic`)",
+            "in": "query",
+            "name": "genre",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact genre, case-insensitive (`Electronic`)",
+              "title": "Genre"
+            }
+          },
+          {
+            "description": "Exact style, case-insensitive (`Techno`)",
+            "in": "query",
+            "name": "style",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact style, case-insensitive (`Techno`)",
+              "title": "Style"
+            }
+          },
+          {
+            "description": "Lowest BPM, inclusive",
+            "in": "query",
+            "name": "bpm_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 400,
+                  "minimum": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Lowest BPM, inclusive",
+              "title": "Bpm Min"
+            }
+          },
+          {
+            "description": "Highest BPM, inclusive",
+            "in": "query",
+            "name": "bpm_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 400,
+                  "minimum": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Highest BPM, inclusive",
+              "title": "Bpm Max"
+            }
+          },
+          {
+            "description": "Musical key from the analysis: `A`, `C#`, `Bb`, or with a scale (`A minor`); a sharp also matches its flat",
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "pattern": "^\\s*[A-Ga-g][#b]?(\\s+([Mm][Aa][Jj][Oo][Rr]|[Mm][Ii][Nn][Oo][Rr]))?\\s*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Musical key from the analysis: `A`, `C#`, `Bb`, or with a scale (`A minor`); a sharp also matches its flat",
+              "title": "Key"
+            }
+          },
+          {
+            "description": "Order of the tracks",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Sort",
+              "default": "relevance",
+              "description": "Order of the tracks"
+            }
+          },
+          {
+            "description": "`next_cursor` from the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search tracks and users, with typo tolerance and filters",
+        "tags": [
+          "search"
         ]
       }
     },
