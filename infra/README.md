@@ -14,7 +14,7 @@ Deployment and environment files that are not application code (D-012). Each arr
 `flyctl` runs only in `.github/workflows/deploy.yml` (D-031), which deploys `watify-api` with `fly.api.toml` and then `watify-worker` with `fly.worker.toml`, both built on Fly's remote builders and tagged with the commit SHA.
 
 - `fly.api.toml`: public HTTPS, scales to zero, runs `alembic upgrade head` as its `release_command`; `WORKER_WAKE_URL` points at the worker's Flycast address.
-- `fly.worker.toml` (D-047): one shared-cpu-1x 1 GB machine in `fra`, reachable only at `http://watify-worker.flycast` (the deploy job allocates the private address once and deploys with `--no-public-ips`). A `POST /wake` from the API starts the stopped machine; the process exits after `WORKER_EXIT_WHEN_IDLE_SECONDS` (120) and the machine stops with it. `auto_stop_machines = "off"`, so Fly's proxy never stops it mid-job (D-015).
+- `fly.worker.toml` (D-047): one shared-cpu-1x 1 GB machine in `fra`, reachable only at `http://watify-worker.flycast`. The deploy job creates the app on its first run, allocates the private address once and deploys with `--no-public-ips`. A `POST /wake` from the API starts the stopped machine; the process exits after `WORKER_EXIT_WHEN_IDLE_SECONDS` (120) and the machine stops with it. `auto_stop_machines = "off"`, so Fly's proxy never stops it mid-job (D-015).
 
 Secrets are staged from GitHub repository secrets at each deploy; the owner setup is in [ci-cd.md](../docs/operations/ci-cd.md).
 

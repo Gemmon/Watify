@@ -3,8 +3,9 @@
 # reports the deployed commit (D-027, D-031). Run it by hand with an older SHA to roll back.
 #
 # Until the repository secrets below exist, the deploy jobs are skipped with a notice,
-# so CI on main stays green; the worker job also skips with a notice until the Fly app
-# watify-worker exists and the token can reach it. One-time setup: docs/operations/ci-cd.md.
+# so CI on main stays green; the worker job creates the Fly app watify-worker on its first
+# run and skips with a notice while its secrets are missing or the token cannot create
+# apps. One-time setup: docs/operations/ci-cd.md.
 name: Deploy
 
 on:
@@ -80,14 +81,15 @@ jobs:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
         run: |
           # Values go through stdin, never the command line. Optional ones only when set,
           # so a value set with `fly secrets set` stays until the repository secret exists.
+          # The API presigns uploads and stream URLs, so it needs the same R2 values as the
+          # worker.
           {
             printf 'DATABASE_URL=%s\n' "$DATABASE_URL"
             if [ -n "$SENTRY_DSN" ]; then printf 'SENTRY_DSN=%s\n' "$SENTRY_DSN"; fi
-            for name in R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY CRON_SHARED_SECRET; do
+            for name in R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
               if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
             done
           } | flyctl secrets import --stage --config infra/fly.api.toml
@@ -102,17 +104,17 @@ jobs:
             --wait-timeout 300
 
   # The worker deploys after the API, because the API's release_command migrates the
-  # database the new worker code expects. A failed or skipped worker deploy blocks nothing:
+  # database the new worker code expects. A skipped or failed worker deploy blocks nothing:
   # the API, the web and the smoke test do not wait for it, and jobs simply stay queued
-  # until a worker runs (D-047).
+  # until a worker runs (D-047). The job creates the Fly app on its first run.
   worker:
     needs: [preflight, api]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      # A deploy token for watify-worker, else FLY_API_TOKEN when it is an org token;
-      # a deploy token for watify-api alone cannot see this app.
-      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_WORKER || secrets.FLY_API_TOKEN }}
+      # Must be an org token to create the app; a deploy token for watify-api cannot.
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      FLY_ORG: ${{ vars.FLY_ORG || 'personal' }}
       APP: watify-worker
       CONFIG: infra/fly.worker.toml
       SHA: ${{ needs.preflight.outputs.sha }}
@@ -122,27 +124,55 @@ jobs:
           ref: ${{ needs.preflight.outputs.sha }}
       - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
       - id: app
-        name: The worker app exists and the token can reach it
+        name: Worker secrets are set and the app exists (created on the first run)
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
+          skip() {
+            echo "::notice title=Worker deploy skipped::$1 See docs/operations/ci-cd.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
           if [ ! -f "$CONFIG" ]; then
-            echo "::notice title=Worker deploy skipped::$CONFIG does not exist at $SHA (a commit from before the worker deploy)."
-            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+            skip "$CONFIG does not exist at $SHA (a commit from before the worker deploy)."
+          fi
+          # DATABASE_URL is checked by preflight; without R2 the worker cannot read uploads.
+          missing=""
+          for name in R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            skip "Missing repository secrets for the worker:$missing."
           fi
           if out=$(flyctl status --app "$APP" 2>&1); then
             echo "ready=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "$out"
           if echo "$out" | grep -qi "no machines"; then
-            # A new app before its first deploy: it exists, it just has nothing running.
+            # Created by an earlier run that stopped before its first deploy.
             echo "ready=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if echo "$out" | grep -qi "could not find app"; then
-            # Fly answers the same for a missing app and for one the token may not see.
-            echo "::notice title=Worker deploy skipped::Fly app $APP does not exist, or the deploy token cannot see it. Create it (fly apps create $APP) and set FLY_API_TOKEN_WORKER to a deploy token for it (fly tokens create deploy --app $APP), or make FLY_API_TOKEN an org token. See docs/operations/ci-cd.md."
-            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+          if echo "$out" | grep -qiE "unauthorized|not authorized|forbidden"; then
+            skip "FLY_API_TOKEN may not read app $APP (output above). Set FLY_API_TOKEN to an org token: fly tokens create org --org $FLY_ORG."
           fi
-          echo "::error title=Worker deploy failed::flyctl could not read app $APP (output above). An 'unauthorized' answer means the token is invalid, expired or revoked."
-          exit 1
+          if ! echo "$out" | grep -qi "could not find app"; then
+            echo "::error title=Worker deploy failed::flyctl could not read app $APP (output above)."
+            exit 1
+          fi
+          # Fly answers "Could not find App" both for a missing app and for one a deploy
+          # token of another app cannot see; creating it tells the two apart.
+          if created=$(flyctl apps create "$APP" --org "$FLY_ORG" 2>&1); then
+            echo "$created"
+            echo "::notice title=Worker app created::Created Fly app $APP in org $FLY_ORG."
+            echo "ready=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "$created"
+          if echo "$created" | grep -qi "taken"; then
+            skip "The Fly app name $APP is taken: it exists outside org $FLY_ORG, or FLY_API_TOKEN is a deploy token that cannot see it. Use an org token for $FLY_ORG, or rename the app in $CONFIG, deploy.yml and WORKER_WAKE_URL."
+          fi
+          skip "FLY_API_TOKEN cannot create app $APP in org $FLY_ORG (output above); a deploy token for watify-api cannot. Set FLY_API_TOKEN to an org token: fly tokens create org --org $FLY_ORG."
       - name: Private Flycast address, no public one
         if: steps.app.outputs.ready == 'true'
         run: |
@@ -165,18 +195,14 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
-          # Values go through stdin, never the command line; optional ones only when set.
+          # Values go through stdin, never the command line. DATABASE_URL_UNPOOLED is
+          # optional (the worker falls back to DATABASE_URL, Neon's direct string here),
+          # SENTRY_DSN too.
           {
-            printf 'DATABASE_URL=%s\n' "$DATABASE_URL"
-            for name in DATABASE_URL_UNPOOLED SENTRY_DSN R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            for name in DATABASE_URL R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY DATABASE_URL_UNPOOLED SENTRY_DSN; do
               if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
             done
           } | flyctl secrets import --stage --config "$CONFIG"
-          for name in R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
-            if [ -z "${!name}" ]; then
-              echo "::warning title=Worker without R2::Repository secret $name is not set; unless it was set on the app with fly secrets set --app $APP, the worker cannot read uploads from R2."
-            fi
-          done
       - name: Deploy worker
         if: steps.app.outputs.ready == 'true'
         run: |

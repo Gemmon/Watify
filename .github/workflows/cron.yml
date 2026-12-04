@@ -52,7 +52,7 @@ jobs:
                 echo "::warning title=Worker not woken::The jobs are queued, but the worker did not answer the wake. Check flyctl logs --app watify-worker and the worker deploy."
               fi ;;
             401)
-              echo "::error title=Cron refused::The API refused X-Cron-Secret: CRON_SHARED_SECRET differs between GitHub and watify-api, or the API has not been deployed since the secret was set."
+              echo "::error title=Cron refused::The API refused X-Cron-Secret: CRON_SHARED_SECRET is not set on watify-api, or its value there differs from the repository secret."
               exit 1 ;;
             *)
               echo "::error title=Cron failed::POST $URL answered $status."
