@@ -26,6 +26,130 @@
         "title": "Accepted",
         "type": "object"
       },
+      "ActionRequest": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ModAction"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "report_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The report this action answers, when there is one",
+            "title": "Report Id"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/TargetType"
+          }
+        },
+        "required": [
+          "target_type",
+          "action"
+        ],
+        "title": "ActionRequest",
+        "type": "object"
+      },
+      "ActionResult": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ModAction"
+          },
+          "action_id": {
+            "format": "uuid",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "resolved_reports": {
+            "description": "Open reports on the target, now resolved",
+            "title": "Resolved Reports",
+            "type": "integer"
+          },
+          "strike_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`uphold_copyright_strike`: the owner's upheld strikes",
+            "title": "Strike Count"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/TargetType"
+          },
+          "upload_banned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`uphold_copyright_strike`: whether the owner can no longer upload",
+            "title": "Upload Banned"
+          }
+        },
+        "required": [
+          "action_id",
+          "action",
+          "target_type",
+          "target_id",
+          "resolved_reports"
+        ],
+        "title": "ActionResult",
+        "type": "object"
+      },
+      "BlockedUser": {
+        "properties": {
+          "blocked_at": {
+            "format": "date-time",
+            "title": "Blocked At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "blocked_at"
+        ],
+        "title": "BlockedUser",
+        "type": "object"
+      },
       "CronRun": {
         "properties": {
           "already_waiting": {
@@ -327,6 +451,53 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "ModAction": {
+        "enum": [
+          "remove",
+          "restore",
+          "clear_profile",
+          "warn",
+          "ban",
+          "uphold_copyright_strike"
+        ],
+        "title": "ModAction",
+        "type": "string"
+      },
+      "NewReport": {
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/TargetType",
+            "description": "`user` reports the profile"
+          }
+        },
+        "required": [
+          "target_type",
+          "target_id",
+          "reason"
+        ],
+        "title": "NewReport",
+        "type": "object"
+      },
       "NewTrack": {
         "properties": {
           "content_type": {
@@ -392,6 +563,34 @@
         "title": "NewTrack",
         "type": "object"
       },
+      "Page_BlockedUser_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BlockedUser"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null at the end",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[BlockedUser]",
+        "type": "object"
+      },
       "Page_LikedTrack_": {
         "properties": {
           "items": {
@@ -418,6 +617,34 @@
           "items"
         ],
         "title": "Page[LikedTrack]",
+        "type": "object"
+      },
+      "Page_QueueItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null at the end",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[QueueItem]",
         "type": "object"
       },
       "Problem": {
@@ -503,6 +730,154 @@
         "title": "Problem",
         "type": "object"
       },
+      "QueueItem": {
+        "properties": {
+          "created_at": {
+            "description": "When reported, or when the track was held",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reports only",
+            "title": "Details"
+          },
+          "hold_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Held tracks only: why it was held",
+            "title": "Hold Reason"
+          },
+          "id": {
+            "description": "The report id, or the track id for a held track",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "report",
+              "held_track"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "matched_track_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Held tracks only: the track it duplicates, when known",
+            "title": "Matched Track Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reports only"
+          },
+          "reporter_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reports only; null once the reporter left",
+            "title": "Reporter Id"
+          },
+          "target_id": {
+            "description": "Pass as `{id}` to `POST /admin/moderation/{id}/actions`",
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Track or playlist title, start of a comment, or a display name",
+            "title": "Target Label"
+          },
+          "target_owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Owner, author or the user; null if gone",
+            "title": "Target Owner Id"
+          },
+          "target_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Track status; `visible` or `removed` for comments and playlists; account status for users; null if the target is gone",
+            "title": "Target State"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/TargetType"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "created_at",
+          "target_type",
+          "target_id",
+          "target_owner_id",
+          "target_label",
+          "target_state",
+          "reason",
+          "details",
+          "reporter_id",
+          "hold_reason",
+          "matched_track_id"
+        ],
+        "title": "QueueItem",
+        "type": "object"
+      },
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -559,6 +934,68 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "Report": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "status": {
+            "description": "`open` until a moderator acts, then `resolved`",
+            "title": "Status",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/TargetType"
+          }
+        },
+        "required": [
+          "id",
+          "target_type",
+          "target_id",
+          "reason",
+          "details",
+          "status",
+          "created_at"
+        ],
+        "title": "Report",
+        "type": "object"
+      },
+      "ReportReason": {
+        "enum": [
+          "copyright",
+          "abuse",
+          "spam",
+          "other"
+        ],
+        "title": "ReportReason",
+        "type": "string"
+      },
       "ResetPasswordRequest": {
         "properties": {
           "password": {
@@ -581,6 +1018,17 @@
         ],
         "title": "ResetPasswordRequest",
         "type": "object"
+      },
+      "TargetType": {
+        "description": "What a report or moderator action points at; `user` is the profile (D-029).",
+        "enum": [
+          "track",
+          "comment",
+          "user",
+          "playlist"
+        ],
+        "title": "TargetType",
+        "type": "string"
       },
       "Terms": {
         "properties": {
@@ -1103,6 +1551,222 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/admin/moderation": {
+      "get": {
+        "operationId": "listModerationQueue",
+        "parameters": [
+          {
+            "description": "`open` (default): reports to answer and held tracks; `resolved`: past reports",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "description": "`open` (default): reports to answer and held tracks; `resolved`: past reports",
+              "enum": [
+                "open",
+                "resolved"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`next_cursor` from the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_QueueItem_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The moderation queue: open reports and held-for-review tracks",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/moderation/{target_id}/actions": {
+      "post": {
+        "description": "`remove` and `restore` apply to tracks, comments and playlists (restoring a held track clears the hold; `restore` on a user lifts a ban); `clear_profile` clears a user's bio and avatar; `warn` is recorded only; `ban` bans a user's account; `uphold_copyright_strike` records a strike against the track's owner, removes the track, and bans uploads at the third strike. 422 when the action does not fit the target type, 404 for an unknown target, 409 when the target is not in a state the action needs.",
+        "operationId": "applyModerationAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Act on a track, comment, playlist or user",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/auth/login": {
       "post": {
         "operationId": "login",
@@ -1777,6 +2441,97 @@
         ]
       }
     },
+    "/me/blocks": {
+      "get": {
+        "operationId": "listBlockedUsers",
+        "parameters": [
+          {
+            "description": "`next_cursor` from the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BlockedUser_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The users you blocked, newest first",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
     "/me/likes": {
       "get": {
         "description": "Tracks the caller may no longer see (unpublished, made private by another owner) are left out.",
@@ -1957,6 +2712,73 @@
         "summary": "Database is reachable",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/reports": {
+      "post": {
+        "description": "The target must be visible to the caller (404 otherwise); reporting your own content answers 422. Reporting a target again while the earlier report is open answers 200 with that report instead of adding one. Moderators see the report in `GET /admin/moderation`.",
+        "operationId": "createReport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report a track, comment, playlist or user profile",
+        "tags": [
+          "moderation"
         ]
       }
     },
@@ -2481,6 +3303,118 @@
         "summary": "A presigned URL to play the track",
         "tags": [
           "tracks"
+        ]
+      }
+    },
+    "/users/{user_id}/block": {
+      "delete": {
+        "description": "Unblocking someone you did not block changes nothing.",
+        "operationId": "unblockUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unblock a user",
+        "tags": [
+          "moderation"
+        ]
+      },
+      "put": {
+        "description": "Hides their content from you and yours from them, and ends follows between you. Blocking someone you already blocked changes nothing.",
+        "operationId": "blockUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Block a user",
+        "tags": [
+          "moderation"
         ]
       }
     }

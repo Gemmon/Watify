@@ -7,7 +7,8 @@
 3. `POST /tracks/{id}/complete` checks the object (size by HEAD, audio signature), moves
    the track to `uploaded` and enqueues `tracks.process_track`.
 
-Both need the current terms accepted (D-029). Each user may create
+Both need the current terms accepted and an account that is not upload-banned (D-029,
+D-043: 403 `terms-not-accepted`, 403 `upload-banned`). Each user may create
 UPLOAD_DAILY_QUOTA tracks per rolling 24 hours.
 """
 

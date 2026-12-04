@@ -83,6 +83,72 @@ def create_user(engine: Engine, *, accept_terms: bool = True) -> UUID:
     return user_id
 
 
+def set_row(db: Engine, sql: str, **params: object) -> None:
+    """Run one write statement on its own transaction (arranging rows for a test)."""
+    with db.begin() as connection:
+        connection.execute(text(sql), params)
+
+
+def make_admin(db: Engine) -> UUID:
+    """An active user with the admin role (the CLI is the only other way to get one)."""
+    admin = create_user(db)
+    set_row(db, "UPDATE users SET role = 'admin' WHERE id = :id", id=admin)
+    return admin
+
+
+def block(db: Engine, blocker: UUID, blocked: UUID) -> None:
+    set_row(
+        db,
+        "INSERT INTO blocks (blocker_id, blocked_id) VALUES (:a, :b) ON CONFLICT DO NOTHING",
+        a=blocker,
+        b=blocked,
+    )
+
+
+def unblock(db: Engine, blocker: UUID, blocked: UUID) -> None:
+    set_row(
+        db, "DELETE FROM blocks WHERE blocker_id = :a AND blocked_id = :b", a=blocker, b=blocked
+    )
+
+
+def make_track(
+    db: Engine, owner: UUID, *, status: str = "published", visibility: str = "public"
+) -> UUID:
+    """A track row in any state, without files (title `A track`, `published_at` now)."""
+    with db.begin() as connection:
+        return connection.execute(
+            text(
+                "INSERT INTO tracks (owner_id, title, status, visibility, published_at) "
+                "VALUES (:owner, 'A track', :status, :visibility, now()) RETURNING id"
+            ),
+            {"owner": owner, "status": status, "visibility": visibility},
+        ).scalar_one()
+
+
+def make_comment(db: Engine, track: UUID, author: UUID) -> UUID:
+    """A comment row (there is no comments API before #21)."""
+    with db.begin() as connection:
+        return connection.execute(
+            text(
+                "INSERT INTO comments (track_id, author_id, body) VALUES (:t, :a, 'Nice') "
+                "RETURNING id"
+            ),
+            {"t": track, "a": author},
+        ).scalar_one()
+
+
+def make_playlist(db: Engine, owner: UUID, *, visibility: str = "public") -> UUID:
+    """A playlist row (there is no playlists API before #19)."""
+    with db.begin() as connection:
+        return connection.execute(
+            text(
+                "INSERT INTO playlists (owner_id, title, visibility) "
+                "VALUES (:owner, 'Mix', :visibility) RETURNING id"
+            ),
+            {"owner": owner, "visibility": visibility},
+        ).scalar_one()
+
+
 def bearer(app: FastAPI, user_id: UUID) -> dict[str, str]:
     """An Authorization header for `user_id`, signed by the app's own signer."""
     signer: AccessTokenSigner = app.state.access_tokens

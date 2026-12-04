@@ -182,7 +182,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | updated_at | timestamptz | no | |
 
 - Keys and indexes: GIN `tracks_search_document_idx`; GIN trigram `tracks_title_trgm_idx` on `title`; `tracks_status_published_at_id_idx` on (`status`, `published_at` desc, `id` desc) for keyset feeds and browse; index `owner_id`; index `matched_track_id`.
-- Moderation removal is the `removed` status, not a delete, so it can be restored.
+- Moderation removal is the `removed` status, not a delete, so it can be restored (`POST /admin/moderation/{id}/actions`, D-043).
 - The daily upload quota counts a user's rows by `created_at` over a rolling 24 hours, whatever their status (D-037).
 
 ### track_files
@@ -282,7 +282,7 @@ Every published version of the terms of use (D-029). The current version is the 
 
 - Keys and indexes: index `owner_id`; index `removed_by`.
 - Cover: derived from the first tracks' covers (plan.md § 7), not stored.
-- A playlist with `removed_at` set is hidden from everyone but its owner by the visibility helper.
+- A playlist with `removed_at` set is hidden from everyone but its owner by `playlist_visible` (`watify.visibility`, D-043).
 
 ### playlist_tracks
 
@@ -315,7 +315,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | author_id | uuid | no | FK `users`, ON DELETE CASCADE |
 | parent_id | uuid | yes | FK `comments`, ON DELETE CASCADE; one level of replies only (enforced in the API) |
 | body | text | no | Passed through the word filter (D-029) |
-| removed_at | timestamptz | yes | Moderation removal |
+| removed_at | timestamptz | yes | Moderation removal (#26); restorable; hidden by `comment_visible` except from the author |
 | created_at | timestamptz | no | |
 | edited_at | timestamptz | yes | |
 

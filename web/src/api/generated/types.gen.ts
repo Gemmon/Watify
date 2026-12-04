@@ -27,6 +27,76 @@ export type Accepted = {
 };
 
 /**
+ * ActionRequest
+ */
+export type ActionRequest = {
+    action: ModAction;
+    /**
+     * Note
+     */
+    note?: string | null;
+    /**
+     * Report Id
+     *
+     * The report this action answers, when there is one
+     */
+    report_id?: string | null;
+    target_type: TargetType;
+};
+
+/**
+ * ActionResult
+ */
+export type ActionResult = {
+    action: ModAction;
+    /**
+     * Action Id
+     */
+    action_id: string;
+    /**
+     * Resolved Reports
+     *
+     * Open reports on the target, now resolved
+     */
+    resolved_reports: number;
+    /**
+     * Strike Count
+     *
+     * `uphold_copyright_strike`: the owner's upheld strikes
+     */
+    strike_count?: number | null;
+    /**
+     * Target Id
+     */
+    target_id: string;
+    target_type: TargetType;
+    /**
+     * Upload Banned
+     *
+     * `uphold_copyright_strike`: whether the owner can no longer upload
+     */
+    upload_banned?: boolean | null;
+};
+
+/**
+ * BlockedUser
+ */
+export type BlockedUser = {
+    /**
+     * Blocked At
+     */
+    blocked_at: string;
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * User Id
+     */
+    user_id: string;
+};
+
+/**
  * CronRun
  */
 export type CronRun = {
@@ -241,6 +311,30 @@ export type LoginRequest = {
 };
 
 /**
+ * ModAction
+ */
+export type ModAction = 'remove' | 'restore' | 'clear_profile' | 'warn' | 'ban' | 'uphold_copyright_strike';
+
+/**
+ * NewReport
+ */
+export type NewReport = {
+    /**
+     * Details
+     */
+    details?: string | null;
+    reason: ReportReason;
+    /**
+     * Target Id
+     */
+    target_id: string;
+    /**
+     * `user` reports the profile
+     */
+    target_type: TargetType;
+};
+
+/**
  * NewTrack
  */
 export type NewTrack = {
@@ -272,6 +366,22 @@ export type NewTrack = {
 };
 
 /**
+ * Page[BlockedUser]
+ */
+export type PageBlockedUser = {
+    /**
+     * Items
+     */
+    items: Array<BlockedUser>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
  * Page[LikedTrack]
  */
 export type PageLikedTrack = {
@@ -279,6 +389,22 @@ export type PageLikedTrack = {
      * Items
      */
     items: Array<LikedTrack>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * Page[QueueItem]
+ */
+export type PageQueueItem = {
+    /**
+     * Items
+     */
+    items: Array<QueueItem>;
     /**
      * Next Cursor
      *
@@ -339,6 +465,81 @@ export type Problem = {
 };
 
 /**
+ * QueueItem
+ */
+export type QueueItem = {
+    /**
+     * Created At
+     *
+     * When reported, or when the track was held
+     */
+    created_at: string;
+    /**
+     * Details
+     *
+     * Reports only
+     */
+    details: string | null;
+    /**
+     * Hold Reason
+     *
+     * Held tracks only: why it was held
+     */
+    hold_reason: string | null;
+    /**
+     * Id
+     *
+     * The report id, or the track id for a held track
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'report' | 'held_track';
+    /**
+     * Matched Track Id
+     *
+     * Held tracks only: the track it duplicates, when known
+     */
+    matched_track_id: string | null;
+    /**
+     * Reports only
+     */
+    reason: ReportReason | null;
+    /**
+     * Reporter Id
+     *
+     * Reports only; null once the reporter left
+     */
+    reporter_id: string | null;
+    /**
+     * Target Id
+     *
+     * Pass as `{id}` to `POST /admin/moderation/{id}/actions`
+     */
+    target_id: string;
+    /**
+     * Target Label
+     *
+     * Track or playlist title, start of a comment, or a display name
+     */
+    target_label: string | null;
+    /**
+     * Target Owner Id
+     *
+     * Owner, author or the user; null if gone
+     */
+    target_owner_id: string | null;
+    /**
+     * Target State
+     *
+     * Track status; `visible` or `removed` for comments and playlists; account status for users; null if the target is gone
+     */
+    target_state: string | null;
+    target_type: TargetType;
+};
+
+/**
  * RefreshRequest
  */
 export type RefreshRequest = {
@@ -377,6 +578,41 @@ export type RegisterRequest = {
 };
 
 /**
+ * Report
+ */
+export type Report = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Details
+     */
+    details: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    reason: ReportReason;
+    /**
+     * Status
+     *
+     * `open` until a moderator acts, then `resolved`
+     */
+    status: string;
+    /**
+     * Target Id
+     */
+    target_id: string;
+    target_type: TargetType;
+};
+
+/**
+ * ReportReason
+ */
+export type ReportReason = 'copyright' | 'abuse' | 'spam' | 'other';
+
+/**
  * ResetPasswordRequest
  */
 export type ResetPasswordRequest = {
@@ -391,6 +627,13 @@ export type ResetPasswordRequest = {
      */
     token: string;
 };
+
+/**
+ * TargetType
+ *
+ * What a report or moderator action points at; `user` is the profile (D-029).
+ */
+export type TargetType = 'track' | 'comment' | 'user' | 'playlist';
 
 /**
  * Terms
@@ -674,6 +917,108 @@ export type ValidationIssue = {
  * Visibility
  */
 export type Visibility = 'public' | 'private';
+
+export type ListModerationQueueData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * State
+         *
+         * `open` (default): reports to answer and held tracks; `resolved`: past reports
+         */
+        state?: 'open' | 'resolved';
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/admin/moderation';
+};
+
+export type ListModerationQueueErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListModerationQueueError = ListModerationQueueErrors[keyof ListModerationQueueErrors];
+
+export type ListModerationQueueResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageQueueItem;
+};
+
+export type ListModerationQueueResponse = ListModerationQueueResponses[keyof ListModerationQueueResponses];
+
+export type ApplyModerationActionData = {
+    body: ActionRequest;
+    path: {
+        /**
+         * Target Id
+         */
+        target_id: string;
+    };
+    query?: never;
+    url: '/admin/moderation/{target_id}/actions';
+};
+
+export type ApplyModerationActionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ApplyModerationActionError = ApplyModerationActionErrors[keyof ApplyModerationActionErrors];
+
+export type ApplyModerationActionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ActionResult;
+};
+
+export type ApplyModerationActionResponse = ApplyModerationActionResponses[keyof ApplyModerationActionResponses];
 
 export type LoginData = {
     body: LoginRequest;
@@ -1065,6 +1410,52 @@ export type RecordListensResponses = {
 
 export type RecordListensResponse = RecordListensResponses[keyof RecordListensResponses];
 
+export type ListBlockedUsersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/me/blocks';
+};
+
+export type ListBlockedUsersErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListBlockedUsersError = ListBlockedUsersErrors[keyof ListBlockedUsersErrors];
+
+export type ListBlockedUsersResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageBlockedUser;
+};
+
+export type ListBlockedUsersResponse = ListBlockedUsersResponses[keyof ListBlockedUsersResponses];
+
 export type ListMyLikesData = {
     body?: never;
     path?: never;
@@ -1168,6 +1559,39 @@ export type ReadyzResponses = {
 };
 
 export type ReadyzResponse = ReadyzResponses[keyof ReadyzResponses];
+
+export type CreateReportData = {
+    body: NewReport;
+    path?: never;
+    query?: never;
+    url: '/reports';
+};
+
+export type CreateReportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type CreateReportError = CreateReportErrors[keyof CreateReportErrors];
+
+export type CreateReportResponses = {
+    /**
+     * Successful Response
+     */
+    201: Report;
+};
+
+export type CreateReportResponse = CreateReportResponses[keyof CreateReportResponses];
 
 export type CreateTrackData = {
     body: NewTrack;
@@ -1453,3 +1877,75 @@ export type GetTrackStreamResponses = {
 };
 
 export type GetTrackStreamResponse = GetTrackStreamResponses[keyof GetTrackStreamResponses];
+
+export type UnblockUserData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/users/{user_id}/block';
+};
+
+export type UnblockUserErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UnblockUserError = UnblockUserErrors[keyof UnblockUserErrors];
+
+export type UnblockUserResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type UnblockUserResponse = UnblockUserResponses[keyof UnblockUserResponses];
+
+export type BlockUserData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/users/{user_id}/block';
+};
+
+export type BlockUserErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type BlockUserError = BlockUserErrors[keyof BlockUserErrors];
+
+export type BlockUserResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type BlockUserResponse = BlockUserResponses[keyof BlockUserResponses];

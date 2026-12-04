@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from watify.accounts.deps import CurrentUser, optional_user, require_current_terms
+from watify.accounts.deps import CurrentUser, optional_user, require_uploader
 from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError, problem_responses
 from watify.db import get_session
 from watify.domain.tracks import TrackStatus, Visibility
@@ -97,7 +97,8 @@ def _settings(request: Request) -> Settings:
 Session = Annotated[AsyncSession, Depends(get_session)]
 AppStorage = Annotated[Storage, Depends(get_storage)]
 AppSettings = Annotated[Settings, Depends(_settings)]
-Poster = Annotated[CurrentUser, Depends(require_current_terms)]
+# Terms accepted and not upload-banned: every step of an upload and publishing.
+Poster = Annotated[CurrentUser, Depends(require_uploader)]
 
 
 async def track_answer(

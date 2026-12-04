@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetTrackData, GetTrackErrors, GetTrackResponses, GetTrackStreamData, GetTrackStreamErrors, GetTrackStreamResponses, HealthzData, HealthzResponses, LikeTrackData, LikeTrackErrors, LikeTrackResponses, ListMyLikesData, ListMyLikesErrors, ListMyLikesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RecordListensData, RecordListensErrors, RecordListensResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, UnlikeTrackData, UnlikeTrackErrors, UnlikeTrackResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
+import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, ApplyModerationActionData, ApplyModerationActionErrors, ApplyModerationActionResponses, BlockUserData, BlockUserErrors, BlockUserResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, CreateReportData, CreateReportErrors, CreateReportResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetTrackData, GetTrackErrors, GetTrackResponses, GetTrackStreamData, GetTrackStreamErrors, GetTrackStreamResponses, HealthzData, HealthzResponses, LikeTrackData, LikeTrackErrors, LikeTrackResponses, ListBlockedUsersData, ListBlockedUsersErrors, ListBlockedUsersResponses, ListModerationQueueData, ListModerationQueueErrors, ListModerationQueueResponses, ListMyLikesData, ListMyLikesErrors, ListMyLikesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RecordListensData, RecordListensErrors, RecordListensResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, UnblockUserData, UnblockUserErrors, UnblockUserResponses, UnlikeTrackData, UnlikeTrackErrors, UnlikeTrackResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,30 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * The moderation queue: open reports and held-for-review tracks
+ */
+export const listModerationQueue = <ThrowOnError extends boolean = false>(options?: Options<ListModerationQueueData, ThrowOnError>): RequestResult<ListModerationQueueResponses, ListModerationQueueErrors, ThrowOnError> => (options?.client ?? client).get<ListModerationQueueResponses, ListModerationQueueErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/admin/moderation',
+    ...options
+});
+
+/**
+ * Act on a track, comment, playlist or user
+ *
+ * `remove` and `restore` apply to tracks, comments and playlists (restoring a held track clears the hold; `restore` on a user lifts a ban); `clear_profile` clears a user's bio and avatar; `warn` is recorded only; `ban` bans a user's account; `uphold_copyright_strike` records a strike against the track's owner, removes the track, and bans uploads at the third strike. 422 when the action does not fit the target type, 404 for an unknown target, 409 when the target is not in a state the action needs.
+ */
+export const applyModerationAction = <ThrowOnError extends boolean = false>(options: Options<ApplyModerationActionData, ThrowOnError>): RequestResult<ApplyModerationActionResponses, ApplyModerationActionErrors, ThrowOnError> => (options.client ?? client).post<ApplyModerationActionResponses, ApplyModerationActionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/admin/moderation/{target_id}/actions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Sign in with email and password
@@ -142,6 +166,15 @@ export const recordListens = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
+ * The users you blocked, newest first
+ */
+export const listBlockedUsers = <ThrowOnError extends boolean = false>(options?: Options<ListBlockedUsersData, ThrowOnError>): RequestResult<ListBlockedUsersResponses, ListBlockedUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListBlockedUsersResponses, ListBlockedUsersErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/blocks',
+    ...options
+});
+
+/**
  * The caller's liked tracks, newest like first
  *
  * Tracks the caller may no longer see (unpublished, made private by another owner) are left out.
@@ -171,6 +204,21 @@ export const acceptTerms = <ThrowOnError extends boolean = false>(options: Optio
  * Database is reachable
  */
 export const readyz = <ThrowOnError extends boolean = false>(options?: Options<ReadyzData, ThrowOnError>): RequestResult<ReadyzResponses, ReadyzErrors, ThrowOnError> => (options?.client ?? client).get<ReadyzResponses, ReadyzErrors, ThrowOnError>({ url: '/readyz', ...options });
+
+/**
+ * Report a track, comment, playlist or user profile
+ *
+ * The target must be visible to the caller (404 otherwise); reporting your own content answers 422. Reporting a target again while the earlier report is open answers 200 with that report instead of adding one. Moderators see the report in `GET /admin/moderation`.
+ */
+export const createReport = <ThrowOnError extends boolean = false>(options: Options<CreateReportData, ThrowOnError>): RequestResult<CreateReportResponses, CreateReportErrors, ThrowOnError> => (options.client ?? client).post<CreateReportResponses, CreateReportErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/reports',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Start an upload: create a draft track and get presigned PUT URLs
@@ -248,5 +296,27 @@ export const publishTrack = <ThrowOnError extends boolean = false>(options: Opti
 export const getTrackStream = <ThrowOnError extends boolean = false>(options: Options<GetTrackStreamData, ThrowOnError>): RequestResult<GetTrackStreamResponses, GetTrackStreamErrors, ThrowOnError> => (options.client ?? client).get<GetTrackStreamResponses, GetTrackStreamErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/tracks/{track_id}/stream',
+    ...options
+});
+
+/**
+ * Unblock a user
+ *
+ * Unblocking someone you did not block changes nothing.
+ */
+export const unblockUser = <ThrowOnError extends boolean = false>(options: Options<UnblockUserData, ThrowOnError>): RequestResult<UnblockUserResponses, UnblockUserErrors, ThrowOnError> => (options.client ?? client).delete<UnblockUserResponses, UnblockUserErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/users/{user_id}/block',
+    ...options
+});
+
+/**
+ * Block a user
+ *
+ * Hides their content from you and yours from them, and ends follows between you. Blocking someone you already blocked changes nothing.
+ */
+export const blockUser = <ThrowOnError extends boolean = false>(options: Options<BlockUserData, ThrowOnError>): RequestResult<BlockUserResponses, BlockUserErrors, ThrowOnError> => (options.client ?? client).put<BlockUserResponses, BlockUserErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/users/{user_id}/block',
     ...options
 });
