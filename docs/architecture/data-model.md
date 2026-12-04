@@ -1,6 +1,6 @@
 # Data model
 
-The schema as the Alembic migrations in `backend/src/watify/migrations/versions/` create it: the baseline `0001_baseline.py` (#6), accounts and terms `0002_accounts_terms.py` (#14), and the job queue `0003_procrastinate_queue.py` (#5). Every table below exists in the database with exactly these columns, types and nullability; `backend/tests/integration/test_migrations.py` compares this file with the migrated database in CI, so a migration that changes the schema updates this file in the same pull request.
+The schema as the Alembic migrations in `backend/src/watify/migrations/versions/` create it: the baseline `0001_baseline.py` (#6), accounts and terms `0002_accounts_terms.py` (#14), the job queue `0003_procrastinate_queue.py` (#5), and the listen reason `0005_listen_reason.py` (#18). Every table below exists in the database with exactly these columns, types and nullability; `backend/tests/integration/test_migrations.py` compares this file with the migrated database in CI, so a migration that changes the schema updates this file in the same pull request.
 
 One PostgreSQL 18 database with the extensions `vector`, `pg_trgm`, `unaccent` and `citext` holds accounts, tracks, analysis, embeddings, search indexes, social data, behaviour logs, moderation and the job queue (D-014, D-015, D-020). Schema changes go only through Alembic, expand then contract ([AGENTS.md](../../AGENTS.md)); schema conventions are D-033.
 
@@ -344,12 +344,14 @@ Every published version of the terms of use (D-029). The current version is the 
 | event | text | no | `start` or `end`; one of each per play, no periodic progress events |
 | position_ms | integer | no | Not negative |
 | listened_ms | integer | yes | Set on `end` (completion, skip, stop or app close); a play counts at 30,000 ms or more. A `start` with no `end` after 24 hours is closed by the nightly job |
+| reason | text | yes | Set on `end`: `complete`, `skip`, `stop` or `close` (check constraint; migration 0005, D-042); the nightly job writes `close` with `listened_ms` 0 |
 | source | text | no | `search`, `playlist`, `recs:<shelf>`, `feed`, `track` (#18) |
 | client_event_id | uuid | no | Idempotency key from the client |
 | occurred_at | timestamptz | no | Client time |
 | received_at | timestamptz | no | Default `now()` |
 
 - Keys and indexes: unique (`user_id`, `client_event_id`), NULLS DISTINCT so anonymised rows never collide; index (`user_id`, `occurred_at` desc); index `track_id`; index `occurred_at` for the retention job.
+- Pairing (D-042): an `end` belongs to the latest earlier `start` of the same user and track; a `start` is open when the user has no `end` for that track at or after it. The nightly job closes starts received 24 hours ago or more with a derived `client_event_id`, so a rerun adds nothing.
 - Retention: rows older than 180 days roll up into `listen_daily` and are then deleted by the nightly job, so the table stays small on Neon's free storage (D-006, #18).
 
 ### listen_daily
@@ -375,6 +377,8 @@ Every published version of the terms of use (D-029). The current version is the 
 | play_count | bigint | no | Default 0; plays with at least 30 s listened |
 | like_count | bigint | no | Default 0 |
 | updated_at | timestamptz | no | Written by the stats job (#18) |
+
+- Rows exist for tracks with at least one like or play; the nightly job `listens.nightly` recomputes `play_count` as the raw `end` events of 30 s or more plus `listen_daily.plays` (D-042).
 
 ### user_taste
 

@@ -89,6 +89,11 @@ def _track(row: Any) -> Track:
     )
 
 
+# For other modules that select tracks (likes, playlists): the same columns and row mapper.
+TRACK_COLUMNS: Final = _TRACK_COLUMNS
+track_from_row = _track
+
+
 class StatusChangedError(RuntimeError):
     """The row was no longer in the state the caller read (a concurrent change)."""
 

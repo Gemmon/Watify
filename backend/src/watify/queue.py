@@ -41,7 +41,12 @@ QUEUE: Final = "default"
 
 # Modules that register tasks. The worker imports them before it fetches a job, and
 # `enqueue` imports them before it looks a kind up.
-TASK_MODULES: Final = ("watify.queue", "watify.search_index", "watify.tracks.jobs")
+TASK_MODULES: Final = (
+    "watify.queue",
+    "watify.search_index",
+    "watify.tracks.jobs",
+    "watify.engagement.jobs",
+)
 
 # The connector here is never opened: the API defers jobs on the caller's own
 # connection, and the worker swaps in an opened connector (`App.replace_connector`).
@@ -296,6 +301,8 @@ PERIODIC_JOBS: Final = (
     # Tracks left `uploaded` without a job, and originals 7 days after processing (#10).
     PeriodicJob("tracks.requeue_uploaded"),
     PeriodicJob("tracks.delete_expired_originals"),
+    # Close orphaned listen starts, roll up events older than 180 days, refresh stats (#18).
+    PeriodicJob("listens.nightly"),
 )
 
 

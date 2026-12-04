@@ -61,6 +61,11 @@ export type EmailTokenRequest = {
 };
 
 /**
+ * EndReason
+ */
+export type EndReason = 'complete' | 'skip' | 'stop' | 'close';
+
+/**
  * ForgotPasswordRequest
  */
 export type ForgotPasswordRequest = {
@@ -127,6 +132,101 @@ export type LegalDocument = {
 };
 
 /**
+ * LikedTrack
+ */
+export type LikedTrack = {
+    /**
+     * Liked At
+     */
+    liked_at: string;
+    track: Track;
+};
+
+/**
+ * ListenBatch
+ */
+export type ListenBatch = {
+    /**
+     * Events
+     */
+    events: Array<ListenEvent>;
+};
+
+/**
+ * ListenBatchResult
+ */
+export type ListenBatchResult = {
+    /**
+     * Accepted
+     *
+     * Events stored by this request
+     */
+    accepted: number;
+    /**
+     * Duplicates
+     *
+     * Events already stored (same `client_event_id`)
+     */
+    duplicates: number;
+    /**
+     * Ignored
+     *
+     * Events for tracks the caller may not see
+     */
+    ignored: number;
+};
+
+/**
+ * ListenEvent
+ */
+export type ListenEvent = {
+    /**
+     * Client Event Id
+     *
+     * Idempotency key, a fresh UUID per event; sent again, it is ignored
+     */
+    client_event_id: string;
+    event: ListenEventType;
+    /**
+     * Listened Ms
+     *
+     * `end` only: milliseconds actually played in this listen; 30000 or more counts as a play
+     */
+    listened_ms?: number | null;
+    /**
+     * Occurred At
+     *
+     * Client time of the event
+     */
+    occurred_at: string;
+    /**
+     * Position Ms
+     *
+     * Playback position when the event happened
+     */
+    position_ms: number;
+    /**
+     * `end` only: why the listen ended
+     */
+    reason?: EndReason | null;
+    /**
+     * Source
+     *
+     * Where the listener found the track: search, playlist, recs:<shelf> (for_you, because_you_listened, popular_in_genres, more_like_this), feed or track
+     */
+    source: string;
+    /**
+     * Track Id
+     */
+    track_id: string;
+};
+
+/**
+ * ListenEventType
+ */
+export type ListenEventType = 'start' | 'end';
+
+/**
  * LoginRequest
  */
 export type LoginRequest = {
@@ -169,6 +269,22 @@ export type NewTrack = {
      */
     title: string;
     visibility?: Visibility;
+};
+
+/**
+ * Page[LikedTrack]
+ */
+export type PageLikedTrack = {
+    /**
+     * Items
+     */
+    items: Array<LikedTrack>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
 };
 
 /**
@@ -920,6 +1036,81 @@ export type GetLegalDocumentResponses = {
 
 export type GetLegalDocumentResponse = GetLegalDocumentResponses[keyof GetLegalDocumentResponses];
 
+export type RecordListensData = {
+    body: ListenBatch;
+    path?: never;
+    query?: never;
+    url: '/listens';
+};
+
+export type RecordListensErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type RecordListensError = RecordListensErrors[keyof RecordListensErrors];
+
+export type RecordListensResponses = {
+    /**
+     * Successful Response
+     */
+    200: ListenBatchResult;
+};
+
+export type RecordListensResponse = RecordListensResponses[keyof RecordListensResponses];
+
+export type ListMyLikesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/me/likes';
+};
+
+export type ListMyLikesErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListMyLikesError = ListMyLikesErrors[keyof ListMyLikesErrors];
+
+export type ListMyLikesResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageLikedTrack;
+};
+
+export type ListMyLikesResponse = ListMyLikesResponses[keyof ListMyLikesResponses];
+
 export type AcceptTermsData = {
     body: AcceptTermsRequest;
     path?: never;
@@ -1102,6 +1293,78 @@ export type CompleteTrackUploadResponses = {
 };
 
 export type CompleteTrackUploadResponse = CompleteTrackUploadResponses[keyof CompleteTrackUploadResponses];
+
+export type UnlikeTrackData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/like';
+};
+
+export type UnlikeTrackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UnlikeTrackError = UnlikeTrackErrors[keyof UnlikeTrackErrors];
+
+export type UnlikeTrackResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type UnlikeTrackResponse = UnlikeTrackResponses[keyof UnlikeTrackResponses];
+
+export type LikeTrackData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/like';
+};
+
+export type LikeTrackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LikeTrackError = LikeTrackErrors[keyof LikeTrackErrors];
+
+export type LikeTrackResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type LikeTrackResponse = LikeTrackResponses[keyof LikeTrackResponses];
 
 export type PublishTrackData = {
     body?: never;
