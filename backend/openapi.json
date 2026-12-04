@@ -73,6 +73,16 @@
         "title": "EmailTokenRequest",
         "type": "object"
       },
+      "EndReason": {
+        "enum": [
+          "complete",
+          "skip",
+          "stop",
+          "close"
+        ],
+        "title": "EndReason",
+        "type": "string"
+      },
       "ForgotPasswordRequest": {
         "properties": {
           "email": {
@@ -155,6 +165,147 @@
         ],
         "title": "LegalDocument",
         "type": "object"
+      },
+      "LikedTrack": {
+        "properties": {
+          "liked_at": {
+            "format": "date-time",
+            "title": "Liked At",
+            "type": "string"
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        },
+        "required": [
+          "track",
+          "liked_at"
+        ],
+        "title": "LikedTrack",
+        "type": "object"
+      },
+      "ListenBatch": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ListenEvent"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "ListenBatch",
+        "type": "object"
+      },
+      "ListenBatchResult": {
+        "properties": {
+          "accepted": {
+            "description": "Events stored by this request",
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "duplicates": {
+            "description": "Events already stored (same `client_event_id`)",
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "ignored": {
+            "description": "Events for tracks the caller may not see",
+            "title": "Ignored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted",
+          "duplicates",
+          "ignored"
+        ],
+        "title": "ListenBatchResult",
+        "type": "object"
+      },
+      "ListenEvent": {
+        "properties": {
+          "client_event_id": {
+            "description": "Idempotency key, a fresh UUID per event; sent again, it is ignored",
+            "format": "uuid",
+            "title": "Client Event Id",
+            "type": "string"
+          },
+          "event": {
+            "$ref": "#/components/schemas/ListenEventType"
+          },
+          "listened_ms": {
+            "anyOf": [
+              {
+                "maximum": 86400000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`end` only: milliseconds actually played in this listen; 30000 or more counts as a play",
+            "title": "Listened Ms"
+          },
+          "occurred_at": {
+            "description": "Client time of the event",
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "position_ms": {
+            "description": "Playback position when the event happened",
+            "minimum": 0.0,
+            "title": "Position Ms",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`end` only: why the listen ended"
+          },
+          "source": {
+            "description": "Where the listener found the track: search, playlist, recs:<shelf> (for_you, because_you_listened, popular_in_genres, more_like_this), feed or track",
+            "pattern": "^(search|playlist|feed|track|recs:(for_you|because_you_listened|popular_in_genres|more_like_this))$",
+            "title": "Source",
+            "type": "string"
+          },
+          "track_id": {
+            "format": "uuid",
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_event_id",
+          "track_id",
+          "event",
+          "position_ms",
+          "source",
+          "occurred_at"
+        ],
+        "title": "ListenEvent",
+        "type": "object"
+      },
+      "ListenEventType": {
+        "enum": [
+          "start",
+          "end"
+        ],
+        "title": "ListenEventType",
+        "type": "string"
       },
       "LoginRequest": {
         "properties": {
@@ -239,6 +390,34 @@
           "content_type"
         ],
         "title": "NewTrack",
+        "type": "object"
+      },
+      "Page_LikedTrack_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LikedTrack"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null at the end",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[LikedTrack]",
         "type": "object"
       },
       "Problem": {
@@ -1541,6 +1720,155 @@
         ]
       }
     },
+    "/listens": {
+      "post": {
+        "description": "Up to 100 `start` and `end` events, no periodic progress events. Safe to resend: events are keyed by `client_event_id` per user, so a resent batch is not counted twice. A `start` with no `end` after 24 hours is closed by the nightly job.",
+        "operationId": "recordListens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListenBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListenBatchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record a batch of listen events",
+        "tags": [
+          "engagement"
+        ]
+      }
+    },
+    "/me/likes": {
+      "get": {
+        "description": "Tracks the caller may no longer see (unpublished, made private by another owner) are left out.",
+        "operationId": "listMyLikes",
+        "parameters": [
+          {
+            "description": "`next_cursor` from the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LikedTrack_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The caller's liked tracks, newest like first",
+        "tags": [
+          "engagement"
+        ]
+      }
+    },
     "/me/terms": {
       "post": {
         "description": "Records that the signed-in user accepted the current version, which unlocks the posting endpoints again after a new version was published.",
@@ -1873,6 +2201,118 @@
         "summary": "Finish an upload: check the file and start processing",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/tracks/{track_id}/like": {
+      "delete": {
+        "description": "Idempotent: 204 whether or not the track was liked.",
+        "operationId": "unlikeTrack",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove a like",
+        "tags": [
+          "engagement"
+        ]
+      },
+      "put": {
+        "description": "Idempotent: liking a liked track changes nothing. 404 for a track the caller may not see.",
+        "operationId": "likeTrack",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Like a track",
+        "tags": [
+          "engagement"
         ]
       }
     },

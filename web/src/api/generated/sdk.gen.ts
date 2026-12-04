@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetTrackData, GetTrackErrors, GetTrackResponses, GetTrackStreamData, GetTrackStreamErrors, GetTrackStreamResponses, HealthzData, HealthzResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
+import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetTrackData, GetTrackErrors, GetTrackResponses, GetTrackStreamData, GetTrackStreamErrors, GetTrackStreamResponses, HealthzData, HealthzResponses, LikeTrackData, LikeTrackErrors, LikeTrackResponses, ListMyLikesData, ListMyLikesErrors, ListMyLikesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RecordListensData, RecordListensErrors, RecordListensResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, UnlikeTrackData, UnlikeTrackErrors, UnlikeTrackResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -127,6 +127,32 @@ export const runCron = <ThrowOnError extends boolean = false>(options?: Options<
 export const getLegalDocument = <ThrowOnError extends boolean = false>(options: Options<GetLegalDocumentData, ThrowOnError>): RequestResult<GetLegalDocumentResponses, GetLegalDocumentErrors, ThrowOnError> => (options.client ?? client).get<GetLegalDocumentResponses, GetLegalDocumentErrors, ThrowOnError>({ url: '/legal/{doc}', ...options });
 
 /**
+ * Record a batch of listen events
+ *
+ * Up to 100 `start` and `end` events, no periodic progress events. Safe to resend: events are keyed by `client_event_id` per user, so a resent batch is not counted twice. A `start` with no `end` after 24 hours is closed by the nightly job.
+ */
+export const recordListens = <ThrowOnError extends boolean = false>(options: Options<RecordListensData, ThrowOnError>): RequestResult<RecordListensResponses, RecordListensErrors, ThrowOnError> => (options.client ?? client).post<RecordListensResponses, RecordListensErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/listens',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * The caller's liked tracks, newest like first
+ *
+ * Tracks the caller may no longer see (unpublished, made private by another owner) are left out.
+ */
+export const listMyLikes = <ThrowOnError extends boolean = false>(options?: Options<ListMyLikesData, ThrowOnError>): RequestResult<ListMyLikesResponses, ListMyLikesErrors, ThrowOnError> => (options?.client ?? client).get<ListMyLikesResponses, ListMyLikesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/likes',
+    ...options
+});
+
+/**
  * Accept the current terms version
  *
  * Records that the signed-in user accepted the current version, which unlocks the posting endpoints again after a new version was published.
@@ -178,6 +204,28 @@ export const getTrack = <ThrowOnError extends boolean = false>(options: Options<
 export const completeTrackUpload = <ThrowOnError extends boolean = false>(options: Options<CompleteTrackUploadData, ThrowOnError>): RequestResult<CompleteTrackUploadResponses, CompleteTrackUploadErrors, ThrowOnError> => (options.client ?? client).post<CompleteTrackUploadResponses, CompleteTrackUploadErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/tracks/{track_id}/complete',
+    ...options
+});
+
+/**
+ * Remove a like
+ *
+ * Idempotent: 204 whether or not the track was liked.
+ */
+export const unlikeTrack = <ThrowOnError extends boolean = false>(options: Options<UnlikeTrackData, ThrowOnError>): RequestResult<UnlikeTrackResponses, UnlikeTrackErrors, ThrowOnError> => (options.client ?? client).delete<UnlikeTrackResponses, UnlikeTrackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/like',
+    ...options
+});
+
+/**
+ * Like a track
+ *
+ * Idempotent: liking a liked track changes nothing. 404 for a track the caller may not see.
+ */
+export const likeTrack = <ThrowOnError extends boolean = false>(options: Options<LikeTrackData, ThrowOnError>): RequestResult<LikeTrackResponses, LikeTrackErrors, ThrowOnError> => (options.client ?? client).put<LikeTrackResponses, LikeTrackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/like',
     ...options
 });
 

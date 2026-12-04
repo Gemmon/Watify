@@ -1,0 +1,170 @@
+"""Likes and listen events (#18, D-042).
+
+Listen events feed play counts and recommendations (plan.md § 7, § 9). A client sends
+`start` and `end` events in batches, each with its own `client_event_id`; a resent batch
+is not counted twice.
+"""
+
+from datetime import datetime
+from typing import Annotated, Self
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Response
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
+
+from watify.accounts.deps import CurrentUser, current_user
+from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
+from watify.api.problems import problem_responses
+from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answer
+from watify.domain.listens import (
+    MAX_BATCH,
+    MAX_LISTENED_MS,
+    SOURCE_PATTERN,
+    EndReason,
+    ListenEventType,
+)
+from watify.engagement import service
+
+router = APIRouter(tags=["engagement"])
+
+User = Annotated[CurrentUser, Depends(current_user)]
+
+
+@router.put(
+    "/tracks/{track_id}/like",
+    status_code=204,
+    summary="Like a track",
+    description="Idempotent: liking a liked track changes nothing. 404 for a track the "
+    "caller may not see.",
+    operation_id="likeTrack",
+    responses=problem_responses(401, 404),
+)
+async def like_track(track_id: UUID, session: Session, user: User) -> Response:
+    await service.like(session, user.id, track_id)
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.delete(
+    "/tracks/{track_id}/like",
+    status_code=204,
+    summary="Remove a like",
+    description="Idempotent: 204 whether or not the track was liked.",
+    operation_id="unlikeTrack",
+    responses=problem_responses(401),
+)
+async def unlike_track(track_id: UUID, session: Session, user: User) -> Response:
+    await service.unlike(session, user.id, track_id)
+    await session.commit()
+    return Response(status_code=204)
+
+
+class LikedTrack(BaseModel):
+    track: Track
+    liked_at: datetime
+
+
+@router.get(
+    "/me/likes",
+    summary="The caller's liked tracks, newest like first",
+    description="Tracks the caller may no longer see (unpublished, made private by "
+    "another owner) are left out.",
+    operation_id="listMyLikes",
+    responses=problem_responses(400, 401),
+)
+async def list_my_likes(
+    session: Session,
+    storage: AppStorage,
+    settings: AppSettings,
+    user: User,
+    params: Annotated[PageParams, Depends(page_params)],
+) -> Page[LikedTrack]:
+    after = decode_cursor(params.cursor, [datetime, UUID]) if params.cursor else None
+    rows = await service.list_likes(
+        session, user.id, limit=params.limit + 1, after=(after[0], after[1]) if after else None
+    )
+    items = [
+        LikedTrack(
+            track=await track_answer(session, storage, settings, row.track, user.id),
+            liked_at=row.liked_at,
+        )
+        for row in rows
+    ]
+    return build_page(items, params.limit, key=lambda item: (item.liked_at, item.track.id))
+
+
+class ListenEvent(BaseModel):
+    client_event_id: UUID = Field(
+        description="Idempotency key, a fresh UUID per event; sent again, it is ignored"
+    )
+    track_id: UUID
+    event: ListenEventType
+    position_ms: int = Field(ge=0, description="Playback position when the event happened")
+    listened_ms: int | None = Field(
+        default=None,
+        ge=0,
+        le=MAX_LISTENED_MS,
+        description="`end` only: milliseconds actually played in this listen; "
+        "30000 or more counts as a play",
+    )
+    reason: EndReason | None = Field(default=None, description="`end` only: why the listen ended")
+    source: str = Field(
+        pattern=SOURCE_PATTERN,
+        description="Where the listener found the track: search, playlist, "
+        "recs:<shelf> (for_you, because_you_listened, popular_in_genres, more_like_this), "
+        "feed or track",
+    )
+    occurred_at: AwareDatetime = Field(description="Client time of the event")
+
+    @model_validator(mode="after")
+    def _end_fields(self) -> Self:
+        if self.event is ListenEventType.END:
+            if self.listened_ms is None or self.reason is None:
+                raise ValueError("an end event needs listened_ms and reason")
+        elif self.listened_ms is not None or self.reason is not None:
+            raise ValueError("a start event carries no listened_ms or reason")
+        return self
+
+
+class ListenBatch(BaseModel):
+    events: list[ListenEvent] = Field(min_length=1, max_length=MAX_BATCH)
+
+
+class ListenBatchResult(BaseModel):
+    accepted: int = Field(description="Events stored by this request")
+    duplicates: int = Field(description="Events already stored (same `client_event_id`)")
+    ignored: int = Field(description="Events for tracks the caller may not see")
+
+
+@router.post(
+    "/listens",
+    summary="Record a batch of listen events",
+    description=f"Up to {MAX_BATCH} `start` and `end` events, no periodic progress events. "
+    "Safe to resend: events are keyed by `client_event_id` per user, so a resent batch "
+    "is not counted twice. A `start` with no `end` after 24 hours is closed by the "
+    "nightly job.",
+    operation_id="recordListens",
+    responses=problem_responses(401, 422),
+)
+async def record_listens(body: ListenBatch, session: Session, user: User) -> ListenBatchResult:
+    result = await service.record_events(
+        session,
+        user.id,
+        [
+            service.ListenInput(
+                client_event_id=e.client_event_id,
+                track_id=e.track_id,
+                event=e.event.value,
+                position_ms=e.position_ms,
+                listened_ms=e.listened_ms,
+                reason=e.reason.value if e.reason else None,
+                source=e.source,
+                occurred_at=e.occurred_at,
+            )
+            for e in body.events
+        ],
+    )
+    await session.commit()
+    return ListenBatchResult(
+        accepted=result.accepted, duplicates=result.duplicates, ignored=result.ignored
+    )
