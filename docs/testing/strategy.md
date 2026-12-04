@@ -107,10 +107,27 @@ Research could not confirm the terms of common free-music sites (the Free Music 
 | Check | Budget | Where | Source |
 |---|---|---|---|
 | Search | p95 under 200 ms on 10,000 seeded tracks | Local benchmark, `EXPLAIN ANALYZE` notes in the PR | plan.md § 8, #22 |
-| More like this | p95 under 100 ms at 10,000 tracks, `hnsw.ef_search` recorded | Local benchmark | plan.md § 9, #24 |
+| More like this | p95 under 100 ms at 10,000 tracks, `hnsw.ef_search` recorded | CI: `tests/integration/test_similar.py` on every backend run, table in the job summary | plan.md § 9, #24, D-050 |
 | k6 scenarios | p95 under 300 ms for JSON endpoints, about 50 virtual users | Compose stack; results in `docs/testing/load-results.md` | #44 |
 
 k6 is never run against production without the owner's yes (#44). If search misses its budget, Meilisearch is considered (D-020).
+
+### More like this: first measurement (#24, D-050)
+
+CI's backend job, GitHub's `ubuntu-24.04` runner, Postgres 18.7 with pgvector 0.8.7 in the `pgvector/pgvector:pg18` service container, 2026-12-04. 10,000 seeded tracks (seeding took 16 s), 200 query tracks, 100 candidates fetched, `hnsw.iterative_scan = relaxed_order`, default HNSW build (`m = 16`, `ef_construction = 64`). Recall is against a sequential scan of the same query; kNN times are the database call with filters, from Python.
+
+| `hnsw.ef_search` | recall@10 | recall@100 | kNN p50 ms | kNN p95 ms | Harder vectors: recall@100 | Harder: kNN p95 ms |
+|---|---|---|---|---|---|---|
+| 40 | 1.000 | 1.000 | 5.9 | 8.8 | 0.998 | 2.7 |
+| 64 | 1.000 | 1.000 | 6.2 | 7.1 | 1.000 | 2.1 |
+| **100 (default)** | 1.000 | 1.000 | 6.4 | 7.1 | 1.000 | 2.5 |
+| 200 | 1.000 | 1.000 | 6.0 | 6.6 | 1.000 | 2.3 |
+| 400 | 1.000 | 1.000 | 7.5 | 8.9 | 1.000 | 5.5 |
+| exact (sequential scan) | 1.000 | 1.000 | 107.3 | 121.3 | | |
+
+- "Harder vectors" is a separate 10,000-vector table with three times the seed's noise and no uploader structure, queried without filters, so true neighbours are near-ties inside clusters of about 250; recall@10 was 1.000 at every value.
+- `GET /tracks/{id}/similar` end to end (signed in, through the test client, ten tracks with their JSON): p50 26.9 ms, **p95 36.2 ms**, max 242.3 ms; budget p95 < 100 ms. Most of the time after the kNN is the per-track analysis and media lookups of the track JSON.
+- At this size recall saturates from `ef_search` 64, and the kNN cost hardly moves up to 200. The default 100 is at least the 100 candidates, so the first HNSW pass already covers the over-fetch and iterative scanning only runs when filters drop rows. Synthetic embeddings are easier than real ones: measure again on real embeddings once the catalogue has them, and when it passes about 20,000 tracks (`hnsw.max_scan_tuples`).
 
 ## Mobile E2E
 
