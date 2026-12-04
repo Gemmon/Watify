@@ -1,0 +1,123 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
+import { useState, type SubmitEvent } from 'react'
+import { currentTerms, register } from '../api/generated'
+import { Field, FormError, PasswordRules } from '../components/form'
+import { Button } from '../components/ui/button'
+import { MAX_PASSWORD_LENGTH, passwordIsValid } from '../lib/password'
+import { problemMessage } from '../lib/problem'
+import { isSignedIn } from '../lib/session'
+
+export const Route = createFileRoute('/register')({
+  beforeLoad: () => {
+    if (isSignedIn()) redirect({ to: '/', throw: true })
+  },
+  component: Register,
+})
+
+function Register() {
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [password, setPassword] = useState('')
+  const [accepted, setAccepted] = useState(false)
+
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: async () => (await currentTerms({ throwOnError: true })).data,
+  })
+
+  const signUp = useMutation({
+    mutationFn: async (termsVersion: string) =>
+      register({
+        body: {
+          email,
+          password,
+          display_name: displayName,
+          terms_version: termsVersion,
+        },
+        throwOnError: true,
+      }),
+    onSuccess: () => navigate({ to: '/check-email', search: { email } }),
+  })
+
+  const canSubmit = passwordIsValid(password) && accepted && terms.data !== undefined
+
+  const onSubmit = (event: SubmitEvent) => {
+    event.preventDefault()
+    if (terms.data && canSubmit) signUp.mutate(terms.data.version)
+  }
+
+  return (
+    <>
+      <h1 className="text-2xl font-semibold">Create an account</h1>
+      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        <Field
+          label="Email"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value)
+          }}
+        />
+        <Field
+          label="Display name"
+          type="text"
+          autoComplete="nickname"
+          required
+          maxLength={50}
+          value={displayName}
+          onChange={(e) => {
+            setDisplayName(e.target.value)
+          }}
+        />
+        <Field
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          required
+          maxLength={MAX_PASSWORD_LENGTH}
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value)
+          }}
+          hint={<PasswordRules password={password} />}
+        />
+        <div>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={accepted}
+              disabled={terms.data === undefined}
+              onChange={(e) => {
+                setAccepted(e.target.checked)
+              }}
+            />
+            <span>
+              I accept the terms of use
+              {terms.data ? ` (version ${terms.data.version})` : ''}
+            </span>
+          </label>
+          {terms.isError ? (
+            <p role="alert" className="mt-1 text-sm text-danger">
+              The terms could not be loaded, so sign-up is paused. Reload the page to try again.
+            </p>
+          ) : null}
+        </div>
+        <FormError message={signUp.isError ? problemMessage(signUp.error) : null} />
+        <Button type="submit" disabled={!canSubmit || signUp.isPending}>
+          {signUp.isPending ? 'Creating account…' : 'Create account'}
+        </Button>
+      </form>
+      <p className="mt-6 text-sm">
+        Already have an account?{' '}
+        <Link to="/login" className="text-primary underline">
+          Log in
+        </Link>
+      </p>
+    </>
+  )
+}

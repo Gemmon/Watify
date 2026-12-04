@@ -46,3 +46,8 @@ android/**/build/
 
 # Generated audio fixtures
 backend/tests/fixtures/generated/
+
+# web
+playwright-report/
+test-results/
+openapi-ts-error-*.log

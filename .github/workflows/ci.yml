@@ -21,6 +21,7 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend == 'true' || github.ref == 'refs/heads/main' }}
       web: ${{ steps.filter.outputs.web == 'true' || github.ref == 'refs/heads/main' }}
+      web-e2e: ${{ steps.filter.outputs.web == 'true' || steps.filter.outputs.backend == 'true' || github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -34,6 +35,7 @@ jobs:
               - '.github/workflows/ci.yml'
             web:
               - 'web/**'
+              - 'backend/openapi.json'
               - '.github/workflows/ci.yml'
 
   backend:
@@ -172,12 +174,94 @@ jobs:
         run: pnpm lint && pnpm format:check
       - name: Types
         run: pnpm typecheck
+      - name: API client matches backend/openapi.json
+        # Regenerates src/api/generated and fails on any difference (D-024, #30).
+        run: pnpm check:api
+      - name: Unit tests
+        run: pnpm test
       - name: Build
         run: pnpm build
 
+  web-e2e:
+    # Playwright smoke test (#30): the real API on Postgres with migrations applied, the
+    # built web app behind `vite preview`, and the /api proxy between them.
+    needs: changes
+    if: needs.changes.outputs.web-e2e == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: watify
+          POSTGRES_PASSWORD: watify
+          POSTGRES_DB: watify
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U watify"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://watify:watify@localhost:5432/watify
+      API_LOG_FILE: ${{ github.workspace }}/api.log
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install API and apply migrations
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run alembic upgrade head
+      - name: Start the API (console mailer, JSON log in api.log)
+        working-directory: backend
+        env:
+          MAIL_BACKEND: console
+          LOG_FORMAT: json
+          PUBLIC_WEB_URL: http://localhost:5173
+        run: |
+          nohup uv run uvicorn --factory watify.api:create_app --port 8000 > "$API_LOG_FILE" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS http://localhost:8000/readyz && exit 0
+            sleep 1
+          done
+          cat "$API_LOG_FILE"
+          exit 1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install web dependencies and Chromium
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Playwright smoke test (register, verify, log in through /api)
+        working-directory: web
+        env:
+          CI: "true"
+          API_ORIGIN: http://localhost:8000
+        run: pnpm test:e2e
+      - name: API log and Playwright report on failure
+        if: failure()
+        run: tail -n 200 "$API_LOG_FILE" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report
+            web/test-results
+          if-no-files-found: ignore
+
   ci-gate:
     if: always()
-    needs: [changes, backend, images, web]
+    needs: [changes, backend, images, web, web-e2e]
     runs-on: ubuntu-24.04
     steps:
       - name: Every triggered job passed
