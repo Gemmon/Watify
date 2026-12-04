@@ -4,6 +4,8 @@ import ast
 import hashlib
 import importlib
 import json
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -155,6 +157,14 @@ def test_essentia_is_imported_only_by_the_analyzer_module() -> None:
                 continue
             uses = any(name.split(".")[0] == "essentia" for name in names)
             assert not uses or path == allowed, path
+
+
+def test_the_self_test_imports_without_the_api_modules() -> None:
+    """`python -m watify.analysis` runs alone in the image build: no circular import."""
+    code = "import watify.analysis.__main__, watify.analysis.essentia_analyzer, sys; "
+    code += "assert 'watify.tracks.service' not in sys.modules"
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 def test_model_files_are_checked_against_their_pinned_hashes(tmp_path: Path) -> None:
