@@ -26,7 +26,7 @@ from watify.api import create_app
 
 pytestmark = needs_database
 
-PASSWORD = "correct horse battery"
+PASSWORD = "Correct horse battery 1"
 WEB_URL = "https://watify.test"
 COOKIE = "watify_refresh"
 PROXY_SECRET = "proxy-secret-for-tests-" + "x" * 20
@@ -195,7 +195,7 @@ def test_registering_a_taken_email_looks_the_same_and_notifies_the_owner(
     register_verified(client, email)
 
     with capture_logs() as logs:
-        response = register(client, email.upper(), password="another password")
+        response = register(client, email.upper(), password="Another password 2")
 
     assert response.status_code == 202
     assert response.json() == {"message": register(client, new_email()).json()["message"]}
@@ -357,7 +357,7 @@ def test_password_reset_sets_a_new_password_and_signs_out_everywhere(
     assert len(sent_emails(logs)) == 1  # nothing goes to an address without an account
 
     token = token_from(logs, "reset-password")
-    new_password = "a brand new passphrase"
+    new_password = "A brand new passphrase 3!"
     reset = client.post("/auth/password/reset", json={"token": token, "password": new_password})
     assert reset.status_code == 204
 
@@ -367,7 +367,7 @@ def test_password_reset_sets_a_new_password_and_signs_out_everywhere(
         == 200
     )
     assert web_refresh(client, session).status_code == 401
-    again = client.post("/auth/password/reset", json={"token": token, "password": "x" * 12})
+    again = client.post("/auth/password/reset", json={"token": token, "password": "Xx1!" * 3})
     assert again.status_code == 400
 
 

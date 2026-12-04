@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-03
-- Decided by: worker for #14 (claude-code) within D-022; the user confirms at PR review
+- Decided by: user at review (2026-12-04), on the proposal of the worker for #14 (claude-code), within D-022
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
@@ -19,7 +19,7 @@ Issue #14 builds email and password accounts on D-010 and D-022 (argon2id, a 15-
 - **Web and Android tokens:** the web gets the refresh token only as the cookie `watify_refresh` (HttpOnly, Secure, SameSite=Strict, `Path=/api/auth`, 30 days); a request with `X-Client: android` gets it only in the JSON body, and is refused with 400 if it also carries that cookie. Reuse detection is strict: a used refresh token presented again revokes its family, with no grace period (two tabs refreshing at the same moment sign that sign-in out).
 - **Rate limits** are in-process fixed windows (plan.md § 2), keyed by the client IP (trusted `X-Client-IP` only with a matching `X-Proxy-Secret`, D-023) and by the lower-cased email: register 10/h per IP and 3/h per email; verify 20/h per IP; login 30 per 15 min per IP and 10 per 15 min per email; refresh 120 per 15 min per IP; forgot password 5/h per IP and 3/h per email; reset 10/h per IP. Over the limit: 429 problem with `Retry-After`.
 - **Terms versions:** `terms_versions(version, published_at)`; the current version is the newest one already published. Clients read it from `GET /auth/terms` and send it as `terms_version` at registration; any other value gets 409 `terms-outdated` with `current_terms_version`. Posting endpoints use `require_current_terms` (403 `terms-not-accepted`). Migration 0002 seeds `2026-12-03-placeholder`; #27 publishes the real texts.
-- **Passwords** are 8 to 128 characters, no composition rules (NIST SP 800-63B).
+- **Passwords** are 8 to 128 characters and must contain a lowercase letter, an uppercase letter, a digit and a symbol (any character that is not a letter or digit; a space counts). The user chose these composition rules at review over NIST SP 800-63B's length-plus-blocklist approach. A 422 names what a new password lacks; login does not check the rules, so no existing password is locked out by a later change.
 
 ## Reason
 

@@ -15,12 +15,17 @@ from typing import Annotated, Final
 
 import structlog
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
-from pydantic import BaseModel, EmailStr, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.accounts import ratelimit, service
 from watify.accounts.deps import get_rate_limiter, get_signer
-from watify.accounts.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
+from watify.accounts.passwords import (
+    MAX_PASSWORD_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    PASSWORD_RULES,
+    check_new_password,
+)
 from watify.accounts.ratelimit import RateLimiter, client_ip
 from watify.accounts.tokens import REFRESH_TOKEN_TTL, AccessTokenSigner
 from watify.api.problems import ProblemError, problem_responses
@@ -37,7 +42,14 @@ CLIENT_HEADER: Final = "x-client"
 ANDROID: Final = "android"
 
 Password = Annotated[
-    str, Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH, repr=False)
+    str,
+    Field(
+        min_length=MIN_PASSWORD_LENGTH,
+        max_length=MAX_PASSWORD_LENGTH,
+        repr=False,
+        description=f"A new password: {PASSWORD_RULES}.",
+    ),
+    AfterValidator(check_new_password),
 ]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 OpaqueToken = Annotated[str, Field(min_length=1, max_length=256)]
