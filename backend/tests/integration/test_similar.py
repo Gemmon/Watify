@@ -266,8 +266,10 @@ def test_recall_and_latency(
             found = await candidates_for(sessions, track, settings, ef_search=40, exact=True)
             exact_ms.append((time.perf_counter() - started) * 1000)
             exact[track] = [c.track_id for c in found]
+        for track in QUERY_TRACKS:  # warm the index pages, unmeasured
+            await candidates_for(sessions, track, settings, ef_search=settings.similar_ef_search)
         lines = [
-            f"### More like this: kNN recall and latency ({BULK_TRACKS} tracks, "
+            f"### More like this: kNN recall and latency on the seed ({BULK_TRACKS} tracks, "
             f"{len(QUERY_TRACKS)} queries, {settings.similar_candidates} candidates)",
             "",
             "| hnsw.ef_search | recall@10 | recall@100 | kNN p50 ms | kNN p95 ms |",
@@ -323,6 +325,98 @@ def test_recall_and_latency(
     report(capsys, lines)
     assert endpoint_p95 < LATENCY_BUDGET_MS
     assert recall_10[settings.similar_ef_search] >= 0.95
+
+
+HARD_NOISE = 1.5
+HARD_QUERIES = list(range(1, BULK_TRACKS + 1, 50))
+
+
+def test_recall_on_harder_vectors(
+    engine: Engine, settings: Settings, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The seed's clusters are easy for HNSW; here 10,000 vectors in 40 clusters with noise
+    three times the seed's, so a vector's true neighbours are near-ties among its ~250
+    cluster mates. The index alone, no filters: how recall moves with `hnsw.ef_search`."""
+    with engine.begin() as connection:
+        connection.execute(
+            text("CREATE TABLE bench_hard (id int PRIMARY KEY, embedding halfvec(1280) NOT NULL)")
+        )
+        connection.execute(text("SELECT setseed(0.5)"))
+        connection.execute(
+            text(
+                "WITH centres AS MATERIALIZED ("
+                " SELECT c, array_agg(random() * 2 - 1 ORDER BY d) AS v"
+                " FROM generate_series(0, 39) c, generate_series(1, 1280) d GROUP BY c)"
+                " INSERT INTO bench_hard (id, embedding)"
+                " SELECT i, CAST(CAST(ARRAY("
+                "  SELECT centres.v[d] + (random() * 2 - 1) * :noise"
+                "  FROM generate_series(1, 1280) d ORDER BY d) AS vector) AS halfvec)"
+                " FROM generate_series(1, :n) i JOIN centres ON centres.c = i % 40"
+            ),
+            {"noise": HARD_NOISE, "n": BULK_TRACKS},
+        )
+        connection.execute(
+            text("CREATE INDEX ON bench_hard USING hnsw (embedding halfvec_cosine_ops)")
+        )
+    with engine.connect() as connection:
+        connection.execute(text("ANALYZE bench_hard"))
+        connection.commit()
+
+    knn = text(
+        "WITH q AS MATERIALIZED (SELECT embedding FROM bench_hard WHERE id = :id)"
+        " SELECT b.id, b.embedding <=> (SELECT embedding FROM q) AS distance"
+        " FROM bench_hard b WHERE b.id <> :id"
+        " ORDER BY b.embedding <=> (SELECT embedding FROM q) LIMIT :k"
+    )
+
+    def neighbours(query: int, ef_search: int | None) -> tuple[list[int], float]:
+        with engine.connect() as connection:
+            if ef_search is None:
+                connection.execute(text("SELECT set_config('enable_indexscan', 'off', true)"))
+            else:
+                connection.execute(
+                    text(
+                        "SELECT set_config('hnsw.ef_search', :ef, true),"
+                        " set_config('hnsw.iterative_scan', 'relaxed_order', true)"
+                    ),
+                    {"ef": str(ef_search)},
+                )
+            started = time.perf_counter()
+            rows = connection.execute(knn, {"id": query, "k": settings.similar_candidates})
+            found: list[tuple[float, int]] = [(float(r[1]), int(r[0])) for r in rows]
+            elapsed = (time.perf_counter() - started) * 1000
+            connection.rollback()
+        return [track for _, track in sorted(found)], elapsed
+
+    exact = {query: neighbours(query, None)[0] for query in HARD_QUERIES}
+    for query in HARD_QUERIES:
+        neighbours(query, settings.similar_ef_search)  # warm the index pages
+    lines = [
+        f"### kNN recall on harder vectors ({BULK_TRACKS} vectors, 40 clusters, "
+        f"noise {HARD_NOISE}, {len(HARD_QUERIES)} queries, top {settings.similar_candidates})",
+        "",
+        "| hnsw.ef_search | recall@10 | recall@100 | kNN p50 ms | kNN p95 ms |",
+        "|---|---|---|---|---|",
+    ]
+    recall_100: dict[int, float] = {}
+    for ef_search in EF_SEARCH_VALUES:
+        r10: list[float] = []
+        r100: list[float] = []
+        times: list[float] = []
+        for query in HARD_QUERIES:
+            got, elapsed = neighbours(query, ef_search)
+            truth = exact[query]
+            times.append(elapsed)
+            r10.append(len(set(got[:10]) & set(truth[:10])) / 10)
+            r100.append(len(set(got) & set(truth)) / len(truth))
+        recall_100[ef_search] = float(np.mean(r100))
+        lines.append(
+            f"| {ef_search} | {np.mean(r10):.3f} | {np.mean(r100):.3f} "
+            f"| {np.percentile(times, 50):.1f} | {p95(times):.1f} |"
+        )
+    report(capsys, lines)
+    # More breadth never costs recall on the same data (small dips are HNSW noise).
+    assert recall_100[max(EF_SEARCH_VALUES)] >= recall_100[min(EF_SEARCH_VALUES)] - 0.02
 
 
 # --- filters: last, because they add rows to the catalogue --------------------------------
