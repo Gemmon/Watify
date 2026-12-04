@@ -87,6 +87,8 @@ MAX_COVER_BYTES: Final = 10 * 1024 * 1024
 DRAFT_TTL: Final = timedelta(hours=24)
 # Quota window: tracks created within the last 24 hours count, whatever their state.
 QUOTA_WINDOW: Final = timedelta(hours=24)
+# Longest track the worker accepts (plan.md § 4); 20 minutes exactly still passes.
+MAX_DURATION_MS: Final = 20 * 60 * 1000
 # ISO base media brands of still images (HEIF, AVIF), not audio.
 _IMAGE_BRANDS: Final = frozenset({b"heic", b"heix", b"mif1", b"msf1", b"avif", b"avis"})
 # How many leading bytes `looks_like_audio` and `looks_like_image` need.
@@ -103,6 +105,18 @@ class RejectReason(StrEnum):
     TOO_LARGE = "too_large"
     NOT_AUDIO = "not_audio"
     TOO_LONG = "too_long"  # over 20 minutes, decided by the worker (#10)
+
+
+def probe_rejection(has_audio: bool, duration_ms: int | None) -> RejectReason | None:
+    """Why the worker turns a probed file away (#10), or None if it may be transcoded.
+
+    An unknown duration passes here; the worker checks the transcoded file again.
+    """
+    if not has_audio or duration_ms == 0:
+        return RejectReason.NOT_AUDIO
+    if duration_ms is not None and duration_ms > MAX_DURATION_MS:
+        return RejectReason.TOO_LONG
+    return None
 
 
 def is_audio_content_type(content_type: str) -> bool:

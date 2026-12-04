@@ -36,4 +36,5 @@ def test_generate_writes_the_fixture_files(tmp_path: Path) -> None:
         with wave.open(str(files[f"click_{bpm}bpm.wav"])) as clip:
             assert clip.getframerate() == SAMPLE_RATE
             assert clip.getnframes() == CLICK_SECONDS * SAMPLE_RATE
-    assert "long_20min.wav" in files
+    with wave.open(str(files["long_20min.wav"])) as long:
+        assert long.getnframes() / long.getframerate() > 20 * 60

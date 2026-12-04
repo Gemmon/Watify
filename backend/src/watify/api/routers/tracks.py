@@ -1,4 +1,4 @@
-"""Reading and publishing tracks (#9); streaming (#10) and corrections (#23) join later.
+"""Reading, streaming and publishing tracks (#9, #10); corrections (#23) join later.
 
 Every read goes through `watify.visibility`: the owner sees their track in any state,
 anyone else only once it is published and public.
@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.accounts.deps import CurrentUser, optional_user, require_current_terms
-from watify.api.problems import problem_responses
+from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError, problem_responses
 from watify.db import get_session
 from watify.domain.tracks import TrackStatus, Visibility
 from watify.settings import Settings
@@ -24,6 +24,9 @@ router = APIRouter(tags=["tracks"])
 
 # Presigned GET URLs for covers and peaks in track JSON (plan.md § 4).
 MEDIA_URL_SECONDS: Final = 3600
+# The presigned stream URL (D-018).
+STREAM_URL_SECONDS: Final = 3600
+STREAM_NOT_READY: Final = PROBLEM_TYPE_BASE + "stream-not-ready"
 
 
 class TrackAnalysis(BaseModel):
@@ -70,6 +73,15 @@ class Track(BaseModel):
         default=None, description="Set once the track is analysed"
     )
     media: TrackMedia = Field(default_factory=TrackMedia)
+
+
+class TrackStream(BaseModel):
+    """Where to play a track from: use `url` as the media source and seek with Range."""
+
+    url: str = Field(
+        description="Presigned GET URL of the AAC `.m4a` stream; answers Range requests"
+    )
+    expires_at: datetime = Field(description="When the URL stops working; ask again after")
 
 
 def get_storage(request: Request) -> Storage:
@@ -146,6 +158,38 @@ async def get_track(
     viewer_id = viewer.id if viewer is not None else None
     track = await service.visible_track(session, track_id, viewer_id)
     return await track_answer(session, storage, settings, track, viewer_id)
+
+
+@router.get(
+    "/tracks/{track_id}/stream",
+    summary="A presigned URL to play the track",
+    description="Returns JSON, not a redirect: a media element cannot send the bearer "
+    "token, so the client fetches this with it and plays `url` directly from storage "
+    "(D-018). Visibility as for `GET /tracks/{id}`: others get 404 for a track they may "
+    "not see. The owner gets 409 `stream-not-ready` before processing has made a stream.",
+    operation_id="getTrackStream",
+    responses=problem_responses(401, 404, 409),
+)
+async def get_track_stream(
+    track_id: UUID,
+    session: Session,
+    storage: AppStorage,
+    viewer: Annotated[CurrentUser | None, Depends(optional_user)],
+) -> TrackStream:
+    viewer_id = viewer.id if viewer is not None else None
+    await service.visible_track(session, track_id, viewer_id)
+    key = await service.stream_key_of(session, track_id)
+    if key is None:
+        raise ProblemError(
+            409,
+            "The track has no stream yet; it is still being processed.",
+            type_=STREAM_NOT_READY,
+            title="Stream not ready",
+        )
+    expires_at = datetime.now(UTC) + timedelta(seconds=STREAM_URL_SECONDS)
+    return TrackStream(
+        url=storage.presign_get(key, expires=STREAM_URL_SECONDS), expires_at=expires_at
+    )
 
 
 @router.post(

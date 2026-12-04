@@ -4,9 +4,16 @@
   id) is enqueued by `POST /tracks/{id}/complete`; see `watify.tracks.processing`.
 - `tracks.delete_stale_drafts` is a periodic job (`queue.PERIODIC_JOBS`): drafts never
   completed within 24 hours are deleted together with their objects.
+- `tracks.requeue_uploaded` (periodic, #10): a track `uploaded` with no waiting or
+  running `tracks.process_track` job (it was completed while no processor existed, or
+  its job was lost) gets a new job.
+- `tracks.delete_expired_originals` (periodic, #10): originals past `delete_after`
+  (7 days after processing, D-016) are deleted; the row stays, without its key, so its
+  hash and fingerprint keep working for duplicate detection (D-019).
 """
 
 import asyncio
+from datetime import timedelta
 from typing import Final
 from uuid import UUID
 
@@ -82,3 +89,72 @@ async def delete_stale_drafts_job(context: queue.JobContext) -> int:
     resources = queue.resources(context)
     async with resources.sessionmaker() as session:
         return await delete_stale_drafts(session, Storage(resources.settings))
+
+
+REQUEUE_AFTER: Final = timedelta(minutes=5)
+EXPIRED_ORIGINALS_BATCH: Final = 100
+
+_STUCK_UPLOADED = text(
+    "SELECT t.id FROM tracks t WHERE t.status = 'uploaded' AND t.updated_at < now() - :age "
+    "AND NOT EXISTS (SELECT 1 FROM procrastinate_jobs j "
+    "WHERE j.task_name = :kind AND j.args->>'track_id' = t.id::text "
+    "AND j.status IN ('todo', 'doing')) ORDER BY t.updated_at"
+)
+
+
+async def requeue_uploaded(session: AsyncSession, *, age: timedelta = REQUEUE_AFTER) -> int:
+    """Enqueue `tracks.process_track` for tracks stuck in `uploaded`; returns how many."""
+    ids = list(
+        (await session.execute(_STUCK_UPLOADED, {"age": age, "kind": PROCESS_TRACK})).scalars()
+    )
+    added = 0
+    for track_id in ids:
+        job = await queue.enqueue(
+            session, PROCESS_TRACK, {"track_id": str(track_id)}, idempotency_key=str(track_id)
+        )
+        added += job is not None
+    await session.commit()
+    if added:
+        logger.info("uploaded tracks enqueued again", count=added)
+    return added
+
+
+@queue.task("tracks.requeue_uploaded")
+async def requeue_uploaded_job(context: queue.JobContext) -> int:
+    """Periodic job: tracks left `uploaded` without a job get one."""
+    resources = queue.resources(context)
+    async with resources.sessionmaker() as session:
+        return await requeue_uploaded(session)
+
+
+_EXPIRED_ORIGINALS = text(
+    "SELECT id, storage_key FROM track_files WHERE kind = 'original' "
+    "AND delete_after < now() AND storage_key IS NOT NULL AND object_deleted_at IS NULL "
+    "ORDER BY delete_after LIMIT :limit FOR UPDATE SKIP LOCKED"
+)
+_ORIGINALS_DELETED = text(
+    "UPDATE track_files SET object_deleted_at = now(), storage_key = NULL WHERE id = ANY(:ids)"
+).bindparams(bindparam("ids", type_=ARRAY(PG_UUID(as_uuid=True))))
+
+
+async def delete_expired_originals(session: AsyncSession, storage: Storage) -> int:
+    """Delete originals past `delete_after`, in committed batches; returns how many."""
+    deleted = 0
+    while True:
+        rows = (await session.execute(_EXPIRED_ORIGINALS, {"limit": EXPIRED_ORIGINALS_BATCH})).all()
+        if not rows:
+            return deleted
+        for row in rows:
+            await asyncio.to_thread(storage.delete, row.storage_key)
+        await session.execute(_ORIGINALS_DELETED, {"ids": [row.id for row in rows]})
+        await session.commit()
+        deleted += len(rows)
+        logger.info("expired originals deleted", count=len(rows))
+
+
+@queue.task("tracks.delete_expired_originals")
+async def delete_expired_originals_job(context: queue.JobContext) -> int:
+    """Periodic job: originals are kept 7 days after processing, then deleted (D-016)."""
+    resources = queue.resources(context)
+    async with resources.sessionmaker() as session:
+        return await delete_expired_originals(session, Storage(resources.settings))

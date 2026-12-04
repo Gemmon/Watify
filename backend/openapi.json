@@ -771,6 +771,28 @@
         "title": "TrackStatus",
         "type": "string"
       },
+      "TrackStream": {
+        "description": "Where to play a track from: use `url` as the media source and seek with Range.",
+        "properties": {
+          "expires_at": {
+            "description": "When the URL stops working; ask again after",
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "description": "Presigned GET URL of the AAC `.m4a` stream; answers Range requests",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "TrackStream",
+        "type": "object"
+      },
       "UploadTarget": {
         "description": "Where to PUT the bytes: send exactly `headers`, before `expires_at`.",
         "properties": {
@@ -1938,6 +1960,85 @@
           }
         ],
         "summary": "Publish a ready track",
+        "tags": [
+          "tracks"
+        ]
+      }
+    },
+    "/tracks/{track_id}/stream": {
+      "get": {
+        "description": "Returns JSON, not a redirect: a media element cannot send the bearer token, so the client fetches this with it and plays `url` directly from storage (D-018). Visibility as for `GET /tracks/{id}`: others get 404 for a track they may not see. The owner gets 409 `stream-not-ready` before processing has made a stream.",
+        "operationId": "getTrackStream",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackStream"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "A presigned URL to play the track",
         "tags": [
           "tracks"
         ]
