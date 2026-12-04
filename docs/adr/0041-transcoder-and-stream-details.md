@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-04
-- Decided by: worker for #10 (claude-code); the user confirms or changes it at merge review
+- Decided by: user at review (2026-12-04), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
