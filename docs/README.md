@@ -39,7 +39,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-046 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-047 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -93,8 +93,9 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-042](adr/0042-likes-and-listen-events.md) | Likes and listen events: idempotent likes, batched `start`/`end` events keyed by `client_event_id`, a nightly close, roll-up and stats job. |
 | [D-043](adr/0043-moderation-queue-and-visibility.md) | Reports, blocks, moderation queue and actions, strikes and upload ban, admin CLI; one visibility condition per content kind. |
 | [D-044](adr/0044-security-scanning.md) | Dependabot, gitleaks, Semgrep Free and Trivy run on every push, and `ci-gate` needs them all. |
-| [D-045](adr/0045-analyzer-interface-and-essentia-analyzer.md) | Analyzer interface and registry; Essentia in a platform-marked uv group; models pinned by SHA-256 and self-tested at image build; BPM, genre and loudness rules (proposed). |
-| [D-046](adr/0046-web-player-listen-flush-and-e2e.md) | Web player: listen events flushed on `pagehide` with a keepalive fetch that carries the bearer token; the player e2e runs in Chrome (proposed). |
+| [D-045](adr/0045-analyzer-interface-and-essentia-analyzer.md) | Analyzer interface and registry; Essentia in a platform-marked uv group; models pinned by SHA-256 and self-tested at image build; BPM, genre and loudness rules. |
+| [D-046](adr/0046-web-player-listen-flush-and-e2e.md) | Web player: listen events flushed on `pagehide` with a keepalive fetch that carries the bearer token; the player e2e runs in Chrome. |
+| [D-047](adr/0047-worker-on-fly-flycast-and-cron.md) | Worker on Fly: 1 GB machine behind Flycast only, created and deployed by the workflow after the API, skipped with a notice while the org token or R2 secrets are missing; secrets staged from GitHub; `/internal/cron` called every six hours. |
 
 All decisions are accepted; D-030 is superseded by D-031.
 

@@ -15,6 +15,11 @@ kill_timeout = "10s"
   READINESS_TIMEOUT_SECONDS = "10"
   # Links in account emails (#14); the Pages domain from web/wrangler.toml.
   PUBLIC_WEB_URL = "https://watify.pages.dev"
+  # The worker's private Flycast address (infra/fly.worker.toml): a POST to /wake starts
+  # its stopped machine (D-015, D-047). Flycast is plain HTTP on port 80.
+  WORKER_WAKE_URL = "http://watify-worker.flycast"
+  # Cloudflare R2 wants virtual-hosted addressing for presigned URLs (D-016).
+  R2_ADDRESSING_STYLE = "virtual"
 
 [deploy]
   # Runs once per deploy on a temporary machine with the app's secrets, before the new

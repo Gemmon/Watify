@@ -94,7 +94,7 @@ Names only; values live in GitHub repository secrets (environment secrets need G
 | `DATABASE_URL` | API, worker, backup workflow (Neon direct connection) | #49 |
 | `DATABASE_URL_UNPOOLED` | Worker's queue connection (LISTEN/NOTIFY needs Neon's direct endpoint; falls back to `DATABASE_URL` when unset) | #49 |
 | `JWT_SIGNING_KEYS` | API | #49 |
-| `CRON_SHARED_SECRET` | API and the scheduled cron workflow | #49 |
+| `CRON_SHARED_SECRET` | API and the scheduled cron workflow (`.github/workflows/cron.yml`, every six hours, D-047) | #49 |
 | `PROXY_SHARED_SECRET` | Pages Function (sends it as `X-Proxy-Secret`) and API (trusts `X-Client-IP` only when it matches, constant-time compare) | #14 |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT` | API, worker, backup workflow | #49 |
 | `CLOUDFLARE_API_TOKEN` (scoped to Pages and R2), `CLOUDFLARE_ACCOUNT_ID` | Deploy workflow (wrangler) | #49 |
@@ -126,10 +126,10 @@ Refresh tokens are random values stored hashed, not signed with these keys, so u
 | Setting | `watify-api` (`infra/fly.api.toml`) | `watify-worker` (`infra/fly.worker.toml`) | Source |
 |---|---|---|---|
 | Region | `fra` | `fra` | plan.md § 15 |
-| Exposure | Public HTTPS | Flycast private address only | D-015, #47 |
+| Exposure | Public HTTPS | Flycast private address only, `http://watify-worker.flycast` (`WORKER_WAKE_URL` on the API); deployed with `--no-public-ips` | D-015, D-047 |
 | Scaling | `auto_stop_machines = "stop"`, `min_machines_running = 0` | `auto_stop_machines = "off"`, `auto_start_machines = true`: Fly's proxy never stops it mid-job (a `/wake` returns 202 at once, so the proxy sees no traffic during a transcode); it autostarts on a request to `/wake`, and the machine stops only because the process exits after `WORKER_EXIT_WHEN_IDLE_SECONDS` | D-006, D-015 |
 | Release | `release_command = "alembic upgrade head"` | none | D-027 |
-| Size | shared-cpu-1x (512 MB at $3.69 a month if always on, ops research) | From the spike: shared-cpu-1x 1 GB ($6.70) or shared-cpu-2x 2 GB ($13.39), billed only while running | #3 |
+| Size | shared-cpu-1x (512 MB at $3.69 a month if always on, ops research) | shared-cpu-1x 1 GB ($6.70 a month if always on), billed only while running; spike 001 § 1 measured a 586 MiB peak, #57 confirms on real machines | #3, D-047 |
 | Health checks | `/healthz` | `/healthz` | #4, #5 |
 
 Autostart of a stopped machine through Flycast and staying inside the $5 allowance are **unconfirmed** until the spike (#3).
@@ -221,5 +221,4 @@ Only the database is backed up; media objects in R2 have no copy (open question 
 - Who is on call and how fast incidents and moderation reports are answered (the launch checklist in #53 asks for a named moderator and a response time).
 - Names of the read-only Neon, Cloudflare and Fly tokens the budget workflow needs (#50); #49 does not list them.
 - How the web rollback is done (rebuild the previous SHA or a Pages rollback).
-- Which secrets go to which Fly app (the table above shows usage, not a decided split).
-- Whether the cron workflow calls the API through the Pages proxy or the Fly hostname, and how often it runs beyond nightly.
+- Which account secrets (JWT, proxy, SMTP) the deploy stages; the split of database, R2, cron and Sentry secrets between the two Fly apps is in [ci-cd.md](ci-cd.md) (D-047).
