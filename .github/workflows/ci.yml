@@ -275,6 +275,10 @@ jobs:
           # The full history: gitleaks scans the commits of this push, not only the tip.
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          # Authenticated owner lookup: without it the action's unauthenticated API call can
+          # hit the rate limit and then fail with a "missing license" error instead of scanning.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   semgrep:
     runs-on: ubuntu-24.04
