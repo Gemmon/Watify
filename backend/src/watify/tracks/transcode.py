@@ -11,7 +11,9 @@ runs one job at a time on its event loop. In a temporary directory it:
 4. decodes the stream once more through a pipe into `PEAK_BINS` max-abs peaks (numpy,
    bounded memory: one maximum per `PEAK_BLOCK` samples);
 5. resizes an uploaded cover to WebP 512 and 256 (Pillow) and deletes `cover-original`;
-6. uploads the stream, peaks and covers and returns them as `Ready`.
+6. analyses the original with the active `Analyzer` (#11, `watify.analysis`); the stored
+   loudness is pass 1's integrated loudness of the whole original (D-045);
+7. uploads the stream, peaks and covers and returns them with the analysis as `Ready`.
 
 Every key is fixed per track, so a retried job overwrites what an earlier attempt wrote.
 ffmpeg and ffprobe are found on PATH (the worker image installs Debian's ffmpeg).
@@ -26,7 +28,7 @@ import shutil
 import subprocess
 import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -34,9 +36,17 @@ import numpy as np
 import structlog
 from PIL import Image, ImageOps
 
+from watify.analysis.base import Analyzer
 from watify.domain.tracks import MAX_DURATION_MS, RejectReason, probe_rejection
 from watify.storage import Storage, cover_key, peaks_key, stream_key
-from watify.tracks.processing import Outcome, Ready, Rejected, StoredFile, TrackToProcess
+from watify.tracks.processing import (
+    AnalysisRecord,
+    Outcome,
+    Ready,
+    Rejected,
+    StoredFile,
+    TrackToProcess,
+)
 
 logger = structlog.stdlib.get_logger("watify.tracks")
 
@@ -380,8 +390,9 @@ def sha256_of(path: Path) -> str:
 class Transcoder:
     """The `TrackProcessor` of the worker (returned by `make_processor`)."""
 
-    def __init__(self, storage: Storage) -> None:
+    def __init__(self, storage: Storage, analyzer: Analyzer) -> None:
         self.storage = storage
+        self.analyzer = analyzer
 
     async def process(self, track: TrackToProcess) -> Outcome:
         return await asyncio.to_thread(self.process_sync, track)
@@ -421,6 +432,8 @@ class Transcoder:
         peaks = work / "peaks.json"
         peaks.write_text(json.dumps(compute_peaks(stream), separators=(",", ":")), "utf-8")
 
+        analysis = self._analyse(original, measured)
+
         files = [
             self._upload(stream, "stream", stream_key(key), STREAM_CONTENT_TYPE),
             self._upload(peaks, "peaks", peaks_key(key), PEAKS_CONTENT_TYPE),
@@ -432,7 +445,24 @@ class Transcoder:
             input_lufs=measured.integrated,
             stream_bytes=files[0].size_bytes,
         )
-        return Ready(duration_ms=duration_ms, files=files, original_sha256=original_sha256)
+        return Ready(
+            duration_ms=duration_ms,
+            files=files,
+            original_sha256=original_sha256,
+            analysis=analysis,
+        )
+
+    def _analyse(self, original: Path, measured: Loudness) -> AnalysisRecord:
+        """Run the analyzer on the original; loudness is the whole original's (pass 1)."""
+        analyzer = self.analyzer
+        result = analyzer.analyze(original)
+        whole = measured.integrated if math.isfinite(measured.integrated) else None
+        return AnalysisRecord(
+            analyzer=analyzer.name,
+            model_id=analyzer.model_id,
+            model_version=analyzer.model_version,
+            result=replace(result, loudness_lufs=whole),
+        )
 
     def _upload(
         self,

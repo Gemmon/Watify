@@ -6,6 +6,7 @@ environment, so the same image behaves the same everywhere.
 
 import json
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -82,6 +83,9 @@ class Settings(BaseSettings):
 
     # The analyzer version whose results are shown and indexed (D-033: configuration).
     active_analyzer_version: str = "1"
+    # Where the analyzer's model files are (`python -m watify.analysis.models DIR` fills it);
+    # the worker image bakes them into /models at build time (#11, D-045).
+    analyzer_models_dir: Path = Path("/models")
 
     sentry_dsn: SecretStr | None = None
     sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=1.0)

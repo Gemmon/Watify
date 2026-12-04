@@ -177,6 +177,29 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
         ).scalar_one()
     assert abs(duration_ms - 30_000) <= 100
 
+    # The active analyzer (Essentia, #11) ran on the original: one row naming it, the
+    # original's loudness from pass 1, and a 1280-d embedding.
+    with db.connect() as connection:
+        analysis = connection.execute(
+            text(
+                "SELECT analyzer, model_id, model_version, bpm, octave_flag, loudness_lufs, "
+                "top_genre, jsonb_array_length(genres) AS styles, analysis_ms, "
+                "(SELECT vector_dims(embedding) FROM track_embeddings_discogs_effnet e "
+                "WHERE e.track_id = a.track_id) AS dims FROM track_analysis a "
+                "WHERE track_id = :id"
+            ),
+            {"id": track_id},
+        ).one()
+    report(request, f"analysis: {tuple(analysis)}")
+    assert (analysis.analyzer, analysis.model_id, analysis.model_version) == (
+        "essentia",
+        "discogs-effnet-bs64-1",
+        settings.active_analyzer_version,
+    )
+    assert analysis.bpm is not None and analysis.top_genre is not None
+    assert analysis.styles == 3 and analysis.dims == 1280 and analysis.analysis_ms > 0
+    assert analysis.loudness_lufs is not None and -40 < analysis.loudness_lufs < 0
+
     # The stream, as the owner gets it: JSON with a presigned URL that answers Range.
     answer = client.get(f"/tracks/{track_id}/stream", headers=owner)
     assert answer.status_code == 200, answer.text

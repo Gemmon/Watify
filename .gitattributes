@@ -15,4 +15,6 @@
 *.mp3 binary
 *.m4a binary
 *.flac binary
+*.ogg binary
+*.opus binary
 *.jar binary
