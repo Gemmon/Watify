@@ -54,9 +54,14 @@ function RootLayout() {
             Home
           </Link>
           {signedIn && (
-            <Link to="/likes" className="underline-offset-4 hover:underline">
-              Liked tracks
-            </Link>
+            <>
+              <Link to="/upload" className="underline-offset-4 hover:underline">
+                Upload
+              </Link>
+              <Link to="/likes" className="underline-offset-4 hover:underline">
+                Liked tracks
+              </Link>
+            </>
           )}
         </nav>
         <nav aria-label="Account" className="flex items-center gap-4 text-sm">

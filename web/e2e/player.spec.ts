@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-import { findLink } from './helpers.ts'
+import { json, signUp } from './helpers.ts'
 
 /**
  * The persistent player (#31): a track keeps playing across three pages, next and
@@ -10,7 +10,6 @@ import { findLink } from './helpers.ts'
  * API, the way the upload page will, then likes them so they form a queue.
  */
 
-const PASSWORD = 'Player-Test-1!'
 const SAMPLE_RATE = 8000
 const SECONDS = 40
 
@@ -37,40 +36,6 @@ function toneWav(hz: number): Buffer {
     wav.writeInt16LE(Math.round(12000 * swell * Math.sin(2 * Math.PI * hz * t)), 44 + i * 2)
   }
   return wav
-}
-
-async function json<T>(response: Awaited<ReturnType<APIRequestContext['get']>>): Promise<T> {
-  if (!response.ok()) {
-    throw new Error(`${response.url()}: HTTP ${String(response.status())} ${await response.text()}`)
-  }
-  return (await response.json()) as T
-}
-
-/** Register, confirm through the emailed link and log in; the refresh cookie lands in the page's context. */
-async function signUp(request: APIRequestContext, logFile: string): Promise<string> {
-  const email = `player-${String(Date.now())}@example.com`
-  const terms = await json<{ version: string }>(await request.get('/api/auth/terms'))
-  await json(
-    await request.post('/api/auth/register', {
-      data: {
-        email,
-        password: PASSWORD,
-        display_name: 'Player Test',
-        terms_version: terms.version,
-      },
-    }),
-  )
-  await expect
-    .poll(() => findLink(logFile, email, '/verify-email?token='), { timeout: 20_000 })
-    .toBeTruthy()
-  const link = findLink(logFile, email, '/verify-email?token=') ?? ''
-  const token = new URL(link).searchParams.get('token')
-  const verified = await request.post('/api/auth/verify', { data: { token } })
-  expect(verified.status(), 'email verification').toBe(204)
-  const tokens = await json<{ access_token: string }>(
-    await request.post('/api/auth/login', { data: { email, password: PASSWORD } }),
-  )
-  return tokens.access_token
 }
 
 interface Draft {
