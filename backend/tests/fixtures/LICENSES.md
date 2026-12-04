@@ -29,8 +29,15 @@ The expected genre is a human label taken from the work's title, description and
 | `cc0/rock-song-short28-bainmack.ogg` | [bainmack, "Rock_song_short28"](https://freesound.org/people/bainmack/sounds/678218/), from 0:21 | CC0 1.0 | Rock |
 | `cc0/rock-metal-song-short15-bainmack.ogg` | [bainmack, "Metal_Song_Short15"](https://freesound.org/people/bainmack/sounds/614732/), from 0:06 | CC0 1.0 | Rock |
 | `cc0/rock-punk-rock-short31-bainmack.ogg` | [bainmack, "Punk_Rock_Short31"](https://freesound.org/people/bainmack/sounds/679186/), from 0:16 | CC0 1.0 | Rock |
-| `cc0/hiphop-friendly-evil-gangsta-mesostic.ogg` | [Mesostic, "Friendly Evil Gangsta Synth Hip Hop"](https://commons.wikimedia.org/wiki/File:Friendly_Evil_Gangsta_Synth_Hip_Hop.ogg), from 2:52 | CC0 1.0 | Hip Hop |
-| `cc0/hiphop-peaceful-shortiefoeva2.ogg` | [shortiefoeva2, "Peaceful Hip Hop"](https://freesound.org/people/shortiefoeva2/sounds/411080/), from 2:10 | CC0 1.0 | Hip Hop |
-| `cc0/hiphop-beat-chill-klaudux.ogg` | [klaudux, "Hip Hop beat Chill, calm, music"](https://freesound.org/people/klaudux/sounds/264081/), from 0:52 | CC0 1.0 | Hip Hop |
 | `cc0/jazz-at-the-park-manwithmetalpig.ogg` | [Manwithmetalpig, "Jazz at the park"](https://commons.wikimedia.org/wiki/File:Jazz_at_the_park.ogg), from 1:28 | CC0 1.0 | Jazz |
-| `cc0/jazz-loop-frankyboomer.ogg` | [FrankyBoomer, "Jazz loop"](https://freesound.org/people/FrankyBoomer/sounds/261100/), from 0:16 | CC0 1.0 | Jazz |
+
+### Tried and left out
+
+Four more CC0 clips were cut the same way and run through the analyzer in CI on 2026-12-04. The analyzer did not give them their human label, so they are not fixtures and are not committed:
+
+- Mesostic, ["Friendly Evil Gangsta Synth Hip Hop"](https://commons.wikimedia.org/wiki/File:Friendly_Evil_Gangsta_Synth_Hip_Hop.ogg): labelled Hip Hop, analysed as Electronic (Juke).
+- shortiefoeva2, ["Peaceful Hip Hop"](https://freesound.org/people/shortiefoeva2/sounds/411080/): labelled Hip Hop, analysed as Electronic (Downtempo).
+- klaudux, ["Hip Hop beat Chill, calm, music"](https://freesound.org/people/klaudux/sounds/264081/): labelled Hip Hop, analysed as Electronic (Downtempo). Hip Hop (Horrorcore) came second.
+- FrankyBoomer, ["Jazz loop"](https://freesound.org/people/FrankyBoomer/sounds/261100/): labelled Jazz, analysed as Electronic (Downtempo).
+
+All four are instrumental beats made in a DAW, with no rap or live band. Hip Hop has no fixture yet, and Jazz has only one clip. A CC0 rap track with vocals would be the next one to try.

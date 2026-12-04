@@ -42,6 +42,7 @@ A dependency group with a platform marker keeps one lockfile and one Python vers
 - Developers on Windows cannot run the real analyzer locally; they use the fake analyzer, and CI runs the real one.
 - `ACTIVE_ANALYZER_VERSION` must name a registered analyzer, or processing fails (and the job retries).
 - The thresholds (4 % agreement, the confidence scaling) are first guesses; the fixtures and uploader corrections can tune them later.
+- In CI on 2026-12-04, all 13 CC0 fixtures got their genre: Electronic, Classical and Rock with four each, and Jazz with one. Three instrumental hip-hop beats and a DAW-made jazz loop came out as Electronic, so they were left out. `LICENSES.md` lists them. Hip Hop has no fixture until a CC0 track with rap vocals is found.
 
 ## Sources
 
