@@ -4,6 +4,7 @@ Only boto3's plain S3 client is used, so the same code talks to SeaweedFS (local
 Cloudflare R2 (production). Presigned URLs are credentials: never log them.
 """
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import boto3
@@ -59,6 +60,9 @@ class Storage:
             config=Config(
                 signature_version="s3v4",
                 s3={"addressing_style": settings.r2_addressing_style},
+                # Plain requests: SeaweedFS and R2 need no streamed (aws-chunked) checksums.
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
             ),
         )
 
@@ -106,6 +110,22 @@ class Storage:
             return body.read(length)
         finally:
             body.close()
+
+    def upload_file(self, path: Path, key: str, content_type: str) -> None:
+        """Upload a local file (multipart above boto3's threshold)."""
+        self._client.upload_file(
+            str(path), self.bucket, key, ExtraArgs={"ContentType": content_type}
+        )
+
+    def download_file(self, key: str, path: Path) -> bool:
+        """Download an object to `path`; False when it does not exist."""
+        try:
+            self._client.download_file(self.bucket, key, str(path))
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") in _MISSING:
+                return False
+            raise
+        return True
 
     def delete(self, key: str) -> None:
         self._client.delete_object(Bucket=self.bucket, Key=key)

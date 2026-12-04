@@ -293,6 +293,9 @@ PERIODIC_JOBS: Final = (
     PeriodicJob("queue.prune_finished_jobs"),
     # Drafts never completed within 24 hours, with their objects (#9).
     PeriodicJob("tracks.delete_stale_drafts"),
+    # Tracks left `uploaded` without a job, and originals 7 days after processing (#10).
+    PeriodicJob("tracks.requeue_uploaded"),
+    PeriodicJob("tracks.delete_expired_originals"),
 )
 
 

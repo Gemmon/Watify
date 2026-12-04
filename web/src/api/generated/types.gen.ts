@@ -463,6 +463,26 @@ export type TrackMedia = {
 export type TrackStatus = 'draft' | 'uploaded' | 'processing' | 'ready' | 'published' | 'rejected' | 'failed' | 'held_for_review' | 'removed';
 
 /**
+ * TrackStream
+ *
+ * Where to play a track from: use `url` as the media source and seek with Range.
+ */
+export type TrackStream = {
+    /**
+     * Expires At
+     *
+     * When the URL stops working; ask again after
+     */
+    expires_at: string;
+    /**
+     * Url
+     *
+     * Presigned GET URL of the AAC `.m4a` stream; answers Range requests
+     */
+    url: string;
+};
+
+/**
  * UploadTarget
  *
  * Where to PUT the bytes: send exactly `headers`, before `expires_at`.
@@ -1128,3 +1148,45 @@ export type PublishTrackResponses = {
 };
 
 export type PublishTrackResponse = PublishTrackResponses[keyof PublishTrackResponses];
+
+export type GetTrackStreamData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/stream';
+};
+
+export type GetTrackStreamErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTrackStreamError = GetTrackStreamErrors[keyof GetTrackStreamErrors];
+
+export type GetTrackStreamResponses = {
+    /**
+     * Successful Response
+     */
+    200: TrackStream;
+};
+
+export type GetTrackStreamResponse = GetTrackStreamResponses[keyof GetTrackStreamResponses];

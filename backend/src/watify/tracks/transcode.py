@@ -1,0 +1,470 @@
+"""The track processor (#10, D-018, D-041): ffprobe, two-pass loudnorm, AAC, peaks, cover.
+
+`Transcoder.process` runs in a worker thread (`asyncio.to_thread`), because the worker
+runs one job at a time on its event loop. In a temporary directory it:
+
+1. downloads the original and hashes it (SHA-256, the exact-duplicate key of D-019);
+2. probes it with ffprobe: no audio stream, or longer than 20 minutes → `Rejected`;
+3. measures integrated loudness (ffmpeg `loudnorm`, pass 1) and encodes AAC-LC 160 kbps,
+   48 kHz stereo `.m4a` with faststart, normalised to -14 LUFS / -1 dBTP (pass 2, linear
+   gain whenever the peaks allow it);
+4. decodes the stream once more through a pipe into `PEAK_BINS` max-abs peaks (numpy,
+   bounded memory: one maximum per `PEAK_BLOCK` samples);
+5. resizes an uploaded cover to WebP 512 and 256 (Pillow) and deletes `cover-original`;
+6. uploads the stream, peaks and covers and returns them as `Ready`.
+
+Every key is fixed per track, so a retried job overwrites what an earlier attempt wrote.
+ffmpeg and ffprobe are found on PATH (the worker image installs Debian's ffmpeg).
+"""
+
+import asyncio
+import hashlib
+import json
+import math
+import re
+import shutil
+import subprocess
+import tempfile
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Final, Literal
+
+import numpy as np
+import structlog
+from PIL import Image, ImageOps
+
+from watify.domain.tracks import MAX_DURATION_MS, RejectReason, probe_rejection
+from watify.storage import Storage, cover_key, peaks_key, stream_key
+from watify.tracks.processing import Outcome, Ready, Rejected, StoredFile, TrackToProcess
+
+logger = structlog.stdlib.get_logger("watify.tracks")
+
+TARGET_LUFS: Final = -14.0
+TARGET_TRUE_PEAK: Final = -1.0
+# Loudness range allowed in linear mode: wide, so most music only gets a gain change.
+TARGET_LRA: Final = 20.0
+# Below this the file is (near) silence: it is encoded as it is, not amplified.
+QUIETEST_NORMALISED_LUFS: Final = -60.0
+STREAM_BITRATE: Final = "160k"
+STREAM_SAMPLE_RATE: Final = 48000
+
+PEAK_BINS: Final = 1000
+PEAK_SAMPLE_RATE: Final = 8000
+PEAK_BLOCK: Final = 16  # samples per block maximum: 2 ms at 8 kHz
+PEAK_DECIMALS: Final = 3
+_PIPE_CHUNK: Final = PEAK_BLOCK * 4 * 4096  # float32 bytes per read
+
+COVER_SIZES: Final = (512, 256)
+COVER_QUALITY: Final = 82
+# Covers are at most 10 MB; refuse pixel bombs well below Pillow's own limit.
+MAX_COVER_PIXELS: Final = 50_000_000
+
+FFMPEG_TIMEOUT_SECONDS: Final = 15 * 60
+
+STREAM_CONTENT_TYPE: Final = "audio/mp4"
+PEAKS_CONTENT_TYPE: Final = "application/json"
+COVER_CONTENT_TYPE: Final = "image/webp"
+
+
+class ToolMissingError(RuntimeError):
+    """ffmpeg or ffprobe is not on PATH."""
+
+
+def tool(name: str) -> str:
+    path = shutil.which(name)
+    if path is None:
+        raise ToolMissingError(f"{name} is not installed (the worker image ships it).")
+    return path
+
+
+def _run(
+    args: Sequence[str], *, timeout: float = FFMPEG_TIMEOUT_SECONDS
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        list(args),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        check=False,
+    )
+
+
+class UnusableAudioError(Exception):
+    """ffmpeg could not read the file: it is not usable audio (`not_audio`)."""
+
+
+def _check(result: subprocess.CompletedProcess[str], what: str) -> None:
+    if result.returncode == 0:
+        return
+    tail = result.stderr.strip().splitlines()[-3:]
+    if result.returncode > 0:
+        # ffmpeg ran and refused the input; a signal (negative code) is ours, not the file's.
+        raise UnusableAudioError(f"{what}: {' | '.join(tail)}")
+    raise RuntimeError(f"{what} was killed ({result.returncode}): {' | '.join(tail)}")
+
+
+# --- ffprobe ------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Probe:
+    has_audio: bool
+    duration_ms: int | None
+    codec: str | None = None
+    profile: str | None = None
+    sample_rate: int | None = None
+    channels: int | None = None
+    bit_rate: int | None = None
+
+
+def _number(value: object) -> float | None:
+    try:
+        number = float(str(value))
+    except ValueError:
+        return None
+    return number if math.isfinite(number) else None
+
+
+def probe(path: Path) -> Probe:
+    """ffprobe the file; a file ffprobe cannot read has no audio."""
+    result = _run(
+        [
+            tool("ffprobe"),
+            "-v",
+            "error",
+            "-print_format",
+            "json",
+            "-show_format",
+            "-show_streams",
+            str(path),
+        ],
+        timeout=120,
+    )
+    if result.returncode != 0:
+        return Probe(has_audio=False, duration_ms=None)
+    data: dict[str, Any] = json.loads(result.stdout or "{}")
+    streams: list[dict[str, Any]] = data.get("streams", [])
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if audio is None:
+        return Probe(has_audio=False, duration_ms=None)
+    form: dict[str, Any] = data.get("format", {})
+    seconds = _number(audio.get("duration")) or _number(form.get("duration"))
+    rate = _number(audio.get("sample_rate"))
+    channels = _number(audio.get("channels"))
+    bit_rate = _number(audio.get("bit_rate")) or _number(form.get("bit_rate"))
+    return Probe(
+        has_audio=True,
+        duration_ms=round(seconds * 1000) if seconds is not None else None,
+        codec=audio.get("codec_name"),
+        profile=audio.get("profile"),
+        sample_rate=int(rate) if rate is not None else None,
+        channels=int(channels) if channels is not None else None,
+        bit_rate=int(bit_rate) if bit_rate is not None else None,
+    )
+
+
+# --- loudness -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Loudness:
+    """loudnorm's pass-1 measurement (`print_format=json`)."""
+
+    integrated: float  # LUFS; -inf for digital silence
+    true_peak: float  # dBTP
+    lra: float  # LU
+    threshold: float  # LUFS
+    target_offset: float  # LU
+
+
+_JSON_BLOCK = re.compile(r"\{[^{}]*\}")
+
+
+def parse_loudnorm(stderr: str) -> Loudness:
+    """The last JSON block loudnorm prints on stderr."""
+    blocks = _JSON_BLOCK.findall(stderr)
+    if not blocks:
+        raise UnusableAudioError("loudnorm printed no measurement")
+    data = json.loads(blocks[-1])
+
+    def value(key: str) -> float:
+        return float(data[key])  # float() reads "-inf" too
+
+    return Loudness(
+        integrated=value("input_i"),
+        true_peak=value("input_tp"),
+        lra=value("input_lra"),
+        threshold=value("input_thresh"),
+        target_offset=value("target_offset"),
+    )
+
+
+# Both passes see stereo, so the measurement is of what gets encoded (a mono file
+# measured as mono and encoded as stereo would come out 3 LU louder).
+STEREO: Final = "aformat=channel_layouts=stereo"
+
+
+def _loudnorm(extra: str = "") -> str:
+    return f"loudnorm=I={TARGET_LUFS}:TP={TARGET_TRUE_PEAK}:LRA={TARGET_LRA}{extra}"
+
+
+def measure_loudness(path: Path) -> Loudness:
+    """Pass 1: decode the first audio stream and measure it."""
+    result = _run(
+        [
+            tool("ffmpeg"),
+            "-hide_banner",
+            "-nostdin",
+            "-i",
+            str(path),
+            "-map",
+            "0:a:0",
+            "-af",
+            f"{STEREO},{_loudnorm(':print_format=json')}",
+            "-f",
+            "null",
+            "-",
+        ]
+    )
+    _check(result, "loudness measurement")
+    return parse_loudnorm(result.stderr)
+
+
+def normalise_filter(measured: Loudness) -> str | None:
+    """Pass-2 loudnorm with the measurement; None for silence, which is not amplified."""
+    if not math.isfinite(measured.integrated) or measured.integrated < QUIETEST_NORMALISED_LUFS:
+        return None
+    return _loudnorm(
+        f":measured_I={measured.integrated:.2f}:measured_TP={measured.true_peak:.2f}"
+        f":measured_LRA={measured.lra:.2f}:measured_thresh={measured.threshold:.2f}"
+        f":offset={measured.target_offset:.2f}:linear=true"
+    )
+
+
+def encode_stream(source: Path, target: Path, measured: Loudness) -> None:
+    """Pass 2: AAC-LC 160 kbps, 48 kHz stereo, faststart, metadata stripped."""
+    normalise = normalise_filter(measured)
+    filters = [STEREO, *([normalise] if normalise else []), f"aresample={STREAM_SAMPLE_RATE}"]
+    result = _run(
+        [
+            tool("ffmpeg"),
+            "-hide_banner",
+            "-nostdin",
+            "-y",
+            "-i",
+            str(source),
+            "-map",
+            "0:a:0",
+            "-map_metadata",
+            "-1",
+            "-af",
+            ",".join(filters),
+            "-ar",
+            str(STREAM_SAMPLE_RATE),
+            "-ac",
+            "2",
+            "-c:a",
+            "aac",
+            "-profile:a",
+            "aac_low",
+            "-b:a",
+            STREAM_BITRATE,
+            "-movflags",
+            "+faststart",
+            "-f",
+            "mp4",
+            str(target),
+        ]
+    )
+    _check(result, "encoding")
+
+
+# --- peaks --------------------------------------------------------------------------------
+
+
+def reduce_peaks(
+    blocks: np.ndarray[Any, np.dtype[np.float32]], bins: int = PEAK_BINS
+) -> list[float]:
+    """`bins` max-abs values in [0, 1] from per-block maxima (short files repeat blocks)."""
+    if blocks.size == 0:
+        return [0.0] * bins
+    edges = np.linspace(0, blocks.size, bins + 1).astype(np.int64)[:-1]
+    peaks = np.maximum.reduceat(blocks, np.minimum(edges, blocks.size - 1))
+    return [round(float(v), PEAK_DECIMALS) for v in np.clip(peaks, 0.0, 1.0)]
+
+
+def compute_peaks(path: Path, bins: int = PEAK_BINS) -> list[float]:
+    """Decode to 8 kHz mono float through a pipe, keeping one maximum per 2 ms block."""
+    process = subprocess.Popen(
+        [
+            tool("ffmpeg"),
+            "-hide_banner",
+            "-nostdin",
+            "-loglevel",
+            "error",
+            "-i",
+            str(path),
+            "-map",
+            "0:a:0",
+            "-ac",
+            "1",
+            "-ar",
+            str(PEAK_SAMPLE_RATE),
+            "-f",
+            "f32le",
+            "-",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    assert process.stdout is not None
+    maxima: list[np.ndarray[Any, np.dtype[np.float32]]] = []
+    carry = b""
+    block_bytes = PEAK_BLOCK * 4
+    try:
+        while chunk := process.stdout.read(_PIPE_CHUNK):
+            data = carry + chunk
+            usable = len(data) - len(data) % block_bytes
+            carry = data[usable:]
+            if usable:
+                samples = np.frombuffer(data[:usable], dtype="<f4").reshape(-1, PEAK_BLOCK)
+                maxima.append(np.abs(samples).max(axis=1))
+        if len(carry) >= 4:
+            tail = np.frombuffer(carry[: len(carry) - len(carry) % 4], dtype="<f4")
+            maxima.append(np.array([np.abs(tail).max()], dtype=np.float32))
+    finally:
+        process.stdout.close()
+        code = process.wait(timeout=FFMPEG_TIMEOUT_SECONDS)
+    if code != 0:
+        raise RuntimeError(f"decoding the stream for peaks failed ({code})")
+    blocks = np.concatenate(maxima) if maxima else np.zeros(0, dtype=np.float32)
+    return reduce_peaks(blocks, bins)
+
+
+# --- cover --------------------------------------------------------------------------------
+
+
+def resize_cover(source: Path, out_dir: Path) -> dict[int, Path]:
+    """Square WebP covers per `COVER_SIZES`, centre-cropped; {} for an unreadable image."""
+    Image.MAX_IMAGE_PIXELS = MAX_COVER_PIXELS
+    try:
+        with Image.open(source) as opened:
+            image = ImageOps.exif_transpose(opened).convert("RGB")
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        logger.info("cover not readable; dropped", error=type(error).__name__)
+        return {}
+    written: dict[int, Path] = {}
+    for size in COVER_SIZES:
+        target = out_dir / f"cover-{size}.webp"
+        ImageOps.fit(image, (size, size), Image.Resampling.LANCZOS).save(
+            target, "WEBP", quality=COVER_QUALITY, method=4
+        )
+        written[size] = target
+    return written
+
+
+# --- the processor ------------------------------------------------------------------------
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        while chunk := file.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class Transcoder:
+    """The `TrackProcessor` of the worker (returned by `make_processor`)."""
+
+    def __init__(self, storage: Storage) -> None:
+        self.storage = storage
+
+    async def process(self, track: TrackToProcess) -> Outcome:
+        return await asyncio.to_thread(self.process_sync, track)
+
+    def process_sync(self, track: TrackToProcess) -> Outcome:
+        with tempfile.TemporaryDirectory(prefix="watify-track-") as tmp:
+            return self._process_in(track, Path(tmp))
+
+    def _process_in(self, track: TrackToProcess, work: Path) -> Outcome:
+        key = str(track.track_id)
+        log = logger.bind(track_id=key)
+        original = work / "original"
+        if not self.storage.download_file(track.original_key, original):
+            raise FileNotFoundError(f"the original of track {key} is missing")
+        original_sha256 = sha256_of(original)
+
+        probed = probe(original)
+        reason = probe_rejection(probed.has_audio, probed.duration_ms)
+        if reason is not None:
+            log.info("track rejected by ffprobe", reason=reason.value)
+            return Rejected(reason)
+
+        stream = work / "stream.m4a"
+        try:
+            measured = measure_loudness(original)
+            encode_stream(original, stream, measured)
+        except UnusableAudioError as error:
+            log.info("ffmpeg could not read the track", error=str(error))
+            return Rejected(RejectReason.NOT_AUDIO)
+        encoded = probe(stream)
+        duration_ms = encoded.duration_ms if probed.duration_ms is None else probed.duration_ms
+        if not encoded.has_audio or not duration_ms:
+            return Rejected(RejectReason.NOT_AUDIO)
+        if duration_ms > MAX_DURATION_MS:
+            return Rejected(RejectReason.TOO_LONG)
+
+        peaks = work / "peaks.json"
+        peaks.write_text(json.dumps(compute_peaks(stream), separators=(",", ":")), "utf-8")
+
+        files = [
+            self._upload(stream, "stream", stream_key(key), STREAM_CONTENT_TYPE),
+            self._upload(peaks, "peaks", peaks_key(key), PEAKS_CONTENT_TYPE),
+            *self._covers(track, work),
+        ]
+        log.info(
+            "track transcoded",
+            duration_ms=duration_ms,
+            input_lufs=measured.integrated,
+            stream_bytes=files[0].size_bytes,
+        )
+        return Ready(duration_ms=duration_ms, files=files, original_sha256=original_sha256)
+
+    def _upload(
+        self,
+        path: Path,
+        kind: Literal["stream", "peaks", "cover"],
+        storage_key: str,
+        content_type: str,
+        variant: str | None = None,
+    ) -> StoredFile:
+        self.storage.upload_file(path, storage_key, content_type)
+        return StoredFile(
+            kind,
+            storage_key,
+            variant=variant,
+            size_bytes=path.stat().st_size,
+            sha256=sha256_of(path),
+        )
+
+    def _covers(self, track: TrackToProcess, work: Path) -> list[StoredFile]:
+        """Resize the uploaded cover, then delete it; an earlier attempt's covers count."""
+        key = str(track.track_id)
+        uploaded = work / "cover-original"
+        if self.storage.download_file(track.cover_upload_key, uploaded):
+            files = [
+                self._upload(path, "cover", cover_key(key, size), COVER_CONTENT_TYPE, str(size))
+                for size, path in resize_cover(uploaded, work).items()
+            ]
+            self.storage.delete(track.cover_upload_key)
+            return files
+        # A retry after the upload was already resized and deleted.
+        return [
+            StoredFile("cover", cover_key(key, size), variant=str(size), size_bytes=found)
+            for size in COVER_SIZES
+            if (found := self.storage.head(cover_key(key, size))) is not None
+        ]

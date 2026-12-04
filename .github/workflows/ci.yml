@@ -85,6 +85,11 @@ jobs:
             sleep 2
           done
           [ "$code" != "000" ] || { docker logs seaweedfs; exit 1; }
+      - name: Install ffmpeg (the transcoder's integration tests, #10)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          ffmpeg -hide_banner -version | head -1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true

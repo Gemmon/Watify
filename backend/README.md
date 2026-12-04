@@ -14,7 +14,7 @@ The Watify API (FastAPI) and the audio analysis worker. They are one Python proj
 | `src/watify/queue.py` | the job queue on Procrastinate (D-015, D-035): `@task`, `enqueue`, `enqueue_and_wake`, retries with backoff, the periodic jobs of `POST /internal/cron` |
 | `src/watify/worker.py` | `python -m watify.worker`: runs the jobs, serves `POST /wake` and `GET /healthz`, exits when idle if `WORKER_EXIT_WHEN_IDLE_SECONDS` is set |
 | `src/watify/domain/tracks.py` | the track state machine (`ALLOWED`, `check_transition`) and the upload rules: 200 MiB limit, audio and image signatures, quota window (D-037) |
-| `src/watify/tracks/` | uploads and tracks (#9): `service.py` (drafts, `complete`, publish, `change_status`, the only writer of `tracks.status`), `processing.py` (the `TrackProcessor` hook #10 fills in and the state changes around it), `jobs.py` (tasks `tracks.process_track` and the periodic `tracks.delete_stale_drafts`) |
+| `src/watify/tracks/` | uploads and tracks (#9): `service.py` (drafts, `complete`, publish, `change_status`, the only writer of `tracks.status`), `processing.py` (the `TrackProcessor` hook and the state changes around it), `transcode.py` (the processor, #10: ffprobe, two-pass loudnorm, AAC, peaks, WebP covers; needs `ffmpeg` and `ffprobe` on PATH), `jobs.py` (task `tracks.process_track` and the periodic `tracks.delete_stale_drafts`, `tracks.requeue_uploaded`, `tracks.delete_expired_originals`) |
 | `src/watify/visibility.py` | `track_visible(alias)`: the one SQL condition every track read uses (owner always; others only published and public) |
 | `src/watify/search_index.py` | keeps `tracks.search_document` current: refresh after writes, reindex after display-name changes and analyzer switches (D-020) |
 | `src/watify/seed.py` | development seed data, see [Seed data](#seed-data) |
@@ -43,7 +43,7 @@ Run the API locally (needs a Postgres for `/readyz`; `/healthz` works without on
 uv run uvicorn --factory watify.api:create_app --reload
 ```
 
-Run the worker: `uv run python -m watify.worker` (needs a migrated database).
+Run the worker: `uv run python -m watify.worker` (needs a migrated database, and ffmpeg on PATH to process uploads). Tests that need ffmpeg live in `tests/integration/test_transcode.py` and skip without it locally; CI installs it.
 
 On Windows without `--reload`, add `--loop asyncio:SelectorEventLoop`: psycopg's async driver cannot use Windows' default event loop. Set `LOG_FORMAT=console` for readable logs.
 

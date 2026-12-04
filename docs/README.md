@@ -39,7 +39,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-040 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-041 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -89,6 +89,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-038](adr/0038-legal-texts-versioning.md) | Legal texts ship with the API and are published as terms versions; `GET /legal/{doc}`, `POST /me/terms`. |
 | [D-039](adr/0039-web-skeleton-and-auth-screens.md) | Web skeleton: TanStack Router and Query, Tailwind and shadcn/ui, generated API client, access token in memory with one shared silent refresh. |
 | [D-040](adr/0040-ci-trigger-and-gate-rules.md) | CI triggers on push only; `ci-gate` always runs, skipped jobs do not count, and it is the one check to require. |
+| [D-041](adr/0041-transcoder-and-stream-details.md) | Transcoder and stream details: ffprobe rejections, stereo two-pass linear loudnorm, peaks from the stream, WebP covers, requeue and original-deletion jobs, `GET /tracks/{id}/stream`. |
 
 All decisions are accepted; D-030 is superseded by D-031.
 

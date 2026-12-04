@@ -14,8 +14,9 @@ which calls `process_track` here:
    `rejected`. An exception is retried by the queue; on the last attempt the track
    becomes `failed`.
 
-Until #10 lands `make_processor` returns None: the job leaves the track `uploaded` and
-logs it, so #10 can enqueue those tracks again.
+`make_processor` returns the ffmpeg transcoder (#10). With no processor (None) the job
+leaves the track `uploaded`; the periodic `tracks.requeue_uploaded` job enqueues such
+tracks again.
 """
 
 from collections.abc import Sequence
@@ -37,7 +38,8 @@ from watify.tracks.service import change_status, reject_and_delete
 
 logger = structlog.stdlib.get_logger("watify.tracks")
 
-# Originals are deleted this long after processing succeeds (D-016); #10's job does it.
+# Originals are deleted this long after processing succeeds (D-016), by the periodic
+# `tracks.delete_expired_originals` job.
 KEEP_ORIGINAL_FOR: Final = timedelta(days=7)
 FAILED_REASON: Final = "processing_error"
 
@@ -91,9 +93,12 @@ class TrackProcessor(Protocol):
 
 
 def make_processor(settings: Settings, storage: Storage) -> TrackProcessor | None:
-    """The processor the worker uses. #10 returns its transcoder here."""
-    del settings, storage
-    return None
+    """The processor the worker uses: the ffmpeg transcoder (#10, `watify.tracks.transcode`)."""
+    del settings
+    # Imported here: the transcoder module imports this one for its result types.
+    from watify.tracks.transcode import Transcoder
+
+    return Transcoder(storage)
 
 
 async def process_track(

@@ -175,6 +175,19 @@ async def media_files(session: AsyncSession, track_id: UUID) -> list[MediaFile]:
     return [MediaFile(row.kind, row.variant, row.storage_key) for row in rows]
 
 
+async def stream_key_of(session: AsyncSession, track_id: UUID) -> str | None:
+    """The key of the track's stream file, or None before processing made one."""
+    return (
+        await session.execute(
+            text(
+                "SELECT storage_key FROM track_files WHERE track_id = :id AND kind = 'stream' "
+                "AND storage_key IS NOT NULL AND object_deleted_at IS NULL"
+            ),
+            {"id": track_id},
+        )
+    ).scalar_one_or_none()
+
+
 async def active_analysis(session: AsyncSession, track_id: UUID, model_version: str) -> Any:
     """The newest analysis row of the active analyzer version, or None."""
     return (
