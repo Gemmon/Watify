@@ -1,0 +1,60 @@
+# Periodic jobs (D-035, D-047): POST /internal/cron on the API with the X-Cron-Secret header.
+# The API enqueues queue.PERIODIC_JOBS and wakes the worker, which then also runs any job
+# whose own wake was lost. The worker is on demand, so nothing else runs periodic work.
+#
+# It calls the Fly hostname directly, not the Pages proxy: the call is server to server and
+# needs no cookie or client IP. Until the repository secret CRON_SHARED_SECRET exists, the
+# job skips with a notice. Scheduled runs happen only on the default branch.
+name: Cron
+
+on:
+  schedule:
+    # Every six hours, off the hour (GitHub delays runs at :00 most).
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: cron
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cron:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      # The app in infra/fly.api.toml.
+      URL: https://watify-api.fly.dev/internal/cron
+      CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+    steps:
+      - name: POST /internal/cron
+        run: |
+          if [ -z "$CRON_SHARED_SECRET" ]; then
+            echo "::notice title=Cron skipped::Repository secret CRON_SHARED_SECRET is not set. See docs/operations/ci-cd.md."
+            exit 0
+          fi
+          # The header comes from a file, so the secret never appears on a command line.
+          umask 077
+          printf 'X-Cron-Secret: %s\n' "$CRON_SHARED_SECRET" > "$RUNNER_TEMP/cron-headers"
+          # The API may be stopped (scale to zero) and the call waits for the worker's
+          # wake (about 12 s at most), so allow a cold start and retry a few times.
+          status=$(curl -sS -o body.json -w '%{http_code}' -X POST \
+            -H @"$RUNNER_TEMP/cron-headers" \
+            --max-time 60 --retry 3 --retry-delay 10 --retry-all-errors \
+            "$URL") || status="000"
+          rm -f "$RUNNER_TEMP/cron-headers"
+          cat body.json 2>/dev/null || true; echo
+          case "$status" in
+            202)
+              if ! jq -e '.worker_woken' body.json >/dev/null; then
+                echo "::warning title=Worker not woken::The jobs are queued, but the worker did not answer the wake. Check flyctl logs --app watify-worker and the worker deploy."
+              fi ;;
+            401)
+              echo "::error title=Cron refused::The API refused X-Cron-Secret: CRON_SHARED_SECRET differs between GitHub and watify-api, or the API has not been deployed since the secret was set."
+              exit 1 ;;
+            *)
+              echo "::error title=Cron failed::POST $URL answered $status."
+              exit 1 ;;
+          esac
