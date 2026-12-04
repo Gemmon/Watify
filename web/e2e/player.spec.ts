@@ -65,7 +65,8 @@ async function signUp(request: APIRequestContext, logFile: string): Promise<stri
     .toBeTruthy()
   const link = findLink(logFile, email, '/verify-email?token=') ?? ''
   const token = new URL(link).searchParams.get('token')
-  await json(await request.post('/api/auth/verify-email', { data: { token } }))
+  const verified = await request.post('/api/auth/verify', { data: { token } })
+  expect(verified.status(), 'email verification').toBe(204)
   const tokens = await json<{ access_token: string }>(
     await request.post('/api/auth/login', { data: { email, password: PASSWORD } }),
   )
