@@ -42,6 +42,18 @@ FOLLOWS = [("listener1", "uploader1"), ("listener1", "uploader2"), ("listener2",
 LIKES = [("listener1", "t1"), ("listener1", "t3"), ("listener2", "t1"), ("listener2", "t4")]
 PLAYLISTS = [("p1", "listener1", "Seed Favourites", ["t1", "t3", "t4"])]
 
+# Synthetic embeddings (#24): Discogs-EffNet's 1280 dimensions, written with the seed's
+# MODEL_VERSION, so set ACTIVE_ANALYZER_VERSION=seed-1 to read them.
+EMBEDDING_DIMENSIONS = 1280
+EMBEDDING_CLUSTERS = 40
+GROUP_SCALE = 0.5
+NOISE_SCALE = 0.5
+BULK_TRACKS_PER_UPLOADER = 20
+GENRE_CLUSTERS = {"Electronic": 0, "Hip Hop": 1, "Rock": 2}
+# The named uploaders' offset groups; bulk uploaders use 0 to 499 as well, so seeded
+# tracks also have bulk neighbours.
+NAMED_UPLOADER_GROUPS = {"uploader1": 0, "uploader2": 1}
+
 
 def _id(*parts: str) -> uuid.UUID:
     return uuid.uuid5(NAMESPACE, "/".join(parts))
@@ -152,19 +164,124 @@ def seed(connection: Connection, extra_tracks: int = 0) -> None:
                     "now": now,
                 },
             )
+    seed_embeddings(
+        connection,
+        [
+            (_id("track", key), GENRE_CLUSTERS[genre], NAMED_UPLOADER_GROUPS[uploader])
+            for key, _, uploader, genre, _ in TRACKS
+        ],
+    )
     if extra_tracks:
-        # Bulk rows for benchmarks (#22, #24): deterministic ids, so reruns add nothing.
-        owner = _id("user", "uploader1")
-        connection.execute(
-            text(
-                "INSERT INTO tracks (id, owner_id, title, status, duration_ms, published_at) "
-                "VALUES (:id, :owner, :title, 'published', 180000, :now) ON CONFLICT DO NOTHING"
-            ),
-            [
-                {"id": _id("bulk", str(n)), "owner": owner, "title": f"Bulk track {n}", "now": now}
-                for n in range(1, extra_tracks + 1)
-            ],
-        )
+        seed_bulk_tracks(connection, extra_tracks, now)
+
+
+def bulk_uploader(n: int) -> int:
+    """The bulk uploader of bulk track n (1-based): 20 consecutive tracks each."""
+    return (n - 1) // BULK_TRACKS_PER_UPLOADER
+
+
+def bulk_cluster(uploader: int) -> int:
+    """Each bulk uploader's tracks sit in one cluster; a cluster has about 12 uploaders."""
+    return uploader % EMBEDDING_CLUSTERS
+
+
+def seed_bulk_tracks(connection: Connection, count: int, now: datetime) -> None:
+    """Bulk rows for benchmarks (#22, #24): deterministic ids, so reruns add nothing.
+
+    Every 20 tracks have their own uploader, and every track an embedding near its
+    uploader's and its cluster's (`seed_embeddings`), so nearest neighbours, MMR and the
+    per-uploader cap have something to work on.
+    """
+    uploaders = range(bulk_uploader(count) + 1)
+    connection.execute(
+        text(
+            "INSERT INTO users (id, email, email_verified_at, display_name) "
+            "VALUES (:id, :email, :now, :name) ON CONFLICT DO NOTHING"
+        ),
+        [
+            {
+                "id": _id("bulk-user", str(u)),
+                "email": f"bulk-uploader-{u}@seed.watify.test",
+                "now": now,
+                "name": f"Bulk Uploader {u}",
+            }
+            for u in uploaders
+        ],
+    )
+    numbers = range(1, count + 1)
+    connection.execute(
+        text(
+            "INSERT INTO tracks (id, owner_id, title, status, duration_ms, published_at) "
+            "VALUES (:id, :owner, :title, 'published', 180000, :now) ON CONFLICT DO NOTHING"
+        ),
+        [
+            {
+                "id": _id("bulk", str(n)),
+                "owner": _id("bulk-user", str(bulk_uploader(n))),
+                "title": f"Bulk track {n}",
+                "now": now,
+            }
+            for n in numbers
+        ],
+    )
+    seed_embeddings(
+        connection,
+        [(_id("bulk", str(n)), bulk_cluster(bulk_uploader(n)), bulk_uploader(n)) for n in numbers],
+    )
+
+
+def _uniform(row: str, salt: float) -> str:
+    """SQL: a value in [-1, 1) that depends only on (`row`, d, salt), not on query order."""
+    x = f"(sin({row} * 12.9898 + d * 78.233 + {salt}) * 43758.5453)"
+    return f"(2 * ({x} - floor({x})) - 1)"
+
+
+def seed_embeddings(connection: Connection, tracks: list[tuple[uuid.UUID, int, int]]) -> None:
+    """Synthetic 1280-d embeddings for (track id, cluster, group), generated in Postgres.
+
+    embedding = cluster centre + GROUP_SCALE * group offset + NOISE_SCALE * track noise,
+    each component uniform in [-1, 1]. Cosine similarity is then about 0.83 within a group
+    (an uploader), 0.67 within a cluster and 0 across clusters. Centres and offsets are a
+    hash of their numbers, so they are the same on every run; rows that exist are kept.
+    """
+    if not tracks:
+        return
+    connection.execute(text("SELECT setseed(0.24)"))
+    connection.execute(
+        # Only constant SQL fragments are interpolated; every value is bound.
+        # nosemgrep: avoid-sqlalchemy-text
+        text(
+            "WITH wanted AS ("
+            " SELECT * FROM unnest(CAST(:ids AS uuid[]), CAST(:clusters_of AS int[]),"
+            " CAST(:groups_of AS int[])) AS w(track_id, cluster, grp)"
+            "), centres AS MATERIALIZED ("
+            f" SELECT c, array_agg({_uniform('c', 0.5)} ORDER BY d) AS v"
+            " FROM (SELECT DISTINCT cluster AS c FROM wanted) cs, generate_series(1, :dims) d"
+            " GROUP BY c"
+            "), offsets AS MATERIALIZED ("
+            f" SELECT g, array_agg({_uniform('g', 0.25)} * :group_scale ORDER BY d) AS v"
+            " FROM (SELECT DISTINCT grp AS g FROM wanted) gs, generate_series(1, :dims) d"
+            " GROUP BY g"
+            ")"
+            " INSERT INTO track_embeddings_discogs_effnet (track_id, model_version, embedding)"
+            " SELECT w.track_id, :mv, CAST(CAST(ARRAY("
+            "  SELECT c.v[d] + o.v[d] + (random() * 2 - 1) * :noise_scale"
+            "  FROM generate_series(1, :dims) d ORDER BY d"
+            " ) AS vector) AS halfvec)"
+            " FROM wanted w JOIN centres c ON c.c = w.cluster JOIN offsets o ON o.g = w.grp"
+            " ORDER BY w.track_id"
+            " ON CONFLICT (track_id) DO NOTHING"
+        ),
+        {
+            "dims": EMBEDDING_DIMENSIONS,
+            "group_scale": GROUP_SCALE,
+            "noise_scale": NOISE_SCALE,
+            "ids": [track_id for track_id, _, _ in tracks],
+            "clusters_of": [cluster for _, cluster, _ in tracks],
+            "groups_of": [group for _, _, group in tracks],
+            "mv": MODEL_VERSION,
+        },
+    )
 
 
 def main(argv: list[str] | None = None) -> None:

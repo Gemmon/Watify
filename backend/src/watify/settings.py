@@ -87,6 +87,13 @@ class Settings(BaseSettings):
     # the worker image bakes them into /models at build time (#11, D-045).
     analyzer_models_dir: Path = Path("/models")
 
+    # More like this (#24, D-050): nearest neighbours fetched before MMR picks the answer,
+    # the HNSW search breadth (`hnsw.ef_search`), and MMR's lambda (1 = nearest first,
+    # lower = more variety).
+    similar_candidates: int = Field(default=100, ge=1, le=1000)
+    similar_ef_search: int = Field(default=100, ge=1, le=1000)
+    similar_mmr_lambda: float = Field(default=0.7, ge=0.0, le=1.0)
+
     sentry_dsn: SecretStr | None = None
     sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=1.0)
 
