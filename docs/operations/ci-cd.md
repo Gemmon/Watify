@@ -6,7 +6,7 @@ How code gets from a push to the hosted app (D-027, D-031), and the one-time own
 
 | Push to | Workflow | What runs |
 |---|---|---|
-| any branch | [`ci.yml`](../../.github/workflows/ci.yml) | For the parts the push changed: backend lint, strict types, OpenAPI drift check, the migration round trip (`alembic upgrade head`, `downgrade base`, `upgrade head`) and tests against Postgres 18 with pgvector; API and worker image builds, and the API image must answer `/healthz`; web lint, typecheck and build. `ci-gate` sums it up. |
+| any branch | [`ci.yml`](../../.github/workflows/ci.yml) | For the parts the push changed: backend lint, strict types, OpenAPI drift check, the migration round trip (`alembic upgrade head`, `downgrade base`, `upgrade head`) and tests against Postgres 18 with pgvector; API and worker image builds, and the API image must answer `/healthz`; web lint, typecheck and build. `ci-gate` sums it up: red when any job that ran failed or was cancelled, green when the rest passed (skipped jobs do not count). Minutes per run: [ci-minutes.md](ci-minutes.md). |
 | `main` | `ci.yml`, then [`deploy.yml`](../../.github/workflows/deploy.yml) | Everything above, then, only if CI is green: API to Fly.io (`watify-api`, built on Fly's builders), web to Cloudflare Pages (`watify`), and a smoke test that `/api/healthz` on the new deployment reports the commit SHA in `X-Release`. |
 
 The working flow: commit on a branch such as `skeleton_development`, push, wait for a green `ci-gate`, merge into `main`, push `main`. The deploy follows by itself.
@@ -70,6 +70,21 @@ The deploy workflow stages `DATABASE_URL` and `SENTRY_DSN_API` today. Staging th
 Every API deploy first runs `alembic upgrade head` as Fly's `release_command` (`infra/fly.api.toml`); a failed migration stops the deploy and the previous version keeps running.
 
 Push a commit to `main` (or run Actions → Deploy → Run workflow on `main`). The `smoke` job prints `healthy: <sha>`; the app answers at `https://watify.pages.dev` (or the project's own `*.pages.dev` name), the API at `/api/healthz`.
+
+## Making `ci-gate` a required check (once GitHub Pro is active)
+
+Not done yet: while Gemmon/Watify is private on GitHub Free, rulesets answer HTTP 403 (D-032). Merge into `main` only when the branch's latest `ci-gate` is green. When the owner has GitHub Pro (expected about 2026-12-06):
+
+1. Run `ci.yml` at least once on `main` after the last change to its jobs, so GitHub knows the check name `ci-gate`.
+2. Open github.com/Gemmon/Watify → Settings → Rules → Rulesets → New ruleset → New branch ruleset.
+3. Name: `main`. Enforcement status: Active. Bypass list: leave empty.
+4. Target branches: Add target → Include default branch.
+5. Enable "Restrict deletions" and "Block force pushes".
+6. Enable "Require status checks to pass". Add checks → type `ci-gate` and pick it (GitHub Actions). Leave "Require branches to be up to date before merging" off at first: with the push-only trigger (D-040) a run exists only for the branch's own commits.
+7. Enable "Require a pull request before merging" only if the team wants it; the working flow in D-031 may also merge locally and push `main`, which a pull-request rule would block.
+8. Create. Check with a throwaway branch whose `ci-gate` is red (for example the stale `openapi.json` case in [ci-minutes.md](ci-minutes.md)): the merge button must stay disabled.
+9. Only `ci-gate` is required, never `backend`, `images` or `web`: those are skipped on some pushes, and a skipped required check never reports. `ci-gate` always runs and fails when any triggered job fails.
+10. Record the change as a new decision superseding D-032 (ADR plus a row in the decisions log).
 
 ## Not covered yet
 
