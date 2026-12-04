@@ -35,6 +35,8 @@ cp .env.example .env.local          # start from the template, then fill in the 
 | `PROXY_SHARED_SECRET` | Rate limits behind the Pages proxy | Leave unset: the socket peer counts. |
 | `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_REGION`, `R2_ADDRESSING_STYLE` | Uploads and streaming (`watify.storage`) | See "Object storage". |
 | `API_ORIGIN` | Web dev proxy | `http://localhost:8000` (default). |
+| `DATABASE_URL_UNPOOLED` | Worker | Neon's direct URL (`neon env pull` writes it); empty uses `DATABASE_URL`. LISTEN/NOTIFY needs it, else new jobs wait for the 5 s poll. |
+| `WORKER_WAKE_URL` | API | `http://localhost:8080` when you run the worker; empty sends no wakes. |
 | `WORKER_EXIT_WHEN_IDLE_SECONDS` | Worker | Leave unset so the worker stays on. |
 
 `.env.example` lists every variable with a placeholder.
@@ -87,7 +89,13 @@ The dev server proxies `/api/*` to `http://localhost:8000` and removes the `/api
 
 ## 4. Run the worker
 
-The worker arrives with the analysis issues. With `WORKER_EXIT_WHEN_IDLE_SECONDS` unset it stays on and polls the Postgres job queue (D-006); on Fly the same variable makes it exit when idle. Run it the same way as the API, with `uv run --env-file ../.env.local`, once its entry point exists.
+The worker runs the jobs of the Postgres job queue (Procrastinate, D-015, D-035). In `backend/`:
+
+```sh
+uv run --env-file ../.env.local python -m watify.worker    # /wake and /healthz on http://localhost:8080
+```
+
+With `WORKER_EXIT_WHEN_IDLE_SECONDS` unset it stays on; on Fly the same variable makes it exit when idle. It needs the database migrated (`uv run --env-file ../.env.local alembic upgrade head`). The tasks that need ffmpeg and the analyzer arrive with #10 and #11 and run only on Linux (D-031); the reindex jobs run anywhere.
 
 ## Email: the console mailer
 

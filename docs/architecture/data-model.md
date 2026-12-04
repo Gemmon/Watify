@@ -1,6 +1,6 @@
 # Data model
 
-The schema as the Alembic migrations create it: `backend/src/watify/migrations/versions/0001_baseline.py` (#6), then `0002_accounts_terms.py` (#14). Every table below exists in the database with exactly these columns, types and nullability; `backend/tests/test_migrations.py` compares this file with the migrated database in CI, so a migration that changes the schema updates this file in the same pull request.
+The schema as the Alembic migrations in `backend/src/watify/migrations/versions/` create it: the baseline `0001_baseline.py` (#6), accounts and terms `0002_accounts_terms.py` (#14), and the job queue `0003_procrastinate_queue.py` (#5). Every table below exists in the database with exactly these columns, types and nullability; `backend/tests/integration/test_migrations.py` compares this file with the migrated database in CI, so a migration that changes the schema updates this file in the same pull request.
 
 One PostgreSQL 18 database with the extensions `vector`, `pg_trgm`, `unaccent` and `citext` holds accounts, tracks, analysis, embeddings, search indexes, social data, behaviour logs, moderation and the job queue (D-014, D-015, D-020). Schema changes go only through Alembic, expand then contract ([AGENTS.md](../../AGENTS.md)); schema conventions are D-033.
 
@@ -64,15 +64,12 @@ erDiagram
     text reason
     integer strike_count
   }
-  jobs {
-    uuid id
-    text kind
-    jsonb payload
-    text status
-  }
+  procrastinate_workers |o--o{ procrastinate_jobs : runs
+  procrastinate_jobs ||--o{ procrastinate_events : "logged in"
+  procrastinate_jobs |o--o{ procrastinate_periodic_defers : "deferred as"
 ```
 
-`jobs` and `banned_identities` have no foreign keys.
+`banned_identities` has no foreign keys, and the queue tables (Procrastinate's, see [Queue](#queue)) none to the rest of the schema.
 
 ## Accounts
 
@@ -488,26 +485,62 @@ Keeps the repeat-infringer rule working after an account is deleted (D-029).
 
 ## Queue
 
-### jobs
+The job queue is [Procrastinate](https://procrastinate.readthedocs.io/) 3.12 (D-015, D-035): migration `0003_procrastinate_queue.py` drops the baseline's unused own `jobs` table and installs Procrastinate's schema from `backend/src/watify/migrations/sql/procrastinate-3.12.0.sql`, unchanged. These tables belong to Procrastinate: Watify code reads and writes them only through `watify.queue` and Procrastinate's API, never with its own SQL writes. Besides the tables, the schema has the enum types `procrastinate_job_status`, `procrastinate_job_event_type` and `procrastinate_lock_mode`, the composite type `procrastinate_job_to_defer_v2`, the `procrastinate_*` functions and the triggers that write `procrastinate_events` and send the LISTEN/NOTIFY wake-ups. Its column types are Procrastinate's (`bigserial` ids, Postgres enums), not D-033's conventions.
 
-The own `SELECT ... FOR UPDATE SKIP LOCKED` queue (D-015). If the spike (#3) picks Procrastinate, #5 replaces this table with Procrastinate's schema in its own migration.
+### procrastinate_jobs
+
+One row per job.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
-| id | uuid | no | Primary key |
-| kind | text | no | Task name, for example `process_track` |
-| payload | jsonb | no | Default `{}` |
-| idempotency_key | text | yes | Explicit per task (#5) |
-| status | text | no | `queued` (default), `running`, `done` or `failed`; `failed` is visible to admins with a retry action |
-| attempts | integer | no | Default 0; the maximum is per kind, in code |
-| run_after | timestamptz | no | Default `now()`; exponential backoff with jitter |
-| locked_by | text | yes | Worker id |
-| locked_at | timestamptz | yes | Stale locks are recovered after a timeout |
-| last_error | text | yes | |
-| created_at | timestamptz | no | |
-| updated_at | timestamptz | no | |
+| id | bigint | no | Primary key (`bigserial`) |
+| queue_name | character varying(128) | no | Watify tasks use `default` |
+| task_name | character varying(128) | no | The job kind, for example `search.reindex_owner_tracks` |
+| priority | integer | no | Default 0 |
+| lock | text | yes | Jobs sharing a lock never run at the same time |
+| lock_mode | procrastinate_lock_mode | no | `ordered` (default) or `mutex` |
+| queueing_lock | text | yes | `<kind>:<idempotency key>`; unique among `todo` jobs |
+| args | jsonb | no | The payload, passed to the task as keyword arguments |
+| status | procrastinate_job_status | no | `todo` (default), `doing`, `succeeded`, `failed`, `cancelled`, `aborting` (unused), `aborted`; `failed` is visible to admins with a retry action |
+| scheduled_at | timestamptz | yes | Not before this time; set for retries (exponential backoff with jitter, `watify.queue.Backoff`) |
+| attempts | integer | no | Default 0; counts runs (a run cut short by a dead worker included), so a job that failed after 2 retries has 3; the retry limit is per kind, in code |
+| abort_requested | boolean | no | Default false |
+| worker_id | bigint | yes | References `procrastinate_workers`, `ON DELETE SET NULL`; a `doing` job without a live worker is retried by the worker |
 
-- Keys and indexes: unique (`kind`, `idempotency_key`); `jobs_run_after_idx` on `run_after` where `status = 'queued'`; `jobs_locked_at_idx` on `locked_at` where `status = 'running'`.
+- Keys and indexes: unique `procrastinate_jobs_queueing_lock_idx_v1` on `queueing_lock` where `status = 'todo'`; unique `procrastinate_jobs_lock_idx_v1` on `lock` where `status = 'doing'`; `procrastinate_jobs_todo_doing_lock_idx_v1`, `procrastinate_jobs_priority_idx_v1`, `procrastinate_jobs_queue_name_idx_v1`, `idx_procrastinate_jobs_worker_not_null`.
+- Finished jobs (`succeeded`, `cancelled`, `aborted`) older than a week are deleted by the periodic `queue.prune_finished_jobs` job; `failed` jobs stay.
+
+### procrastinate_events
+
+The history of each job: one row per state change.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | bigint | no | Primary key (`bigserial`) |
+| job_id | bigint | no | References `procrastinate_jobs`, `ON DELETE CASCADE` |
+| type | procrastinate_job_event_type | yes | `deferred`, `started`, `deferred_for_retry`, `failed`, `succeeded`, `cancelled`, `abort_requested`, `aborted`, `scheduled`, `retried` |
+| at | timestamptz | yes | Default `now()` |
+
+### procrastinate_periodic_defers
+
+Procrastinate's own periodic tasks. Watify does not use them: periodic jobs come from `POST /internal/cron`, because the worker is not always running.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | bigint | no | Primary key (`bigserial`) |
+| task_name | character varying(128) | no | |
+| defer_timestamp | bigint | yes | |
+| job_id | bigint | yes | References `procrastinate_jobs` |
+| periodic_id | character varying(128) | no | Default `''` |
+
+### procrastinate_workers
+
+Running workers and their heartbeats (every 10 s).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | bigint | no | Primary key, identity |
+| last_heartbeat | timestamptz | no | Default `now()`; a worker silent for 30 s counts as dead |
 
 ## Search
 

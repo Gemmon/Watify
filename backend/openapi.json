@@ -12,6 +12,38 @@
         "title": "Accepted",
         "type": "object"
       },
+      "CronRun": {
+        "properties": {
+          "already_waiting": {
+            "description": "Kinds skipped: one still waits in the queue",
+            "items": {
+              "type": "string"
+            },
+            "title": "Already Waiting",
+            "type": "array"
+          },
+          "enqueued": {
+            "description": "Periodic job kinds added to the queue",
+            "items": {
+              "type": "string"
+            },
+            "title": "Enqueued",
+            "type": "array"
+          },
+          "worker_woken": {
+            "description": "The worker answered the wake with 202",
+            "title": "Worker Woken",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enqueued",
+          "already_waiting",
+          "worker_woken"
+        ],
+        "title": "CronRun",
+        "type": "object"
+      },
       "EmailTokenRequest": {
         "properties": {
           "token": {
@@ -892,6 +924,67 @@
         "summary": "Process is up",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/internal/cron": {
+      "post": {
+        "operationId": "runCron",
+        "parameters": [
+          {
+            "description": "CRON_SHARED_SECRET",
+            "in": "header",
+            "name": "x-cron-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "CRON_SHARED_SECRET",
+              "title": "X-Cron-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CronRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enqueue the periodic jobs and wake the worker",
+        "tags": [
+          "internal"
         ]
       }
     },
