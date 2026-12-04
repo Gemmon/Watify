@@ -1,8 +1,8 @@
 # D-047. Worker on Fly behind Flycast, created and deployed by the workflow after the API, and a six-hourly cron workflow
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-04
-- Decided by: proposed by the worker for the worker part of #47 (claude-code), with the owner's requirement that the workflow create the app; waits for the user
+- Decided by: user at review (2026-12-04), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
