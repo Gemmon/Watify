@@ -31,6 +31,7 @@ from watify.mail import make_mail_sender
 from watify.queue import WAKE_URL_INFO_KEY
 from watify.sentry import init_sentry
 from watify.settings import Settings, get_settings
+from watify.storage import Storage
 
 DOMAIN_ROUTERS = (
     auth,
@@ -78,6 +79,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.access_tokens = make_signer(settings)
     app.state.rate_limiter = RateLimiter()
     app.state.mail_sender = make_mail_sender(settings)
+    # boto3 connects on the first request, so creating the client here needs no network.
+    app.state.storage = Storage(settings)
 
     install_problem_handlers(app)
     app.add_middleware(RequestContextMiddleware, release_sha=settings.release_sha)

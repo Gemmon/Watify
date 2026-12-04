@@ -1,15 +1,19 @@
 import asyncio
 import os
 import sys
+import uuid
 from collections.abc import Generator, Iterator
 from typing import Any
+from uuid import UUID
 
 import pytest
 from alembic import command
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine, create_engine, text
 
 from tests.database import alembic_config, scratch_database
+from watify.accounts.tokens import AccessTokenSigner
 from watify.api import create_app
 from watify.settings import Settings
 
@@ -35,6 +39,54 @@ def make_settings(**overrides: Any) -> Settings:
 
 def make_client(app: FastAPI, **kwargs: Any) -> TestClient:
     return TestClient(app, backend_options=BACKEND_OPTIONS, **kwargs)
+
+
+TEST_BUCKET = "watify-test"
+
+
+def s3_settings() -> dict[str, Any]:
+    """Settings for the test S3 endpoint (SeaweedFS in CI); pass to `make_settings`."""
+    endpoint = os.environ.get("TEST_S3_ENDPOINT")
+    if not endpoint:
+        pytest.skip("needs TEST_S3_ENDPOINT (an S3 API such as SeaweedFS)")
+    return {
+        "r2_endpoint": endpoint,
+        "r2_access_key_id": os.environ.get("TEST_S3_ACCESS_KEY", "local-access-key"),
+        "r2_secret_access_key": os.environ.get("TEST_S3_SECRET_KEY", "local-secret-key"),
+        "r2_bucket": TEST_BUCKET,
+        "r2_region": "us-east-1",
+        "r2_addressing_style": "path",
+    }
+
+
+def create_user(engine: Engine, *, accept_terms: bool = True) -> UUID:
+    """An active, verified user; with `accept_terms`, of the current terms version."""
+    # Imported here: importing watify.accounts.service before watify.api is circular.
+    from watify.accounts.service import CURRENT_TERMS_SQL
+
+    with engine.begin() as connection:
+        user_id: UUID = connection.execute(
+            text(
+                "INSERT INTO users (email, display_name, email_verified_at) "
+                "VALUES (:email, 'Test user', now()) RETURNING id"
+            ),
+            {"email": f"user-{uuid.uuid4().hex[:12]}@example.com"},
+        ).scalar_one()
+        if accept_terms:
+            connection.execute(
+                text(
+                    "INSERT INTO terms_acceptances (user_id, terms_version) "
+                    f"VALUES (:id, ({CURRENT_TERMS_SQL}))"
+                ),
+                {"id": user_id},
+            )
+    return user_id
+
+
+def bearer(app: FastAPI, user_id: UUID) -> dict[str, str]:
+    """An Authorization header for `user_id`, signed by the app's own signer."""
+    signer: AccessTokenSigner = app.state.access_tokens
+    return {"Authorization": f"Bearer {signer.issue(user_id)}"}
 
 
 # CI sets this, so a skipped integration test is a failure there, never a quiet pass (#40).
@@ -72,6 +124,14 @@ def migrated_database_url() -> Iterator[str]:
     with scratch_database() as url:
         command.upgrade(alembic_config(url), "head")
         yield url
+
+
+@pytest.fixture
+def db(migrated_database_url: str) -> Iterator[Engine]:
+    """A synchronous engine on the migrated test database, for arranging and checking rows."""
+    engine = create_engine(migrated_database_url)
+    yield engine
+    engine.dispose()
 
 
 @pytest.fixture

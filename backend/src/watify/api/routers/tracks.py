@@ -1,5 +1,167 @@
-"""Tracks, streaming and uploader corrections (#9, #10, #23). Endpoints arrive with those issues."""
+"""Reading and publishing tracks (#9); streaming (#10) and corrections (#23) join later.
 
-from fastapi import APIRouter
+Every read goes through `watify.visibility`: the owner sees their track in any state,
+anyone else only once it is published and public.
+"""
+
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Final
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from watify.accounts.deps import CurrentUser, optional_user, require_current_terms
+from watify.api.problems import problem_responses
+from watify.db import get_session
+from watify.domain.tracks import TrackStatus, Visibility
+from watify.settings import Settings
+from watify.storage import Storage
+from watify.tracks import service
 
 router = APIRouter(tags=["tracks"])
+
+# Presigned GET URLs for covers and peaks in track JSON (plan.md § 4).
+MEDIA_URL_SECONDS: Final = 3600
+
+
+class TrackAnalysis(BaseModel):
+    """Results of the active analyzer version (ACTIVE_ANALYZER_VERSION)."""
+
+    bpm: float | None
+    bpm_confidence: float | None
+    octave_flag: bool = Field(description="Half or double time suspected")
+    key: str | None
+    scale: str | None
+    loudness_lufs: float | None
+    top_genre: str | None
+    top_style: str | None
+
+
+class TrackMedia(BaseModel):
+    """Presigned GET URLs, null where the file does not exist (yet)."""
+
+    cover_512_url: str | None = None
+    cover_256_url: str | None = None
+    peaks_url: str | None = None
+    expires_at: datetime | None = Field(default=None, description="When the URLs stop working")
+
+
+class Track(BaseModel):
+    id: UUID
+    owner_id: UUID
+    title: str
+    description: str | None
+    tags: list[str]
+    visibility: Visibility
+    status: TrackStatus = Field(
+        description="draft → uploaded → processing → ready → published; or rejected, "
+        "failed, held_for_review, removed"
+    )
+    status_reason: str | None = Field(
+        description="Why the track was rejected, failed or held; shown to the owner only"
+    )
+    duration_ms: int | None
+    published_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+    analysis: TrackAnalysis | None = Field(
+        default=None, description="Set once the track is analysed"
+    )
+    media: TrackMedia = Field(default_factory=TrackMedia)
+
+
+def get_storage(request: Request) -> Storage:
+    storage: Storage = request.app.state.storage
+    return storage
+
+
+def _settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+AppStorage = Annotated[Storage, Depends(get_storage)]
+AppSettings = Annotated[Settings, Depends(_settings)]
+Poster = Annotated[CurrentUser, Depends(require_current_terms)]
+
+
+async def track_answer(
+    session: AsyncSession,
+    storage: Storage,
+    settings: Settings,
+    track: service.Track,
+    viewer_id: UUID | None,
+) -> Track:
+    """The API view of a track: analysis and presigned media URLs where they exist."""
+    answer = Track(
+        id=track.id,
+        owner_id=track.owner_id,
+        title=track.title,
+        description=track.description,
+        tags=track.tags,
+        visibility=track.visibility,
+        status=track.status,
+        status_reason=track.status_reason if viewer_id == track.owner_id else None,
+        duration_ms=track.duration_ms,
+        published_at=track.published_at,
+        created_at=track.created_at,
+        updated_at=track.updated_at,
+    )
+    analysis = await service.active_analysis(session, track.id, settings.active_analyzer_version)
+    if analysis is not None:
+        answer.analysis = TrackAnalysis.model_validate(analysis, from_attributes=True)
+    files = await service.media_files(session, track.id)
+    if files:
+        media = TrackMedia(expires_at=datetime.now(UTC) + timedelta(seconds=MEDIA_URL_SECONDS))
+        for file in files:
+            url = storage.presign_get(file.storage_key, expires=MEDIA_URL_SECONDS)
+            if file.kind == "peaks":
+                media.peaks_url = url
+            elif file.variant == "512":
+                media.cover_512_url = url
+            elif file.variant == "256":
+                media.cover_256_url = url
+        answer.media = media
+    return answer
+
+
+@router.get(
+    "/tracks/{track_id}",
+    summary="A track with its status, analysis and media URLs",
+    description="Anyone may read a published public track; the owner sees it in every "
+    "state. Others get 404 for a track they may not see.",
+    operation_id="getTrack",
+    responses=problem_responses(401, 404),
+)
+async def get_track(
+    track_id: UUID,
+    session: Session,
+    storage: AppStorage,
+    settings: AppSettings,
+    viewer: Annotated[CurrentUser | None, Depends(optional_user)],
+) -> Track:
+    viewer_id = viewer.id if viewer is not None else None
+    track = await service.visible_track(session, track_id, viewer_id)
+    return await track_answer(session, storage, settings, track, viewer_id)
+
+
+@router.post(
+    "/tracks/{track_id}/publish",
+    summary="Publish a ready track",
+    description="`ready` → `published`. Publishing a published track again changes "
+    "nothing; any other state answers 409.",
+    operation_id="publishTrack",
+    responses=problem_responses(401, 403, 404, 409),
+)
+async def publish_track(
+    track_id: UUID,
+    user: Poster,
+    session: Session,
+    storage: AppStorage,
+    settings: AppSettings,
+) -> Track:
+    track = await service.publish(session, track_id, user.id)
+    return await track_answer(session, storage, settings, track, user.id)

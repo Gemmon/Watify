@@ -41,7 +41,7 @@ QUEUE: Final = "default"
 
 # Modules that register tasks. The worker imports them before it fetches a job, and
 # `enqueue` imports them before it looks a kind up.
-TASK_MODULES: Final = ("watify.queue", "watify.search_index")
+TASK_MODULES: Final = ("watify.queue", "watify.search_index", "watify.tracks.jobs")
 
 # The connector here is never opened: the API defers jobs on the caller's own
 # connection, and the worker swaps in an opened connector (`App.replace_connector`).
@@ -289,7 +289,11 @@ async def prune_finished_jobs(context: JobContext) -> None:
     )
 
 
-PERIODIC_JOBS: Final = (PeriodicJob("queue.prune_finished_jobs"),)
+PERIODIC_JOBS: Final = (
+    PeriodicJob("queue.prune_finished_jobs"),
+    # Drafts never completed within 24 hours, with their objects (#9).
+    PeriodicJob("tracks.delete_stale_drafts"),
+)
 
 
 async def enqueue_periodic_jobs(session: AsyncSession) -> tuple[list[str], list[str]]:

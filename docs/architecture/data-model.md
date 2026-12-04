@@ -171,9 +171,9 @@ Every published version of the terms of use (D-029). The current version is the 
 | title | text | no | Trigram-indexed |
 | description | text | yes | |
 | tags | text[] | no | Default empty |
-| status | text | no | `draft` (default), `uploaded`, `processing`, `ready`, `published`, `rejected`, `failed`, `held_for_review`, `removed`; changed only by the state machine module (#9) |
-| status_reason | text | yes | Rejection or hold reason (#10, #12) |
-| visibility | text | no | `public` (default) or `private` (#9 may add values) |
+| status | text | no | `draft` (default), `uploaded`, `processing`, `ready`, `published`, `rejected`, `failed`, `held_for_review`, `removed`; legal moves in `watify.domain.tracks.ALLOWED`, written only by `watify.tracks.service.change_status` (D-037) |
+| status_reason | text | yes | Rejection, failure or hold reason: `too_large`, `not_audio` (#9), `too_long` (#10), `processing_error`, a hold reason (#12); shown to the owner only |
+| visibility | text | no | `public` (default) or `private`; others see a track only when it is `published` and `public` (`watify.visibility`, D-037) |
 | duration_ms | integer | yes | From ffprobe; not negative |
 | published_at | timestamptz | yes | Feed and "new" sort key |
 | matched_track_id | uuid | yes | Duplicate evidence (#12); FK `tracks`, ON DELETE SET NULL |
@@ -183,6 +183,7 @@ Every published version of the terms of use (D-029). The current version is the 
 
 - Keys and indexes: GIN `tracks_search_document_idx`; GIN trigram `tracks_title_trgm_idx` on `title`; `tracks_status_published_at_id_idx` on (`status`, `published_at` desc, `id` desc) for keyset feeds and browse; index `owner_id`; index `matched_track_id`.
 - Moderation removal is the `removed` status, not a delete, so it can be restored.
+- The daily upload quota counts a user's rows by `created_at` over a rolling 24 hours, whatever their status (D-037).
 
 ### track_files
 
@@ -192,8 +193,8 @@ Every published version of the terms of use (D-029). The current version is the 
 | track_id | uuid | no | FK `tracks`, ON DELETE CASCADE |
 | kind | text | no | `original`, `stream`, `cover` or `peaks` |
 | variant | text | yes | Cover size `512` or `256`; null for the other kinds |
-| storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4); cleared when the object is deleted (originals after 7 days) |
-| size_bytes | bigint | yes | Set after the HEAD check (D-017); not negative |
+| storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4); cleared when the object is deleted (originals after 7 days). The `original` row is created with the draft (#9); the uploaded cover `cover-original` gets no row, #10 turns it into the two `cover` rows |
+| size_bytes | bigint | yes | Set after the HEAD check at `complete` (D-017); not negative |
 | sha256 | text | yes | Lower-case hex SHA-256 of the file; on the `original` row it is the exact-duplicate key (D-019) |
 | fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis (D-019, #12) |
 | object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays so `sha256` and `fingerprint` keep working for duplicate detection |
@@ -569,4 +570,5 @@ Running workers and their heartbeats (every 10 s).
 | Moderator clears a profile | `bio` and `avatar_key` set to null, avatar object deleted, `profile_cleared_at` set, action in `audit_log` | plan.md § 10, #26 |
 | Listen events turn 180 days old | Rolled up into `listen_daily`, then deleted | plan.md § 7, #18 |
 | Track processing succeeds | `original` object deleted after 7 days; its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set, keeping `sha256` and `fingerprint` for duplicate detection | D-016, D-019, #10 |
-| Draft never completed | Draft row and objects removed after 24 hours | #9 |
+| Draft never completed | Draft row and objects removed after 24 hours by the periodic job `tracks.delete_stale_drafts` | #9, D-037 |
+| Upload rejected (at `complete` or by the worker) | Every object of the track deleted; status `rejected`; the `original` row stays with `storage_key` cleared and `object_deleted_at` set, other file rows deleted | #9, D-037 |

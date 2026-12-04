@@ -75,6 +75,11 @@ class Settings(BaseSettings):
     # Shared secret of POST /internal/cron (X-Cron-Secret). Unset: every call is refused.
     cron_shared_secret: SecretStr | None = None
 
+    # Uploads (D-017, D-037): tracks a user may create per rolling 24 hours, and how
+    # long the presigned PUT of the original and the cover stays valid.
+    upload_daily_quota: int = Field(default=20, ge=0)
+    upload_url_expires_seconds: int = Field(default=900, gt=0, le=7 * 24 * 3600)
+
     # The analyzer version whose results are shown and indexed (D-033: configuration).
     active_analyzer_version: str = "1"
 
