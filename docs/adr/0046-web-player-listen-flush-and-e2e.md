@@ -1,8 +1,8 @@
 # D-046. Web player: listen events flushed with a keepalive fetch, player e2e in Chrome
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-04
-- Decided by: worker on #31, waiting for the user's review
+- Decided by: user at review (2026-12-04), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
