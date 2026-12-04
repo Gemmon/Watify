@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetTrackData, GetTrackErrors, GetTrackResponses, HealthzData, HealthzResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
+import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetTrackData, GetTrackErrors, GetTrackResponses, HealthzData, HealthzResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -118,6 +118,28 @@ export const healthz = <ThrowOnError extends boolean = false>(options?: Options<
  * Enqueue the periodic jobs and wake the worker
  */
 export const runCron = <ThrowOnError extends boolean = false>(options?: Options<RunCronData, ThrowOnError>): RequestResult<RunCronResponses, RunCronErrors, ThrowOnError> => (options?.client ?? client).post<RunCronResponses, RunCronErrors, ThrowOnError>({ url: '/internal/cron', ...options });
+
+/**
+ * The current version of the terms, privacy policy or copyright policy
+ *
+ * `doc` is one of: terms, privacy, copyright. Markdown, versioned with the terms.
+ */
+export const getLegalDocument = <ThrowOnError extends boolean = false>(options: Options<GetLegalDocumentData, ThrowOnError>): RequestResult<GetLegalDocumentResponses, GetLegalDocumentErrors, ThrowOnError> => (options.client ?? client).get<GetLegalDocumentResponses, GetLegalDocumentErrors, ThrowOnError>({ url: '/legal/{doc}', ...options });
+
+/**
+ * Accept the current terms version
+ *
+ * Records that the signed-in user accepted the current version, which unlocks the posting endpoints again after a new version was published.
+ */
+export const acceptTerms = <ThrowOnError extends boolean = false>(options: Options<AcceptTermsData, ThrowOnError>): RequestResult<AcceptTermsResponses, AcceptTermsErrors, ThrowOnError> => (options.client ?? client).post<AcceptTermsResponses, AcceptTermsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/terms',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Database is reachable
