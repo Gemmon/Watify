@@ -41,6 +41,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
 | [Decisions log](decisions-log.md) | Every decision D-001 to D-041 with date, reason, alternatives, who decided and status. |
 | [Decisions log](decisions-log.md) | Every decision D-001 to D-042 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-044 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -93,6 +94,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-041](adr/0041-transcoder-and-stream-details.md) | Transcoder and stream details: ffprobe rejections, stereo two-pass linear loudnorm, peaks from the stream, WebP covers, requeue and original-deletion jobs, `GET /tracks/{id}/stream`. |
 | [D-042](adr/0042-likes-and-listen-events.md) | Likes and listen events: idempotent likes, batched `start`/`end` events keyed by `client_event_id`, a nightly close, roll-up and stats job. |
 | [D-043](adr/0043-moderation-queue-and-visibility.md) | Reports, blocks, moderation queue and actions, strikes and upload ban, admin CLI; one visibility condition per content kind. |
+| [D-044](adr/0044-security-scanning.md) | Dependabot, gitleaks, Semgrep Free and Trivy run on every push, and `ci-gate` needs them all. |
 
 All decisions are accepted; D-030 is superseded by D-031.
 

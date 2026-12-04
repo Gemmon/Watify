@@ -134,6 +134,8 @@ async def visible_track(session: AsyncSession, track_id: UUID, viewer_id: UUID |
     """The track if the viewer may see it (`watify.visibility`), else 404."""
     row = (
         await session.execute(
+            # Only constants and a validated alias are interpolated; user values are bound (:id).
+            # nosemgrep: avoid-sqlalchemy-text
             text(
                 f"SELECT {_TRACK_COLUMNS} FROM tracks t WHERE t.id = :id AND {track_visible('t')}"
             ),
@@ -148,6 +150,8 @@ async def visible_track(session: AsyncSession, track_id: UUID, viewer_id: UUID |
 async def _owned_track_for_update(session: AsyncSession, track_id: UUID, owner_id: UUID) -> Track:
     row = (
         await session.execute(
+            # Only constants are interpolated; user values are bound (:id, :owner).
+            # nosemgrep: avoid-sqlalchemy-text
             text(
                 f"SELECT {_TRACK_COLUMNS} FROM tracks t "
                 "WHERE t.id = :id AND t.owner_id = :owner FOR UPDATE"
@@ -244,6 +248,8 @@ async def create_draft(
         raise quota_exceeded(daily_quota, used.oldest)
     row = (
         await session.execute(
+            # Only the constant column list is interpolated; values are bound.
+            # nosemgrep: avoid-sqlalchemy-text
             text(
                 "INSERT INTO tracks AS t (owner_id, title, description, tags, visibility) "
                 "VALUES (:owner, :title, :description, :tags, :visibility) "
@@ -348,7 +354,10 @@ async def complete_upload(
 async def _owned_track(session: AsyncSession, track_id: UUID) -> Track:
     row = (
         await session.execute(
-            text(f"SELECT {_TRACK_COLUMNS} FROM tracks t WHERE t.id = :id"), {"id": track_id}
+            # Only the constant column list is interpolated; the id is bound.
+            # nosemgrep: avoid-sqlalchemy-text
+            text(f"SELECT {_TRACK_COLUMNS} FROM tracks t WHERE t.id = :id"),
+            {"id": track_id},
         )
     ).one()
     return _track(row)

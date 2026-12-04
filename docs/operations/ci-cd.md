@@ -13,6 +13,22 @@ The working flow: commit on a branch such as `skeleton_development`, push, wait 
 
 Roll back: Actions → Deploy → Run workflow → enter the last good commit SHA.
 
+## Security scanning (D-044)
+
+Every push runs three scans, each a job that `ci-gate` needs, so a finding turns the one verdict red. None is path-filtered.
+
+| Scanner | Where it runs | Fails on |
+|---|---|---|
+| gitleaks ([`ci.yml`](../../.github/workflows/ci.yml) job `gitleaks`) | the commits of the push, full history checked out | any secret pattern in the pushed commits |
+| Semgrep 1.188.0 (job `semgrep`) | `backend/src`, `web/src`, `web/functions`, with the public `p/python`, `p/typescript`, `p/react` packs | any finding; a reviewed false positive is suppressed on the line above the call with `# nosemgrep: <rule>` and a reason |
+| Trivy filesystem scan (job `trivy`) | the lockfiles and manifests of the repository; no image is built or pushed | HIGH or CRITICAL vulnerabilities that have a fix |
+
+Dependabot ([`dependabot.yml`](../../.github/dependabot.yml)) opens weekly update PRs for `uv` (`/backend`), `npm` (`/web` and the root), `gradle` (`/android`), `docker` (`/backend`, both Dockerfiles) and `github-actions`. Minor and patch updates are grouped per ecosystem; major updates get one PR each. Security advisories open PRs on their own schedule.
+
+Check the proof that gitleaks fires: push a throwaway branch with a fake key in a test file (a key shape from gitleaks' own test data), watch `gitleaks` fail and `ci-gate` go red, then `git push origin --delete <branch>`. The run ids for the proof are in [ci-minutes.md](ci-minutes.md).
+
+Actions are pinned by full commit SHA with the version in a comment; Dependabot proposes the bumps.
+
 ## One-time owner setup
 
 Until these exist, the deploy workflow skips with a notice saying which secrets are missing; CI still runs. Write secret values only into GitHub or the provider, never into the repo, an issue or a chat. This is the part of issue #49 that deployment needs today.
@@ -93,4 +109,4 @@ Not done yet: while Gemmon/Watify is private on GitHub Free, rulesets answer HTT
 | Worker app (`watify-worker`) | #5 |
 | Object storage (R2) secrets | #8 |
 | Android build in CI | #48, when Android is back in scope |
-| Security scanning (Dependabot, Semgrep, Trivy, gitleaks) | #46 |
+| Trivy on the built images (the filesystem scan covers the lockfiles today) | Deferred, D-044 |
