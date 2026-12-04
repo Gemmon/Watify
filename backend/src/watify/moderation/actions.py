@@ -160,6 +160,8 @@ async def _restore(
         table = "comments" if target_type is TargetType.COMMENT else "playlists"
         extra = ", removed_by = NULL, updated_at = now()" if table == "playlists" else ""
         await session.execute(
+            # Only constants and fixed code choices are interpolated; user values are bound.
+            # nosemgrep: avoid-sqlalchemy-text
             text(f"UPDATE {table} SET removed_at = NULL{extra} WHERE id = :id"),
             {"id": target_id},
         )
@@ -420,6 +422,8 @@ async def queue_page(
         params |= {"after_at": after[0], "after_id": after[1]}
     order = "DESC" if descending else "ASC"
     rows = await session.execute(
+        # Only constants and fixed code choices are interpolated; user values are bound.
+        # nosemgrep: avoid-sqlalchemy-text
         text(
             f"SELECT * FROM ({source}) q {keyset}"
             f"ORDER BY q.created_at {order}, q.id {order} LIMIT :limit"

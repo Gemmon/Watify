@@ -95,6 +95,8 @@ async def create_report(
     )
     existing = (
         await session.execute(
+            # Only constants and fixed code choices are interpolated; user values are bound.
+            # nosemgrep: avoid-sqlalchemy-text
             text(
                 f"SELECT {_REPORT_COLUMNS} FROM reports WHERE reporter_id = :reporter "
                 "AND target_type = :type AND target_id = :target AND status = 'open' "
@@ -107,6 +109,8 @@ async def create_report(
         return _report(existing), False
     row = (
         await session.execute(
+            # Only constants and fixed code choices are interpolated; user values are bound.
+            # nosemgrep: avoid-sqlalchemy-text
             text(
                 "INSERT INTO reports (reporter_id, target_type, target_id, reason, details) "
                 "VALUES (:reporter, :type, :target, :reason, :details) "
@@ -179,6 +183,8 @@ async def list_blocks(
     if after is not None:
         params |= {"after_at": after[0], "after_id": after[1]}
     rows = await session.execute(
+        # Only constants and fixed code choices are interpolated; user values are bound.
+        # nosemgrep: avoid-sqlalchemy-text
         text(
             "SELECT b.blocked_id, u.display_name, b.created_at FROM blocks b "
             "JOIN users u ON u.id = b.blocked_id "

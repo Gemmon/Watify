@@ -22,6 +22,21 @@ What this shows:
 - A stale `openapi.json` fails the backend job at "OpenAPI is up to date", and `ci-gate` turns red with it.
 - `ci-gate` is green when every job that ran passed and skipped jobs do not count against it.
 
+## Security scans (#46, D-044), measured
+
+The three scans (`gitleaks`, `semgrep`, `trivy`) run on every push and are not path-filtered. Billed minutes below use the same rule as above.
+
+| Run | Branch | Jobs that ran (seconds) | `ci-gate` | Billed min |
+|---|---|---|---|---|
+| [47335764226](https://github.com/Gemmon/Watify/actions/runs/47335764226) | `feat/issue-46-security` (backend touched) | changes 12, gitleaks 8, semgrep 25, trivy 22, backend 91, images 33, web 52, web-e2e 137, ci-gate 2 | success | 12 (3 of them the scans) |
+| [47336220597](https://github.com/Gemmon/Watify/actions/runs/47336220597) | `test/issue-46-fake-key` (deleted; fake AWS key id in `tests/gitleaks_fake_key.test.txt`) | changes 7, gitleaks 10 (failed: `aws-access-token`), semgrep 23, trivy 19, ci-gate 2 | **failure** | 5 (3 of them the scans) |
+
+What this shows:
+
+- The scans add 3 billed minutes per run, because each job bills at least one minute. Running the three as one job would bill about 1 to 2 minutes instead; kept as three jobs so each shows its own red check and `ci-gate` names it.
+- The fake-key proof: gitleaks reports `aws-access-token` in `tests/gitleaks_fake_key.test.txt` and `ci-gate` turns red. The branch was deleted after the run.
+- Earlier attempts that do not count as proof: the first fake-key run (47335277331) was cut from `main` and had no scan jobs; run 47335361551 failed the gitleaks job with "missing gitleaks license" because the action's unauthenticated owner lookup hit the API rate limit. Passing `GITHUB_TOKEN` to the action (in `ci.yml`) removed that path.
+
 ## Per run, typical
 
 | Push touches | Billed min per run |
@@ -30,6 +45,7 @@ What this shows:
 | `web/` only | 3 |
 | `backend/` (backend, images) | 5 to 6 |
 | `main`, or `ci.yml` itself (everything) | 5 to 6 |
+| any push, plus 3 for the security scans (#46) | +3 |
 
 `changes` and `ci-gate` each bill a full minute for 2 to 9 s of work. At 6 minutes for the heaviest run, 2,000 minutes allow about 330 full runs a month; with the deploy workflow (3 to 5 minutes per `main` push) that is still well above the expected push rate for a small team. `concurrency` (`ci-<ref>`, cancel in progress) stops a superseded push from being billed to the end.
 
