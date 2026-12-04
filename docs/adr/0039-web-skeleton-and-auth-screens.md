@@ -19,6 +19,12 @@ Issue #30 builds the web app skeleton and the auth screens on D-003 (React + Vit
 - **Sentry** starts only when `VITE_SENTRY_DSN` is set at build time; an error boundary at the root reports to it.
 - **Playwright smoke test** (CI job `web-e2e`, required by `ci-gate`): the API runs in the job against the Postgres service with migrations applied, with `MAIL_BACKEND=console` and `LOG_FORMAT=json` writing to a log file; the web build is served by `vite preview`, whose `/api` proxy is the same as the dev server's. The test registers, reads the verification link from the console mailer's log line (the way a person reads their inbox), opens it, logs in through `/api`, reloads to prove the silent refresh and logs out. Playwright runs only in CI, not on developer machines (D-031).
 
+## Reason
+
+- Refresh tokens are single-use with family revocation (D-034), so two refreshes at once would sign the user out; one shared refresh request per page prevents that.
+- A committed client generated from `backend/openapi.json`, with a drift check in CI, keeps builds offline and the web code in step with the API contract (AGENTS.md: never hand-edit generated clients).
+- The Playwright smoke test follows the real emailed link from the console mailer's log, so one test covers the API, the `/api` proxy and the pages together.
+
 ## Alternatives considered
 
 - Keeping the access token in `sessionStorage`: survives reloads but exposes it to page scripts; the silent refresh makes it unnecessary.

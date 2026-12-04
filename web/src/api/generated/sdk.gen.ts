@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, HealthzData, HealthzResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
+import type { CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetTrackData, GetTrackErrors, GetTrackResponses, HealthzData, HealthzResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -123,3 +123,49 @@ export const runCron = <ThrowOnError extends boolean = false>(options?: Options<
  * Database is reachable
  */
 export const readyz = <ThrowOnError extends boolean = false>(options?: Options<ReadyzData, ThrowOnError>): RequestResult<ReadyzResponses, ReadyzErrors, ThrowOnError> => (options?.client ?? client).get<ReadyzResponses, ReadyzErrors, ThrowOnError>({ url: '/readyz', ...options });
+
+/**
+ * Start an upload: create a draft track and get presigned PUT URLs
+ */
+export const createTrack = <ThrowOnError extends boolean = false>(options: Options<CreateTrackData, ThrowOnError>): RequestResult<CreateTrackResponses, CreateTrackErrors, ThrowOnError> => (options.client ?? client).post<CreateTrackResponses, CreateTrackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * A track with its status, analysis and media URLs
+ *
+ * Anyone may read a published public track; the owner sees it in every state. Others get 404 for a track they may not see.
+ */
+export const getTrack = <ThrowOnError extends boolean = false>(options: Options<GetTrackData, ThrowOnError>): RequestResult<GetTrackResponses, GetTrackErrors, ThrowOnError> => (options.client ?? client).get<GetTrackResponses, GetTrackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}',
+    ...options
+});
+
+/**
+ * Finish an upload: check the file and start processing
+ *
+ * Checks the uploaded original (at most 200 MB, an audio file), moves the track to `uploaded` and queues processing. A file over the limit or not audio is deleted and the track `rejected` (422). 409 while the file has not arrived, 410 once the upload URL expired without it. Calling it again after success answers the track as it is.
+ */
+export const completeTrackUpload = <ThrowOnError extends boolean = false>(options: Options<CompleteTrackUploadData, ThrowOnError>): RequestResult<CompleteTrackUploadResponses, CompleteTrackUploadErrors, ThrowOnError> => (options.client ?? client).post<CompleteTrackUploadResponses, CompleteTrackUploadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/complete',
+    ...options
+});
+
+/**
+ * Publish a ready track
+ *
+ * `ready` → `published`. Publishing a published track again changes nothing; any other state answers 409.
+ */
+export const publishTrack = <ThrowOnError extends boolean = false>(options: Options<PublishTrackData, ThrowOnError>): RequestResult<PublishTrackResponses, PublishTrackErrors, ThrowOnError> => (options.client ?? client).post<PublishTrackResponses, PublishTrackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/publish',
+    ...options
+});

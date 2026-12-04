@@ -97,6 +97,37 @@ export type LoginRequest = {
 };
 
 /**
+ * NewTrack
+ */
+export type NewTrack = {
+    /**
+     * Content Type
+     *
+     * The original's media type: audio*, or application/ogg, video/mp4, video/webm; the PUT must send exactly this
+     */
+    content_type: string;
+    /**
+     * Cover Content Type
+     *
+     * Ask for a cover upload URL too (at most 10 MB)
+     */
+    cover_content_type?: 'image/jpeg' | 'image/png' | 'image/webp' | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+    visibility?: Visibility;
+};
+
+/**
  * Problem
  *
  * An RFC 9457 problem details object.
@@ -242,6 +273,178 @@ export type Tokens = {
 };
 
 /**
+ * Track
+ */
+export type Track = {
+    /**
+     * Set once the track is analysed
+     */
+    analysis?: TrackAnalysis | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Duration Ms
+     */
+    duration_ms: number | null;
+    /**
+     * Id
+     */
+    id: string;
+    media?: TrackMedia;
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+    /**
+     * Published At
+     */
+    published_at: string | null;
+    /**
+     * draft → uploaded → processing → ready → published; or rejected, failed, held_for_review, removed
+     */
+    status: TrackStatus;
+    /**
+     * Status Reason
+     *
+     * Why the track was rejected, failed or held; shown to the owner only
+     */
+    status_reason: string | null;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    visibility: Visibility;
+};
+
+/**
+ * TrackAnalysis
+ *
+ * Results of the active analyzer version (ACTIVE_ANALYZER_VERSION).
+ */
+export type TrackAnalysis = {
+    /**
+     * Bpm
+     */
+    bpm: number | null;
+    /**
+     * Bpm Confidence
+     */
+    bpm_confidence: number | null;
+    /**
+     * Key
+     */
+    key: string | null;
+    /**
+     * Loudness Lufs
+     */
+    loudness_lufs: number | null;
+    /**
+     * Octave Flag
+     *
+     * Half or double time suspected
+     */
+    octave_flag: boolean;
+    /**
+     * Scale
+     */
+    scale: string | null;
+    /**
+     * Top Genre
+     */
+    top_genre: string | null;
+    /**
+     * Top Style
+     */
+    top_style: string | null;
+};
+
+/**
+ * TrackDraft
+ */
+export type TrackDraft = {
+    /**
+     * For the cover image, when `cover_content_type` was given
+     */
+    cover_upload?: UploadTarget | null;
+    track: Track;
+    /**
+     * For the original audio file (at most 200 MB)
+     */
+    upload: UploadTarget;
+};
+
+/**
+ * TrackMedia
+ *
+ * Presigned GET URLs, null where the file does not exist (yet).
+ */
+export type TrackMedia = {
+    /**
+     * Cover 256 Url
+     */
+    cover_256_url?: string | null;
+    /**
+     * Cover 512 Url
+     */
+    cover_512_url?: string | null;
+    /**
+     * Expires At
+     *
+     * When the URLs stop working
+     */
+    expires_at?: string | null;
+    /**
+     * Peaks Url
+     */
+    peaks_url?: string | null;
+};
+
+/**
+ * TrackStatus
+ */
+export type TrackStatus = 'draft' | 'uploaded' | 'processing' | 'ready' | 'published' | 'rejected' | 'failed' | 'held_for_review' | 'removed';
+
+/**
+ * UploadTarget
+ *
+ * Where to PUT the bytes: send exactly `headers`, before `expires_at`.
+ */
+export type UploadTarget = {
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Headers
+     */
+    headers: {
+        [key: string]: string;
+    };
+    /**
+     * Method
+     */
+    method?: 'PUT';
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
  * ValidationError
  */
 export type ValidationError = {
@@ -286,6 +489,11 @@ export type ValidationIssue = {
      */
     type: string;
 };
+
+/**
+ * Visibility
+ */
+export type Visibility = 'public' | 'private';
 
 export type LoginData = {
     body: LoginRequest;
@@ -638,3 +846,174 @@ export type ReadyzResponses = {
 };
 
 export type ReadyzResponse = ReadyzResponses[keyof ReadyzResponses];
+
+export type CreateTrackData = {
+    body: NewTrack;
+    path?: never;
+    query?: never;
+    url: '/tracks';
+};
+
+export type CreateTrackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+};
+
+export type CreateTrackError = CreateTrackErrors[keyof CreateTrackErrors];
+
+export type CreateTrackResponses = {
+    /**
+     * Successful Response
+     */
+    201: TrackDraft;
+};
+
+export type CreateTrackResponse = CreateTrackResponses[keyof CreateTrackResponses];
+
+export type GetTrackData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}';
+};
+
+export type GetTrackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTrackError = GetTrackErrors[keyof GetTrackErrors];
+
+export type GetTrackResponses = {
+    /**
+     * Successful Response
+     */
+    200: Track;
+};
+
+export type GetTrackResponse = GetTrackResponses[keyof GetTrackResponses];
+
+export type CompleteTrackUploadData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/complete';
+};
+
+export type CompleteTrackUploadErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Gone
+     */
+    410: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type CompleteTrackUploadError = CompleteTrackUploadErrors[keyof CompleteTrackUploadErrors];
+
+export type CompleteTrackUploadResponses = {
+    /**
+     * Successful Response
+     */
+    200: Track;
+};
+
+export type CompleteTrackUploadResponse = CompleteTrackUploadResponses[keyof CompleteTrackUploadResponses];
+
+export type PublishTrackData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/publish';
+};
+
+export type PublishTrackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PublishTrackError = PublishTrackErrors[keyof PublishTrackErrors];
+
+export type PublishTrackResponses = {
+    /**
+     * Successful Response
+     */
+    200: Track;
+};
+
+export type PublishTrackResponse = PublishTrackResponses[keyof PublishTrackResponses];
