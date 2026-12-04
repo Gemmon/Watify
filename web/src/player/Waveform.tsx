@@ -1,0 +1,126 @@
+import { useQuery } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react'
+import { usePrefersReducedMotion } from '../lib/reduced-motion'
+import { currentTimeMs, seek } from './controller'
+import { formatTime } from './format'
+import { barHeights, loadPeaks } from './peaks'
+
+const BAR_WIDTH = 2
+const BAR_GAP = 1
+const HEIGHT = 40
+const KEY_STEP_MS = 5_000
+
+interface Props {
+  trackId: string
+  durationMs: number
+  currentMs: number
+  playing: boolean
+}
+
+/**
+ * The track's waveform on a canvas, drawn from its peaks; click or arrow keys to seek.
+ * The playhead moves smoothly (requestAnimationFrame) while playing, except under
+ * prefers-reduced-motion, where it steps once a second.
+ */
+export function Waveform({ trackId, durationMs, currentMs, playing }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const reducedMotion = usePrefersReducedMotion()
+  const peaks = useQuery({
+    queryKey: ['track-peaks', trackId],
+    queryFn: () => loadPeaks(trackId),
+    staleTime: 30 * 60_000,
+  })
+  const heights = useRef<number[]>([])
+
+  const draw = useCallback(
+    (positionMs: number) => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const context = canvas.getContext('2d')
+      if (!context) return
+      const ratio = window.devicePixelRatio || 1
+      const width = canvas.clientWidth
+      if (canvas.width !== Math.round(width * ratio)) {
+        canvas.width = Math.round(width * ratio)
+        canvas.height = Math.round(HEIGHT * ratio)
+      }
+      const bars = Math.floor(width / (BAR_WIDTH + BAR_GAP))
+      if (heights.current.length !== bars) heights.current = barHeights(peaks.data ?? null, bars)
+      const style = getComputedStyle(canvas)
+      const played = style.getPropertyValue('--primary').trim() || '#4338ca'
+      const rest = style.getPropertyValue('--muted-foreground').trim() || '#525252'
+      const playedBars = durationMs > 0 ? (positionMs / durationMs) * bars : 0
+      context.setTransform(ratio, 0, 0, ratio, 0, 0)
+      context.clearRect(0, 0, width, HEIGHT)
+      heights.current.forEach((value, bar) => {
+        const height = Math.max(1, value * HEIGHT)
+        context.fillStyle = bar < playedBars ? played : rest
+        context.fillRect(bar * (BAR_WIDTH + BAR_GAP), (HEIGHT - height) / 2, BAR_WIDTH, height)
+      })
+    },
+    [durationMs, peaks.data],
+  )
+
+  // New peaks: recompute the bars.
+  useEffect(() => {
+    heights.current = []
+  }, [peaks.data])
+
+  // Smooth playhead while playing, unless the user asked for less motion.
+  useEffect(() => {
+    if (!playing || reducedMotion) return
+    let frame = requestAnimationFrame(function tick() {
+      draw(currentTimeMs())
+      frame = requestAnimationFrame(tick)
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+  }, [playing, reducedMotion, draw])
+
+  // Otherwise redraw on store updates; in whole seconds under reduced motion.
+  const stepped = reducedMotion ? Math.floor(currentMs / 1000) * 1000 : currentMs
+  useEffect(() => {
+    if (playing && !reducedMotion) return
+    draw(stepped)
+  }, [stepped, playing, reducedMotion, draw])
+
+  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    if (box.width <= 0 || durationMs <= 0) return
+    seek(((event.clientX - box.left) / box.width) * durationMs)
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const moves: Record<string, number> = {
+      ArrowLeft: currentMs - KEY_STEP_MS,
+      ArrowDown: currentMs - KEY_STEP_MS,
+      ArrowRight: currentMs + KEY_STEP_MS,
+      ArrowUp: currentMs + KEY_STEP_MS,
+      Home: 0,
+      End: durationMs,
+    }
+    const target = moves[event.key]
+    if (target === undefined) return
+    event.preventDefault()
+    event.stopPropagation()
+    seek(target)
+  }
+
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label="Seek"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(durationMs / 1000)}
+      aria-valuenow={Math.round(currentMs / 1000)}
+      aria-valuetext={`${formatTime(currentMs)} of ${formatTime(durationMs)}`}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      className="w-full cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      <canvas ref={canvasRef} aria-hidden="true" className="block h-10 w-full" />
+    </div>
+  )
+}

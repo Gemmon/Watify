@@ -199,8 +199,9 @@ jobs:
         run: pnpm build
 
   web-e2e:
-    # Playwright smoke test (#30): the real API on Postgres with migrations applied, the
-    # built web app behind `vite preview`, and the /api proxy between them.
+    # Playwright tests (#30, #31): the real API on Postgres with migrations applied, the
+    # worker with ffmpeg and SeaweedFS for uploaded tracks, the built web app behind
+    # `vite preview`, and the /api proxy between them.
     needs: changes
     if: needs.changes.outputs.web-e2e == 'true'
     runs-on: ubuntu-24.04
@@ -219,17 +220,42 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://watify:watify@localhost:5432/watify
       API_LOG_FILE: ${{ github.workspace }}/api.log
+      WORKER_LOG_FILE: ${{ github.workspace }}/worker.log
+      R2_ENDPOINT: http://localhost:8333
+      R2_ACCESS_KEY_ID: ci-access-key
+      R2_SECRET_ACCESS_KEY: ci-secret-key
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start SeaweedFS (S3 API on 8333)
+        run: |
+          cat > "$RUNNER_TEMP/s3.json" <<EOF
+          {"identities":[{"name":"ci","credentials":[{"accessKey":"$R2_ACCESS_KEY_ID","secretKey":"$R2_SECRET_ACCESS_KEY"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+          EOF
+          docker run -d --name seaweedfs -p 8333:8333             -v "$RUNNER_TEMP/s3.json:/etc/seaweedfs/s3.json:ro"             chrislusf/seaweedfs:latest             server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+          code=000
+          for _ in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8333/ || true)
+            [ "$code" != "000" ] && break
+            sleep 2
+          done
+          [ "$code" != "000" ] || { docker logs seaweedfs; exit 1; }
+      - name: Install ffmpeg (the worker transcodes the test's uploads)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - name: Install API and apply migrations
+      - name: Install API, apply migrations, create the bucket
         working-directory: backend
         run: |
           uv sync --locked
           uv run alembic upgrade head
+          uv run python -c "from watify.settings import Settings; from watify.storage import Storage; Storage(Settings()).ensure_bucket()"
+      - name: Start the worker
+        working-directory: backend
+        run: nohup uv run python -m watify.worker > "$WORKER_LOG_FILE" 2>&1 &
       - name: Start the API (console mailer, JSON log in api.log)
         working-directory: backend
         env:
@@ -257,15 +283,18 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
-      - name: Playwright smoke test (register, verify, log in through /api)
+      - name: Playwright (sign-up smoke test; the player in Chrome, #31)
         working-directory: web
         env:
           CI: "true"
           API_ORIGIN: http://localhost:8000
         run: pnpm test:e2e
-      - name: API log and Playwright report on failure
+      - name: API and worker logs on failure
         if: failure()
-        run: tail -n 200 "$API_LOG_FILE" || true
+        run: |
+          tail -n 200 "$API_LOG_FILE" || true
+          tail -n 100 "$WORKER_LOG_FILE" || true
+          docker logs --tail 50 seaweedfs || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

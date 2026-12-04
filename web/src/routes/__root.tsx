@@ -1,6 +1,8 @@
 import { createRootRoute, Link, Outlet, useNavigate } from '@tanstack/react-router'
 import { Button } from '../components/ui/button'
 import { restoreSession, signOut, useSignedIn } from '../lib/session'
+import { stopPlayback } from '../player/controller'
+import { Player } from '../player/Player'
 import { Sentry } from '../sentry'
 
 export const Route = createRootRoute({
@@ -47,12 +49,25 @@ function RootLayout() {
         <Link to="/" className="text-lg font-semibold">
           Watify
         </Link>
+        <nav aria-label="Main" className="flex items-center gap-4 text-sm">
+          <Link to="/" className="underline-offset-4 hover:underline">
+            Home
+          </Link>
+          {signedIn && (
+            <Link to="/likes" className="underline-offset-4 hover:underline">
+              Liked tracks
+            </Link>
+          )}
+        </nav>
         <nav aria-label="Account" className="flex items-center gap-4 text-sm">
           {signedIn ? (
             <Button
               variant="outline"
               onClick={() => {
-                void signOut().then(() => navigate({ to: '/login' }))
+                // The last listen ends (`stop`) and is sent while the token still works.
+                void stopPlayback()
+                  .then(signOut)
+                  .then(() => navigate({ to: '/login' }))
               }}
             >
               Log out
@@ -72,8 +87,10 @@ function RootLayout() {
       <main id="main" className="mx-auto w-full max-w-md flex-1 px-6 py-8">
         <Outlet />
       </main>
-      {/* The persistent audio player mounts here (plan.md § 11), so it outlives navigation. */}
-      <footer aria-label="Player" data-slot="player" className="border-t border-border" />
+      {/* The persistent audio player (plan.md § 11): in the layout, so it outlives navigation. */}
+      <footer className="sticky bottom-0 border-t border-border bg-background">
+        <Player />
+      </footer>
     </div>
   )
 }

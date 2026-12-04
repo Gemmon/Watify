@@ -1,8 +1,8 @@
 # D-045. Analyzer interface, Essentia analyzer and how its estimates are combined
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-04
-- Decided by: proposed by the worker for #11 (claude-code); waits for the user's review
+- Decided by: user at review (2026-12-04), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context

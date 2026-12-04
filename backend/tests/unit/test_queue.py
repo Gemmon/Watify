@@ -239,3 +239,15 @@ def test_cron_is_refused_when_no_secret_is_configured() -> None:
         response = client.post("/internal/cron", headers={"X-Cron-Secret": ""})
 
     assert response.status_code == 401
+
+
+def test_worker_imports_every_task_module_in_a_fresh_interpreter() -> None:
+    """The worker imports TASK_MODULES first thing; an import cycle there stops it (#31)."""
+    import subprocess
+    import sys
+
+    code = "from watify import queue; queue.app.perform_import_paths()"
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=False, timeout=60
+    )
+    assert result.returncode == 0, result.stderr
