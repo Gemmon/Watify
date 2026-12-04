@@ -86,7 +86,7 @@ The catalogue is grouped by the 15 top-level Discogs genres (D-005, research § 
 | | | | | |
 |---|---|---|---|---|
 | Blues | Brass & Military | Children's | Classical | Electronic |
-| Folk/World/Country | Funk/Soul | Hip Hop | Jazz | Latin |
+| Folk, World, & Country | Funk / Soul | Hip Hop | Jazz | Latin |
 | Non-Music | Pop | Reggae | Rock | Stage & Screen |
 
 - `GET /genres` returns these 15 with their styles and counts (#23).
@@ -172,10 +172,10 @@ Steps for a swap: implement a new `Analyzer`, run the backfill (#13), compare wi
 
 ## Open questions
 
-1. How the two BPM estimates are combined and when `octave_flag` is set (agreement rule, confidence threshold) is not decided.
-2. How the top-level genre is derived from the top-3 styles (genre of the top style, or summed scores per genre) is not decided.
-3. Which audio `loudness_lufs` is measured on: after normalisation it is always about -14 LUFS, so it should come from the original (for example ffmpeg's first-pass measurement); the backfill reads stream files and cannot recover it.
-4. Whether the first analysis reads the original or the stream file; the backfill must use the stream file.
+1. Answered by [D-045](../adr/0045-analyzer-interface-and-essentia-analyzer.md) (proposed): the two estimates agree within 4 % → RhythmExtractor2013's value; one is double the other → TempoCNN's value with `octave_flag`; otherwise the more confident one.
+2. Answered by D-045 (proposed): `top_genre` is the genre of the top style.
+3. Answered by D-045 (proposed): `loudness_lufs` is the whole original's integrated loudness from the transcoder's loudnorm pass 1; the analyzer's own EBU R128 value over its windows is there for the backfill, which reads stream files.
+4. Answered by D-045 (proposed): the first analysis reads the original; the backfill must use the stream file.
 5. Duplicate thresholds (embedding distance, bit-error rate) have no starting values.
 6. Treatment of tracks whose top genre is "Non-Music".
 7. The worker machine size and per-track CPU time wait for the spike (#3).

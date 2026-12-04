@@ -8,17 +8,20 @@ which calls `process_track` here:
    on a track past processing returns at once, so the job is idempotent.
 2. `TrackProcessor.process(track)` does the work, with no database transaction open.
    #10 implements it (ffprobe, loudnorm, AAC, peaks, cover) and returns it from
-   `make_processor`; #11 adds analysis and #12 the duplicate check behind the same call.
-3. The outcome is written in one transaction: `Ready` → `ready` (or `held_for_review`
-   when it carries a hold), with its file rows; `Rejected` → every object deleted and
+   `make_processor`; #11 adds analysis (the active `Analyzer`, `watify.analysis`) and
+   #12 the duplicate check behind the same call.
+3. The outcome is written in one transaction: `Ready` → its file rows, its
+   `track_analysis` row and embedding row (upserted, so a retry overwrites), then `ready`
+   (or `held_for_review` when it carries a hold); `Rejected` → every object deleted and
    `rejected`. An exception is retried by the queue; on the last attempt the track
    becomes `failed`.
 
-`make_processor` returns the ffmpeg transcoder (#10). With no processor (None) the job
-leaves the track `uploaded`; the periodic `tracks.requeue_uploaded` job enqueues such
-tracks again.
+`make_processor` returns the ffmpeg transcoder (#10) with the active analyzer (#11). With
+no processor (None) the job leaves the track `uploaded`; the periodic
+`tracks.requeue_uploaded` job enqueues such tracks again.
 """
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -31,6 +34,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.types import Integer
 
+from watify.analysis.base import AnalysisResult
 from watify.domain.tracks import PROCESSED, RejectReason, TrackStatus
 from watify.settings import Settings
 from watify.storage import Storage, cover_upload_key, original_key
@@ -65,6 +69,16 @@ class StoredFile:
 
 
 @dataclass(frozen=True)
+class AnalysisRecord:
+    """An analyzer's result with the analyzer that produced it (D-005: every row says which)."""
+
+    analyzer: str
+    model_id: str
+    model_version: str
+    result: AnalysisResult
+
+
+@dataclass(frozen=True)
 class Ready:
     """Processing succeeded. With `hold_reason` the track waits for a moderator (#12)."""
 
@@ -74,6 +88,7 @@ class Ready:
     original_fingerprint: Sequence[int] | None = None
     hold_reason: str | None = None
     matched_track_id: UUID | None = None
+    analysis: AnalysisRecord | None = None
 
 
 @dataclass(frozen=True)
@@ -93,12 +108,12 @@ class TrackProcessor(Protocol):
 
 
 def make_processor(settings: Settings, storage: Storage) -> TrackProcessor | None:
-    """The processor the worker uses: the ffmpeg transcoder (#10, `watify.tracks.transcode`)."""
-    del settings
+    """The processor the worker uses: the ffmpeg transcoder (#10) with the active analyzer (#11)."""
     # Imported here: the transcoder module imports this one for its result types.
+    from watify.analysis.registry import make_analyzer
     from watify.tracks.transcode import Transcoder
 
-    return Transcoder(storage)
+    return Transcoder(storage, make_analyzer(settings))
 
 
 async def process_track(
@@ -177,6 +192,72 @@ _UPSERT_FILE = text(
 )
 
 
+_UPSERT_ANALYSIS = text(
+    "INSERT INTO track_analysis (track_id, analyzer, model_id, model_version, bpm, "
+    "bpm_confidence, octave_flag, key, scale, loudness_lufs, genres, top_genre, top_style, "
+    "analysis_ms) VALUES (:id, :analyzer, :model_id, :model_version, :bpm, :bpm_confidence, "
+    ":octave_flag, :key, :scale, :loudness, CAST(:genres AS jsonb), :top_genre, :top_style, "
+    ":analysis_ms) ON CONFLICT (track_id, analyzer, model_version) DO UPDATE SET "
+    "model_id = excluded.model_id, bpm = excluded.bpm, "
+    "bpm_confidence = excluded.bpm_confidence, octave_flag = excluded.octave_flag, "
+    "key = excluded.key, scale = excluded.scale, loudness_lufs = excluded.loudness_lufs, "
+    "genres = excluded.genres, top_genre = excluded.top_genre, "
+    "top_style = excluded.top_style, analysis_ms = excluded.analysis_ms, created_at = now()"
+)
+
+# One embedding table per model family (D-014), chosen by the analyzer's `model_id`.
+EMBEDDING_UPSERTS: Final = {
+    "discogs-effnet-bs64-1": text(
+        "INSERT INTO track_embeddings_discogs_effnet (track_id, model_version, embedding) "
+        "VALUES (:id, :model_version, CAST(:embedding AS halfvec)) "
+        "ON CONFLICT (track_id) DO UPDATE SET model_version = excluded.model_version, "
+        "embedding = excluded.embedding, created_at = now()"
+    ),
+}
+
+
+def vector_literal(values: Sequence[float]) -> str:
+    """pgvector's text form, `[0.1,0.2,...]`."""
+    return "[" + ",".join(repr(float(v)) for v in values) + "]"
+
+
+async def record_analysis(session: AsyncSession, track_id: UUID, record: AnalysisRecord) -> None:
+    result = record.result
+    genres = [{"genre": s.genre, "style": s.style, "score": s.score} for s in result.styles]
+    await session.execute(
+        _UPSERT_ANALYSIS,
+        {
+            "id": track_id,
+            "analyzer": record.analyzer,
+            "model_id": record.model_id,
+            "model_version": record.model_version,
+            "bpm": result.bpm,
+            "bpm_confidence": result.bpm_confidence,
+            "octave_flag": result.octave_flag,
+            "key": result.key,
+            "scale": result.scale,
+            "loudness": result.loudness_lufs,
+            "genres": json.dumps(genres),
+            "top_genre": result.top_genre,
+            "top_style": result.top_style,
+            "analysis_ms": result.analysis_ms,
+        },
+    )
+    if result.embedding is None:
+        return
+    upsert = EMBEDDING_UPSERTS.get(record.model_id)
+    if upsert is None:
+        raise ValueError(f"no embedding table for model {record.model_id!r}")
+    await session.execute(
+        upsert,
+        {
+            "id": track_id,
+            "model_version": record.model_version,
+            "embedding": vector_literal(result.embedding),
+        },
+    )
+
+
 async def _record_ready(session: AsyncSession, track_id: UUID, ready: Ready) -> TrackStatus:
     fingerprint = list(ready.original_fingerprint) if ready.original_fingerprint else None
     await session.execute(
@@ -206,6 +287,8 @@ async def _record_ready(session: AsyncSession, track_id: UUID, ready: Ready) -> 
         ),
         {"id": track_id, "duration": ready.duration_ms, "matched": ready.matched_track_id},
     )
+    if ready.analysis is not None:
+        await record_analysis(session, track_id, ready.analysis)
     target = TrackStatus.HELD_FOR_REVIEW if ready.hold_reason else TrackStatus.READY
     await change_status(session, track_id, TrackStatus.PROCESSING, target, reason=ready.hold_reason)
     return target

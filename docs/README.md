@@ -93,8 +93,9 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-042](adr/0042-likes-and-listen-events.md) | Likes and listen events: idempotent likes, batched `start`/`end` events keyed by `client_event_id`, a nightly close, roll-up and stats job. |
 | [D-043](adr/0043-moderation-queue-and-visibility.md) | Reports, blocks, moderation queue and actions, strikes and upload ban, admin CLI; one visibility condition per content kind. |
 | [D-044](adr/0044-security-scanning.md) | Dependabot, gitleaks, Semgrep Free and Trivy run on every push, and `ci-gate` needs them all. |
+| [D-045](adr/0045-analyzer-interface-and-essentia-analyzer.md) | Analyzer interface and registry; Essentia in a platform-marked uv group; models pinned by SHA-256 and self-tested at image build; BPM, genre and loudness rules (proposed). |
 
-All decisions are accepted; D-030 is superseded by D-031.
+All decisions are accepted except D-045, which is proposed and waits for review; D-030 is superseded by D-031.
 
 ## Research
 
