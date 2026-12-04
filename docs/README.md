@@ -84,6 +84,7 @@ Documents that later issues create (not there yet): `docs/legal/` (#27), `docs/o
 | [D-034](adr/0034-email-password-account-details.md) | Email and password account details: registration, verification, tokens, rate limits, password rules. |
 | [D-035](adr/0035-procrastinate-queue-details.md) | Procrastinate queue details: copied schema, after-commit wake, retries, idle exit, dead-worker recovery. |
 | [D-037](adr/0037-upload-api-and-track-states.md) | Upload API and track states: draft and presigned PUTs, checks at completion, transition table, processing hook, rolling daily quota, stale drafts, visibility filter. |
+| [D-039](adr/0039-web-skeleton-and-auth-screens.md) | Web skeleton: TanStack Router and Query, Tailwind and shadcn/ui, generated API client, access token in memory with one shared silent refresh. |
 | [D-040](adr/0040-ci-trigger-and-gate-rules.md) | CI triggers on push only; `ci-gate` always runs, skipped jobs do not count, and it is the one check to require. |
 
 All decisions are accepted; D-030 is superseded by D-031.
