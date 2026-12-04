@@ -6,6 +6,10 @@
 - `require_current_terms`: as `current_user`, and the account has accepted the current terms
   version; every endpoint that lets a user publish uses it (D-029; tracks #9, comments #21).
   Otherwise it answers 403 with the problem type `terms-not-accepted`.
+- `require_uploader`: as `require_current_terms`, and the account is not upload-banned (three
+  upheld copyright strikes, D-029); every track upload step uses it. Otherwise 403 with the
+  problem type `upload-banned`.
+- `require_admin`: as `current_user`, and the account has the `admin` role (#26).
 """
 
 from dataclasses import dataclass
@@ -20,8 +24,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from watify.accounts.ratelimit import RateLimiter
 from watify.accounts.service import TERMS_NOT_ACCEPTED, has_accepted_current_terms
 from watify.accounts.tokens import AccessTokenSigner, InvalidAccessToken
-from watify.api.problems import ProblemError
+from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError
 from watify.db import get_session
+
+UPLOAD_BANNED = PROBLEM_TYPE_BASE + "upload-banned"
 
 _bearer = HTTPBearer(auto_error=False, description="Access token from /auth/login or /auth/refresh")
 
@@ -31,6 +37,7 @@ class CurrentUser:
     id: UUID
     email: str
     role: str
+    upload_banned: bool = False
 
 
 def get_signer(request: Request) -> AccessTokenSigner:
@@ -62,13 +69,16 @@ async def current_user(
         raise _unauthorized("The access token is not valid or has expired.") from exc
     row = (
         await session.execute(
-            text("SELECT id, email, role FROM users WHERE id = :id AND status = 'active'"),
+            text(
+                "SELECT id, email, role, upload_banned FROM users "
+                "WHERE id = :id AND status = 'active'"
+            ),
             {"id": user_id},
         )
     ).first()
     if row is None:
         raise _unauthorized("The account is not active.")
-    return CurrentUser(id=row.id, email=row.email, role=row.role)
+    return CurrentUser(id=row.id, email=row.email, role=row.role, upload_banned=row.upload_banned)
 
 
 async def optional_user(
@@ -96,4 +106,24 @@ async def require_current_terms(
             type_=TERMS_NOT_ACCEPTED,
             title="Terms not accepted",
         )
+    return user
+
+
+async def require_uploader(
+    user: Annotated[CurrentUser, Depends(require_current_terms)],
+) -> CurrentUser:
+    if user.upload_banned:
+        raise ProblemError(
+            403,
+            "Uploading is switched off for this account after repeated upheld copyright "
+            "complaints.",
+            type_=UPLOAD_BANNED,
+            title="Uploads banned",
+        )
+    return user
+
+
+async def require_admin(user: Annotated[CurrentUser, Depends(current_user)]) -> CurrentUser:
+    if user.role != "admin":
+        raise ProblemError(403, "Only administrators can do this.")
     return user

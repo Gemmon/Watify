@@ -92,6 +92,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-040](adr/0040-ci-trigger-and-gate-rules.md) | CI triggers on push only; `ci-gate` always runs, skipped jobs do not count, and it is the one check to require. |
 | [D-041](adr/0041-transcoder-and-stream-details.md) | Transcoder and stream details: ffprobe rejections, stereo two-pass linear loudnorm, peaks from the stream, WebP covers, requeue and original-deletion jobs, `GET /tracks/{id}/stream`. |
 | [D-042](adr/0042-likes-and-listen-events.md) | Likes and listen events: idempotent likes, batched `start`/`end` events keyed by `client_event_id`, a nightly close, roll-up and stats job. |
+| [D-043](adr/0043-moderation-queue-and-visibility.md) | Reports, blocks, moderation queue and actions, strikes and upload ban, admin CLI; one visibility condition per content kind. |
 
 All decisions are accepted; D-030 is superseded by D-031.
 
