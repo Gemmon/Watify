@@ -29,7 +29,10 @@ from watify.domain.moderation import (
     uploads_banned_after,
 )
 from watify.domain.tracks import IllegalTransitionError, TrackStatus
-from watify.tracks.service import ILLEGAL_TRANSITION, StatusChangedError, change_status
+
+# The module, not its names: the worker imports `watify.tracks.service` first, which
+# imports `watify.api` (for problems) and so this module while it is half-initialised.
+from watify.tracks import service as track_service
 
 logger = structlog.stdlib.get_logger("watify.moderation")
 
@@ -75,7 +78,9 @@ class ActionResult:
 
 
 def _conflict(detail: str) -> ProblemError:
-    return ProblemError(409, detail, type_=ILLEGAL_TRANSITION, title="Not allowed in this state")
+    return ProblemError(
+        409, detail, type_=track_service.ILLEGAL_TRANSITION, title="Not allowed in this state"
+    )
 
 
 @dataclass(frozen=True)
@@ -101,8 +106,8 @@ async def _set_track_status(
     reason: str | None,
 ) -> None:
     try:
-        await change_status(session, track_id, current, target, reason=reason)
-    except (IllegalTransitionError, StatusChangedError) as exc:
+        await track_service.change_status(session, track_id, current, target, reason=reason)
+    except (IllegalTransitionError, track_service.StatusChangedError) as exc:
         raise _conflict(f"A {current} track cannot be moved to {target}.") from exc
 
 
@@ -239,8 +244,8 @@ async def _uphold_strike(
         )
     status = TrackStatus(target.state)
     # A track that is not live (draft, rejected, ...) has nothing to take down.
-    with suppress(IllegalTransitionError, StatusChangedError):
-        await change_status(
+    with suppress(IllegalTransitionError, track_service.StatusChangedError):
+        await track_service.change_status(
             session, track_id, status, TrackStatus.REMOVED, reason=REMOVED_BY_MODERATOR
         )
     return count, banned

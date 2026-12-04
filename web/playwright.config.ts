@@ -14,7 +14,21 @@ export default defineConfig({
     baseURL: 'http://localhost:5173',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      testIgnore: /player\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // The stream is AAC in .m4a (D-018). Playwright's own Chromium build has no AAC
+      // decoder (a proprietary codec), so the player test runs in Google Chrome, which
+      // GitHub's ubuntu runners ship with.
+      name: 'chrome',
+      testMatch: /player\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], channel: 'chrome' },
+    },
+  ],
   webServer: {
     command: 'pnpm build && pnpm preview --port 5173 --strictPort',
     url: 'http://localhost:5173',

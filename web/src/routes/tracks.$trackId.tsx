@@ -1,0 +1,68 @@
+import { useQuery } from '@tanstack/react-query'
+import { createFileRoute } from '@tanstack/react-router'
+import { getTrack } from '../api/generated'
+import { Button } from '../components/ui/button'
+import { problemMessage } from '../lib/problem'
+import { playQueue } from '../player/controller'
+import { formatTime } from '../player/format'
+
+export const Route = createFileRoute('/tracks/$trackId')({ component: TrackPage })
+
+function TrackPage() {
+  const { trackId } = Route.useParams()
+  const track = useQuery({
+    queryKey: ['track', trackId],
+    queryFn: async () => (await getTrack({ path: { track_id: trackId }, throwOnError: true })).data,
+  })
+
+  if (track.isPending) return <p role="status">Loading…</p>
+  if (track.isError) {
+    return (
+      <p role="alert" className="text-danger">
+        {problemMessage(track.error)}
+      </p>
+    )
+  }
+  const data = track.data
+  const playable = data.status === 'published' || data.status === 'ready'
+  return (
+    <>
+      <h1 className="text-2xl font-semibold">{data.title}</h1>
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        {data.duration_ms !== null && (
+          <>
+            <dt className="text-muted-foreground">Length</dt>
+            <dd>{formatTime(data.duration_ms)}</dd>
+          </>
+        )}
+        {data.analysis?.top_genre && (
+          <>
+            <dt className="text-muted-foreground">Genre</dt>
+            <dd>{data.analysis.top_genre}</dd>
+          </>
+        )}
+        {data.analysis?.bpm != null && (
+          <>
+            <dt className="text-muted-foreground">BPM</dt>
+            <dd>{Math.round(data.analysis.bpm)}</dd>
+          </>
+        )}
+      </dl>
+      {data.description && <p className="mt-4 whitespace-pre-line">{data.description}</p>}
+      {playable && (
+        <Button
+          className="mt-6"
+          onClick={() => {
+            playQueue(
+              [{ id: data.id, title: data.title, coverUrl: data.media?.cover_512_url ?? null }],
+              0,
+              'track',
+            )
+          }}
+        >
+          Play
+        </Button>
+      )}
+    </>
+  )
+}

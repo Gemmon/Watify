@@ -24,4 +24,4 @@ The project-wide commands run through Docker; see the root [README](../README.md
 
 ## Smoke test
 
-`pnpm test:e2e` runs the Playwright journey (register, verify, log in through `/api`). It runs in CI only (job `web-e2e`), against an API started with `MAIL_BACKEND=console LOG_FORMAT=json` writing to `API_LOG_FILE`.
+`pnpm test:e2e` runs the Playwright journeys: register, verify, log in through `/api`; and the persistent player (#31), which uploads two tracks and plays them in Google Chrome (`channel: 'chrome'`: Playwright's Chromium cannot decode AAC, D-046). They run in CI only (job `web-e2e`), against an API started with `MAIL_BACKEND=console LOG_FORMAT=json` writing to `API_LOG_FILE`, the worker with ffmpeg, and SeaweedFS.
