@@ -2,7 +2,8 @@
 
     uv run python -m tests.fixtures.generate [OUT_DIR]
 
-Writes click tracks at known BPMs, a sine and a noise clip, and a long file for rejection
+Writes click tracks at known BPMs, a music-like chord loop at 120 BPM, a sine and a noise
+clip, and a long file for rejection
 tests into OUT_DIR (default `tests/fixtures/generated/`, git-ignored). When ffmpeg is on
 PATH (the worker image, CI's backend job) it also writes `click_120bpm_reencoded.mp3`, a
 128 kbps MP3 copy of the 120 BPM click track for duplicate tests (#12).
@@ -48,12 +49,33 @@ def click_samples(bpm: int, seconds: int = CLICK_SECONDS) -> list[int]:
     return samples
 
 
+CHORD_HZ = (220.0, 261.63, 329.63)  # A minor
+
+
+def music_samples(bpm: int = 120, seconds: int = CLICK_SECONDS) -> list[int]:
+    """A sustained A minor chord that swells on every beat, with a soft click on top.
+
+    Music-like for the transcoder: about 10 dB between peak and loudness, so -14 LUFS
+    is reachable under the -1 dBTP ceiling (the bare click tracks are far spikier).
+    """
+    clicks = click_samples(bpm, seconds)
+    beat = 60.0 / bpm
+    samples: list[int] = []
+    for i in range(seconds * SAMPLE_RATE):
+        t = i / SAMPLE_RATE
+        envelope = 0.75 + 0.25 * math.exp(-(t % beat) / 0.1)
+        chord = sum(math.sin(2 * math.pi * hz * t) for hz in CHORD_HZ) / len(CHORD_HZ)
+        samples.append(int(14000 * envelope * chord + 0.05 * clicks[i]))
+    return samples
+
+
 def generate(out_dir: Path = DEFAULT_OUT) -> dict[str, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     files: dict[str, Path] = {}
     for bpm in CLICK_BPMS:
         name = f"click_{bpm}bpm.wav"
         files[name] = _write(out_dir / name, click_samples(bpm))
+    files["music_120bpm.wav"] = _write(out_dir / "music_120bpm.wav", music_samples())
     tone = [
         int(16000 * math.sin(2 * math.pi * 440 * i / SAMPLE_RATE)) for i in range(5 * SAMPLE_RATE)
     ]

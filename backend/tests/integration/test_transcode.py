@@ -1,6 +1,6 @@
 """The transcoder and the stream endpoint against Postgres, S3 and ffmpeg (#10).
 
-A fixture WAV goes through upload, `complete` and the real processor: the stream is
+A music-like fixture WAV goes through upload, `complete` and the real processor: the stream is
 AAC-LC near 160 kbps, 48 kHz stereo at -14 ± 1 LUFS, the peaks JSON has 1,000 values,
 the cover becomes WebP 512 and 256, and `GET /tracks/{id}/stream` hands out a presigned
 URL that answers Range requests, to the owner and, once published and public, to anyone.
@@ -151,7 +151,7 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
     owner_id = create_user(db)
     owner = bearer(app, owner_id)
     other = bearer(app, create_user(db))
-    wav = fixtures["click_120bpm.wav"].read_bytes()
+    wav = fixtures["music_120bpm.wav"].read_bytes()
     track_id = upload(client, owner, wav, "audio/wav", cover=png())
 
     # Before processing there is nothing to play.
@@ -211,7 +211,7 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
     peaks: list[float] = httpx.get(track["media"]["peaks_url"]).json()
     assert len(peaks) == 1000
     assert all(0.0 <= value <= 1.0 for value in peaks)
-    assert max(peaks) > 0.3 and min(peaks) < 0.05  # clicks and the silence between
+    assert max(peaks) > 0.3 and max(peaks) - min(peaks) > 0.05  # it swells on every beat
     cover = httpx.get(track["media"]["cover_512_url"])
     with Image.open(io.BytesIO(cover.content)) as image:
         assert (image.format, image.size) == ("WEBP", (512, 512))
@@ -258,7 +258,7 @@ async def expired_originals(settings: Settings, storage: Storage) -> int:
         await engine.dispose()
 
 
-@pytest.mark.parametrize("name", ["noise.wav", "sine_440hz.wav", MP3_COPY])
+@pytest.mark.parametrize("name", ["music_120bpm.wav", "noise.wav", "sine_440hz.wav"])
 def test_fixtures_reach_the_loudness_target(
     name: str, fixtures: dict[str, Path], tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
@@ -275,6 +275,25 @@ def test_fixtures_reach_the_loudness_target(
     )
     assert abs(loudness.integrated - transcode.TARGET_LUFS) <= 1.0
     assert probed.codec == "aac" and probed.sample_rate == 48000 and probed.channels == 2
+
+
+@pytest.mark.parametrize("name", ["click_120bpm.wav", MP3_COPY])
+def test_spiky_tracks_stop_at_the_true_peak_ceiling(
+    name: str, fixtures: dict[str, Path], tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    """Clicks need far more gain than -1 dBTP allows: the ceiling wins, -14 is not reached."""
+    source = fixtures[name]
+    target = tmp_path / "stream.m4a"
+    measured = transcode.measure_loudness(source)
+    transcode.encode_stream(source, target, measured)
+    loudness = transcode.measure_loudness(target)
+    report(
+        request,
+        f"{name}: input={measured.integrated:.2f} LUFS -> {loudness.integrated:.2f} LUFS, "
+        f"true_peak={loudness.true_peak:.2f} dBTP",
+    )
+    assert loudness.true_peak <= transcode.TARGET_TRUE_PEAK + 0.5
+    assert measured.integrated < loudness.integrated <= transcode.TARGET_LUFS + 1.0
 
 
 def test_the_mp3_fixture_is_a_reencoded_copy(fixtures: dict[str, Path]) -> None:

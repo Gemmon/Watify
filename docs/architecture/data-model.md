@@ -193,12 +193,12 @@ Every published version of the terms of use (D-029). The current version is the 
 | track_id | uuid | no | FK `tracks`, ON DELETE CASCADE |
 | kind | text | no | `original`, `stream`, `cover` or `peaks` |
 | variant | text | yes | Cover size `512` or `256`; null for the other kinds |
-| storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4); cleared when the object is deleted (originals after 7 days). The `original` row is created with the draft (#9); the uploaded cover `cover-original` gets no row, #10 turns it into the two `cover` rows |
+| storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4); cleared when the object is deleted (originals after 7 days). The `original` row is created with the draft (#9); the uploaded cover `cover-original` gets no row: the worker turns it into the two `cover` rows and deletes it (#10) |
 | size_bytes | bigint | yes | Set after the HEAD check at `complete` (D-017); not negative |
 | sha256 | text | yes | Lower-case hex SHA-256 of the file; on the `original` row it is the exact-duplicate key (D-019) |
 | fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis (D-019, #12) |
 | object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays so `sha256` and `fingerprint` keep working for duplicate detection |
-| delete_after | timestamptz | yes | Originals: 7 days after success (D-016) |
+| delete_after | timestamptz | yes | Originals: 7 days after success (D-016); the periodic `tracks.delete_expired_originals` job then deletes the object (#10) |
 | created_at | timestamptz | no | |
 
 - Keys and indexes: unique `storage_key` (several nulls allowed); unique (`track_id`, `kind`, `variant`) with NULLS NOT DISTINCT, so one row per kind and cover size; `track_files_sha256_idx` on `sha256` where `kind = 'original'`.
