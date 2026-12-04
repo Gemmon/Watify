@@ -1,0 +1,434 @@
+"""Track writes and reads on the database (#9).
+
+`change_status` is the only code that writes `tracks.status`: it checks the move with
+the state machine (`watify.domain.tracks`) and updates the row only if it is still in
+the state the caller saw. The API functions here raise `ProblemError` for answers a
+client must handle; each runs in the caller's session, and the caller commits, except
+where a function says it commits itself.
+"""
+
+import asyncio
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final
+from uuid import UUID
+
+import structlog
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from watify import queue
+from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError
+from watify.domain.tracks import (
+    COMPLETED,
+    MAX_COVER_BYTES,
+    MAX_UPLOAD_BYTES,
+    QUOTA_WINDOW,
+    SNIFF_BYTES,
+    IllegalTransitionError,
+    RejectReason,
+    TrackStatus,
+    Visibility,
+    check_transition,
+    looks_like_audio,
+    looks_like_image,
+    quota_resets_at,
+)
+from watify.search_index import refresh_search_documents
+from watify.storage import Storage, cover_upload_key, original_key, track_prefix
+from watify.visibility import track_visible, visibility_params
+
+logger = structlog.stdlib.get_logger("watify.tracks")
+
+PROCESS_TRACK: Final = "tracks.process_track"
+
+UPLOAD_QUOTA_EXCEEDED: Final = PROBLEM_TYPE_BASE + "upload-quota-exceeded"
+UPLOAD_NOT_FOUND: Final = PROBLEM_TYPE_BASE + "upload-not-found"
+UPLOAD_URL_EXPIRED: Final = PROBLEM_TYPE_BASE + "upload-url-expired"
+UPLOAD_TOO_LARGE: Final = PROBLEM_TYPE_BASE + "upload-too-large"
+UPLOAD_NOT_AUDIO: Final = PROBLEM_TYPE_BASE + "upload-not-audio"
+ILLEGAL_TRANSITION: Final = PROBLEM_TYPE_BASE + "illegal-transition"
+
+_TRACK_COLUMNS: Final = (
+    "t.id, t.owner_id, t.title, t.description, t.tags, t.status, t.status_reason, "
+    "t.visibility, t.duration_ms, t.published_at, t.created_at, t.updated_at"
+)
+
+
+@dataclass(frozen=True)
+class Track:
+    id: UUID
+    owner_id: UUID
+    title: str
+    description: str | None
+    tags: list[str]
+    status: TrackStatus
+    status_reason: str | None
+    visibility: Visibility
+    duration_ms: int | None
+    published_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+def _track(row: Any) -> Track:
+    return Track(
+        id=row.id,
+        owner_id=row.owner_id,
+        title=row.title,
+        description=row.description,
+        tags=list(row.tags),
+        status=TrackStatus(row.status),
+        status_reason=row.status_reason,
+        visibility=Visibility(row.visibility),
+        duration_ms=row.duration_ms,
+        published_at=row.published_at,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+class StatusChangedError(RuntimeError):
+    """The row was no longer in the state the caller read (a concurrent change)."""
+
+
+async def change_status(
+    session: AsyncSession,
+    track_id: UUID,
+    current: TrackStatus,
+    target: TrackStatus,
+    *,
+    reason: str | None = None,
+) -> None:
+    """Move the track from `current` to `target`, in the caller's transaction.
+
+    Raises IllegalTransitionError for a move the state machine forbids, and
+    StatusChangedError when the row is not in `current` any more. `status_reason` is set
+    to `reason` (cleared without one); publishing sets `published_at` the first time.
+    """
+    check_transition(current, target)
+    result = await session.execute(
+        text(
+            "UPDATE tracks SET status = :target, status_reason = :reason, updated_at = now(), "
+            "published_at = CASE WHEN :target = 'published' "
+            "THEN coalesce(published_at, now()) ELSE published_at END "
+            "WHERE id = :id AND status = :current"
+        ),
+        {"id": track_id, "current": current.value, "target": target.value, "reason": reason},
+    )
+    if getattr(result, "rowcount", 0) != 1:
+        raise StatusChangedError(f"track {track_id} is not {current} any more")
+    logger.info("track status", track_id=str(track_id), status=target.value, reason=reason)
+
+
+# --- reads --------------------------------------------------------------------------------
+
+
+async def visible_track(session: AsyncSession, track_id: UUID, viewer_id: UUID | None) -> Track:
+    """The track if the viewer may see it (`watify.visibility`), else 404."""
+    row = (
+        await session.execute(
+            text(
+                f"SELECT {_TRACK_COLUMNS} FROM tracks t WHERE t.id = :id AND {track_visible('t')}"
+            ),
+            {"id": track_id, **visibility_params(viewer_id)},
+        )
+    ).first()
+    if row is None:
+        raise track_not_found()
+    return _track(row)
+
+
+async def _owned_track_for_update(session: AsyncSession, track_id: UUID, owner_id: UUID) -> Track:
+    row = (
+        await session.execute(
+            text(
+                f"SELECT {_TRACK_COLUMNS} FROM tracks t "
+                "WHERE t.id = :id AND t.owner_id = :owner FOR UPDATE"
+            ),
+            {"id": track_id, "owner": owner_id},
+        )
+    ).first()
+    if row is None:
+        raise track_not_found()
+    return _track(row)
+
+
+@dataclass(frozen=True)
+class MediaFile:
+    kind: str
+    variant: str | None
+    storage_key: str
+
+
+async def media_files(session: AsyncSession, track_id: UUID) -> list[MediaFile]:
+    """Cover and peaks objects that exist (the stream is served by GET /tracks/{id}/stream)."""
+    rows = await session.execute(
+        text(
+            "SELECT kind, variant, storage_key FROM track_files WHERE track_id = :id "
+            "AND kind IN ('cover', 'peaks') AND storage_key IS NOT NULL "
+            "AND object_deleted_at IS NULL"
+        ),
+        {"id": track_id},
+    )
+    return [MediaFile(row.kind, row.variant, row.storage_key) for row in rows]
+
+
+async def active_analysis(session: AsyncSession, track_id: UUID, model_version: str) -> Any:
+    """The newest analysis row of the active analyzer version, or None."""
+    return (
+        await session.execute(
+            text(
+                "SELECT bpm, bpm_confidence, octave_flag, key, scale, loudness_lufs, "
+                "top_genre, top_style FROM track_analysis "
+                "WHERE track_id = :id AND model_version = :version "
+                "ORDER BY created_at DESC LIMIT 1"
+            ),
+            {"id": track_id, "version": model_version},
+        )
+    ).first()
+
+
+# --- drafts -------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class NewTrack:
+    title: str
+    description: str | None
+    tags: Sequence[str]
+    visibility: Visibility
+
+
+async def create_draft(
+    session: AsyncSession,
+    owner_id: UUID,
+    new: NewTrack,
+    *,
+    daily_quota: int,
+    active_model_version: str,
+) -> Track:
+    """Insert a draft and its `original` file row; 429 once the daily quota is used up."""
+    # One user's drafts are created one at a time, so two requests cannot both pass the
+    # quota check.
+    await session.execute(text("SELECT 1 FROM users WHERE id = :id FOR UPDATE"), {"id": owner_id})
+    used = (
+        await session.execute(
+            text(
+                "SELECT count(*) AS n, min(created_at) AS oldest FROM tracks "
+                "WHERE owner_id = :owner AND created_at > now() - :window"
+            ),
+            {"owner": owner_id, "window": QUOTA_WINDOW},
+        )
+    ).one()
+    if used.n >= daily_quota:
+        raise quota_exceeded(daily_quota, used.oldest)
+    row = (
+        await session.execute(
+            text(
+                "INSERT INTO tracks AS t (owner_id, title, description, tags, visibility) "
+                "VALUES (:owner, :title, :description, :tags, :visibility) "
+                f"RETURNING {_TRACK_COLUMNS}"
+            ),
+            {
+                "owner": owner_id,
+                "title": new.title,
+                "description": new.description,
+                "tags": list(new.tags),
+                "visibility": new.visibility.value,
+            },
+        )
+    ).one()
+    track = _track(row)
+    await session.execute(
+        text(
+            "INSERT INTO track_files (track_id, kind, storage_key) "
+            "VALUES (:track, 'original', :key)"
+        ),
+        {"track": track.id, "key": original_key(str(track.id))},
+    )
+    await refresh_search_documents(session, [track.id], active_model_version)
+    return track
+
+
+def upload_expires_at(track: Track, expires_seconds: int) -> datetime:
+    return track.created_at + timedelta(seconds=expires_seconds)
+
+
+# --- complete -----------------------------------------------------------------------------
+
+
+async def complete_upload(
+    session: AsyncSession,
+    storage: Storage,
+    track_id: UUID,
+    owner_id: UUID,
+    *,
+    upload_url_expires_seconds: int,
+) -> Track:
+    """Check the uploaded original, then `draft` → `uploaded` and enqueue processing.
+
+    Idempotent: a track already past `draft` is returned as it is, and a track rejected
+    here gets the same rejection again. A file over the limit or not audio is deleted
+    and the track rejected (committed before the 422). Commits.
+    """
+    track = await _owned_track_for_update(session, track_id, owner_id)
+    if track.status in COMPLETED:
+        return track
+    if track.status is TrackStatus.REJECTED:
+        _raise_rejection(track.status_reason)
+        return track
+
+    key = original_key(str(track.id))
+    size = await asyncio.to_thread(storage.head, key)
+    if size is None:
+        await session.rollback()
+        expires_at = upload_expires_at(track, upload_url_expires_seconds)
+        if datetime.now(UTC) >= expires_at:
+            raise ProblemError(
+                410,
+                "The upload URL expired before the file arrived. Start a new upload.",
+                type_=UPLOAD_URL_EXPIRED,
+                title="Upload URL expired",
+                extensions={"expired_at": expires_at.isoformat()},
+            )
+        raise ProblemError(
+            409,
+            "The file has not arrived yet. Upload it with the URL from POST /tracks first.",
+            type_=UPLOAD_NOT_FOUND,
+            title="Upload not found",
+        )
+
+    reason: RejectReason | None = None
+    if size > MAX_UPLOAD_BYTES:
+        reason = RejectReason.TOO_LARGE
+    else:
+        start = await asyncio.to_thread(storage.read_start, key, SNIFF_BYTES)
+        if not looks_like_audio(start or b""):
+            reason = RejectReason.NOT_AUDIO
+    if reason is not None:
+        await reject_and_delete(session, storage, track.id, TrackStatus.DRAFT, reason)
+        await session.commit()
+        _raise_rejection(reason)
+
+    await _check_cover(storage, str(track.id))
+    await session.execute(
+        text(
+            "UPDATE track_files SET size_bytes = :size WHERE track_id = :id AND kind = 'original'"
+        ),
+        {"id": track.id, "size": size},
+    )
+    await change_status(session, track.id, TrackStatus.DRAFT, TrackStatus.UPLOADED)
+    await queue.enqueue_and_wake(
+        session, PROCESS_TRACK, {"track_id": str(track.id)}, idempotency_key=str(track.id)
+    )
+    await session.commit()
+    return await _owned_track(session, track.id)
+
+
+async def _owned_track(session: AsyncSession, track_id: UUID) -> Track:
+    row = (
+        await session.execute(
+            text(f"SELECT {_TRACK_COLUMNS} FROM tracks t WHERE t.id = :id"), {"id": track_id}
+        )
+    ).one()
+    return _track(row)
+
+
+async def _check_cover(storage: Storage, track_id: str) -> None:
+    """An uploaded cover that is too large or not an image is deleted; the track goes on."""
+    key = cover_upload_key(track_id)
+    size = await asyncio.to_thread(storage.head, key)
+    if size is None:
+        return
+    start = await asyncio.to_thread(storage.read_start, key, SNIFF_BYTES)
+    if size > MAX_COVER_BYTES or not looks_like_image(start or b""):
+        await asyncio.to_thread(storage.delete, key)
+        logger.info("cover dropped", track_id=track_id, size=size)
+
+
+async def reject_and_delete(
+    session: AsyncSession,
+    storage: Storage,
+    track_id: UUID,
+    current: TrackStatus,
+    reason: RejectReason,
+) -> None:
+    """Delete every object of the track and mark it `rejected` (the caller commits).
+
+    The `original` row stays, without its key, so a hash the worker stored keeps
+    working for duplicate detection (D-019).
+    """
+    await asyncio.to_thread(storage.delete_prefix, track_prefix(str(track_id)))
+    await session.execute(
+        text(
+            "UPDATE track_files SET object_deleted_at = coalesce(object_deleted_at, now()), "
+            "storage_key = NULL WHERE track_id = :id AND kind = 'original'"
+        ),
+        {"id": track_id},
+    )
+    await session.execute(
+        text("DELETE FROM track_files WHERE track_id = :id AND kind <> 'original'"),
+        {"id": track_id},
+    )
+    await change_status(session, track_id, current, TrackStatus.REJECTED, reason=reason.value)
+
+
+def _raise_rejection(reason: str | None) -> None:
+    if reason == RejectReason.TOO_LARGE:
+        raise ProblemError(
+            422,
+            f"The file is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB; it was deleted.",
+            type_=UPLOAD_TOO_LARGE,
+            title="Upload too large",
+        )
+    if reason == RejectReason.NOT_AUDIO:
+        raise ProblemError(
+            422,
+            "The file is not an audio file; it was deleted.",
+            type_=UPLOAD_NOT_AUDIO,
+            title="Not an audio file",
+        )
+
+
+# --- publish ------------------------------------------------------------------------------
+
+
+async def publish(session: AsyncSession, track_id: UUID, owner_id: UUID) -> Track:
+    """`ready` → `published`; publishing a published track again changes nothing. Commits."""
+    track = await _owned_track_for_update(session, track_id, owner_id)
+    if track.status is not TrackStatus.PUBLISHED:
+        try:
+            await change_status(session, track.id, track.status, TrackStatus.PUBLISHED)
+        except IllegalTransitionError as exc:
+            await session.rollback()
+            raise ProblemError(
+                409,
+                f"Only a ready track can be published; this one is {track.status}.",
+                type_=ILLEGAL_TRANSITION,
+                title="Not allowed in this state",
+                extensions={"track_status": track.status.value},
+            ) from exc
+        await session.commit()
+    return await _owned_track(session, track.id)
+
+
+# --- problems -----------------------------------------------------------------------------
+
+
+def track_not_found() -> ProblemError:
+    return ProblemError(404, "No such track.")
+
+
+def quota_exceeded(quota: int, oldest: datetime | None) -> ProblemError:
+    resets_at = quota_resets_at(oldest) if oldest is not None else datetime.now(UTC)
+    retry_after = max(1, int((resets_at - datetime.now(UTC)).total_seconds()) + 1)
+    return ProblemError(
+        429,
+        f"You can start {quota} uploads per 24 hours. Try again later.",
+        type_=UPLOAD_QUOTA_EXCEEDED,
+        title="Upload quota used up",
+        headers={"Retry-After": str(retry_after)},
+        extensions={"quota": quota, "resets_at": resets_at.isoformat()},
+    )

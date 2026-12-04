@@ -13,6 +13,9 @@ The Watify API (FastAPI) and the audio analysis worker. They are one Python proj
 | `src/watify/mail.py` | outgoing email: console sender (local, tests) and SMTP sender (`MAIL_BACKEND`) |
 | `src/watify/queue.py` | the job queue on Procrastinate (D-015, D-035): `@task`, `enqueue`, `enqueue_and_wake`, retries with backoff, the periodic jobs of `POST /internal/cron` |
 | `src/watify/worker.py` | `python -m watify.worker`: runs the jobs, serves `POST /wake` and `GET /healthz`, exits when idle if `WORKER_EXIT_WHEN_IDLE_SECONDS` is set |
+| `src/watify/domain/tracks.py` | the track state machine (`ALLOWED`, `check_transition`) and the upload rules: 200 MiB limit, audio and image signatures, quota window (D-037) |
+| `src/watify/tracks/` | uploads and tracks (#9): `service.py` (drafts, `complete`, publish, `change_status`, the only writer of `tracks.status`), `processing.py` (the `TrackProcessor` hook #10 fills in and the state changes around it), `jobs.py` (tasks `tracks.process_track` and the periodic `tracks.delete_stale_drafts`) |
+| `src/watify/visibility.py` | `track_visible(alias)`: the one SQL condition every track read uses (owner always; others only published and public) |
 | `src/watify/search_index.py` | keeps `tracks.search_document` current: refresh after writes, reindex after display-name changes and analyzer switches (D-020) |
 | `src/watify/seed.py` | development seed data, see [Seed data](#seed-data) |
 | `src/watify/export_openapi.py` | writes `openapi.json` |

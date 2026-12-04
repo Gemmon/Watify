@@ -5,7 +5,7 @@ from collections.abc import Iterator
 import httpx2 as httpx
 import pytest
 
-from tests.conftest import make_settings
+from tests.conftest import make_settings, s3_settings
 from watify.storage import Storage, original_key, peaks_key, track_prefix
 
 S3_ENDPOINT = os.environ.get("TEST_S3_ENDPOINT")
@@ -15,15 +15,7 @@ requires_s3 = pytest.mark.skipif(not S3_ENDPOINT, reason="TEST_S3_ENDPOINT is no
 
 @pytest.fixture
 def storage() -> Iterator[Storage]:
-    settings = make_settings(
-        r2_endpoint=S3_ENDPOINT,
-        r2_access_key_id=os.environ.get("TEST_S3_ACCESS_KEY", "local-access-key"),
-        r2_secret_access_key=os.environ.get("TEST_S3_SECRET_KEY", "local-secret-key"),
-        r2_bucket="watify-test",
-        r2_region="us-east-1",
-        r2_addressing_style="path",
-    )
-    store = Storage(settings)
+    store = Storage(make_settings(**s3_settings()))
     store.ensure_bucket()
     yield store
 
@@ -66,3 +58,20 @@ def test_delete_and_delete_prefix(storage: Storage) -> None:
     assert storage.head(peaks_key(track_id)) is None
     assert storage.delete_prefix(track_prefix(track_id)) == 1
     assert storage.head(original_key(track_id)) is None
+
+
+@requires_s3
+def test_read_start_reads_the_first_bytes(storage: Storage) -> None:
+    key = original_key(uuid.uuid4().hex)
+    try:
+        assert storage.read_start(key, 4) is None
+        for body, expected in ((b"ID3abcdef", b"ID3a"), (b"ab", b"ab"), (b"", b"")):
+            response = httpx.put(
+                storage.presign_put(key, "audio/mpeg", expires=60),
+                content=body,
+                headers={"Content-Type": "audio/mpeg"},
+            )
+            assert response.status_code == 200
+            assert storage.read_start(key, 4) == expected
+    finally:
+        storage.delete(key)

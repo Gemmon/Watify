@@ -16,7 +16,7 @@ import httpx2 as httpx
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, text
 from structlog.testing import capture_logs
 
 from tests.conftest import make_client, make_settings
@@ -31,13 +31,6 @@ WEB_URL = "https://watify.test"
 COOKIE = "watify_refresh"
 PROXY_SECRET = "proxy-secret-for-tests-" + "x" * 20
 ANDROID = {"X-Client": "android"}
-
-
-@pytest.fixture
-def db(migrated_database_url: str) -> Iterator[Engine]:
-    engine = create_engine(migrated_database_url)
-    yield engine
-    engine.dispose()
 
 
 @pytest.fixture

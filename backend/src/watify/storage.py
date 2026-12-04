@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from mypy_boto3_s3.type_defs import ObjectIdentifierTypeDef
 
 _DELETE_BATCH = 1000
+_MISSING = frozenset({"404", "NoSuchKey", "NotFound"})
 
 BACKUPS_PREFIX = "backups/"
 
@@ -35,6 +36,11 @@ def peaks_key(track_id: str) -> str:
 
 def cover_key(track_id: str, size: int) -> str:
     return f"tracks/{track_id}/cover-{size}.webp"
+
+
+def cover_upload_key(track_id: str) -> str:
+    """The cover as the uploader sent it; the worker resizes it to `cover_key` sizes (#10)."""
+    return f"tracks/{track_id}/cover-original"
 
 
 def track_prefix(track_id: str) -> str:
@@ -77,10 +83,29 @@ class Storage:
         try:
             response = self._client.head_object(Bucket=self.bucket, Key=key)
         except ClientError as error:
-            if error.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+            if error.response.get("Error", {}).get("Code") in _MISSING:
                 return None
             raise
         return response["ContentLength"]
+
+    def read_start(self, key: str, length: int) -> bytes | None:
+        """The first `length` bytes (fewer if the object is shorter), or None if missing."""
+        try:
+            response = self._client.get_object(
+                Bucket=self.bucket, Key=key, Range=f"bytes=0-{length - 1}"
+            )
+        except ClientError as error:
+            code = error.response.get("Error", {}).get("Code")
+            if code in _MISSING:
+                return None
+            if code == "InvalidRange":  # an empty object
+                return b""
+            raise
+        body = response["Body"]
+        try:
+            return body.read(length)
+        finally:
+            body.close()
 
     def delete(self, key: str) -> None:
         self._client.delete_object(Bucket=self.bucket, Key=key)

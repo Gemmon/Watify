@@ -1,7 +1,9 @@
 """FastAPI dependencies for signed-in requests.
 
 - `current_user`: a valid `Authorization: Bearer <access token>` of an active account.
-- `require_current_terms`: as above, and the account has accepted the current terms
+- `optional_user`: the same user, or None when the request carries no token; for reads
+  that anyone may make.
+- `require_current_terms`: as `current_user`, and the account has accepted the current terms
   version; every endpoint that lets a user publish uses it (D-029; tracks #9, comments #21).
   Otherwise it answers 403 with the problem type `terms-not-accepted`.
 """
@@ -67,6 +69,20 @@ async def current_user(
     if row is None:
         raise _unauthorized("The account is not active.")
     return CurrentUser(id=row.id, email=row.email, role=row.role)
+
+
+async def optional_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> CurrentUser | None:
+    """The signed-in user, or None without an Authorization header (public reads).
+
+    A token that is sent but not valid still answers 401, so a client notices it.
+    """
+    if credentials is None:
+        return None
+    return await current_user(credentials, get_signer(request), session)
 
 
 async def require_current_terms(
