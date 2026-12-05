@@ -1,8 +1,8 @@
 # D-051. Analysis decoupled from readiness: a track is ready after transcoding, analysis is its own job
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-05
-- Decided by: owner request (2026-12-05, #86); details on the worker's proposal, waiting for review
+- Decided by: user at review (2026-12-05), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
