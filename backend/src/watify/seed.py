@@ -35,14 +35,16 @@ BULK_BATCH = 2_000
 BULK_TRACKS_PER_BLOCK = 20
 
 # Synthetic embeddings (#24, D-050): Discogs-EffNet's 1280 dimensions, written with the same
-# model_version as the analysis rows. A bulk user's tracks share one cluster and one offset.
+# model_version as the analysis rows. The 20 tracks of a block share one cluster and one
+# offset (an uploader's "album"); 23 clusters, prime to BULK_USERS, put one uploader's blocks
+# in different clusters, so a cluster holds blocks of about 20 different uploaders.
 EMBEDDING_DIMENSIONS = 1280
-EMBEDDING_CLUSTERS = 20
+EMBEDDING_CLUSTERS = 23
 GROUP_SCALE = 0.5
 NOISE_SCALE = 0.5
 GENRE_CLUSTERS = {"Electronic": 0, "Hip Hop": 1, "Rock": 2}
-# Offset groups of the named uploaders, after the bulk users' 0 to BULK_USERS - 1.
-NAMED_UPLOADER_GROUPS = {"uploader1": BULK_USERS, "uploader2": BULK_USERS + 1}
+# Offset groups of the named uploaders; bulk blocks use 0 and up.
+NAMED_UPLOADER_GROUPS = {"uploader1": -1, "uploader2": -2}
 
 # Discogs-style genres and their styles, for bulk tracks (#22 benchmark).
 BULK_GENRES = {
@@ -218,16 +220,21 @@ def seed(connection: Connection, extra_tracks: int = 0, model_version: str = MOD
     if extra_tracks:
         seeded += _seed_bulk(connection, extra_tracks, now, model_version)
         embeddings += [
-            (_id("bulk", str(n)), bulk_user(n) % EMBEDDING_CLUSTERS, bulk_user(n))
+            (_id("bulk", str(n)), bulk_block(n) % EMBEDDING_CLUSTERS, bulk_block(n))
             for n in range(1, extra_tracks + 1)
         ]
     seed_embeddings(connection, embeddings, model_version)
     _refresh_search_documents(connection, seeded, model_version)
 
 
+def bulk_block(n: int) -> int:
+    """The block of 20 consecutive bulk tracks that bulk track n (1-based) is in."""
+    return (n - 1) // BULK_TRACKS_PER_BLOCK
+
+
 def bulk_user(n: int) -> int:
-    """The bulk user (0 to BULK_USERS - 1) who uploaded bulk track n (1-based): 20 in a row."""
-    return ((n - 1) // BULK_TRACKS_PER_BLOCK) % BULK_USERS
+    """The bulk user (0 to BULK_USERS - 1) who uploaded bulk track n: one per block."""
+    return bulk_block(n) % BULK_USERS
 
 
 def _uniform(row: str, salt: float) -> str:
@@ -243,8 +250,9 @@ def seed_embeddings(
 
     embedding = cluster centre + GROUP_SCALE * group offset + NOISE_SCALE * track noise,
     each component uniform in [-1, 1]. Cosine similarity is then about 0.83 within a group
-    (a bulk user's tracks), 0.67 within a cluster and 0 across clusters, so a track's nearest
-    neighbours are mostly its uploader's and the per-uploader cap matters (#24). Centres and
+    (a block of one uploader's tracks), 0.67 within a cluster and 0 across clusters, so a
+    track's nearest neighbours start with its uploader's and the per-uploader cap matters
+    (#24). Centres and
     offsets are a hash of their numbers, so they are the same on every run; rows that exist
     are kept.
     """
