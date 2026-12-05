@@ -79,6 +79,26 @@ export type ActionResult = {
 };
 
 /**
+ * AddTrack
+ */
+export type AddTrack = {
+    /**
+     * Track Id
+     */
+    track_id: string;
+};
+
+/**
+ * Added
+ */
+export type Added = {
+    /**
+     * Position
+     */
+    position: number;
+};
+
+/**
  * BlockedUser
  */
 export type BlockedUser = {
@@ -398,6 +418,38 @@ export type PageLikedTrack = {
 };
 
 /**
+ * Page[PlaylistEntry]
+ */
+export type PagePlaylistEntry = {
+    /**
+     * Items
+     */
+    items: Array<PlaylistEntry>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * Page[Playlist]
+ */
+export type PagePlaylist = {
+    /**
+     * Items
+     */
+    items: Array<Playlist>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
  * Page[QueueItem]
  */
 export type PageQueueItem = {
@@ -427,6 +479,84 @@ export type PageTrack = {
      * Pass as `cursor` to get the next page; null at the end
      */
     next_cursor?: string | null;
+};
+
+/**
+ * Playlist
+ */
+export type Playlist = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+    /**
+     * Removed
+     *
+     * A moderator removed it; only the owner still sees it, and cannot change it
+     */
+    removed: boolean;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Track Count
+     *
+     * Entries stored, including tracks the caller cannot see
+     */
+    track_count: number;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    visibility: Visibility;
+};
+
+/**
+ * PlaylistCreate
+ */
+export type PlaylistCreate = {
+    /**
+     * Title
+     */
+    title: string;
+    visibility?: Visibility;
+};
+
+/**
+ * PlaylistEntry
+ */
+export type PlaylistEntry = {
+    /**
+     * Added At
+     */
+    added_at: string;
+    /**
+     * Position
+     *
+     * Stored position, 0-based; pass it to remove an entry
+     */
+    position: number;
+    track: Track;
+};
+
+/**
+ * PlaylistUpdate
+ */
+export type PlaylistUpdate = {
+    /**
+     * Title
+     */
+    title?: string | null;
+    visibility?: Visibility | null;
 };
 
 /**
@@ -591,6 +721,24 @@ export type RegisterRequest = {
      * The terms version the user accepted; must be the current one (`GET /auth/terms`). Stored with the account.
      */
     terms_version: string;
+};
+
+/**
+ * Reorder
+ */
+export type Reorder = {
+    /**
+     * From
+     *
+     * Position of the entry to move
+     */
+    from: number;
+    /**
+     * To
+     *
+     * Position it takes; entries between shift by one
+     */
+    to: number;
 };
 
 /**
@@ -1575,6 +1723,52 @@ export type ListMyLikesResponses = {
 
 export type ListMyLikesResponse = ListMyLikesResponses[keyof ListMyLikesResponses];
 
+export type ListMyPlaylistsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/me/playlists';
+};
+
+export type ListMyPlaylistsErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListMyPlaylistsError = ListMyPlaylistsErrors[keyof ListMyPlaylistsErrors];
+
+export type ListMyPlaylistsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PagePlaylist;
+};
+
+export type ListMyPlaylistsResponse = ListMyPlaylistsResponses[keyof ListMyPlaylistsResponses];
+
 export type AcceptTermsData = {
     body: AcceptTermsRequest;
     path?: never;
@@ -1607,6 +1801,342 @@ export type AcceptTermsResponses = {
 };
 
 export type AcceptTermsResponse = AcceptTermsResponses[keyof AcceptTermsResponses];
+
+export type CreatePlaylistData = {
+    body: PlaylistCreate;
+    path?: never;
+    query?: never;
+    url: '/playlists';
+};
+
+export type CreatePlaylistErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type CreatePlaylistError = CreatePlaylistErrors[keyof CreatePlaylistErrors];
+
+export type CreatePlaylistResponses = {
+    /**
+     * Successful Response
+     */
+    201: Playlist;
+};
+
+export type CreatePlaylistResponse = CreatePlaylistResponses[keyof CreatePlaylistResponses];
+
+export type DeletePlaylistData = {
+    body?: never;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: string;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}';
+};
+
+export type DeletePlaylistErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeletePlaylistError = DeletePlaylistErrors[keyof DeletePlaylistErrors];
+
+export type DeletePlaylistResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeletePlaylistResponse = DeletePlaylistResponses[keyof DeletePlaylistResponses];
+
+export type GetPlaylistData = {
+    body?: never;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: string;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}';
+};
+
+export type GetPlaylistErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPlaylistError = GetPlaylistErrors[keyof GetPlaylistErrors];
+
+export type GetPlaylistResponses = {
+    /**
+     * Successful Response
+     */
+    200: Playlist;
+};
+
+export type GetPlaylistResponse = GetPlaylistResponses[keyof GetPlaylistResponses];
+
+export type UpdatePlaylistData = {
+    body: PlaylistUpdate;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: string;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}';
+};
+
+export type UpdatePlaylistErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type UpdatePlaylistError = UpdatePlaylistErrors[keyof UpdatePlaylistErrors];
+
+export type UpdatePlaylistResponses = {
+    /**
+     * Successful Response
+     */
+    200: Playlist;
+};
+
+export type UpdatePlaylistResponse = UpdatePlaylistResponses[keyof UpdatePlaylistResponses];
+
+export type ReorderPlaylistData = {
+    body: Reorder;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: string;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}/reorder';
+};
+
+export type ReorderPlaylistErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ReorderPlaylistError = ReorderPlaylistErrors[keyof ReorderPlaylistErrors];
+
+export type ReorderPlaylistResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ReorderPlaylistResponse = ReorderPlaylistResponses[keyof ReorderPlaylistResponses];
+
+export type ListPlaylistTracksData = {
+    body?: never;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: string;
+    };
+    query?: {
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/playlists/{playlist_id}/tracks';
+};
+
+export type ListPlaylistTracksErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListPlaylistTracksError = ListPlaylistTracksErrors[keyof ListPlaylistTracksErrors];
+
+export type ListPlaylistTracksResponses = {
+    /**
+     * Successful Response
+     */
+    200: PagePlaylistEntry;
+};
+
+export type ListPlaylistTracksResponse = ListPlaylistTracksResponses[keyof ListPlaylistTracksResponses];
+
+export type AddPlaylistTrackData = {
+    body: AddTrack;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: string;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}/tracks';
+};
+
+export type AddPlaylistTrackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type AddPlaylistTrackError = AddPlaylistTrackErrors[keyof AddPlaylistTrackErrors];
+
+export type AddPlaylistTrackResponses = {
+    /**
+     * Successful Response
+     */
+    201: Added;
+};
+
+export type AddPlaylistTrackResponse = AddPlaylistTrackResponses[keyof AddPlaylistTrackResponses];
+
+export type RemovePlaylistTrackData = {
+    body?: never;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: string;
+        /**
+         * Position
+         */
+        position: number;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}/tracks/{position}';
+};
+
+export type RemovePlaylistTrackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemovePlaylistTrackError = RemovePlaylistTrackErrors[keyof RemovePlaylistTrackErrors];
+
+export type RemovePlaylistTrackResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemovePlaylistTrackResponse = RemovePlaylistTrackResponses[keyof RemovePlaylistTrackResponses];
 
 export type ReadyzData = {
     body?: never;
@@ -2151,3 +2681,50 @@ export type BlockUserResponses = {
 };
 
 export type BlockUserResponse = BlockUserResponses[keyof BlockUserResponses];
+
+export type ListUserPlaylistsData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: {
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/users/{user_id}/playlists';
+};
+
+export type ListUserPlaylistsErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListUserPlaylistsError = ListUserPlaylistsErrors[keyof ListUserPlaylistsErrors];
+
+export type ListUserPlaylistsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PagePlaylist;
+};
+
+export type ListUserPlaylistsResponse = ListUserPlaylistsResponses[keyof ListUserPlaylistsResponses];

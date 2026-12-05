@@ -40,7 +40,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-050 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-052 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -122,3 +122,4 @@ Facts the research marked "unconfirmed" stay marked unconfirmed in these docs; t
 - **Requirement IDs never change.** A dropped requirement becomes `Won't` with the reason in its acceptance criterion; new ones take the next free number.
 - **Open questions** at the end of each document are the backlog for decisions; when one is decided, the answer moves into the text with its `D-xxx`.
 - A finished plan moves to `docs/plan/done/` ([AGENTS.md](../AGENTS.md)).
+| [D-052](adr/0052-playlists.md) | Playlists: owner-only changes behind accepted terms, contiguous positions kept in one locked transaction, public or private, hidden tracks left out of the listing, moderator-removed playlists frozen. |
