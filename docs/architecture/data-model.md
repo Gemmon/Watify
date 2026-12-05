@@ -318,9 +318,11 @@ Every published version of the terms of use (D-029). The current version is the 
 | removed_at | timestamptz | yes | Moderation removal (#26); restorable; hidden by `comment_visible` except from the author |
 | created_at | timestamptz | no | |
 | edited_at | timestamptz | yes | |
+| deleted_at | timestamptz | yes | Deleted by its author or the track's owner (D-054); hidden from everyone by `comment_visible`, with its replies; the row stays for moderators |
+| deleted_by | uuid | yes | FK `users`, ON DELETE SET NULL; who deleted it |
 
 - Keys and indexes: index (`track_id`, `created_at`, `id`) for keyset lists; index `author_id`; index `parent_id`.
-- Deleting a comment also deletes its replies, including other users' replies under a deleted user's comment (open for #21: soft delete instead).
+- Deleting a user's account deletes their comments and the replies under them (`ON DELETE CASCADE`). A comment deleted through the API is soft-deleted instead (`deleted_at`, D-054).
 
 ### blocks
 
