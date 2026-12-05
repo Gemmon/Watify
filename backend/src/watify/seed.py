@@ -4,7 +4,8 @@ Writes only rows of the migration-0001 schema, with plain SQL, and is idempotent
 a fixed id (UUIDv5) and is inserted with ON CONFLICT DO NOTHING, so a second run changes nothing.
 Seeded accounts have no password and cannot log in; they exist for data and queries.
 Every seeded track gets an analysis row of the active analyzer version (ACTIVE_ANALYZER_VERSION)
-and a search document, so search and browse find it (#22).
+and a search document, so search and browse find it (#22), and a synthetic clustered embedding
+of the same version, so more like this finds it (#24).
 
 Refuses to run against production: ENVIRONMENT=production, or NEON_BRANCH naming the production
 branch (`main`, `production`), unless `--force` is given.
@@ -30,6 +31,20 @@ PRODUCTION_BRANCHES = {"main", "production"}
 MODEL_VERSION = str(Settings.model_fields["active_analyzer_version"].default)
 BULK_USERS = 200
 BULK_BATCH = 2_000
+# Bulk track n belongs to bulk user ((n - 1) // 20) % BULK_USERS: blocks of 20 tracks (#24).
+BULK_TRACKS_PER_BLOCK = 20
+
+# Synthetic embeddings (#24, D-050): Discogs-EffNet's 1280 dimensions, written with the same
+# model_version as the analysis rows. The 20 tracks of a block share one cluster and one
+# offset (an uploader's "album"); 23 clusters, prime to BULK_USERS, put one uploader's blocks
+# in different clusters, so a cluster holds blocks of about 20 different uploaders.
+EMBEDDING_DIMENSIONS = 1280
+EMBEDDING_CLUSTERS = 23
+GROUP_SCALE = 0.5
+NOISE_SCALE = 0.5
+GENRE_CLUSTERS = {"Electronic": 0, "Hip Hop": 1, "Rock": 2}
+# Offset groups of the named uploaders; bulk blocks use 0 and up.
+NAMED_UPLOADER_GROUPS = {"uploader1": -1, "uploader2": -2}
 
 # Discogs-style genres and their styles, for bulk tracks (#22 benchmark).
 BULK_GENRES = {
@@ -198,9 +213,90 @@ def seed(connection: Connection, extra_tracks: int = 0, model_version: str = MOD
                 },
             )
     seeded = [_id("track", key) for key, *_ in TRACKS]
+    embeddings = [
+        (_id("track", key), GENRE_CLUSTERS[genre], NAMED_UPLOADER_GROUPS[uploader])
+        for key, _, uploader, genre, _ in TRACKS
+    ]
     if extra_tracks:
         seeded += _seed_bulk(connection, extra_tracks, now, model_version)
+        embeddings += [
+            (_id("bulk", str(n)), bulk_block(n) % EMBEDDING_CLUSTERS, bulk_block(n))
+            for n in range(1, extra_tracks + 1)
+        ]
+    seed_embeddings(connection, embeddings, model_version)
     _refresh_search_documents(connection, seeded, model_version)
+
+
+def bulk_block(n: int) -> int:
+    """The block of 20 consecutive bulk tracks that bulk track n (1-based) is in."""
+    return (n - 1) // BULK_TRACKS_PER_BLOCK
+
+
+def bulk_user(n: int) -> int:
+    """The bulk user (0 to BULK_USERS - 1) who uploaded bulk track n: one per block."""
+    return bulk_block(n) % BULK_USERS
+
+
+def _uniform(row: str, salt: float) -> str:
+    """SQL: a value in [-1, 1) that depends only on (`row`, d, salt), not on query order."""
+    x = f"(sin({row} * 12.9898 + d * 78.233 + {salt}) * 43758.5453)"
+    return f"(2 * ({x} - floor({x})) - 1)"
+
+
+def seed_embeddings(
+    connection: Connection, tracks: list[tuple[uuid.UUID, int, int]], model_version: str
+) -> None:
+    """Synthetic 1280-d embeddings for (track id, cluster, group), generated in Postgres.
+
+    embedding = cluster centre + GROUP_SCALE * group offset + NOISE_SCALE * track noise,
+    each component uniform in [-1, 1]. Cosine similarity is then about 0.83 within a group
+    (a block of one uploader's tracks), 0.67 within a cluster and 0 across clusters, so a
+    track's nearest neighbours start with its uploader's and the per-uploader cap matters
+    (#24). Centres and
+    offsets are a hash of their numbers, so they are the same on every run; rows that exist
+    are kept.
+    """
+    if not tracks:
+        return
+    connection.execute(text("SELECT setseed(0.24)"))
+    for start in range(0, len(tracks), BULK_BATCH):
+        batch = tracks[start : start + BULK_BATCH]
+        connection.execute(
+            # Only constant SQL fragments are interpolated; every value is bound.
+            # nosemgrep: avoid-sqlalchemy-text
+            text(
+                "WITH wanted AS ("
+                " SELECT * FROM unnest(CAST(:ids AS uuid[]), CAST(:clusters_of AS int[]),"
+                " CAST(:groups_of AS int[])) AS w(track_id, cluster, grp)"
+                "), centres AS MATERIALIZED ("
+                f" SELECT c, array_agg({_uniform('c', 0.5)} ORDER BY d) AS v"
+                " FROM (SELECT DISTINCT cluster AS c FROM wanted) cs,"
+                " generate_series(1, :dims) d GROUP BY c"
+                "), offsets AS MATERIALIZED ("
+                f" SELECT g, array_agg({_uniform('g', 0.25)} * :group_scale ORDER BY d) AS v"
+                " FROM (SELECT DISTINCT grp AS g FROM wanted) gs,"
+                " generate_series(1, :dims) d GROUP BY g"
+                ")"
+                " INSERT INTO track_embeddings_discogs_effnet"
+                " (track_id, model_version, embedding)"
+                " SELECT w.track_id, :mv, CAST(CAST(ARRAY("
+                "  SELECT c.v[d] + o.v[d] + (random() * 2 - 1) * :noise_scale"
+                "  FROM generate_series(1, :dims) d ORDER BY d"
+                " ) AS vector) AS halfvec)"
+                " FROM wanted w JOIN centres c ON c.c = w.cluster JOIN offsets o ON o.g = w.grp"
+                " ORDER BY w.track_id"
+                " ON CONFLICT (track_id) DO NOTHING"
+            ),
+            {
+                "dims": EMBEDDING_DIMENSIONS,
+                "group_scale": GROUP_SCALE,
+                "noise_scale": NOISE_SCALE,
+                "ids": [track_id for track_id, _, _ in batch],
+                "clusters_of": [cluster for _, cluster, _ in batch],
+                "groups_of": [group for _, _, group in batch],
+                "mv": model_version,
+            },
+        )
 
 
 def _bulk_user_name(k: int) -> str:
@@ -215,7 +311,9 @@ def _seed_bulk(
 
     Each track has its own title, one to three tags, a genre, style, BPM and key in its analysis
     of the active analyzer version, a play count, and one of `BULK_USERS` uploaders whose
-    names repeat in word form ("Nova Collective", "Echo Project").
+    names repeat in word form ("Nova Collective", "Echo Project"). Uploaders come in blocks
+    of 20 consecutive tracks (`bulk_user`), so each has tracks near each other in the
+    embeddings `seed_embeddings` writes (#24).
     """
     connection.execute(
         text(
@@ -244,10 +342,13 @@ def _seed_bulk(
             style = rng.choice(BULK_GENRES[genre])
             track_id = _id("bulk", str(n))
             seeded.append(track_id)
+            # Drawn and unused since uploaders come in blocks of 20 (#24): titles, tags and
+            # analyses stay what they were for each n.
+            rng.randrange(BULK_USERS)
             tracks.append(
                 {
                     "id": track_id,
-                    "owner": _id("user", f"bulk{rng.randrange(BULK_USERS)}"),
+                    "owner": _id("user", f"bulk{bulk_user(n)}"),
                     "title": f"{rng.choice(BULK_ADJECTIVES)} {rng.choice(BULK_NOUNS)} {n}",
                     "tags": rng.sample(BULK_TAGS, rng.randint(1, 3)),
                     "published_at": now - timedelta(minutes=n * 7),

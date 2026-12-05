@@ -672,6 +672,31 @@ export type SearchUser = {
 };
 
 /**
+ * SimilarTrack
+ */
+export type SimilarTrack = {
+    /**
+     * Similarity
+     *
+     * Cosine similarity of the two tracks' audio embeddings (1 = identical)
+     */
+    similarity: number;
+    track: Track;
+};
+
+/**
+ * SimilarTracks
+ */
+export type SimilarTracks = {
+    /**
+     * Items
+     *
+     * Most similar first, diversified; empty while the track has no embedding
+     */
+    items: Array<SimilarTrack>;
+};
+
+/**
  * Sort
  */
 export type Sort = 'relevance' | 'new' | 'popular';
@@ -1969,6 +1994,49 @@ export type PublishTrackResponses = {
 };
 
 export type PublishTrackResponse = PublishTrackResponses[keyof PublishTrackResponses];
+
+export type ListSimilarTracksData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/tracks/{track_id}/similar';
+};
+
+export type ListSimilarTracksErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListSimilarTracksError = ListSimilarTracksErrors[keyof ListSimilarTracksErrors];
+
+export type ListSimilarTracksResponses = {
+    /**
+     * Successful Response
+     */
+    200: SimilarTracks;
+};
+
+export type ListSimilarTracksResponse = ListSimilarTracksResponses[keyof ListSimilarTracksResponses];
 
 export type GetTrackStreamData = {
     body?: never;

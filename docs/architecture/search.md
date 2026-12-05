@@ -45,7 +45,7 @@ Migration 0006 indexes `immutable_unaccent(title)` and `immutable_unaccent(displ
 
 ## Seeded data
 
-`python -m watify.seed --tracks 10000` (and the benchmark) insert deterministic bulk rows: 200 uploaders with two-word names, titles from word lists, one to three tags, 8 genres with 3 to 6 styles each, BPM 60 to 180, a key and scale, a heavy-tailed play count, an analysis row of the active analyzer version and a search document made by `refresh_search_document`. The same number always gives the same row, so a run extends a smaller one and reruns change nothing.
+`python -m watify.seed --tracks 10000` (and the benchmark) insert deterministic bulk rows: 200 uploaders with two-word names, each owning blocks of 20 consecutive tracks (D-050, for more like this), titles from word lists, one to three tags, 8 genres with 3 to 6 styles each, BPM 60 to 180, a key and scale, a heavy-tailed play count, an analysis row of the active analyzer version and a search document made by `refresh_search_document`. The same number always gives the same row, so a run extends a smaller one and reruns change nothing.
 
 ## Benchmark
 

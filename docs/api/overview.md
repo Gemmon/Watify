@@ -144,7 +144,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | POST | `/tracks/{id}/publish` | Move a `ready` track to `published` | Owner | #9 |
 | GET | `/tracks/{id}/stream` | JSON `{url, expires_at}`: a 1-hour presigned GET of `stream.m4a`; no redirect, so an `<audio>` element can use the URL and audio never passes through the proxy | User (visibility helper: published, visibility allows the caller, no block either way; owners always) | #10 |
 | PUT | `/tracks/{id}/overrides` | Correct genre, style, BPM, or apply ×2 and ÷2 | Owner | #23 |
-| GET | `/tracks/{id}/similar` | More like this | User | #24 |
+| GET | `/tracks/{id}/similar?limit=` | More like this: nearest neighbours of the track's embedding, MMR-diversified, at most 2 per uploader, never the caller's own tracks (D-050) | User (visibility rules) | #24 |
 | GET | `/tracks?genre=&style=&bpm_min=&bpm_max=&sort=` | Browse published tracks; sort `new` or `popular` | User | #23 |
 
 ### Browse and search
