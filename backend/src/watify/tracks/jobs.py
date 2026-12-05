@@ -1,15 +1,20 @@
-"""Queue tasks for tracks (#9): processing an upload and deleting stale drafts.
+"""Queue tasks for tracks (#9): processing and analysing an upload, deleting stale drafts.
 
 - `tracks.process_track` (payload `{"track_id": "<uuid>"}`, idempotency key the track
   id) is enqueued by `POST /tracks/{id}/complete`; see `watify.tracks.processing`.
+- `tracks.analyze_track` (same payload and key) is enqueued by `process_track` in the
+  transaction that makes the track ready (D-051); see `watify.tracks.analyze`.
 - `tracks.delete_stale_drafts` is a periodic job (`queue.PERIODIC_JOBS`): drafts never
   completed within 24 hours are deleted together with their objects.
 - `tracks.requeue_uploaded` (periodic, #10): a track `uploaded` with no waiting or
   running `tracks.process_track` job (it was completed while no processor existed, or
   its job was lost) gets a new job.
+- `tracks.requeue_unanalysed` (periodic, D-051): a track with a stream and its original,
+  but no analysis or recorded failure of the active version and no waiting or running
+  `tracks.analyze_track` job, gets a new job.
 - `tracks.delete_expired_originals` (periodic, #10): originals past `delete_after`
-  (7 days after processing, D-016) are deleted; the row stays, without its key, so its
-  hash and fingerprint keep working for duplicate detection (D-019).
+  (7 days after the analysis ended, D-016, D-051) are deleted; the row stays, without its
+  key, so its hash and fingerprint keep working for duplicate detection (D-019).
 """
 
 import asyncio
@@ -24,10 +29,17 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify import queue
+from watify.analysis.registry import make_analyzer
 from watify.domain.tracks import DRAFT_TTL
 from watify.storage import Storage, track_prefix
+from watify.tracks.analyze import (
+    ANALYZE_RETRIES,
+    ANALYZE_RETRY_BASE_SECONDS,
+    OriginalAnalyser,
+    analyze_track,
+)
 from watify.tracks.processing import make_processor, process_track
-from watify.tracks.service import PROCESS_TRACK
+from watify.tracks.service import ANALYZE_TRACK, PROCESS_TRACK
 
 logger = structlog.stdlib.get_logger("watify.tracks")
 
@@ -54,6 +66,23 @@ async def process_track_job(context: queue.JobContext, track_id: str) -> str | N
         make_processor(resources.settings, storage),
         UUID(track_id),
         last_attempt=context.job.attempts >= PROCESS_RETRIES,
+        attempt=context.job.attempts,
+    )
+    return status.value if status is not None else None
+
+
+@queue.task(ANALYZE_TRACK, retries=ANALYZE_RETRIES, base_seconds=ANALYZE_RETRY_BASE_SECONDS)
+async def analyze_track_job(context: queue.JobContext, track_id: str) -> str | None:
+    """Job: analyse one ready track (idempotent; see `watify.tracks.analyze`)."""
+    resources = queue.resources(context)
+    settings = resources.settings
+    status = await analyze_track(
+        resources.sessionmaker,
+        OriginalAnalyser(Storage(settings), make_analyzer(settings)),
+        UUID(track_id),
+        model_version=settings.active_analyzer_version,
+        last_attempt=context.job.attempts >= ANALYZE_RETRIES,
+        attempt=context.job.attempts,
     )
     return status.value if status is not None else None
 
@@ -127,6 +156,47 @@ async def requeue_uploaded_job(context: queue.JobContext) -> int:
         return await requeue_uploaded(session)
 
 
+_UNANALYSED = text(
+    "SELECT t.id FROM tracks t JOIN track_files f ON f.track_id = t.id AND f.kind = 'original' "
+    "WHERE t.status IN ('ready', 'published', 'held_for_review', 'removed') "
+    "AND t.updated_at < now() - :age "
+    "AND f.storage_key IS NOT NULL AND f.object_deleted_at IS NULL "
+    "AND NOT EXISTS (SELECT 1 FROM track_analysis a "
+    "WHERE a.track_id = t.id AND a.model_version = :version) "
+    "AND NOT EXISTS (SELECT 1 FROM track_analysis_failures x "
+    "WHERE x.track_id = t.id AND x.model_version = :version) "
+    "AND NOT EXISTS (SELECT 1 FROM procrastinate_jobs j "
+    "WHERE j.task_name = :kind AND j.args->>'track_id' = t.id::text "
+    "AND j.status IN ('todo', 'doing')) ORDER BY t.updated_at"
+)
+
+
+async def requeue_unanalysed(
+    session: AsyncSession, model_version: str, *, age: timedelta = REQUEUE_AFTER
+) -> int:
+    """Enqueue `tracks.analyze_track` for ready tracks whose job was lost; returns how many."""
+    params = {"age": age, "version": model_version, "kind": ANALYZE_TRACK}
+    ids = list((await session.execute(_UNANALYSED, params)).scalars())
+    added = 0
+    for track_id in ids:
+        job = await queue.enqueue(
+            session, ANALYZE_TRACK, {"track_id": str(track_id)}, idempotency_key=str(track_id)
+        )
+        added += job is not None
+    await session.commit()
+    if added:
+        logger.info("unanalysed tracks enqueued again", count=added)
+    return added
+
+
+@queue.task("tracks.requeue_unanalysed")
+async def requeue_unanalysed_job(context: queue.JobContext) -> int:
+    """Periodic job: ready tracks without an analysis or an analysis job get a job."""
+    resources = queue.resources(context)
+    async with resources.sessionmaker() as session:
+        return await requeue_unanalysed(session, resources.settings.active_analyzer_version)
+
+
 _EXPIRED_ORIGINALS = text(
     "SELECT id, storage_key FROM track_files WHERE kind = 'original' "
     "AND delete_after < now() AND storage_key IS NOT NULL AND object_deleted_at IS NULL "
@@ -154,7 +224,7 @@ async def delete_expired_originals(session: AsyncSession, storage: Storage) -> i
 
 @queue.task("tracks.delete_expired_originals")
 async def delete_expired_originals_job(context: queue.JobContext) -> int:
-    """Periodic job: originals are kept 7 days after processing, then deleted (D-016)."""
+    """Periodic job: originals are kept 7 days after their analysis, then deleted (D-016)."""
     resources = queue.resources(context)
     async with resources.sessionmaker() as session:
         return await delete_expired_originals(session, Storage(resources.settings))

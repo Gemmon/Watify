@@ -16,7 +16,8 @@ import { Label } from '../components/ui/label'
 import { problemMessage } from '../lib/problem'
 import { isSignedIn } from '../lib/session'
 import { formatTime } from '../player/format'
-import { isSettled, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
+import { AnalysisNote } from '../components/analysis-note'
+import { isAnalysing, isSettled, needsPolling, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
 import { putFile } from '../upload/put'
 import { checkAudioFile, checkCoverFile, formatBytes } from '../upload/validate'
 
@@ -301,7 +302,10 @@ function TermsGate({ onAccepted }: { onAccepted: () => void }) {
   )
 }
 
-/** Poll the track until the worker is done with it, then show what it found. */
+/**
+ * Poll the track until the worker has made it playable, then offer Publish at once; keep
+ * polling while the analysis, a job of its own (D-051), is still running.
+ */
 function Result({ trackId }: { trackId: string }) {
   const queryClient = useQueryClient()
   const [startedAt] = useState(() => Date.now())
@@ -311,16 +315,17 @@ function Result({ trackId }: { trackId: string }) {
     queryFn: async () => (await getTrack({ path: { track_id: trackId }, throwOnError: true })).data,
     refetchInterval: (query) => {
       const data = query.state.data
-      if (data && isSettled(data.status)) return false
+      if (data && !needsPolling(data)) return false
       if (Date.now() - startedAt > POLL_GIVE_UP_MS) return false
       return pollDelayMs(query.state.dataUpdateCount)
     },
   })
   const data = track.data
   const settled = data !== undefined && isSettled(data.status)
+  const done = data !== undefined && !needsPolling(data)
 
   useEffect(() => {
-    if (settled) return
+    if (done) return
     const timer = setTimeout(
       () => {
         setGaveUp(true)
@@ -330,7 +335,7 @@ function Result({ trackId }: { trackId: string }) {
     return () => {
       clearTimeout(timer)
     }
-  }, [settled, startedAt])
+  }, [done, startedAt])
 
   const publish = useMutation({
     mutationFn: async () =>
@@ -348,14 +353,15 @@ function Result({ trackId }: { trackId: string }) {
       ) : !data || !settled ? (
         <p role="status" aria-live="polite" className="mt-4">
           {gaveUp
-            ? 'Analysis is taking longer than usual. You can leave this page; the track stays in your uploads.'
+            ? 'Processing is taking longer than usual. You can leave this page; the track stays in your uploads.'
             : data?.status === 'processing'
-              ? 'Analysing your track…'
-              : 'Upload received. Waiting for analysis…'}
+              ? 'Preparing your track for playback…'
+              : 'Upload received. Waiting for processing…'}
         </p>
       ) : (
         <Outcome
           track={data}
+          analysisGaveUp={gaveUp}
           publishing={publish.isPending}
           publishError={publish.isError ? problemMessage(publish.error) : null}
           onPublish={() => {
@@ -369,11 +375,13 @@ function Result({ trackId }: { trackId: string }) {
 
 function Outcome({
   track,
+  analysisGaveUp,
   publishing,
   publishError,
   onPublish,
 }: {
   track: Track
+  analysisGaveUp: boolean
   publishing: boolean
   publishError: string | null
   onPublish: () => void
@@ -406,20 +414,57 @@ function Outcome({
     )
   }
 
-  const analysis = track.analysis
   const published = track.status === 'published'
   return (
-    <section aria-label="Analysis results" className="mt-4 space-y-4">
+    <section aria-label="Upload result" className="mt-4 space-y-4">
       <p role="status" aria-live="polite">
-        {published ? 'Published.' : 'Analysis finished. Your track is ready.'}
+        {published ? 'Published.' : 'Your track is ready. You can publish it now.'}
+      </p>
+      {track.duration_ms !== null && (
+        <p className="text-sm">
+          <span className="text-muted-foreground">Length</span> {formatTime(track.duration_ms)}
+        </p>
+      )}
+      <section aria-label="Analysis results" className="space-y-2">
+        {track.analysis_status === 'done' ? (
+          <AnalysisResults track={track} />
+        ) : (
+          <AnalysisNote
+            status={track.analysis_status}
+            analysing={isAnalysing(track)}
+            gaveUp={analysisGaveUp}
+          />
+        )}
+      </section>
+      <FormError message={publishError} />
+      {published ? (
+        <p>
+          <Link
+            to="/tracks/$trackId"
+            params={{ trackId: track.id }}
+            className="text-primary underline"
+          >
+            Go to the track page
+          </Link>
+        </p>
+      ) : (
+        <Button disabled={publishing} onClick={onPublish}>
+          {publishing ? 'Publishing…' : 'Publish'}
+        </Button>
+      )}
+    </section>
+  )
+}
+
+/** BPM, key, genre and style the analyzer found. */
+function AnalysisResults({ track }: { track: Track }) {
+  const analysis = track.analysis
+  return (
+    <>
+      <p role="status" aria-live="polite" className="text-sm">
+        Analysis finished.
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        {track.duration_ms !== null && (
-          <>
-            <dt className="text-muted-foreground">Length</dt>
-            <dd>{formatTime(track.duration_ms)}</dd>
-          </>
-        )}
         <dt className="text-muted-foreground">BPM</dt>
         <dd data-testid="result-bpm">
           {analysis?.bpm != null ? Math.round(analysis.bpm) : 'Not detected'}
@@ -456,22 +501,6 @@ function Outcome({
           </ul>
         </dd>
       </dl>
-      <FormError message={publishError} />
-      {published ? (
-        <p>
-          <Link
-            to="/tracks/$trackId"
-            params={{ trackId: track.id }}
-            className="text-primary underline"
-          >
-            Go to the track page
-          </Link>
-        </p>
-      ) : (
-        <Button disabled={publishing} onClick={onPublish}>
-          {publishing ? 'Publishing…' : 'Publish'}
-        </Button>
-      )}
-    </section>
+    </>
   )
 }

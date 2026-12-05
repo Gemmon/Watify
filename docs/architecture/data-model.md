@@ -30,6 +30,7 @@ erDiagram
   users ||--o{ tracks : owns
   tracks ||--o{ track_files : stores
   tracks ||--o{ track_analysis : "analysed as"
+  tracks ||--o{ track_analysis_failures : "failed analysis"
   tracks ||--o| track_embeddings_discogs_effnet : "embedded as"
   tracks ||--o| track_overrides : "corrected by"
   tracks ||--o| track_stats : "counted in"
@@ -198,8 +199,9 @@ Every published version of the terms of use (D-029). The current version is the 
 | sha256 | text | yes | Lower-case hex SHA-256 of the file; on the `original` row it is the exact-duplicate key (D-019) |
 | fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis (D-019, #12) |
 | object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays so `sha256` and `fingerprint` keep working for duplicate detection |
-| delete_after | timestamptz | yes | Originals: 7 days after success (D-016); the periodic `tracks.delete_expired_originals` job then deletes the object (#10) |
+| delete_after | timestamptz | yes | Originals: 7 days after the analysis job ends, done or failed (D-016, D-051), since it reads the original; the periodic `tracks.delete_expired_originals` job then deletes the object (#10) |
 | created_at | timestamptz | no | |
+| loudness_lufs | real | yes | Only on the `original` row: integrated loudness of the whole original (loudnorm pass 1, LUFS), stored when the track becomes ready; the analysis job records it in `track_analysis.loudness_lufs` (D-045, D-051, 0007) |
 
 - Keys and indexes: unique `storage_key` (several nulls allowed); unique (`track_id`, `kind`, `variant`) with NULLS NOT DISTINCT, so one row per kind and cover size; `track_files_sha256_idx` on `sha256` where `kind = 'original'`.
 
@@ -229,6 +231,20 @@ Every published version of the terms of use (D-029). The current version is the 
 
 - Keys and indexes: unique (`track_id`, `analyzer`, `model_version`); index (`model_version`, `top_genre`); index (`model_version`, `bpm`).
 - Rows of older versions stay until a later contract migration drops them (D-005, #13).
+- Written by the job `tracks.analyze_track`, queued in the transaction that makes the track `ready` (D-051); the track's status does not wait for it.
+
+### track_analysis_failures
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| track_id | uuid | no | FK `tracks`, ON DELETE CASCADE |
+| model_version | text | no | The analyzer version whose job failed |
+| attempts | integer | no | Runs made, last one included; positive |
+| error | text | yes | Exception class and message, at most 500 characters; `original_deleted` when the original was gone |
+| failed_at | timestamptz | no | Default `now()` |
+
+- Keys and indexes: primary key (`track_id`, `model_version`).
+- One row per track and version whose `tracks.analyze_track` job ran out of retries (D-051, 0007); the track API answers `analysis_status = failed` from it. A later successful run of the same version deletes it.
 
 ### track_embeddings_discogs_effnet
 
