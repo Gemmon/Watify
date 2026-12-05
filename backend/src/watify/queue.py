@@ -301,6 +301,8 @@ PERIODIC_JOBS: Final = (
     # Tracks left `uploaded` without a job, and originals 7 days after processing (#10).
     PeriodicJob("tracks.requeue_uploaded"),
     PeriodicJob("tracks.delete_expired_originals"),
+    # Ready tracks whose analysis job was lost (D-051).
+    PeriodicJob("tracks.requeue_unanalysed"),
     # Close orphaned listen starts, roll up events older than 180 days, refresh stats (#18).
     PeriodicJob("listens.nightly"),
 )

@@ -1,8 +1,8 @@
 # D-052. Playlists: locked contiguous positions, owner changes behind terms
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-05
-- Decided by: worker's proposal, awaiting user review
+- Decided by: user at review (2026-12-05), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context

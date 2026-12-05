@@ -99,6 +99,16 @@ export type Added = {
 };
 
 /**
+ * AnalysisStatus
+ *
+ * Where the active analyzer is with a track (D-051); it never changes `TrackStatus`.
+ *
+ * `pending` until `tracks.analyze_track` stores a row of the active version (`done`) or
+ * runs out of retries (`failed`); a track rejected or failed in processing stays `pending`.
+ */
+export type AnalysisStatus = 'pending' | 'done' | 'failed';
+
+/**
  * BlockedUser
  */
 export type BlockedUser = {
@@ -904,6 +914,10 @@ export type Track = {
      * Set once the track is analysed
      */
     analysis?: TrackAnalysis | null;
+    /**
+     * Analysis runs after the track is ready, as its own job (D-051): `pending` until `analysis` is set (`done`) or the analysis ran out of retries (`failed`). It never changes `status`: a ready track can be published and played while its analysis is pending or failed.
+     */
+    analysis_status: AnalysisStatus;
     /**
      * Created At
      */

@@ -221,6 +221,18 @@ def test_upload_goes_from_draft_to_published(
     # A repeated job leaves a processed track alone.
     assert run(run_processing(migrated_database_url, storage, processor, track_id)) == "ready"
     assert processor.seen == ["processing"]
+    # Ready before the analysis, which is queued as its own job (D-051).
+    pending = client.get(f"/tracks/{track_id}", headers=owner).json()
+    assert (pending["status"], pending["analysis_status"]) == ("ready", "pending")
+    with db.connect() as connection:
+        analyze_jobs = connection.execute(
+            text(
+                "SELECT count(*) FROM procrastinate_jobs "
+                "WHERE task_name = 'tracks.analyze_track' AND args->>'track_id' = :id"
+            ),
+            {"id": track_id},
+        ).scalar_one()
+    assert analyze_jobs == 1
 
     with db.begin() as connection:
         connection.execute(
@@ -233,6 +245,7 @@ def test_upload_goes_from_draft_to_published(
         )
     ready = client.get(f"/tracks/{track_id}", headers=owner).json()
     assert ready["status"] == "ready"
+    assert ready["analysis_status"] == "done"
     assert ready["duration_ms"] == 180_000
     assert ready["analysis"]["bpm"] == 124
     assert ready["analysis"]["top_genre"] == "Electronic"

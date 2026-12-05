@@ -194,4 +194,8 @@ def test_visibility_condition() -> None:
 
 def test_the_track_tasks_are_registered() -> None:
     assert queue.find_task("tracks.process_track").queue == queue.QUEUE
+    analyze = queue.find_task("tracks.analyze_track")
+    assert analyze.queue == queue.QUEUE
+    # Its own retries, spaced wider than processing's: 30, 60, 120 s (D-051).
+    assert analyze.retry_strategy == queue.Backoff(retries=3, base_seconds=30.0)
     assert "tracks.delete_stale_drafts" in {job.kind for job in queue.PERIODIC_JOBS}
