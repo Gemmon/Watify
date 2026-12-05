@@ -416,6 +416,41 @@ def test_a_track_removed_after_indexing_disappears(world: World) -> None:
     assert track not in first_page(world, q="vanishingword")
 
 
+def test_a_track_waiting_for_its_analysis_is_found_by_text_only(world: World) -> None:
+    """Published before its analysis (D-051): its title finds it, no genre, style, BPM or
+    key filter does; once the analysis lands and the document is refreshed, they do."""
+    db = world.db
+    owner = new_user(db, "Pending Owner")
+    track = add_track(db, owner, "Pendingword Groove")
+    filters: list[dict[str, Any]] = [
+        {"genre": "Electronic"},
+        {"style": "Techno"},
+        {"bpm_min": 1, "bpm_max": 400},
+        {"key": "A"},
+    ]
+    assert track in first_page(world, q="pendingword")
+    assert track not in first_page(world, q="techno")
+    for params in filters:
+        assert track not in first_page(world, q="pendingword", **params), params
+
+    with db.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO track_analysis (track_id, analyzer, model_id, model_version, bpm, "
+                "key, scale, top_genre, top_style) VALUES (:track, 'test', 'test', :mv, 126, "
+                "'A', 'minor', 'Electronic', 'Techno')"
+            ),
+            {"track": track, "mv": MODEL_VERSION},
+        )
+        connection.execute(
+            text("SELECT refresh_search_document(CAST(:ids AS uuid[]), :mv)"),
+            {"ids": [track], "mv": MODEL_VERSION},
+        )
+    assert track in first_page(world, q="pendingword techno")
+    for params in filters:
+        assert track in first_page(world, q="pendingword", **params), params
+
+
 # --- order and pages ----------------------------------------------------------------------
 
 

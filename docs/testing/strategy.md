@@ -125,6 +125,7 @@ CI's backend job, GitHub's `ubuntu-24.04` runner, Postgres 18.7 with pgvector 0.
 | 400 | 1.000 | 1.000 | 7.5 | 8.9 | 1.000 | 5.5 |
 | exact (sequential scan) | 1.000 | 1.000 | 107.3 | 121.3 | | |
 
+- **Final run of #24** (CI run 47556486060, 2026-12-05, after the seed moved to one cluster and offset per block of 20 tracks, 23 clusters, so candidates span uploaders): at the default `ef_search` 100, recall@10 **0.998** and kNN p95 **7.1 ms**; `GET /tracks/{id}/similar` p95 **29.5 ms** (budget < 100 ms). The table above is the first run, on the earlier seed.
 - "Harder vectors" is a separate 10,000-vector table with three times the seed's noise and no uploader structure, queried without filters, so true neighbours are near-ties inside clusters of about 250; recall@10 was 1.000 at every value.
 - `GET /tracks/{id}/similar` end to end (signed in, through the test client, ten tracks with their JSON): p50 26.9 ms, **p95 36.2 ms**, max 242.3 ms; budget p95 < 100 ms. Most of the time after the kNN is the per-track analysis and media lookups of the track JSON.
 - At this size recall saturates from `ef_search` 64, and the kNN cost hardly moves up to 200. The default 100 is at least the 100 candidates, so the first HNSW pass already covers the over-fetch and iterative scanning only runs when filters drop rows. Synthetic embeddings are easier than real ones: measure again on real embeddings once the catalogue has them, and when it passes about 20,000 tracks (`hnsw.max_scan_tuples`).

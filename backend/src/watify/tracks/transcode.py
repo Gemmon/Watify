@@ -11,9 +11,11 @@ runs one job at a time on its event loop. In a temporary directory it:
 4. decodes the stream once more through a pipe into `PEAK_BINS` max-abs peaks (numpy,
    bounded memory: one maximum per `PEAK_BLOCK` samples);
 5. resizes an uploaded cover to WebP 512 and 256 (Pillow) and deletes `cover-original`;
-6. analyses the original with the active `Analyzer` (#11, `watify.analysis`); the stored
-   loudness is pass 1's integrated loudness of the whole original (D-045);
-7. uploads the stream, peaks and covers and returns them with the analysis as `Ready`.
+6. uploads the stream, peaks and covers and returns them as `Ready`, with pass 1's
+   integrated loudness of the whole original, which the analysis job stores (D-045) and
+   the milliseconds each stage took.
+
+The analysis is a job of its own, after the track is ready (D-051, `watify.tracks.analyze`).
 
 Every key is fixed per track, so a retried job overwrites what an earlier attempt wrote.
 ffmpeg and ffprobe are found on PATH (the worker image installs Debian's ffmpeg).
@@ -27,8 +29,10 @@ import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Sequence
-from dataclasses import dataclass, replace
+import time
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -36,16 +40,15 @@ import numpy as np
 import structlog
 from PIL import Image, ImageOps
 
-from watify.analysis.base import Analyzer
 from watify.domain.tracks import MAX_DURATION_MS, RejectReason, probe_rejection
 from watify.storage import Storage, cover_key, peaks_key, stream_key
 from watify.tracks.processing import (
-    AnalysisRecord,
     Outcome,
     Ready,
     Rejected,
     StoredFile,
     TrackToProcess,
+    ms_since,
 )
 
 logger = structlog.stdlib.get_logger("watify.tracks")
@@ -379,6 +382,11 @@ def resize_cover(source: Path, out_dir: Path) -> dict[int, Path]:
 # --- the processor ------------------------------------------------------------------------
 
 
+def whole_loudness(measured: Loudness) -> float | None:
+    """Pass 1's integrated loudness, None for digital silence (-inf)."""
+    return measured.integrated if math.isfinite(measured.integrated) else None
+
+
 def sha256_of(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as file:
@@ -387,12 +395,26 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
+class Stages:
+    """Milliseconds per named stage, summed when a stage runs more than once."""
+
+    def __init__(self) -> None:
+        self.ms: dict[str, int] = {}
+
+    @contextmanager
+    def __call__(self, name: str) -> Generator[None]:
+        started = time.perf_counter()
+        try:
+            yield
+        finally:
+            self.ms[name] = self.ms.get(name, 0) + ms_since(started)
+
+
 class Transcoder:
     """The `TrackProcessor` of the worker (returned by `make_processor`)."""
 
-    def __init__(self, storage: Storage, analyzer: Analyzer) -> None:
+    def __init__(self, storage: Storage) -> None:
         self.storage = storage
-        self.analyzer = analyzer
 
     async def process(self, track: TrackToProcess) -> Outcome:
         return await asyncio.to_thread(self.process_sync, track)
@@ -405,11 +427,15 @@ class Transcoder:
         key = str(track.track_id)
         log = logger.bind(track_id=key)
         original = work / "original"
-        if not self.storage.download_file(track.original_key, original):
-            raise FileNotFoundError(f"the original of track {key} is missing")
-        original_sha256 = sha256_of(original)
+        stage = Stages()
+        with stage("download"):
+            if not self.storage.download_file(track.original_key, original):
+                raise FileNotFoundError(f"the original of track {key} is missing")
+        with stage("hash"):
+            original_sha256 = sha256_of(original)
 
-        probed = probe(original)
+        with stage("probe"):
+            probed = probe(original)
         reason = probe_rejection(probed.has_audio, probed.duration_ms)
         if reason is not None:
             log.info("track rejected by ffprobe", reason=reason.value)
@@ -417,12 +443,15 @@ class Transcoder:
 
         stream = work / "stream.m4a"
         try:
-            measured = measure_loudness(original)
-            encode_stream(original, stream, measured)
+            with stage("loudness"):
+                measured = measure_loudness(original)
+            with stage("encode"):
+                encode_stream(original, stream, measured)
         except UnusableAudioError as error:
             log.info("ffmpeg could not read the track", error=str(error))
             return Rejected(RejectReason.NOT_AUDIO)
-        encoded = probe(stream)
+        with stage("probe"):
+            encoded = probe(stream)
         duration_ms = encoded.duration_ms if probed.duration_ms is None else probed.duration_ms
         if not encoded.has_audio or not duration_ms:
             return Rejected(RejectReason.NOT_AUDIO)
@@ -430,15 +459,16 @@ class Transcoder:
             return Rejected(RejectReason.TOO_LONG)
 
         peaks = work / "peaks.json"
-        peaks.write_text(json.dumps(compute_peaks(stream), separators=(",", ":")), "utf-8")
+        with stage("peaks"):
+            peaks.write_text(json.dumps(compute_peaks(stream), separators=(",", ":")), "utf-8")
 
-        analysis = self._analyse(original, measured)
-
-        files = [
-            self._upload(stream, "stream", stream_key(key), STREAM_CONTENT_TYPE),
-            self._upload(peaks, "peaks", peaks_key(key), PEAKS_CONTENT_TYPE),
-            *self._covers(track, work),
-        ]
+        with stage("upload"):
+            files = [
+                self._upload(stream, "stream", stream_key(key), STREAM_CONTENT_TYPE),
+                self._upload(peaks, "peaks", peaks_key(key), PEAKS_CONTENT_TYPE),
+            ]
+        with stage("covers"):
+            files += self._covers(track, work)
         log.info(
             "track transcoded",
             duration_ms=duration_ms,
@@ -449,19 +479,8 @@ class Transcoder:
             duration_ms=duration_ms,
             files=files,
             original_sha256=original_sha256,
-            analysis=analysis,
-        )
-
-    def _analyse(self, original: Path, measured: Loudness) -> AnalysisRecord:
-        """Run the analyzer on the original; loudness is the whole original's (pass 1)."""
-        analyzer = self.analyzer
-        result = analyzer.analyze(original)
-        whole = measured.integrated if math.isfinite(measured.integrated) else None
-        return AnalysisRecord(
-            analyzer=analyzer.name,
-            model_id=analyzer.model_id,
-            model_version=analyzer.model_version,
-            result=replace(result, loudness_lufs=whole),
+            original_loudness_lufs=whole_loudness(measured),
+            stage_ms=stage.ms,
         )
 
     def _upload(

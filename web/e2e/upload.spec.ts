@@ -2,8 +2,10 @@ import { expect, test } from '@playwright/test'
 import { signUp } from './helpers.ts'
 
 /**
- * The upload page (#32): pick a file and a cover, fill in the title, watch the progress,
- * wait for the worker's analysis, read BPM, key and genre, and publish.
+ * The upload page (#32, #86): pick a file and a cover, fill in the title, watch the
+ * progress, publish as soon as the worker has made the track playable (the analysis is a
+ * job of its own after that, D-051, so it may not have run yet), then wait for the
+ * analysis and read BPM, key and genre.
  *
  * It needs what CI's web-e2e job starts: the API, the worker with the analyzer models
  * and SeaweedFS. Correcting genre and BPM waits for the override API (#23).
@@ -54,7 +56,7 @@ const COVER_PNG = Buffer.from(
   'base64',
 )
 
-test('upload a track with a cover, watch it analysed and publish it', async ({ page }) => {
+test('upload a track with a cover, publish it, then see it analysed', async ({ page }) => {
   test.setTimeout(240_000)
   const logFile = process.env.API_LOG_FILE
   if (!logFile) throw new Error('Set API_LOG_FILE to the API log (JSON lines).')
@@ -103,17 +105,25 @@ test('upload a track with a cover, watch it analysed and publish it', async ({ p
   await expect(page.getByRole('progressbar', { name: 'Upload progress' })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Uploading,' })).toBeAttached()
 
-  // Then the worker analyses it: the status line gives way to the results.
+  // Then the worker transcodes it: the status line gives way to the result, with Publish.
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
-  const results = page.getByRole('region', { name: 'Analysis results' })
-  await expect(results).toBeVisible({ timeout: 120_000 })
-  await expect(results.getByTestId('result-bpm')).toContainText(/\d+/)
-  await expect(results.getByTestId('result-key')).not.toContainText('Not detected')
-  await expect(results.getByTestId('result-genre')).not.toBeEmpty()
+  const result = page.getByRole('region', { name: 'Upload result' })
+  await expect(result).toBeVisible({ timeout: 120_000 })
 
-  await results.getByRole('button', { name: 'Publish' }).click()
-  await expect(results.getByText('Published.')).toBeVisible()
-  await results.getByRole('link', { name: 'Go to the track page' }).click()
+  // Publish right away, without waiting for the analysis.
+  await result.getByRole('button', { name: 'Publish' }).click()
+  await expect(result.getByText('Published.')).toBeVisible()
+
+  // The page keeps checking: the analysis results arrive on their own.
+  const analysis = result.getByRole('region', { name: 'Analysis results' })
+  await expect(analysis.getByTestId('result-bpm')).toContainText(/\d+/, { timeout: 120_000 })
+  await expect(analysis.getByTestId('analysis-pending')).toBeHidden()
+  await expect(analysis.getByTestId('result-key')).not.toContainText('Not detected')
+  await expect(analysis.getByTestId('result-genre')).not.toBeEmpty()
+
+  await result.getByRole('link', { name: 'Go to the track page' }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   await expect(page.getByRole('main').getByRole('button', { name: 'Play' })).toBeVisible()
+  await expect(page.getByTestId('track-bpm')).toContainText(/\d+/)
+  await expect(page.getByTestId('track-genre')).not.toBeEmpty()
 })

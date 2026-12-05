@@ -72,7 +72,11 @@ def test_the_worker_has_a_processor_and_the_periodic_jobs() -> None:
     settings = make_settings()
     assert isinstance(make_processor(settings, Storage(settings)), transcode.Transcoder)
     kinds = {job.kind for job in queue.PERIODIC_JOBS}
-    assert {"tracks.requeue_uploaded", "tracks.delete_expired_originals"} <= kinds
+    assert {
+        "tracks.requeue_uploaded",
+        "tracks.requeue_unanalysed",
+        "tracks.delete_expired_originals",
+    } <= kinds
     for kind in kinds:
         assert queue.find_task(kind).name == kind
 
