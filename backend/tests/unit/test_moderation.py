@@ -79,6 +79,8 @@ def test_conditions_cover_blocks_removals_and_state() -> None:
     assert "status = 'published'" in track_visible("t")
     assert "visibility = 'public'" in track_visible("t")
     assert "removed_at IS NULL" in comment_visible("c")
+    assert "c.deleted_at IS NULL" in comment_visible("c")
+    assert "vis_p.deleted_at IS NOT NULL" in comment_visible("c")
     assert "removed_at IS NULL" in playlist_visible("p")
     # A comment is only as visible as its track.
     assert "FROM tracks vis_t" in comment_visible("c")

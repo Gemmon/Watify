@@ -2595,7 +2595,7 @@
     },
     "/comments/{comment_id}": {
       "delete": {
-        "description": "For its author and for the owner of the track it sits on; deleted for good, and open reports on it are resolved. 404 if the caller cannot see it, 403 for anyone else.",
+        "description": "For its author and for the owner of the track it sits on. A soft delete: the comment and its replies disappear from every read, moderators still see it in the queue, and open reports on it stay open. Deleting again answers 204. 404 if the caller cannot see it, 403 for anyone else.",
         "operationId": "deleteComment",
         "parameters": [
           {
@@ -2659,7 +2659,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Delete a comment and its replies",
+        "summary": "Delete a comment (its replies are hidden with it)",
         "tags": [
           "comments"
         ]

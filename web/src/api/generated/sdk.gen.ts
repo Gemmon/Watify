@@ -134,9 +134,9 @@ export const verifyEmail = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
- * Delete a comment and its replies
+ * Delete a comment (its replies are hidden with it)
  *
- * For its author and for the owner of the track it sits on; deleted for good, and open reports on it are resolved. 404 if the caller cannot see it, 403 for anyone else.
+ * For its author and for the owner of the track it sits on. A soft delete: the comment and its replies disappear from every read, moderators still see it in the queue, and open reports on it stay open. Deleting again answers 204. 404 if the caller cannot see it, 403 for anyone else.
  */
 export const deleteComment = <ThrowOnError extends boolean = false>(options: Options<DeleteCommentData, ThrowOnError>): RequestResult<DeleteCommentResponses, DeleteCommentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCommentResponses, DeleteCommentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

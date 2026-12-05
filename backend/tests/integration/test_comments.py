@@ -183,6 +183,14 @@ def test_edit_needs_current_terms(client: TestClient, app: FastAPI, db: Engine) 
     assert refused.json()["type"] == PROBLEMS + "terms-not-accepted"
 
 
+def row(db: Engine, comment: str) -> Any:
+    with db.begin() as connection:
+        return connection.execute(
+            text("SELECT deleted_at, deleted_by, removed_at FROM comments WHERE id = :id"),
+            {"id": comment},
+        ).one()
+
+
 def test_author_and_track_owner_delete_others_cannot(
     client: TestClient, app: FastAPI, db: Engine
 ) -> None:
@@ -195,22 +203,39 @@ def test_author_and_track_owner_delete_others_cannot(
     assert client.delete(f"/comments/{mine}", headers=bearer(app, other)).status_code == 403
     assert client.delete(f"/comments/{mine}").status_code == 401
     assert client.delete(f"/comments/{mine}", headers=bearer(app, fan)).status_code == 204
-    assert client.delete(f"/comments/{mine}", headers=bearer(app, fan)).status_code == 404
+    # Deleting again is fine for the author, and a stranger learns nothing.
+    assert client.delete(f"/comments/{mine}", headers=bearer(app, fan)).status_code == 204
+    assert client.delete(f"/comments/{mine}", headers=bearer(app, other)).status_code == 404
+    assert row(db, mine).deleted_by == fan
+    assert client.delete(f"/comments/{uuid4()}", headers=bearer(app, fan)).status_code == 404
 
-    # The track's owner deletes someone else's comment; its replies go with it.
+    # The track's owner deletes someone else's comment; the replies under it are hidden too.
     assert client.delete(f"/comments/{theirs}", headers=bearer(app, owner)).status_code == 204
-    assert listing(client, track).json()["items"] == []
-    with db.begin() as connection:
-        left = connection.execute(
-            text("SELECT count(*) FROM comments WHERE id = :id"), {"id": reply}
-        ).scalar_one()
-    assert left == 0
+    assert row(db, theirs).deleted_by == owner
+    for headers in ({}, bearer(app, fan), bearer(app, other), bearer(app, owner)):
+        assert listing(client, track, headers).json()["items"] == []
+    assert row(db, reply).deleted_at is None  # soft: the reply row stays, hidden with its parent
+    assert edit(client, bearer(app, other), reply, "Still here?").status_code == 404
 
 
-def test_deleting_resolves_open_reports(client: TestClient, app: FastAPI, db: Engine) -> None:
-    owner, fan, reporter = create_user(db), create_user(db), create_user(db)
+def test_deleted_comment_cannot_be_edited_or_replied_to(
+    client: TestClient, app: FastAPI, db: Engine
+) -> None:
+    owner, fan = create_user(db), create_user(db)
     track = make_track(db, owner)
-    comment = post(client, bearer(app, fan), track, "Rude").json()["id"]
+    comment = post(client, bearer(app, fan), track, "Oops").json()["id"]
+    assert client.delete(f"/comments/{comment}", headers=bearer(app, fan)).status_code == 204
+    assert edit(client, bearer(app, fan), comment, "Undo").status_code == 404
+    assert post(client, bearer(app, owner), track, "Reply", comment).status_code == 404
+
+
+def test_deleting_keeps_reports_open_and_moderators_can_still_read_it(
+    client: TestClient, app: FastAPI, db: Engine
+) -> None:
+    owner, fan, reporter = create_user(db), create_user(db), create_user(db)
+    admin = make_admin(db)
+    track = make_track(db, owner)
+    comment = post(client, bearer(app, fan), track, "Rude words").json()["id"]
     filed = client.post(
         "/reports",
         json={"target_type": "comment", "target_id": comment, "reason": "abuse"},
@@ -222,7 +247,37 @@ def test_deleting_resolves_open_reports(client: TestClient, app: FastAPI, db: En
         status = connection.execute(
             text("SELECT status FROM reports WHERE id = :id"), {"id": filed.json()["id"]}
         ).scalar_one()
-    assert status == "resolved"
+    assert status == "open"
+
+    # A new report on the deleted comment finds nothing, but the earlier one is in the
+    # queue with the text.
+    late = client.post(
+        "/reports",
+        json={"target_type": "comment", "target_id": comment, "reason": "spam"},
+        headers=bearer(app, create_user(db)),
+    )
+    assert late.status_code == 404
+    items: list[dict[str, Any]] = []
+    params: dict[str, Any] = {"limit": 100}
+    while True:  # other tests share the database, so read page by page
+        page = client.get("/admin/moderation", params=params, headers=bearer(app, admin))
+        assert page.status_code == 200
+        items += page.json()["items"]
+        if page.json()["next_cursor"] is None:
+            break
+        params["cursor"] = page.json()["next_cursor"]
+    queued = [item for item in items if item["target_id"] == comment]
+    assert [item["target_label"] for item in queued] == ["Rude words"]
+
+    # A moderator's removal and restore leave the user's deletion alone.
+    url = f"/admin/moderation/{comment}/actions"
+    removal = {"target_type": "comment", "action": "remove"}
+    assert client.post(url, json=removal, headers=bearer(app, admin)).status_code == 200
+    restore = {"target_type": "comment", "action": "restore"}
+    assert client.post(url, json=restore, headers=bearer(app, admin)).status_code == 200
+    state = row(db, comment)
+    assert state.removed_at is None and state.deleted_at is not None
+    assert listing(client, track, bearer(app, fan)).json()["items"] == []
 
 
 def test_word_filter_rejects_whole_words_only(client: TestClient, app: FastAPI, db: Engine) -> None:

@@ -99,7 +99,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-047](adr/0047-worker-on-fly-flycast-and-cron.md) | Worker on Fly: 1 GB machine behind Flycast only, created and deployed by the workflow after the API, skipped with a notice while the org token or R2 secrets are missing; secrets staged from GitHub; `/internal/cron` called every six hours. |
 | [D-049](adr/0049-search-endpoint-ranking-and-filters.md) | Search endpoint: tracks from the union of word, title-typo and artist-typo matches, tiered relevance, filters on the effective genre, BPM and key, published public tracks only, users section on the first page; unaccented trigram indexes. |
 | [D-050](adr/0050-more-like-this-knn-mmr.md) | More like this: filtered HNSW kNN with iterative scans, MMR and a two-per-uploader cap in Python; clustered synthetic embeddings in the seed; recall and p95 benchmark in CI. |
-| [D-054](adr/0054-comments-api-and-word-filter.md) | Comments: one reply level, delete for good by author or track owner, configurable whole-word filter, in-memory rate limit, reports and blocks reuse D-043. |
+| [D-054](adr/0054-comments-api-and-word-filter.md) | Comments: one reply level, soft delete by author or track owner, configurable whole-word filter, in-memory rate limit, reports and blocks reuse D-043. |
 
 All decisions are accepted; D-030 is superseded by D-031.
 

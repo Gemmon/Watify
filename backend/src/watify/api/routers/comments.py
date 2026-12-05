@@ -165,10 +165,11 @@ async def edit_comment(
 @router.delete(
     "/comments/{comment_id}",
     status_code=204,
-    summary="Delete a comment and its replies",
-    description="For its author and for the owner of the track it sits on; deleted for good, "
-    "and open reports on it are resolved. 404 if the caller cannot see it, 403 for anyone "
-    "else.",
+    summary="Delete a comment (its replies are hidden with it)",
+    description="For its author and for the owner of the track it sits on. A soft delete: "
+    "the comment and its replies disappear from every read, moderators still see it in the "
+    "queue, and open reports on it stay open. Deleting again answers 204. 404 if the caller "
+    "cannot see it, 403 for anyone else.",
     operation_id="deleteComment",
     responses=problem_responses(401, 403, 404),
 )

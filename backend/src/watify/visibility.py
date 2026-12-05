@@ -9,16 +9,18 @@ clause and passes `visibility_params(viewer_id)` (the viewer is None when signed
 | Helper | Alias is a row of | Visible to others when |
 |---|---|---|
 | `track_visible` | `tracks` | `published`, `public`, owner active, no block with the owner |
-| `comment_visible` | `comments` | not removed, author active, no block with author, track visible |
+| `comment_visible` | `comments` | not deleted or removed, author active, no block, track visible |
 | `playlist_visible` | `playlists` | `public`, not removed, owner active, no block with the owner |
 | `profile_visible` | `users` | active and no block with the user |
 
 The owner (track, playlist), the author (comment) or the user themself (profile) always sees
 their own row, removed or not, so they can read the status; a comment is the exception when
-its track is hidden from the author too. "No block" means neither the viewer blocked the
-owner nor the owner blocked the viewer: blocks hide content both ways (D-029). Moderator
-removals are the `removed` track status and the `removed_at` columns, so a removed item is
-hidden by the same conditions. An owner whose account is `banned` or `deleted` is hidden.
+its track is hidden from the author too, and when its author or the track's owner deleted it
+(`deleted_at`, D-054), which hides it, and the replies under it, from everyone.
+"No block" means neither the viewer blocked the owner nor the owner blocked the viewer:
+blocks hide content both ways (D-029). Moderator removals are the `removed` track status and
+the `removed_at` columns, so a removed item is hidden by the same conditions. An
+owner whose account is `banned` or `deleted` is hidden.
 
 Lists and joins that need only the block rule (a follower list, a like count, a feed of
 users) use `not_blocked_with(user_id_column)`. A list of tracks inside another thing (a
@@ -83,7 +85,10 @@ def comment_visible(alias: str = "comments") -> str:
     _check_alias(alias)
     author = f"{alias}.author_id"
     return (
-        f"(EXISTS (SELECT 1 FROM tracks vis_t WHERE vis_t.id = {alias}.track_id"
+        f"({alias}.deleted_at IS NULL"
+        f" AND NOT EXISTS (SELECT 1 FROM comments vis_p WHERE vis_p.id = {alias}.parent_id"
+        " AND vis_p.deleted_at IS NOT NULL)"
+        f" AND EXISTS (SELECT 1 FROM tracks vis_t WHERE vis_t.id = {alias}.track_id"
         f" AND {_track_visible('vis_t')})"
         f" AND ({author} = :{VIEWER_PARAM}"
         f" OR ({alias}.removed_at IS NULL AND {_active(author)} AND {not_blocked_with(author)})))"

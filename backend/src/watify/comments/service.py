@@ -3,8 +3,8 @@
 Each function runs in the caller's session; the caller commits. Every read goes through
 `watify.visibility.comment_visible`, so hidden, removed and blocked content never leaves.
 Moderators remove and restore comments through `watify.moderation.actions` (`removed_at`);
-a comment its author or the track's owner deletes is deleted for good, and the open
-reports on it are resolved, since there is nothing left to act on.
+a comment its author or the track's owner deletes is soft-deleted (`deleted_at`), hidden
+from every read together with its replies, while moderators still read it in the queue.
 """
 
 from dataclasses import dataclass, field
@@ -196,31 +196,32 @@ async def edit_comment(
 
 
 async def delete_comment(session: AsyncSession, user_id: UUID, comment_id: UUID) -> None:
-    """Delete a comment (and its replies) for good: its author, or the owner of the track
-    it sits on, may. 404 if the caller cannot see it, 403 for anyone else. Open reports on
-    the comment and its replies are resolved.
+    """Delete a comment: its author, or the owner of the track it sits on, may. The row
+    stays with `deleted_at` and `deleted_by` set, hidden from every read together with its
+    replies, so open reports keep their evidence and stay open. Deleting again changes
+    nothing. 404 if the caller cannot see it, 403 for anyone else.
     """
     row = (
         await session.execute(
-            # Only constants and a validated alias are interpolated; user values are bound.
-            # nosemgrep: avoid-sqlalchemy-text
             text(
-                "SELECT c.author_id, t.owner_id FROM comments c JOIN tracks t ON t.id = c.track_id "
-                f"WHERE c.id = :id AND {comment_visible('c')} FOR UPDATE OF c"
+                "SELECT c.author_id, t.owner_id, c.deleted_at "
+                "FROM comments c JOIN tracks t ON t.id = c.track_id "
+                "WHERE c.id = :id FOR UPDATE OF c"
             ),
-            {"id": comment_id, **visibility_params(user_id)},
+            {"id": comment_id},
         )
     ).first()
     if row is None:
         raise _not_found()
-    if user_id not in (row.author_id, row.owner_id):
+    allowed = user_id in (row.author_id, row.owner_id)
+    if row.deleted_at is not None:
+        if allowed:
+            return
+        raise _not_found()
+    await _get_visible(session, comment_id, user_id)
+    if not allowed:
         raise ProblemError(403, "Only the author or the track's owner can delete a comment.")
     await session.execute(
-        text(
-            "UPDATE reports SET status = 'resolved', resolved_at = now() "
-            "WHERE target_type = 'comment' AND status = 'open' AND target_id IN "
-            "(SELECT id FROM comments WHERE id = :id OR parent_id = :id)"
-        ),
-        {"id": comment_id},
+        text("UPDATE comments SET deleted_at = now(), deleted_by = :user WHERE id = :id"),
+        {"id": comment_id, "user": user_id},
     )
-    await session.execute(text("DELETE FROM comments WHERE id = :id"), {"id": comment_id})
