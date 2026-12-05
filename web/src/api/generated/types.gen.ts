@@ -127,6 +127,118 @@ export type BlockedUser = {
 };
 
 /**
+ * Comment
+ */
+export type Comment = {
+    /**
+     * Author Display Name
+     */
+    author_display_name: string;
+    /**
+     * Author Id
+     */
+    author_id: string;
+    /**
+     * Body
+     *
+     * Plain text; clients must never render it as HTML
+     */
+    body: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Edited At
+     */
+    edited_at: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Parent Id
+     *
+     * Set on a reply, null on a first-level comment
+     */
+    parent_id: string | null;
+    /**
+     * Removed
+     *
+     * A moderator removed it; only its author still sees it, to read the status
+     */
+    removed: boolean;
+    /**
+     * Track Id
+     */
+    track_id: string;
+};
+
+/**
+ * CommentEdit
+ */
+export type CommentEdit = {
+    /**
+     * Body
+     */
+    body: string;
+};
+
+/**
+ * CommentThread
+ */
+export type CommentThread = {
+    /**
+     * Author Display Name
+     */
+    author_display_name: string;
+    /**
+     * Author Id
+     */
+    author_id: string;
+    /**
+     * Body
+     *
+     * Plain text; clients must never render it as HTML
+     */
+    body: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Edited At
+     */
+    edited_at: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Parent Id
+     *
+     * Set on a reply, null on a first-level comment
+     */
+    parent_id: string | null;
+    /**
+     * Removed
+     *
+     * A moderator removed it; only its author still sees it, to read the status
+     */
+    removed: boolean;
+    /**
+     * Replies
+     *
+     * Visible replies, oldest first
+     */
+    replies: Array<Comment>;
+    /**
+     * Track Id
+     */
+    track_id: string;
+};
+
+/**
  * CronRun
  */
 export type CronRun = {
@@ -364,6 +476,22 @@ export type LoginRequest = {
 export type ModAction = 'remove' | 'restore' | 'clear_profile' | 'warn' | 'ban' | 'uphold_copyright_strike';
 
 /**
+ * NewComment
+ */
+export type NewComment = {
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Parent Id
+     *
+     * A first-level comment of the same track, to reply to it
+     */
+    parent_id?: string | null;
+};
+
+/**
  * NewReport
  */
 export type NewReport = {
@@ -421,6 +549,22 @@ export type PageBlockedUser = {
      * Items
      */
     items: Array<BlockedUser>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * Page[CommentThread]
+ */
+export type PageCommentThread = {
+    /**
+     * Items
+     */
+    items: Array<CommentThread>;
     /**
      * Next Cursor
      *
@@ -1563,6 +1707,98 @@ export type VerifyEmailResponses = {
 
 export type VerifyEmailResponse = VerifyEmailResponses[keyof VerifyEmailResponses];
 
+export type DeleteCommentData = {
+    body?: never;
+    path: {
+        /**
+         * Comment Id
+         */
+        comment_id: string;
+    };
+    query?: never;
+    url: '/comments/{comment_id}';
+};
+
+export type DeleteCommentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteCommentError = DeleteCommentErrors[keyof DeleteCommentErrors];
+
+export type DeleteCommentResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteCommentResponse = DeleteCommentResponses[keyof DeleteCommentResponses];
+
+export type EditCommentData = {
+    body: CommentEdit;
+    path: {
+        /**
+         * Comment Id
+         */
+        comment_id: string;
+    };
+    query?: never;
+    url: '/comments/{comment_id}';
+};
+
+export type EditCommentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+};
+
+export type EditCommentError = EditCommentErrors[keyof EditCommentErrors];
+
+export type EditCommentResponses = {
+    /**
+     * Successful Response
+     */
+    200: Comment;
+};
+
+export type EditCommentResponse = EditCommentResponses[keyof EditCommentResponses];
+
 export type HealthzData = {
     body?: never;
     path?: never;
@@ -2450,6 +2686,103 @@ export type GetTrackResponses = {
 };
 
 export type GetTrackResponse = GetTrackResponses[keyof GetTrackResponses];
+
+export type ListCommentsData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: {
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/tracks/{track_id}/comments';
+};
+
+export type ListCommentsErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListCommentsError = ListCommentsErrors[keyof ListCommentsErrors];
+
+export type ListCommentsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageCommentThread;
+};
+
+export type ListCommentsResponse = ListCommentsResponses[keyof ListCommentsResponses];
+
+export type CreateCommentData = {
+    body: NewComment;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/comments';
+};
+
+export type CreateCommentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+};
+
+export type CreateCommentError = CreateCommentErrors[keyof CreateCommentErrors];
+
+export type CreateCommentResponses = {
+    /**
+     * Successful Response
+     */
+    201: Comment;
+};
+
+export type CreateCommentResponse = CreateCommentResponses[keyof CreateCommentResponses];
 
 export type CompleteTrackUploadData = {
     body?: never;
