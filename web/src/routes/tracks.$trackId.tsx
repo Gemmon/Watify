@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { getTrack } from '../api/generated'
+import { Comments } from '../components/Comments'
 import { Button } from '../components/ui/button'
 import { problemMessage } from '../lib/problem'
 import { playQueue } from '../player/controller'
@@ -63,6 +64,7 @@ function TrackPage() {
           Play
         </Button>
       )}
+      <Comments trackId={data.id} ownerId={data.owner_id} />
     </>
   )
 }
