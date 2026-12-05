@@ -20,6 +20,7 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [Architecture overview](architecture/overview.md) | System context, containers, components, sequence diagrams, free-tier and VPS deployment views, cross-cutting rules. |
 | [Data model](architecture/data-model.md) | ER diagram and every table from plan.md § 3 (initial design; #6 makes it match the migration). |
 | [Audio pipeline](architecture/audio-pipeline.md) | `process_track` stages, the Analyzer interface, Essentia models, genre taxonomy, BPM octave handling, re-analysis, licensing and the swap path. |
+| [Search](architecture/search.md) | How `GET /search` finds, ranks and filters tracks, the typo threshold, the indexes, and the 10,000-track benchmark with `EXPLAIN ANALYZE` notes (#22, D-020, D-049). |
 | [API overview](api/overview.md) | Conventions (auth, problem+json, keyset pagination, idempotency, rate limits, OpenAPI clients, versioning) and the endpoint catalogue. |
 | [Test strategy](testing/strategy.md) | Test layers and tools, what runs where, commands, fixtures, coverage, load tests, mobile E2E, Actions minutes (#40 keeps it in sync). |
 | [Deployment](operations/deployment.md) | Free-tier topology, environments, CD pipeline, migrations, rollback, secret names, provider settings, budget check, backups, incident checklist. |
@@ -96,6 +97,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-045](adr/0045-analyzer-interface-and-essentia-analyzer.md) | Analyzer interface and registry; Essentia in a platform-marked uv group; models pinned by SHA-256 and self-tested at image build; BPM, genre and loudness rules. |
 | [D-046](adr/0046-web-player-listen-flush-and-e2e.md) | Web player: listen events flushed on `pagehide` with a keepalive fetch that carries the bearer token; the player e2e runs in Chrome. |
 | [D-047](adr/0047-worker-on-fly-flycast-and-cron.md) | Worker on Fly: 1 GB machine behind Flycast only, created and deployed by the workflow after the API, skipped with a notice while the org token or R2 secrets are missing; secrets staged from GitHub; `/internal/cron` called every six hours. |
+| [D-049](adr/0049-search-endpoint-ranking-and-filters.md) | Search endpoint: tracks from the union of word, title-typo and artist-typo matches, tiered relevance, filters on the effective genre, BPM and key, published public tracks only, users section on the first page; unaccented trigram indexes. |
 | [D-050](adr/0050-more-like-this-knn-mmr.md) | More like this: filtered HNSW kNN with iterative scans, MMR and a two-per-uploader cap in Python; clustered synthetic embeddings in the seed; recall and p95 benchmark in CI. |
 
 All decisions are accepted; D-030 is superseded by D-031.

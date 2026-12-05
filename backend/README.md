@@ -80,8 +80,8 @@ The project-wide commands run through Docker; see the root [README](../README.md
 - users `admin`, `uploader1`, `uploader2`, `listener1`, `listener2` (`<key>@seed.watify.test`, no password, so they cannot log in; `admin` has role `admin`);
 - five published tracks with analysis rows (BPM 128, 120, 90, 174, 120; genres Electronic, Hip Hop, Rock), `track_stats`, follows, likes, one playlist (`listener1`) and listen events.
 
-Every seeded track gets a synthetic 1280-d embedding (clustered: cluster centre, uploader offset and noise), written with `model_version` `seed-1`, like the seeded analysis rows; run the API with `ACTIVE_ANALYZER_VERSION=seed-1` to read them (more like this, D-050).
+Every seeded track gets a synthetic 1280-d embedding (clustered: cluster centre, uploader offset and noise), written with the same `model_version` as its analysis row, the active analyzer version (`ACTIVE_ANALYZER_VERSION`), so more like this reads them (D-050).
 
-`--tracks N` also inserts N bulk tracks (benchmarks, #22 and #24), 20 per bulk uploader (`bulk-uploader-<n>@seed.watify.test`). The command refuses to run when `ENVIRONMENT=production` or `NEON_BRANCH` is `main` or `production`; `--force` overrides.
+`--tracks N` also inserts N bulk tracks (benchmarks, #22 and #24); their 200 bulk uploaders (`bulk<k>@bulk.watify.test`) own blocks of 20 consecutive tracks. The command refuses to run when `ENVIRONMENT=production` or `NEON_BRANCH` is `main` or `production`; `--force` overrides.
 
 Audio fixtures: `uv run python -m tests.fixtures.generate` writes click tracks at 90, 120, 128 and 174 BPM, sine and noise clips and a 20-minute file to `tests/fixtures/generated/` (git-ignored). Licences: `tests/fixtures/LICENSES.md`.

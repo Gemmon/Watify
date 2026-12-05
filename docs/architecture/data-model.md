@@ -91,7 +91,7 @@ erDiagram
 | created_at | timestamptz | no | Default `now()` |
 | updated_at | timestamptz | no | Default `now()` |
 
-- Keys and indexes: unique `email`; GIN trigram `users_display_name_trgm_idx` on `display_name` (D-020).
+- Keys and indexes: unique `email`; GIN trigram `users_display_name_trgm_idx` on `display_name` (D-020) and `users_display_name_unaccent_trgm_idx` on `immutable_unaccent(display_name)` (0006, D-049).
 - After a display-name change, the reindex task refreshes the user's tracks (`watify.search_index.reindex_owner_tracks`).
 - On delete: the `delete_account` job (#16) removes storage objects first and deletes this row last; the keys below cascade or set null.
 
@@ -181,7 +181,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | created_at | timestamptz | no | |
 | updated_at | timestamptz | no | |
 
-- Keys and indexes: GIN `tracks_search_document_idx`; GIN trigram `tracks_title_trgm_idx` on `title`; `tracks_status_published_at_id_idx` on (`status`, `published_at` desc, `id` desc) for keyset feeds and browse; index `owner_id`; index `matched_track_id`.
+- Keys and indexes: GIN `tracks_search_document_idx`; GIN trigram `tracks_title_trgm_idx` on `title` and `tracks_title_unaccent_trgm_idx` on `immutable_unaccent(title)` (0006, D-049); `tracks_status_published_at_id_idx` on (`status`, `published_at` desc, `id` desc) for keyset feeds and browse; index `owner_id`; index `matched_track_id`.
 - Moderation removal is the `removed` status, not a delete, so it can be restored (`POST /admin/moderation/{id}/actions`, D-043).
 - The daily upload quota counts a user's rows by `created_at` over a rolling 24 hours, whatever their status (D-037).
 
@@ -560,8 +560,8 @@ Running workers and their heartbeats (every 10 s).
 
 - It is not a GENERATED column, because it reads other tables. One SQL function, `refresh_search_document(track_ids uuid[], active_model_version text) RETURNS integer`, recomputes it for the given tracks and returns how many rows it updated. Write paths (track edits, analysis results, overrides) call it in their own transaction through `watify.search_index.refresh_search_documents`.
 - Reindex task (`watify.search_index`, registered with the queue in #5): `reindex_owner_tracks` after a display-name change, `reindex_all_tracks` in keyset batches after an analyzer switch.
-- `immutable_unaccent(text)` wraps `unaccent('public.unaccent', text)` as IMMUTABLE so it can be used in tsvector expressions; queries unaccent their input the same way: `search_document @@ plainto_tsquery('simple', immutable_unaccent(:q))`.
-- Typos: GIN trigram indexes on `tracks.title` and `users.display_name` (`gin_trgm_ops`), for `similarity()` and `%` on the plain columns.
+- `immutable_unaccent(text)` wraps `unaccent('public.unaccent', text)` as IMMUTABLE so it can be used in tsvector expressions; queries unaccent their input the same way: `search_document @@ websearch_to_tsquery('simple', immutable_unaccent(:q))`.
+- Typos: GIN trigram indexes on `tracks.title` and `users.display_name` (`gin_trgm_ops`, plain columns, 0001) and on `immutable_unaccent(title)` and `immutable_unaccent(display_name)` (0006); `GET /search` uses the unaccented ones with `<%` (word similarity, threshold 0.25 per transaction). See [search.md](search.md).
 
 ## Delete behaviour summary
 

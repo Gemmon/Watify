@@ -414,6 +414,22 @@ export type PageQueueItem = {
 };
 
 /**
+ * Page[Track]
+ */
+export type PageTrack = {
+    /**
+     * Items
+     */
+    items: Array<Track>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
  * Problem
  *
  * An RFC 9457 problem details object.
@@ -629,6 +645,33 @@ export type ResetPasswordRequest = {
 };
 
 /**
+ * SearchResults
+ */
+export type SearchResults = {
+    tracks: PageTrack;
+    /**
+     * Users
+     *
+     * Users whose display name matches `q`, best first (at most 5). Only on the first page of a search with `q`; empty on later pages and without `q`
+     */
+    users: Array<SearchUser>;
+};
+
+/**
+ * SearchUser
+ */
+export type SearchUser = {
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
  * SimilarTrack
  */
 export type SimilarTrack = {
@@ -652,6 +695,11 @@ export type SimilarTracks = {
      */
     items: Array<SimilarTrack>;
 };
+
+/**
+ * Sort
+ */
+export type Sort = 'relevance' | 'new' | 'popular';
 
 /**
  * TargetType
@@ -1617,6 +1665,92 @@ export type CreateReportResponses = {
 };
 
 export type CreateReportResponse = CreateReportResponses[keyof CreateReportResponses];
+
+export type SearchData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Q
+         *
+         * Words to search for; typos are fine
+         */
+        q?: string | null;
+        /**
+         * Genre
+         *
+         * Exact genre, case-insensitive (`Electronic`)
+         */
+        genre?: string | null;
+        /**
+         * Style
+         *
+         * Exact style, case-insensitive (`Techno`)
+         */
+        style?: string | null;
+        /**
+         * Bpm Min
+         *
+         * Lowest BPM, inclusive
+         */
+        bpm_min?: number | null;
+        /**
+         * Bpm Max
+         *
+         * Highest BPM, inclusive
+         */
+        bpm_max?: number | null;
+        /**
+         * Key
+         *
+         * Musical key from the analysis: `A`, `C#`, `Bb`, or with a scale (`A minor`); a sharp also matches its flat
+         */
+        key?: string | null;
+        /**
+         * Order of the tracks
+         */
+        sort?: Sort;
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/search';
+};
+
+export type SearchErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type SearchError = SearchErrors[keyof SearchErrors];
+
+export type SearchResponses = {
+    /**
+     * Successful Response
+     */
+    200: SearchResults;
+};
+
+export type SearchResponse = SearchResponses[keyof SearchResponses];
 
 export type CreateTrackData = {
     body: NewTrack;

@@ -1,7 +1,8 @@
 """More like this on the 10,000-track seed: correctness, recall and latency (#24, D-050).
 
 The module seeds its own scratch database with `watify.seed --tracks 10000` (synthetic,
-clustered embeddings: 20 tracks per uploader, about 12 uploaders per cluster), then:
+clustered embeddings: uploaders in blocks of 20 tracks, 200 bulk uploaders of about 50
+tracks each, 10 uploaders per cluster), then:
 
 - checks the plan drives the kNN from the HNSW index;
 - compares the answer with MMR over the exact (sequential scan) neighbours;
