@@ -516,8 +516,12 @@ def test_404_for_a_hidden_track_and_empty_without_an_embedding(
     # The owner may ask for their unpublished track's neighbours.
     assert len(similar_ids(client, draft, bearer(app, owner))) == 10
 
+    # A published track whose analysis is pending or failed (D-051) has no embedding: its
+    # own list is empty and it is never anyone's neighbour, whatever the limit.
     bare = make_track(engine, owner)
     assert similar_ids(client, bare) == []
+    widest = client.get(f"/tracks/{QUERY_TRACKS[0]}/similar", params={"limit": 20})
+    assert bare not in {UUID(item["track"]["id"]) for item in widest.json()["items"]}
     response = client.get(f"/tracks/{QUERY_TRACKS[0]}/similar", params={"limit": 3})
     assert len(response.json()["items"]) == 3
     assert client.get(f"/tracks/{QUERY_TRACKS[0]}/similar", params={"limit": 21}).status_code == 422

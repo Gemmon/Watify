@@ -125,6 +125,16 @@
         "title": "ActionResult",
         "type": "object"
       },
+      "AnalysisStatus": {
+        "description": "Where the active analyzer is with a track (D-051); it never changes `TrackStatus`.\n\n`pending` until `tracks.analyze_track` stores a row of the active version (`done`) or\nruns out of retries (`failed`); a track rejected or failed in processing stays `pending`.",
+        "enum": [
+          "pending",
+          "done",
+          "failed"
+        ],
+        "title": "AnalysisStatus",
+        "type": "string"
+      },
       "BlockedUser": {
         "properties": {
           "blocked_at": {
@@ -1210,6 +1220,10 @@
             ],
             "description": "Set once the track is analysed"
           },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus",
+            "description": "Analysis runs after the track is ready, as its own job (D-051): `pending` until `analysis` is set (`done`) or the analysis ran out of retries (`failed`). It never changes `status`: a ready track can be published and played while its analysis is pending or failed."
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1310,7 +1324,8 @@
           "duration_ms",
           "published_at",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "analysis_status"
         ],
         "title": "Track",
         "type": "object"

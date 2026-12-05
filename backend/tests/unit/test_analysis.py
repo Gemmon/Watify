@@ -26,9 +26,8 @@ from watify.analysis.base import (
 )
 from watify.analysis.essentia_analyzer import EssentiaAnalyzer
 from watify.analysis.registry import UnknownAnalyzerError, analyzer_for, make_analyzer
-from watify.storage import Storage
-from watify.tracks.processing import EMBEDDING_UPSERTS, vector_literal
-from watify.tracks.transcode import Loudness, Transcoder
+from watify.tracks.analyze import EMBEDDING_UPSERTS, analysis_record, vector_literal
+from watify.tracks.transcode import Loudness, whole_loudness
 
 
 def test_agreeing_estimates_keep_the_finer_bpm() -> None:
@@ -177,13 +176,13 @@ def test_model_files_are_checked_against_their_pinned_hashes(tmp_path: Path) -> 
     assert models.main([]) == 2
 
 
-def test_transcoder_records_the_analyzer_and_the_whole_originals_loudness(tmp_path: Path) -> None:
-    settings = make_settings()
+def test_the_analysis_records_the_analyzer_and_the_whole_originals_loudness(
+    tmp_path: Path,
+) -> None:
     fake = FakeAnalyzer()
-    transcoder = Transcoder(Storage(settings), fake)
     original = tmp_path / "original"
     measured = Loudness(-11.25, true_peak=-0.5, lra=6.0, threshold=-21.0, target_offset=0)
-    record = transcoder._analyse(original, measured)  # pyright: ignore[reportPrivateUsage]
+    record = analysis_record(fake, original, whole_loudness(measured), {"download": 7})
     assert fake.seen == [original]
     assert (record.analyzer, record.model_id, record.model_version) == (
         "fake",
@@ -191,9 +190,12 @@ def test_transcoder_records_the_analyzer_and_the_whole_originals_loudness(tmp_pa
         "1",
     )
     assert record.result.loudness_lufs == -11.25
+    assert record.stage_ms == {"download": 7}
+    # Silence measures -inf: nothing stored, so the analyzer's own estimate stays.
     silent = Loudness(float("-inf"), float("-inf"), 0.0, -70.0, 0.0)
-    record = transcoder._analyse(original, silent)  # pyright: ignore[reportPrivateUsage]
-    assert record.result.loudness_lufs is None
+    assert whole_loudness(silent) is None
+    record = analysis_record(fake, original, whole_loudness(silent))
+    assert record.result.loudness_lufs == fake_result().loudness_lufs
 
 
 def test_vector_literal_is_pgvector_text() -> None:

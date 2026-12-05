@@ -42,6 +42,8 @@ from watify.visibility import track_visible, visibility_params
 logger = structlog.stdlib.get_logger("watify.tracks")
 
 PROCESS_TRACK: Final = "tracks.process_track"
+# Queued in the transaction that makes a track ready (D-051); see `watify.tracks.analyze`.
+ANALYZE_TRACK: Final = "tracks.analyze_track"
 
 UPLOAD_QUOTA_EXCEEDED: Final = PROBLEM_TYPE_BASE + "upload-quota-exceeded"
 UPLOAD_NOT_FOUND: Final = PROBLEM_TYPE_BASE + "upload-not-found"
@@ -210,6 +212,20 @@ async def active_analysis(session: AsyncSession, track_id: UUID, model_version: 
             {"id": track_id, "version": model_version},
         )
     ).first()
+
+
+async def analysis_failed(session: AsyncSession, track_id: UUID, model_version: str) -> bool:
+    """True when the analysis job of this version ran out of retries (D-051)."""
+    found = (
+        await session.execute(
+            text(
+                "SELECT 1 FROM track_analysis_failures "
+                "WHERE track_id = :id AND model_version = :version"
+            ),
+            {"id": track_id, "version": model_version},
+        )
+    ).first()
+    return found is not None
 
 
 # --- drafts -------------------------------------------------------------------------------
