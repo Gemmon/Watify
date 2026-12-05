@@ -166,6 +166,10 @@ async def _owned_track_for_update(session: AsyncSession, track_id: UUID, owner_i
     return _track(row)
 
 
+# For `watify.tracks.overrides`: lock the owner's track row.
+owned_track_for_update = _owned_track_for_update
+
+
 @dataclass(frozen=True)
 class MediaFile:
     kind: str

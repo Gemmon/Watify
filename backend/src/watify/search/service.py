@@ -23,7 +23,9 @@ Filters use the effective value: the uploader's override (`track_overrides`) whe
 the newest analysis of the active analyzer version. Genre and style match case-insensitively
 and exactly (never as a substring); BPM is an inclusive range; the key comes from the analysis
 only (there is no key override). Only published public tracks are searched, for everyone,
-and `track_visible` removes blocked and banned owners.
+and `track_visible` removes blocked and banned owners. Browse (#23, D-055) reads the same
+effective values: `genre_counts` and `bpm_bucket_counts` below use `_GENRE`, `_STYLE`,
+`_BPM` and `_JOINS`.
 """
 
 import re
@@ -36,6 +38,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from watify.analysis.base import TOP_LEVEL_GENRES
 from watify.api.pagination import CursorValue
 from watify.tracks import service as tracks
 from watify.visibility import profile_visible, track_visible, visibility_params
@@ -292,3 +295,125 @@ async def _set_typo_threshold(session: AsyncSession) -> None:
         text("SELECT set_config('pg_trgm.word_similarity_threshold', :value, true)"),
         {"value": str(TYPO_THRESHOLD)},
     )
+
+
+# --- browse (#23, D-055) ------------------------------------------------------------------
+
+# BPM buckets for the browse page (plan.md § 8): (label, lowest, highest), both inclusive. BPM
+# has one decimal (the analyzer rounds, overrides are rounded on write), so 99.9 and 100 meet.
+BPM_BUCKETS: Final[tuple[tuple[str, float | None, float | None], ...]] = (
+    ("Under 80", None, 79.9),
+    ("80-99", 80.0, 99.9),
+    ("100-119", 100.0, 119.9),
+    ("120-139", 120.0, 139.9),
+    ("140-159", 140.0, 159.9),
+    ("160+", 160.0, None),
+)
+
+
+@dataclass(frozen=True)
+class StyleCount:
+    style: str
+    track_count: int
+
+
+@dataclass(frozen=True)
+class GenreCount:
+    genre: str
+    track_count: int
+    styles: list[StyleCount]
+
+
+@dataclass(frozen=True)
+class BucketCount:
+    label: str
+    bpm_min: float | None
+    bpm_max: float | None
+    track_count: int
+
+
+async def genre_counts(session: AsyncSession, model_version: str) -> list[GenreCount]:
+    """All 15 top-level genres in taxonomy order, each with its styles (most tracks first).
+
+    Counts are of published public tracks of active owners (the same for every viewer, so the
+    answer can be cached), by effective genre and style. A genre or style is matched
+    case-insensitively; values outside the 15 genres are not listed.
+    """
+    rows = (
+        await session.execute(
+            # Only constants and a validated alias are interpolated; user values are bound.
+            # nosemgrep: avoid-sqlalchemy-text
+            text(
+                f"SELECT {_GENRE} AS genre, {_STYLE} AS style, count(*) AS n "
+                f"FROM tracks t {_JOINS}"
+                f"WHERE t.status = 'published' AND t.visibility = 'public' "
+                f"AND {track_visible('t')} AND {_GENRE} IS NOT NULL "
+                "GROUP BY 1, 2"
+            ),
+            {"model_version": model_version, **visibility_params(None)},
+        )
+    ).all()
+    canonical = {genre.lower(): genre for genre in TOP_LEVEL_GENRES}
+    totals: dict[str, int] = dict.fromkeys(TOP_LEVEL_GENRES, 0)
+    styles: dict[str, dict[str, int]] = {genre: {} for genre in TOP_LEVEL_GENRES}
+    spelling: dict[tuple[str, str], str] = {}
+    for row in rows:
+        genre = canonical.get(row.genre.lower())
+        if genre is None:
+            continue
+        totals[genre] += row.n
+        if row.style is not None:
+            shown = spelling.setdefault((genre, row.style.lower()), row.style)
+            styles[genre][shown] = styles[genre].get(shown, 0) + row.n
+    return [
+        GenreCount(
+            genre=genre,
+            track_count=totals[genre],
+            styles=[
+                StyleCount(style, count)
+                for style, count in sorted(styles[genre].items(), key=lambda s: (-s[1], s[0]))
+            ],
+        )
+        for genre in TOP_LEVEL_GENRES
+    ]
+
+
+async def bpm_bucket_counts(
+    session: AsyncSession,
+    *,
+    viewer_id: UUID | None,
+    genre: str | None,
+    style: str | None,
+    model_version: str,
+) -> list[BucketCount]:
+    """Visible tracks per BPM bucket by effective BPM, optionally within a genre and style."""
+    conditions = ["t.status = 'published'", "t.visibility = 'public'", track_visible("t")]
+    params: dict[str, Any] = {"model_version": model_version, **visibility_params(viewer_id)}
+    if genre is not None:
+        conditions.append(f"lower({_GENRE}) = lower(CAST(:genre AS text))")
+        params["genre"] = genre
+    if style is not None:
+        conditions.append(f"lower({_STYLE}) = lower(CAST(:style AS text))")
+        params["style"] = style
+    columns: list[str] = []
+    for i, (_, low, high) in enumerate(BPM_BUCKETS):
+        bounds = [f"{_BPM} >= CAST({low} AS real)"] if low is not None else []
+        if high is not None:
+            bounds.append(f"{_BPM} <= CAST({high} AS real)")
+        columns.append(f"count(*) FILTER (WHERE {' AND '.join(bounds)}) AS b{i}")
+    row = (
+        await session.execute(
+            # Only constants (bucket bounds, fixed fragments) are interpolated; user values
+            # are bound.
+            # nosemgrep: avoid-sqlalchemy-text
+            text(
+                f"SELECT {', '.join(columns)} FROM tracks t {_JOINS}"
+                f"WHERE {' AND '.join(conditions)}"
+            ),
+            params,
+        )
+    ).one()
+    return [
+        BucketCount(label, low, high, int(row[i]))
+        for i, (label, low, high) in enumerate(BPM_BUCKETS)
+    ]

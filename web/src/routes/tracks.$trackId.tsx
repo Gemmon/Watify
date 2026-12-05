@@ -7,6 +7,7 @@ import { Button } from '../components/ui/button'
 import { problemMessage } from '../lib/problem'
 import { playQueue } from '../player/controller'
 import { formatTime } from '../player/format'
+import { formatBpm } from '../upload/bpm'
 import { isAnalysing, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
 
 export const Route = createFileRoute('/tracks/$trackId')({ component: TrackPage })
@@ -47,16 +48,19 @@ function TrackPage() {
             <dd>{formatTime(data.duration_ms)}</dd>
           </>
         )}
-        {data.analysis?.top_genre && (
+        {data.effective.genre && (
           <>
             <dt className="text-muted-foreground">Genre</dt>
-            <dd data-testid="track-genre">{data.analysis.top_genre}</dd>
+            <dd data-testid="track-genre">
+              {data.effective.genre}
+              {data.effective.style ? ` / ${data.effective.style}` : ''}
+            </dd>
           </>
         )}
-        {data.analysis?.bpm != null && (
+        {data.effective.bpm != null && (
           <>
             <dt className="text-muted-foreground">BPM</dt>
-            <dd data-testid="track-bpm">{Math.round(data.analysis.bpm)}</dd>
+            <dd data-testid="track-bpm">{formatBpm(data.effective.bpm)}</dd>
           </>
         )}
       </dl>

@@ -127,6 +127,52 @@ export type BlockedUser = {
 };
 
 /**
+ * BpmAction
+ */
+export type BpmAction = 'double' | 'half';
+
+/**
+ * BpmBucket
+ */
+export type BpmBucket = {
+    /**
+     * Bpm Max
+     *
+     * Pass as `bpm_max` to list the bucket; null if open
+     */
+    bpm_max: number | null;
+    /**
+     * Bpm Min
+     *
+     * Pass as `bpm_min` to list the bucket; null if open
+     */
+    bpm_min: number | null;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Track Count
+     */
+    track_count: number;
+};
+
+/**
+ * BpmBuckets
+ */
+export type BpmBuckets = {
+    /**
+     * Buckets
+     */
+    buckets: Array<BpmBucket>;
+};
+
+/**
+ * BrowseSort
+ */
+export type BrowseSort = 'new' | 'popular';
+
+/**
  * CronRun
  */
 export type CronRun = {
@@ -191,6 +237,38 @@ export type ForgotPasswordRequest = {
      * Email
      */
     email: string;
+};
+
+/**
+ * GenreCount
+ */
+export type GenreCount = {
+    /**
+     * Genre
+     */
+    genre: string;
+    /**
+     * Styles
+     *
+     * Styles with at least one track, most first
+     */
+    styles: Array<StyleCount>;
+    /**
+     * Track Count
+     */
+    track_count: number;
+};
+
+/**
+ * Genres
+ */
+export type Genres = {
+    /**
+     * Genres
+     *
+     * The 15 top-level genres, in taxonomy order
+     */
+    genres: Array<GenreCount>;
 };
 
 /**
@@ -411,6 +489,31 @@ export type NewTrack = {
      */
     title: string;
     visibility?: Visibility;
+};
+
+/**
+ * OverridesRequest
+ *
+ * Corrections of the analysis. A field you send replaces the stored correction and `null`
+ * clears it; a field you leave out stays as it is. `bpm_action` sets the BPM to double or
+ * half of the effective one, and cannot be sent with `bpm`.
+ */
+export type OverridesRequest = {
+    /**
+     * Bpm
+     */
+    bpm?: number | null;
+    bpm_action?: BpmAction | null;
+    /**
+     * Genre
+     *
+     * One of the 15 top-level genres, any case
+     */
+    genre?: string | null;
+    /**
+     * Style
+     */
+    style?: string | null;
 };
 
 /**
@@ -894,6 +997,20 @@ export type SimilarTracks = {
 export type Sort = 'relevance' | 'new' | 'popular';
 
 /**
+ * StyleCount
+ */
+export type StyleCount = {
+    /**
+     * Style
+     */
+    style: string;
+    /**
+     * Track Count
+     */
+    track_count: number;
+};
+
+/**
  * TargetType
  *
  * What a report or moderator action points at; `user` is the profile (D-029).
@@ -964,11 +1081,16 @@ export type Track = {
      * Duration Ms
      */
     duration_ms: number | null;
+    effective: TrackEffective;
     /**
      * Id
      */
     id: string;
     media?: TrackMedia;
+    /**
+     * The uploader's corrections of genre, style and BPM (D-055)
+     */
+    overrides?: TrackOverrides | null;
     /**
      * Owner Id
      */
@@ -1060,6 +1182,27 @@ export type TrackDraft = {
 };
 
 /**
+ * TrackEffective
+ *
+ * What is shown, searched and browsed: the correction where there is one, else the
+ * analysis (null until one of them exists).
+ */
+export type TrackEffective = {
+    /**
+     * Bpm
+     */
+    bpm: number | null;
+    /**
+     * Genre
+     */
+    genre: string | null;
+    /**
+     * Style
+     */
+    style: string | null;
+};
+
+/**
  * TrackMedia
  *
  * Presigned GET URLs, null where the file does not exist (yet).
@@ -1083,6 +1226,26 @@ export type TrackMedia = {
      * Peaks Url
      */
     peaks_url?: string | null;
+};
+
+/**
+ * TrackOverrides
+ *
+ * The uploader's corrections; a field that is null is not corrected.
+ */
+export type TrackOverrides = {
+    /**
+     * Bpm
+     */
+    bpm: number | null;
+    /**
+     * Genre
+     */
+    genre: string | null;
+    /**
+     * Style
+     */
+    style: string | null;
 };
 
 /**
@@ -1562,6 +1725,64 @@ export type VerifyEmailResponses = {
 };
 
 export type VerifyEmailResponse = VerifyEmailResponses[keyof VerifyEmailResponses];
+
+export type ListBpmBucketsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Genre
+         *
+         * Exact genre, case-insensitive
+         */
+        genre?: string | null;
+        /**
+         * Style
+         *
+         * Exact style, case-insensitive
+         */
+        style?: string | null;
+    };
+    url: '/bpm-buckets';
+};
+
+export type ListBpmBucketsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListBpmBucketsError = ListBpmBucketsErrors[keyof ListBpmBucketsErrors];
+
+export type ListBpmBucketsResponses = {
+    /**
+     * Successful Response
+     */
+    200: BpmBuckets;
+};
+
+export type ListBpmBucketsResponse = ListBpmBucketsResponses[keyof ListBpmBucketsResponses];
+
+export type ListGenresData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/genres';
+};
+
+export type ListGenresResponses = {
+    /**
+     * Successful Response
+     */
+    200: Genres;
+};
+
+export type ListGenresResponse = ListGenresResponses[keyof ListGenresResponses];
 
 export type HealthzData = {
     body?: never;
@@ -2376,6 +2597,80 @@ export type SearchResponses = {
 
 export type SearchResponse = SearchResponses[keyof SearchResponses];
 
+export type ListTracksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Genre
+         *
+         * Exact genre, case-insensitive
+         */
+        genre?: string | null;
+        /**
+         * Style
+         *
+         * Exact style, case-insensitive
+         */
+        style?: string | null;
+        /**
+         * Bpm Min
+         *
+         * Lowest BPM, inclusive
+         */
+        bpm_min?: number | null;
+        /**
+         * Bpm Max
+         *
+         * Highest BPM, inclusive
+         */
+        bpm_max?: number | null;
+        /**
+         * Order of the tracks
+         */
+        sort?: BrowseSort;
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/tracks';
+};
+
+export type ListTracksErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ListTracksError = ListTracksErrors[keyof ListTracksErrors];
+
+export type ListTracksResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageTrack;
+};
+
+export type ListTracksResponse = ListTracksResponses[keyof ListTracksResponses];
+
 export type CreateTrackData = {
     body: NewTrack;
     path?: never;
@@ -2572,6 +2867,90 @@ export type LikeTrackResponses = {
 };
 
 export type LikeTrackResponse = LikeTrackResponses[keyof LikeTrackResponses];
+
+export type DeleteTrackOverridesData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/overrides';
+};
+
+export type DeleteTrackOverridesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteTrackOverridesError = DeleteTrackOverridesErrors[keyof DeleteTrackOverridesErrors];
+
+export type DeleteTrackOverridesResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteTrackOverridesResponse = DeleteTrackOverridesResponses[keyof DeleteTrackOverridesResponses];
+
+export type PutTrackOverridesData = {
+    body: OverridesRequest;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/overrides';
+};
+
+export type PutTrackOverridesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PutTrackOverridesError = PutTrackOverridesErrors[keyof PutTrackOverridesErrors];
+
+export type PutTrackOverridesResponses = {
+    /**
+     * Successful Response
+     */
+    200: Track;
+};
+
+export type PutTrackOverridesResponse = PutTrackOverridesResponses[keyof PutTrackOverridesResponses];
 
 export type PublishTrackData = {
     body?: never;
