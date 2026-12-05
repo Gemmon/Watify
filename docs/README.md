@@ -99,6 +99,8 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-047](adr/0047-worker-on-fly-flycast-and-cron.md) | Worker on Fly: 1 GB machine behind Flycast only, created and deployed by the workflow after the API, skipped with a notice while the org token or R2 secrets are missing; secrets staged from GitHub; `/internal/cron` called every six hours. |
 | [D-049](adr/0049-search-endpoint-ranking-and-filters.md) | Search endpoint: tracks from the union of word, title-typo and artist-typo matches, tiered relevance, filters on the effective genre, BPM and key, published public tracks only, users section on the first page; unaccented trigram indexes. |
 | [D-050](adr/0050-more-like-this-knn-mmr.md) | More like this: filtered HNSW kNN with iterative scans, MMR and a two-per-uploader cap in Python; clustered synthetic embeddings in the seed; recall and p95 benchmark in CI. |
+| [D-051](adr/0051-analysis-decoupled-from-readiness.md) | Analysis decoupled from readiness: a track is ready and publishable after transcoding and peaks; `tracks.analyze_track` runs as its own job with its own retries, records failures per version without touching the track, and `analysis_status` tells clients when results arrive. |
+| [D-052](adr/0052-playlists.md) | Playlists: owner-only changes behind accepted terms, contiguous positions kept in one locked transaction, public or private, hidden tracks left out of the listing, moderator-removed playlists frozen. |
 | [D-053](adr/0053-follows-and-new-uploads-feed.md) | Follows and the new-uploads feed: idempotent follow, visibility-filtered lists, keyset feed by `published_at`, no migration. |
 
 All decisions are accepted; D-030 is superseded by D-031.

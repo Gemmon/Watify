@@ -1,8 +1,8 @@
 # D-053. Follows and the new-uploads feed
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-05
-- Decided by: worker's proposal (#20), waiting for the user's review
+- Decided by: user at review (2026-12-05), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context

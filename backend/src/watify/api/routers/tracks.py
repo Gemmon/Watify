@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from watify.accounts.deps import CurrentUser, optional_user, require_uploader
 from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError, problem_responses
 from watify.db import get_session
-from watify.domain.tracks import TrackStatus, Visibility
+from watify.domain.tracks import AnalysisStatus, TrackStatus, Visibility
 from watify.settings import Settings
 from watify.storage import Storage
 from watify.tracks import service
@@ -69,6 +69,12 @@ class Track(BaseModel):
     published_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    analysis_status: AnalysisStatus = Field(
+        description="Analysis runs after the track is ready, as its own job (D-051): "
+        "`pending` until `analysis` is set (`done`) or the analysis ran out of retries "
+        "(`failed`). It never changes `status`: a ready track can be published and played "
+        "while its analysis is pending or failed."
+    )
     analysis: TrackAnalysis | None = Field(
         default=None, description="Set once the track is analysed"
     )
@@ -122,10 +128,15 @@ async def track_answer(
         published_at=track.published_at,
         created_at=track.created_at,
         updated_at=track.updated_at,
+        analysis_status=AnalysisStatus.PENDING,
     )
-    analysis = await service.active_analysis(session, track.id, settings.active_analyzer_version)
+    version = settings.active_analyzer_version
+    analysis = await service.active_analysis(session, track.id, version)
     if analysis is not None:
         answer.analysis = TrackAnalysis.model_validate(analysis, from_attributes=True)
+        answer.analysis_status = AnalysisStatus.DONE
+    elif await service.analysis_failed(session, track.id, version):
+        answer.analysis_status = AnalysisStatus.FAILED
     files = await service.media_files(session, track.id)
     if files:
         media = TrackMedia(expires_at=datetime.now(UTC) + timedelta(seconds=MEDIA_URL_SECONDS))

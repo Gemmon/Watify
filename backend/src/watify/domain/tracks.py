@@ -58,6 +58,20 @@ ALLOWED: Final[Mapping[TrackStatus, frozenset[TrackStatus]]] = {
 COMPLETED: Final = frozenset(set(TrackStatus) - {S.DRAFT, S.REJECTED})
 # States in which processing has nothing left to do; a repeated job returns at once.
 PROCESSED: Final = frozenset({S.READY, S.PUBLISHED, S.REJECTED, S.HELD_FOR_REVIEW, S.REMOVED})
+# States whose track has a stream, so the analysis job runs on it (D-051).
+ANALYSABLE: Final = frozenset({S.READY, S.PUBLISHED, S.HELD_FOR_REVIEW, S.REMOVED})
+
+
+class AnalysisStatus(StrEnum):
+    """Where the active analyzer is with a track (D-051); it never changes `TrackStatus`.
+
+    `pending` until `tracks.analyze_track` stores a row of the active version (`done`) or
+    runs out of retries (`failed`); a track rejected or failed in processing stays `pending`.
+    """
+
+    PENDING = "pending"
+    DONE = "done"
+    FAILED = "failed"
 
 
 class IllegalTransitionError(ValueError):
