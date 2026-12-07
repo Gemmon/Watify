@@ -1,0 +1,303 @@
+"""Account deletion (#16, D-029, D-059): the request, then the `accounts.delete_account` job.
+
+`request_deletion` runs inside `DELETE /me`, after the caller proved their password:
+
+1. A user with an upheld copyright strike, or a banned one, leaves a `banned_identities` row
+   (SHA-256 of the normalised email, reason, strike count), so registration refuses the same
+   address (D-029). It is written here because the email is still known.
+2. The account becomes `deleted`: every read hides it (`watify.visibility`), sign-in and
+   refresh refuse it, and its tokens are revoked.
+3. `accounts.delete_account` is enqueued, once per user.
+
+`delete_account` (the job) does the irreversible part and is safe to run again:
+
+1. Objects first: the storage prefix of every track, and the avatar prefix.
+2. Then one transaction that removes the rows. It deletes the reports and moderation actions
+   about the user's profile and content, strips the user's id from `audit_log` details,
+   closes the gaps the user's tracks leave in other people's playlists, lowers the like counts
+   of the tracks they liked, and finally deletes the `users` row. The foreign keys of the
+   baseline schema do the rest: owned rows cascade, listen events and evidence keep their row
+   with the user set to NULL (anonymised).
+
+A run that finds no user does nothing, so a retry after success, or a second job, is harmless.
+"""
+
+import asyncio
+from dataclasses import dataclass
+from typing import Final, Literal
+from uuid import UUID
+
+import structlog
+from sqlalchemy import bindparam, text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from watify import queue
+from watify.accounts.service import normalised_email_sha256
+from watify.storage import Storage, avatar_prefix, track_prefix
+
+logger = structlog.stdlib.get_logger("watify.accounts")
+
+DELETE_ACCOUNT: Final = "accounts.delete_account"
+REQUEUE_DELETIONS: Final = "accounts.requeue_deletions"
+
+type DeletionOutcome = Literal["deleted", "gone", "not_scheduled"]
+
+# What the public deletion page and the in-app screen tell people (`GET /account-deletion`).
+DELETED_DATA: Final = (
+    "Your profile: display name, bio, avatar and email address",
+    "Your tracks and their files (audio, covers, waveforms), with their analysis results",
+    "Your comments, likes, playlists, follows and blocks",
+    "Your sessions and every sign-in with Google linked to the account",
+    "Your taste profile and recommendations history",
+)
+KEPT_DATA: Final = (
+    "Listening events and daily play counts, after the link to you is removed for good "
+    "(they only feed aggregate statistics)",
+    "Reports you filed about other people's content, without your name",
+    "If your account had an upheld copyright strike or a ban: a one-way hash of your email "
+    "address with the reason and the strike count, so the same address cannot register again",
+    "Copies in database backups, until they expire 14 days after the deletion",
+)
+
+_BAN_REASON: Final = {"ban": "ban", "strikes": "copyright_strikes"}
+
+_USER_ROW = text("SELECT email, status, avatar_key FROM users WHERE id = :id FOR UPDATE")
+_STRIKES = text("SELECT count(*) FROM strikes WHERE user_id = :id AND kind = 'copyright'")
+_REMEMBER_IDENTITY = text(
+    "INSERT INTO banned_identities (email_sha256, reason, strike_count) "
+    "VALUES (:sha, :reason, :count) "
+    "ON CONFLICT (email_sha256) DO UPDATE SET reason = EXCLUDED.reason, "
+    "strike_count = greatest(banned_identities.strike_count, EXCLUDED.strike_count)"
+)
+
+
+@dataclass(frozen=True)
+class DeletionRequest:
+    scheduled: bool
+    identity_kept: bool
+
+
+async def request_deletion(session: AsyncSession, user_id: UUID) -> DeletionRequest:
+    """Mark the account deleted, revoke its tokens and enqueue the job; the caller commits.
+
+    Calling it for an account that is already `deleted` changes nothing.
+    """
+    user = (await session.execute(_USER_ROW, {"id": user_id})).first()
+    if user is None or user.status == "deleted":
+        return DeletionRequest(scheduled=False, identity_kept=False)
+
+    strikes = int((await session.execute(_STRIKES, {"id": user_id})).scalar_one())
+    reason = "ban" if user.status == "banned" else "strikes" if strikes > 0 else None
+    if reason is not None:
+        await session.execute(
+            _REMEMBER_IDENTITY,
+            {
+                "sha": normalised_email_sha256(user.email),
+                "reason": _BAN_REASON[reason],
+                "count": strikes,
+            },
+        )
+    await session.execute(
+        text("UPDATE users SET status = 'deleted', updated_at = now() WHERE id = :id"),
+        {"id": user_id},
+    )
+    await session.execute(
+        text(
+            "UPDATE refresh_tokens SET revoked_at = now() "
+            "WHERE user_id = :id AND revoked_at IS NULL"
+        ),
+        {"id": user_id},
+    )
+    await session.execute(
+        text("UPDATE email_tokens SET used_at = now() WHERE user_id = :id AND used_at IS NULL"),
+        {"id": user_id},
+    )
+    await queue.enqueue_and_wake(
+        session, DELETE_ACCOUNT, {"user_id": str(user_id)}, idempotency_key=str(user_id)
+    )
+    logger.info(
+        "account deletion requested", user_id=str(user_id), identity_kept=reason is not None
+    )
+    return DeletionRequest(scheduled=True, identity_kept=reason is not None)
+
+
+# --- the job --------------------------------------------------------------------------------
+
+_OWN_TRACKS = text("SELECT id FROM tracks WHERE owner_id = :id")
+
+_TARGETS_TABLE = text(
+    "CREATE TEMP TABLE deleting_targets (target_type text NOT NULL, target_id uuid NOT NULL) "
+    "ON COMMIT DROP"
+)
+# What disappears with the user, by the (type, id) pairs reports and moderation use: the
+# profile, their tracks and playlists, their comments, the replies under those, and every
+# comment on their tracks.
+_FILL_TARGETS = (
+    text("INSERT INTO deleting_targets VALUES ('user', :id)"),
+    text("INSERT INTO deleting_targets SELECT 'track', id FROM tracks WHERE owner_id = :id"),
+    text("INSERT INTO deleting_targets SELECT 'playlist', id FROM playlists WHERE owner_id = :id"),
+    text(
+        "INSERT INTO deleting_targets "
+        "SELECT 'comment', c.id FROM comments c WHERE c.author_id = :id "
+        "OR c.track_id IN (SELECT id FROM tracks WHERE owner_id = :id) "
+        "UNION "
+        "SELECT 'comment', r.id FROM comments r JOIN comments p ON p.id = r.parent_id "
+        "WHERE p.author_id = :id"
+    ),
+)
+_DELETE_ACTIONS = text(
+    "DELETE FROM moderation_actions m USING deleting_targets d "
+    "WHERE m.target_type = d.target_type AND m.target_id = d.target_id"
+)
+_DELETE_REPORTS = text(
+    "DELETE FROM reports r USING deleting_targets d "
+    "WHERE r.target_type = d.target_type AND r.target_id = d.target_id"
+)
+# The log keeps what was done and when, not whom it was done to.
+_SCRUB_AUDIT = text(
+    "UPDATE audit_log a SET target_id = NULL, "
+    "details = coalesce(a.details, '{}'::jsonb) - 'user_id' - 'note' - 'report_id' "
+    "- 'moderation_action_id' "
+    "WHERE a.details ->> 'user_id' = CAST(:id AS text) OR EXISTS ("
+    "SELECT 1 FROM deleting_targets d "
+    "WHERE d.target_type = a.target_type AND d.target_id = a.target_id)"
+)
+_OTHER_PLAYLISTS_WITH_OWN_TRACKS = text(
+    "SELECT DISTINCT pt.playlist_id FROM playlist_tracks pt "
+    "JOIN tracks t ON t.id = pt.track_id JOIN playlists p ON p.id = pt.playlist_id "
+    "WHERE t.owner_id = :id AND p.owner_id <> :id ORDER BY pt.playlist_id"
+)
+_UUID_LIST = ARRAY(PG_UUID(as_uuid=True))
+_LOCK_PLAYLISTS = text(
+    "SELECT id FROM playlists WHERE id = ANY(:ids) ORDER BY id FOR UPDATE"
+).bindparams(bindparam("ids", type_=_UUID_LIST))
+_DROP_OWN_TRACKS_FROM_PLAYLISTS = text(
+    "DELETE FROM playlist_tracks pt USING tracks t "
+    "WHERE pt.track_id = t.id AND t.owner_id = :id AND pt.playlist_id = ANY(:ids)"
+).bindparams(bindparam("ids", type_=_UUID_LIST))
+# Positions stay contiguous from 0 (D-052); the primary key is deferred, so one UPDATE shifts.
+_COMPACT_PLAYLISTS = text(
+    "UPDATE playlist_tracks pt SET position = r.n FROM ("
+    "SELECT playlist_id, position, "
+    "row_number() OVER (PARTITION BY playlist_id ORDER BY position) - 1 AS n "
+    "FROM playlist_tracks WHERE playlist_id = ANY(:ids)) r "
+    "WHERE pt.playlist_id = r.playlist_id AND pt.position = r.position AND r.n <> r.position"
+).bindparams(bindparam("ids", type_=_UUID_LIST))
+_LOWER_LIKE_COUNTS = text(
+    "UPDATE track_stats s SET like_count = greatest(s.like_count - 1, 0), updated_at = now() "
+    "FROM likes l JOIN tracks t ON t.id = l.track_id "
+    "WHERE l.user_id = :id AND s.track_id = l.track_id AND t.owner_id <> :id"
+)
+_DELETE_USER = text("DELETE FROM users WHERE id = :id AND status = 'deleted'")
+# No actor and no target: nothing in the log names the deleted account.
+_AUDIT = text("INSERT INTO audit_log (action) VALUES ('account.deleted')")
+
+
+async def _sweep_storage(
+    sessionmaker: async_sessionmaker[AsyncSession], storage: Storage, user_id: UUID
+) -> None:
+    """Delete every object of the user's tracks and their avatars.
+
+    A track created while this runs is found by the next listing, so the loop ends only when
+    a listing shows nothing new.
+    """
+    swept: set[UUID] = set()
+    while True:
+        async with sessionmaker() as session:
+            ids = set((await session.execute(_OWN_TRACKS, {"id": user_id})).scalars())
+        fresh = ids - swept
+        if not fresh:
+            break
+        for track_id in sorted(fresh):
+            await asyncio.to_thread(storage.delete_prefix, track_prefix(str(track_id)))
+        swept |= fresh
+    await asyncio.to_thread(storage.delete_prefix, avatar_prefix(str(user_id)))
+
+
+async def _remove_rows(session: AsyncSession, user_id: UUID) -> None:
+    params = {"id": user_id}
+    await session.execute(_TARGETS_TABLE)
+    for fill in _FILL_TARGETS:
+        await session.execute(fill, params)
+    await session.execute(_DELETE_ACTIONS)
+    await session.execute(_DELETE_REPORTS)
+    await session.execute(_SCRUB_AUDIT, params)
+
+    playlists = list((await session.execute(_OTHER_PLAYLISTS_WITH_OWN_TRACKS, params)).scalars())
+    if playlists:
+        await session.execute(_LOCK_PLAYLISTS, {"ids": playlists})
+        await session.execute(_DROP_OWN_TRACKS_FROM_PLAYLISTS, {"id": user_id, "ids": playlists})
+        await session.execute(_COMPACT_PLAYLISTS, {"ids": playlists})
+    await session.execute(_LOWER_LIKE_COUNTS, params)
+
+    await session.execute(_DELETE_USER, params)
+    await session.execute(_AUDIT)
+
+
+async def delete_account(
+    sessionmaker: async_sessionmaker[AsyncSession], storage: Storage, user_id: UUID
+) -> DeletionOutcome:
+    """Remove an account that `request_deletion` marked `deleted`; safe to repeat.
+
+    Returns `gone` when no such user exists (an earlier run finished) and `not_scheduled`,
+    without touching anything, for a user whose status is not `deleted`.
+    """
+    async with sessionmaker() as session:
+        user = (await session.execute(_USER_ROW, {"id": user_id})).first()
+        if user is None:
+            return "gone"
+        if user.status != "deleted":
+            logger.error("delete_account for an account that is not deleted", user_id=str(user_id))
+            return "not_scheduled"
+        await session.rollback()
+
+    await _sweep_storage(sessionmaker, storage, user_id)
+
+    async with sessionmaker() as session:
+        user = (await session.execute(_USER_ROW, {"id": user_id})).first()
+        if user is None:
+            return "gone"
+        await _remove_rows(session, user_id)
+        await session.commit()
+    logger.info("account deleted", user_id=str(user_id))
+    return "deleted"
+
+
+@queue.task(DELETE_ACCOUNT)
+async def delete_account_job(context: queue.JobContext, user_id: str) -> str:
+    """Job: delete one account (idempotent; see `delete_account`)."""
+    resources = queue.resources(context)
+    return await delete_account(resources.sessionmaker, Storage(resources.settings), UUID(user_id))
+
+
+_STUCK_DELETIONS = text(
+    "SELECT u.id FROM users u WHERE u.status = 'deleted' "
+    "AND u.updated_at < now() - interval '5 minutes' "
+    "AND NOT EXISTS (SELECT 1 FROM procrastinate_jobs j WHERE j.task_name = :kind "
+    "AND j.args->>'user_id' = u.id::text AND j.status IN ('todo', 'doing')) ORDER BY u.updated_at"
+)
+
+
+async def requeue_deletions(session: AsyncSession) -> int:
+    """Enqueue `accounts.delete_account` for deleted accounts whose job is gone or failed."""
+    ids = list((await session.execute(_STUCK_DELETIONS, {"kind": DELETE_ACCOUNT})).scalars())
+    added = 0
+    for user_id in ids:
+        job = await queue.enqueue(
+            session, DELETE_ACCOUNT, {"user_id": str(user_id)}, idempotency_key=str(user_id)
+        )
+        added += job is not None
+    await session.commit()
+    if added:
+        logger.info("account deletions enqueued again", count=added)
+    return added
+
+
+@queue.task(REQUEUE_DELETIONS)
+async def requeue_deletions_job(context: queue.JobContext) -> int:
+    """Periodic job: a deleted account whose job was lost or failed gets a new one."""
+    resources = queue.resources(context)
+    async with resources.sessionmaker() as session:
+        return await requeue_deletions(session)

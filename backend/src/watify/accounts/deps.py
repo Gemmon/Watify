@@ -10,6 +10,8 @@
   upheld copyright strikes, D-029); every track upload step uses it. Otherwise 403 with the
   problem type `upload-banned`.
 - `require_admin`: as `current_user`, and the account has the `admin` role (#26).
+- `account_owner`: as `current_user`, but a banned account passes too, so a banned person can
+  still delete their account (D-029, D-059). Used by `DELETE /me` only.
 """
 
 from dataclasses import dataclass
@@ -56,10 +58,11 @@ def _unauthorized(detail: str) -> ProblemError:
     return ProblemError(401, detail, headers={"WWW-Authenticate": "Bearer"})
 
 
-async def current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-    signer: Annotated[AccessTokenSigner, Depends(get_signer)],
-    session: Annotated[AsyncSession, Depends(get_session)],
+async def _authenticate(
+    credentials: HTTPAuthorizationCredentials | None,
+    signer: AccessTokenSigner,
+    session: AsyncSession,
+    statuses: tuple[str, ...],
 ) -> CurrentUser:
     if credentials is None:
         raise _unauthorized("Sign in to do this.")
@@ -71,14 +74,30 @@ async def current_user(
         await session.execute(
             text(
                 "SELECT id, email, role, upload_banned FROM users "
-                "WHERE id = :id AND status = 'active'"
+                "WHERE id = :id AND status = ANY(:statuses)"
             ),
-            {"id": user_id},
+            {"id": user_id, "statuses": list(statuses)},
         )
     ).first()
     if row is None:
         raise _unauthorized("The account is not active.")
     return CurrentUser(id=row.id, email=row.email, role=row.role, upload_banned=row.upload_banned)
+
+
+async def current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    signer: Annotated[AccessTokenSigner, Depends(get_signer)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> CurrentUser:
+    return await _authenticate(credentials, signer, session, ("active",))
+
+
+async def account_owner(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    signer: Annotated[AccessTokenSigner, Depends(get_signer)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> CurrentUser:
+    return await _authenticate(credentials, signer, session, ("active", "banned"))
 
 
 async def optional_user(
