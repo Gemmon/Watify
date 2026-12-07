@@ -55,23 +55,31 @@ services:
     networks:
       default:
         aliases: [storage.localhost]
-    healthcheck:
-      # Any HTTP answer, even 403 for an unsigned request, means the S3 API is up.
-      test: ["CMD-SHELL", "wget -S -O /dev/null http://localhost:$${S3_PORT}/ 2>&1 | grep -q 'HTTP/'"]
-      interval: 3s
-      timeout: 5s
-      retries: 30
 
   bucket-init:
     <<: *app
     image: watify-api:compose
     build: *api-build
+    # SeaweedFS has no health check (its image has no reliable tool for one): retry until the
+    # S3 API answers and the bucket exists.
     command:
       - python
       - -c
-      - "from watify.settings import Settings; from watify.storage import Storage; Storage(Settings()).ensure_bucket()"
+      - |
+        import time
+        from watify.settings import Settings
+        from watify.storage import Storage
+        for attempt in range(60):
+            try:
+                Storage(Settings()).ensure_bucket()
+                break
+            except Exception as error:
+                print("waiting for the S3 API:", error, flush=True)
+                time.sleep(2)
+        else:
+            raise SystemExit("the S3 API never answered")
     depends_on:
-      seaweedfs: {condition: service_healthy}
+      seaweedfs: {condition: service_started}
     restart: "no"
 
   api:
