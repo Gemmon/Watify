@@ -5,7 +5,9 @@ What happens to a file between "upload complete" and "ready to publish": validat
 - Status: initial design, 2026-11-22. Facts the research marked "unconfirmed" are marked unconfirmed here; the spike (#3) and #10 to #12 measure them.
 - Where it runs: the worker (`Dockerfile.worker`, x86_64, ffmpeg, fpcalc and model files baked in) woken on demand by the API (D-015). See [architecture overview](overview.md).
 
-## The `process_track` task
+## The `process_track` and `analyze_track` tasks
+
+Since D-051 (#86) the analysis is a job of its own: `process_track` ends when the track is playable (`ready`) and queues `tracks.analyze_track` in the same transaction; the uploader can publish while the analysis runs, and a failed analysis never changes the track's status. The track API reports `analysis_status` (`pending`, `done`, `failed`).
 
 ```mermaid
 flowchart TD
@@ -18,12 +20,16 @@ flowchart TD
   F --> G["5 Peaks: 1,000 max-abs bins with numpy"]
   G --> H["6 Covers: WebP 512 and 256 with Pillow"]
   H --> I["Upload outputs to R2, record track_files"]
-  I --> J["7 Analysis: decode once to 16 kHz mono, Analyzer.analyze"]
-  J --> K["8 Duplicates: SHA-256, Chromaprint, candidates, bit-error rate, AcoustID"]
+  I --> K["8 Duplicates: SHA-256, Chromaprint, candidates, bit-error rate, AcoustID"]
   K -- "match" --> HR["status held_for_review with matched_track_id"]
-  K -- "no match" --> RD["status ready"]
-  RD --> P["9 Uploader publishes: status published"]
-  P --> X["Original deleted 7 days after success"]
+  K -- "no match" --> RD["status ready, enqueue analyze_track in the same transaction"]
+  RD --> P["9 Uploader publishes: status published (any time)"]
+  RD --> J["7 analyze_track job: download the original, Analyzer.analyze"]
+  HR --> J
+  J -- "done" --> JD["track_analysis and embedding rows, search document refreshed"]
+  J -- "out of retries" --> JF["track_analysis_failures row; track status unchanged"]
+  JD --> X["Original deleted 7 days after the analysis ended"]
+  JF --> X
 ```
 
 | # | Stage | What happens | Output | On failure | Source |
@@ -34,10 +40,10 @@ flowchart TD
 | 4 | Transcoding | AAC-LC 160 kbps, 48 kHz stereo `.m4a` with `-movflags +faststart` | `tracks/{track_id}/stream.m4a` | Retry, then `failed` | D-018, #10 |
 | 5 | Peaks | 1,000 max-abs bins computed with numpy (not the GPL `audiowaveform` binary) | `tracks/{track_id}/peaks.json` | Retry, then `failed` | D-018, #10 |
 | 6 | Covers | Uploaded cover resized to WebP 512 and 256 with Pillow | `cover-512.webp`, `cover-256.webp` | Retry, then `failed` | plan.md § 4, #10 |
-| 7 | Analysis | `Analyzer.analyze()` on a 16 kHz mono decode; bounded windows on long tracks | `track_analysis` row and an embedding row | Retry, then `failed` | D-005, #11 |
+| 7 | Analysis (own job `tracks.analyze_track`, after `ready`) | `Analyzer.analyze()` on the original; bounded windows on long tracks; loudness is stage 3's pass 1, kept on the original's row | `track_analysis` row and an embedding row, search document refreshed | Its own retries (30, 60, 120 s), then a `track_analysis_failures` row; the track's status never changes; `tracks.requeue_unanalysed` re-queues a lost job | D-005, #11, D-051 |
 | 8 | Duplicate detection | SHA-256 of the original, Chromaprint fingerprint, candidate search, fingerprint comparison, optional AcoustID lookup | `held_for_review` with `matched_track_id`, or no flag | Lookup errors skip AcoustID; the internal check still runs | D-019, #12 |
 | 9 | Publication | Track moves to `ready`; the uploader calls `POST /tracks/{id}/publish`; nothing flagged is published automatically | `published`, `published_at` | Illegal transitions are refused by the state machine | plan.md § 4, D-019, #9 |
-| after | Clean-up | Original deleted 7 days after success; the stream file is the kept master for re-analysis | Storage freed | Cleanup job retries | D-016, #10 |
+| after | Clean-up | Original deleted 7 days after its analysis ended (done or failed); the stream file is the kept master for re-analysis | Storage freed | Cleanup job retries | D-016, #10, D-051 |
 
 Draft ffmpeg invocation for stages 3 and 4 (the exact `loudnorm` parameters were **unconfirmed** in research because the ffmpeg docs page was truncated, see [stack research § 3](../../results/stack-researcher.md); #10's test fixes them):
 
@@ -86,7 +92,7 @@ The catalogue is grouped by the 15 top-level Discogs genres (D-005, research § 
 | | | | | |
 |---|---|---|---|---|
 | Blues | Brass & Military | Children's | Classical | Electronic |
-| Folk/World/Country | Funk/Soul | Hip Hop | Jazz | Latin |
+| Folk, World, & Country | Funk / Soul | Hip Hop | Jazz | Latin |
 | Non-Music | Pop | Reggae | Rock | Stage & Screen |
 
 - `GET /genres` returns these 15 with their styles and counts (#23).
@@ -172,10 +178,10 @@ Steps for a swap: implement a new `Analyzer`, run the backfill (#13), compare wi
 
 ## Open questions
 
-1. How the two BPM estimates are combined and when `octave_flag` is set (agreement rule, confidence threshold) is not decided.
-2. How the top-level genre is derived from the top-3 styles (genre of the top style, or summed scores per genre) is not decided.
-3. Which audio `loudness_lufs` is measured on: after normalisation it is always about -14 LUFS, so it should come from the original (for example ffmpeg's first-pass measurement); the backfill reads stream files and cannot recover it.
-4. Whether the first analysis reads the original or the stream file; the backfill must use the stream file.
+1. Answered by [D-045](../adr/0045-analyzer-interface-and-essentia-analyzer.md) (proposed): the two estimates agree within 4 % → RhythmExtractor2013's value; one is double the other → TempoCNN's value with `octave_flag`; otherwise the more confident one.
+2. Answered by D-045 (proposed): `top_genre` is the genre of the top style.
+3. Answered by D-045 (proposed): `loudness_lufs` is the whole original's integrated loudness from the transcoder's loudnorm pass 1; the analyzer's own EBU R128 value over its windows is there for the backfill, which reads stream files.
+4. Answered by D-045 (proposed): the first analysis reads the original; the backfill must use the stream file.
 5. Duplicate thresholds (embedding distance, bit-error rate) have no starting values.
 6. Treatment of tracks whose top genre is "Non-Music".
 7. The worker machine size and per-track CPU time wait for the spike (#3).

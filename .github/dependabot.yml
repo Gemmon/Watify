@@ -18,6 +18,11 @@ updates:
     groups:
       web-minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # TypeScript stays on 6: typescript-eslint does not support TypeScript 7 yet (#78).
+      # Lift when it does.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/"
@@ -42,6 +47,11 @@ updates:
     groups:
       base-images-minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # Python stays on 3.14: essentia-tensorflow (the analyzer, D-045) ships only cp314
+      # wheels, so a 3.15 image cannot build the worker (#76). Lift when cp315 wheels exist.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

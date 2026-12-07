@@ -1,4 +1,4 @@
-"""Reading, streaming and publishing tracks (#9, #10); corrections (#23) join later.
+"""Reading, streaming, publishing and correcting tracks (#9, #10, #23).
 
 Every read goes through `watify.visibility`: the owner sees their track in any state,
 anyone else only once it is published and public.
@@ -15,9 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from watify.accounts.deps import CurrentUser, optional_user, require_uploader
 from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError, problem_responses
 from watify.db import get_session
-from watify.domain.tracks import TrackStatus, Visibility
+from watify.domain.tracks import AnalysisStatus, TrackStatus, Visibility
 from watify.settings import Settings
 from watify.storage import Storage
+from watify.tracks import overrides as corrections
 from watify.tracks import service
 
 router = APIRouter(tags=["tracks"])
@@ -40,6 +41,23 @@ class TrackAnalysis(BaseModel):
     loudness_lufs: float | None
     top_genre: str | None
     top_style: str | None
+
+
+class TrackOverrides(BaseModel):
+    """The uploader's corrections; a field that is null is not corrected."""
+
+    genre: str | None
+    style: str | None
+    bpm: float | None
+
+
+class TrackEffective(BaseModel):
+    """What is shown, searched and browsed: the correction where there is one, else the
+    analysis (null until one of them exists)."""
+
+    genre: str | None
+    style: str | None
+    bpm: float | None
 
 
 class TrackMedia(BaseModel):
@@ -69,10 +87,33 @@ class Track(BaseModel):
     published_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    analysis_status: AnalysisStatus = Field(
+        description="Analysis runs after the track is ready, as its own job (D-051): "
+        "`pending` until `analysis` is set (`done`) or the analysis ran out of retries "
+        "(`failed`). It never changes `status`: a ready track can be published and played "
+        "while its analysis is pending or failed."
+    )
     analysis: TrackAnalysis | None = Field(
         default=None, description="Set once the track is analysed"
     )
+    overrides: TrackOverrides | None = Field(
+        default=None, description="The uploader's corrections of genre, style and BPM (D-055)"
+    )
+    effective: TrackEffective
     media: TrackMedia = Field(default_factory=TrackMedia)
+
+
+class OverridesRequest(BaseModel):
+    """Corrections of the analysis. A field you send replaces the stored correction and `null`
+    clears it; a field you leave out stays as it is. `bpm_action` sets the BPM to double or
+    half of the effective one, and cannot be sent with `bpm`."""
+
+    genre: str | None = Field(
+        default=None, max_length=100, description="One of the 15 top-level genres, any case"
+    )
+    style: str | None = Field(default=None, max_length=200)
+    bpm: float | None = Field(default=None, ge=1, le=corrections.MAX_BPM)
+    bpm_action: corrections.BpmAction | None = None
 
 
 class TrackStream(BaseModel):
@@ -122,10 +163,26 @@ async def track_answer(
         published_at=track.published_at,
         created_at=track.created_at,
         updated_at=track.updated_at,
+        analysis_status=AnalysisStatus.PENDING,
+        effective=TrackEffective(genre=None, style=None, bpm=None),
     )
-    analysis = await service.active_analysis(session, track.id, settings.active_analyzer_version)
+    version = settings.active_analyzer_version
+    analysis = await service.active_analysis(session, track.id, version)
     if analysis is not None:
         answer.analysis = TrackAnalysis.model_validate(analysis, from_attributes=True)
+        answer.analysis_status = AnalysisStatus.DONE
+    elif await service.analysis_failed(session, track.id, version):
+        answer.analysis_status = AnalysisStatus.FAILED
+    found = await corrections.get_overrides(session, track.id)
+    if found is not None:
+        answer.overrides = TrackOverrides(genre=found.genre, style=found.style, bpm=found.bpm)
+    answer.effective = TrackEffective(
+        genre=(found.genre if found else None)
+        or (answer.analysis.top_genre if answer.analysis else None),
+        style=(found.style if found else None)
+        or (answer.analysis.top_style if answer.analysis else None),
+        bpm=(found.bpm if found else None) or (answer.analysis.bpm if answer.analysis else None),
+    )
     files = await service.media_files(session, track.id)
     if files:
         media = TrackMedia(expires_at=datetime.now(UTC) + timedelta(seconds=MEDIA_URL_SECONDS))
@@ -210,3 +267,72 @@ async def publish_track(
 ) -> Track:
     track = await service.publish(session, track_id, user.id)
     return await track_answer(session, storage, settings, track, user.id)
+
+
+@router.put(
+    "/tracks/{track_id}/overrides",
+    summary="Correct a track's genre, style or BPM",
+    description="Owner only (404 for anyone else). The correction is shown, searched and "
+    "browsed instead of the analysis, which stays stored as it was. Send the fields to "
+    "change (`null` clears one); `bpm_action` `double` or `half` starts from the effective "
+    "BPM and answers 422 while there is none. `genre` must be one of the 15 top-level "
+    "genres. Returns the track.",
+    operation_id="putTrackOverrides",
+    responses=problem_responses(401, 403, 404, 422),
+)
+async def put_track_overrides(
+    track_id: UUID,
+    body: OverridesRequest,
+    request: Request,
+    user: Poster,
+    session: Session,
+    storage: AppStorage,
+    settings: AppSettings,
+) -> Track:
+    values: dict[str, str | float | None] = {}
+    sent = body.model_fields_set
+    if "genre" in sent:
+        values["genre"] = None if body.genre is None else corrections.canonical_genre(body.genre)
+    if "style" in sent:
+        values["style"] = None if body.style is None else corrections.clean_style(body.style)
+    if "bpm" in sent:
+        values["bpm"] = None if body.bpm is None else round(body.bpm, 1)
+    if body.bpm_action is not None and values.get("bpm") is not None:
+        raise ProblemError(422, "Send either bpm or bpm_action, not both.")
+    if body.bpm_action is not None:
+        values.pop("bpm", None)
+    await corrections.apply_changes(
+        session,
+        track_id,
+        user.id,
+        corrections.Changes(values, body.bpm_action),
+        settings.active_analyzer_version,
+    )
+    request.app.state.genres_cache = None
+    track = await service.visible_track(session, track_id, user.id)
+    return await track_answer(session, storage, settings, track, user.id)
+
+
+@router.delete(
+    "/tracks/{track_id}/overrides",
+    summary="Remove every correction of a track",
+    description="Owner only (404 for anyone else). The analysis is shown again. Idempotent.",
+    operation_id="deleteTrackOverrides",
+    responses=problem_responses(401, 403, 404),
+    status_code=204,
+)
+async def delete_track_overrides(
+    track_id: UUID,
+    request: Request,
+    user: Poster,
+    session: Session,
+    settings: AppSettings,
+) -> None:
+    await corrections.apply_changes(
+        session,
+        track_id,
+        user.id,
+        corrections.Changes({"genre": None, "style": None, "bpm": None}),
+        settings.active_analyzer_version,
+    )
+    request.app.state.genres_cache = None

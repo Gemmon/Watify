@@ -3,6 +3,7 @@
 .env.*
 .env.local
 !.env.example
+!.env.compose
 
 # rook-loop local state (rounds, budget, exit log)
 loop/

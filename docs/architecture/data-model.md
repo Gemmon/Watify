@@ -30,6 +30,7 @@ erDiagram
   users ||--o{ tracks : owns
   tracks ||--o{ track_files : stores
   tracks ||--o{ track_analysis : "analysed as"
+  tracks ||--o{ track_analysis_failures : "failed analysis"
   tracks ||--o| track_embeddings_discogs_effnet : "embedded as"
   tracks ||--o| track_overrides : "corrected by"
   tracks ||--o| track_stats : "counted in"
@@ -91,7 +92,7 @@ erDiagram
 | created_at | timestamptz | no | Default `now()` |
 | updated_at | timestamptz | no | Default `now()` |
 
-- Keys and indexes: unique `email`; GIN trigram `users_display_name_trgm_idx` on `display_name` (D-020).
+- Keys and indexes: unique `email`; GIN trigram `users_display_name_trgm_idx` on `display_name` (D-020) and `users_display_name_unaccent_trgm_idx` on `immutable_unaccent(display_name)` (0006, D-049).
 - After a display-name change, the reindex task refreshes the user's tracks (`watify.search_index.reindex_owner_tracks`).
 - On delete: the `delete_account` job (#16) removes storage objects first and deletes this row last; the keys below cascade or set null.
 
@@ -181,7 +182,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | created_at | timestamptz | no | |
 | updated_at | timestamptz | no | |
 
-- Keys and indexes: GIN `tracks_search_document_idx`; GIN trigram `tracks_title_trgm_idx` on `title`; `tracks_status_published_at_id_idx` on (`status`, `published_at` desc, `id` desc) for keyset feeds and browse; index `owner_id`; index `matched_track_id`.
+- Keys and indexes: GIN `tracks_search_document_idx`; GIN trigram `tracks_title_trgm_idx` on `title` and `tracks_title_unaccent_trgm_idx` on `immutable_unaccent(title)` (0006, D-049); `tracks_status_published_at_id_idx` on (`status`, `published_at` desc, `id` desc) for keyset feeds and browse; index `owner_id`; index `matched_track_id`.
 - Moderation removal is the `removed` status, not a delete, so it can be restored (`POST /admin/moderation/{id}/actions`, D-043).
 - The daily upload quota counts a user's rows by `created_at` over a rolling 24 hours, whatever their status (D-037).
 
@@ -198,8 +199,9 @@ Every published version of the terms of use (D-029). The current version is the 
 | sha256 | text | yes | Lower-case hex SHA-256 of the file; on the `original` row it is the exact-duplicate key (D-019) |
 | fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis (D-019, #12) |
 | object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays so `sha256` and `fingerprint` keep working for duplicate detection |
-| delete_after | timestamptz | yes | Originals: 7 days after success (D-016); the periodic `tracks.delete_expired_originals` job then deletes the object (#10) |
+| delete_after | timestamptz | yes | Originals: 7 days after the analysis job ends, done or failed (D-016, D-051), since it reads the original; the periodic `tracks.delete_expired_originals` job then deletes the object (#10) |
 | created_at | timestamptz | no | |
+| loudness_lufs | real | yes | Only on the `original` row: integrated loudness of the whole original (loudnorm pass 1, LUFS), stored when the track becomes ready; the analysis job records it in `track_analysis.loudness_lufs` (D-045, D-051, 0007) |
 
 - Keys and indexes: unique `storage_key` (several nulls allowed); unique (`track_id`, `kind`, `variant`) with NULLS NOT DISTINCT, so one row per kind and cover size; `track_files_sha256_idx` on `sha256` where `kind = 'original'`.
 
@@ -229,6 +231,20 @@ Every published version of the terms of use (D-029). The current version is the 
 
 - Keys and indexes: unique (`track_id`, `analyzer`, `model_version`); index (`model_version`, `top_genre`); index (`model_version`, `bpm`).
 - Rows of older versions stay until a later contract migration drops them (D-005, #13).
+- Written by the job `tracks.analyze_track`, queued in the transaction that makes the track `ready` (D-051); the track's status does not wait for it.
+
+### track_analysis_failures
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| track_id | uuid | no | FK `tracks`, ON DELETE CASCADE |
+| model_version | text | no | The analyzer version whose job failed |
+| attempts | integer | no | Runs made, last one included; positive |
+| error | text | yes | Exception class and message, at most 500 characters; `original_deleted` when the original was gone |
+| failed_at | timestamptz | no | Default `now()` |
+
+- Keys and indexes: primary key (`track_id`, `model_version`).
+- One row per track and version whose `tracks.analyze_track` job ran out of retries (D-051, 0007); the track API answers `analysis_status = failed` from it. A later successful run of the same version deletes it.
 
 ### track_embeddings_discogs_effnet
 
@@ -318,9 +334,11 @@ Every published version of the terms of use (D-029). The current version is the 
 | removed_at | timestamptz | yes | Moderation removal (#26); restorable; hidden by `comment_visible` except from the author |
 | created_at | timestamptz | no | |
 | edited_at | timestamptz | yes | |
+| deleted_at | timestamptz | yes | Deleted by its author or the track's owner (D-054); hidden from everyone by `comment_visible`, with its replies; the row stays for moderators |
+| deleted_by | uuid | yes | FK `users`, ON DELETE SET NULL; who deleted it |
 
 - Keys and indexes: index (`track_id`, `created_at`, `id`) for keyset lists; index `author_id`; index `parent_id`.
-- Deleting a comment also deletes its replies, including other users' replies under a deleted user's comment (open for #21: soft delete instead).
+- Deleting a user's account deletes their comments and the replies under them (`ON DELETE CASCADE`). A comment deleted through the API is soft-deleted instead (`deleted_at`, D-054).
 
 ### blocks
 
@@ -390,6 +408,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | updated_at | timestamptz | no | Written by `refresh_taste` (#25) |
 
 - Keys and indexes: primary key (`user_id`, `model_version`). A model with another dimension gets its own table, like the embeddings.
+- The weighted mean is of unit embeddings, each signal halved every 30 days, over the 500 heaviest tracks; a user with no positive weight left has no row. Written by `recs.refresh_taste` (queued by likes and listen batches) and `recs.nightly` (D-058).
 
 ### rec_impressions
 
@@ -402,7 +421,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | track_id | uuid | no | FK `tracks`, ON DELETE CASCADE |
 | shown_at | timestamptz | no | |
 
-- Keys and indexes: index (`user_id`, `shown_at`); index `track_id`. Clicks are attributed through the listen `source` (#25).
+- Keys and indexes: index (`user_id`, `shown_at`); index `track_id`. Clicks are attributed through the listen `source` (#25): an impression is clicked when the same user starts that track with `source` `recs:<shelf>` within 24 hours (`received_at`). `recs.nightly` deletes rows older than 180 days (D-058).
 
 ### onboarding_genres
 
@@ -560,8 +579,8 @@ Running workers and their heartbeats (every 10 s).
 
 - It is not a GENERATED column, because it reads other tables. One SQL function, `refresh_search_document(track_ids uuid[], active_model_version text) RETURNS integer`, recomputes it for the given tracks and returns how many rows it updated. Write paths (track edits, analysis results, overrides) call it in their own transaction through `watify.search_index.refresh_search_documents`.
 - Reindex task (`watify.search_index`, registered with the queue in #5): `reindex_owner_tracks` after a display-name change, `reindex_all_tracks` in keyset batches after an analyzer switch.
-- `immutable_unaccent(text)` wraps `unaccent('public.unaccent', text)` as IMMUTABLE so it can be used in tsvector expressions; queries unaccent their input the same way: `search_document @@ plainto_tsquery('simple', immutable_unaccent(:q))`.
-- Typos: GIN trigram indexes on `tracks.title` and `users.display_name` (`gin_trgm_ops`), for `similarity()` and `%` on the plain columns.
+- `immutable_unaccent(text)` wraps `unaccent('public.unaccent', text)` as IMMUTABLE so it can be used in tsvector expressions; queries unaccent their input the same way: `search_document @@ websearch_to_tsquery('simple', immutable_unaccent(:q))`.
+- Typos: GIN trigram indexes on `tracks.title` and `users.display_name` (`gin_trgm_ops`, plain columns, 0001) and on `immutable_unaccent(title)` and `immutable_unaccent(display_name)` (0006); `GET /search` uses the unaccented ones with `<%` (word similarity, threshold 0.25 per transaction). See [search.md](search.md).
 
 ## Delete behaviour summary
 

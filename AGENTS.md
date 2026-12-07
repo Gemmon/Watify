@@ -12,6 +12,7 @@ No Docker on developer machines (D-031): run native commands locally; GitHub Act
 - Local setup (Neon dev branch, `.env.local`, API, web, console mailer): [docs/operations/local-dev.md](docs/operations/local-dev.md).
 - Backend (in `backend/`): `uv run pytest`, `uv run ruff check . && uv run ruff format --check .`, `uv run pyright`, `uv run python -m watify.export_openapi` after any API change. Run the API: `uv run uvicorn --factory watify.api:create_app --reload`.
 - Web (in `web/`): `corepack pnpm install`, then `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm dev`.
+- Docker Compose is optional (D-056): `docker compose up --build --wait` runs the whole stack; the native commands above stay the default and nobody needs Docker.
 - All hooks: `uvx pre-commit run --all-files` (after `corepack pnpm --dir web install`; skip ktlint with `SKIP=pretty-format-kotlin` while there is no JDK).
 - CI: `.github/workflows/ci.yml` on every push; the check that counts is `ci-gate`. Deploy: `.github/workflows/deploy.yml`; setup in `docs/operations/ci-cd.md`.
 - Planning package check: `sh ./verify` (rook-loop done-check; read-only).
@@ -23,7 +24,7 @@ Tests that need a database run when `TEST_DATABASE_URL` points at a Postgres; in
 1. **Plan.** A piece of work starts as a plan: `plan.md` at the root, one at a time. A finished plan moves to `docs/plan/done/`, next to its issue split in `docs/plan/`.
 2. **Split.** The plan is split into issues with the `split-plan` skill (`.agents/skills/split-plan/`). Every issue carries `Source: plan.md § <n>` and `Done when:`.
 3. **Human review.** A human reviews the split before any issue is published. No issue is published without their yes.
-4. **Workers.** One worker per issue, each on its own branch or worktree. Pick the model and the effort per issue: the strongest for logic, a cheaper one for views, copy and tests.
+4. **Workers.** One worker per issue, each on its own branch or worktree. Pick the model and the effort per issue: the strongest for logic, a cheaper one for views, copy and tests. A worker runs the local checks (Commands above) before it pushes, and pushes as few times as practical: every push is a CI run, and every job in it bills at least one Actions minute (D-057).
 5. **Closing comment.** A worker closes its issue with a comment in exactly this shape:
 
    ```

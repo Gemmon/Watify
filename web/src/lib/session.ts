@@ -86,6 +86,14 @@ export async function currentAccessToken(): Promise<string | null> {
   return session?.accessToken ?? null
 }
 
+/**
+ * The token as it is now, without a refresh: for `pagehide`, where nothing asynchronous
+ * may run before the request leaves (D-046).
+ */
+export function accessTokenNow(): string | null {
+  return session?.accessToken ?? null
+}
+
 export async function signOut() {
   try {
     await apiLogout()

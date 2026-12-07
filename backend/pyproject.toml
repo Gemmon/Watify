@@ -35,6 +35,12 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
+# The Essentia analyzer (D-005, D-045): installed by the worker image and CI's backend job
+# with `--group analysis`. Wheels exist for CPython 3.14 on Linux x86_64 and macOS only, so
+# the marker leaves it out on Windows, where developers use the fake analyzer in tests.
+analysis = [
+    "essentia-tensorflow==2.1b6.dev1438; (sys_platform == 'linux' and platform_machine == 'x86_64') or sys_platform == 'darwin'",
+]
 
 [tool.ruff]
 line-length = 100
@@ -53,4 +59,5 @@ testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
     "integration: needs TEST_DATABASE_URL or TEST_S3_ENDPOINT (added to everything under tests/integration)",
+    "benchmark: seeds 10,000 tracks and measures search or similar; CI runs it only when those paths change and on main (D-057)",
 ]

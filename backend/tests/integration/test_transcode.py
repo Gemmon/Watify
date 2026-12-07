@@ -28,11 +28,13 @@ from tests.conftest import BACKEND_OPTIONS, bearer, create_user, make_client, ma
 from tests.conftest import s3_settings as s3
 from tests.database import needs_database
 from tests.fixtures.generate import MP3_COPY, generate
+from watify.analysis.registry import make_analyzer
 from watify.api import create_app
-from watify.domain.tracks import TrackStatus
+from watify.domain.tracks import AnalysisStatus, TrackStatus
 from watify.settings import Settings
 from watify.storage import Storage, cover_key, cover_upload_key, original_key, track_prefix
 from watify.tracks import transcode
+from watify.tracks.analyze import OriginalAnalyser, analyze_track
 from watify.tracks.jobs import delete_expired_originals, requeue_uploaded
 from watify.tracks.processing import make_processor, process_track
 
@@ -126,6 +128,21 @@ async def process(settings: Settings, storage: Storage, track_id: str) -> TrackS
         await engine.dispose()
 
 
+async def analyse(settings: Settings, storage: Storage, track_id: str) -> AnalysisStatus | None:
+    engine = create_async_engine(settings.database_url.get_secret_value())
+    try:
+        sessions = async_sessionmaker[AsyncSession](engine, expire_on_commit=False)
+        return await analyze_track(
+            sessions,
+            OriginalAnalyser(storage, make_analyzer(settings)),
+            UUID(track_id),
+            model_version=settings.active_analyzer_version,
+            last_attempt=False,
+        )
+    finally:
+        await engine.dispose()
+
+
 def file_rows(db: Engine, track_id: str) -> dict[tuple[str, str | None], Any]:
     with db.connect() as connection:
         rows = connection.execute(
@@ -168,7 +185,8 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
         ("cover", "512"),
         ("cover", "256"),
     }
-    assert rows[("original", None)].delete_after is not None
+    # The analysis job still needs the original: its 7 days start when the analysis ends.
+    assert rows[("original", None)].delete_after is None
     assert len(rows[("original", None)].sha256) == 64
     assert storage.head(cover_upload_key(track_id)) is None
     with db.connect() as connection:
@@ -176,6 +194,35 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
             text("SELECT duration_ms FROM tracks WHERE id = :id"), {"id": track_id}
         ).scalar_one()
     assert abs(duration_ms - 30_000) <= 100
+
+    # Ready before any analysis (D-051): the owner can play it already.
+    assert client.get(f"/tracks/{track_id}", headers=owner).json()["analysis_status"] == "pending"
+    assert client.get(f"/tracks/{track_id}/stream", headers=owner).status_code == 200
+
+    # The analysis job runs the active analyzer (Essentia, #11) on the original: one row
+    # naming it, the original's loudness from pass 1, and a 1280-d embedding.
+    assert run(analyse(settings, storage, track_id)) is AnalysisStatus.DONE
+    assert file_rows(db, track_id)[("original", None)].delete_after is not None
+    with db.connect() as connection:
+        analysis = connection.execute(
+            text(
+                "SELECT analyzer, model_id, model_version, bpm, octave_flag, loudness_lufs, "
+                "top_genre, jsonb_array_length(genres) AS styles, analysis_ms, "
+                "(SELECT vector_dims(embedding) FROM track_embeddings_discogs_effnet e "
+                "WHERE e.track_id = a.track_id) AS dims FROM track_analysis a "
+                "WHERE track_id = :id"
+            ),
+            {"id": track_id},
+        ).one()
+    report(request, f"analysis: {tuple(analysis)}")
+    assert (analysis.analyzer, analysis.model_id, analysis.model_version) == (
+        "essentia",
+        "discogs-effnet-bs64-1",
+        settings.active_analyzer_version,
+    )
+    assert analysis.bpm is not None and analysis.top_genre is not None
+    assert analysis.styles == 3 and analysis.dims == 1280 and analysis.analysis_ms > 0
+    assert analysis.loudness_lufs is not None and -40 < analysis.loudness_lufs < 0
 
     # The stream, as the owner gets it: JSON with a presigned URL that answers Range.
     answer = client.get(f"/tracks/{track_id}/stream", headers=owner)

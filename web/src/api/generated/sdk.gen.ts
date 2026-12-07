@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, ApplyModerationActionData, ApplyModerationActionErrors, ApplyModerationActionResponses, BlockUserData, BlockUserErrors, BlockUserResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, CreateReportData, CreateReportErrors, CreateReportResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetTrackData, GetTrackErrors, GetTrackResponses, GetTrackStreamData, GetTrackStreamErrors, GetTrackStreamResponses, HealthzData, HealthzResponses, LikeTrackData, LikeTrackErrors, LikeTrackResponses, ListBlockedUsersData, ListBlockedUsersErrors, ListBlockedUsersResponses, ListModerationQueueData, ListModerationQueueErrors, ListModerationQueueResponses, ListMyLikesData, ListMyLikesErrors, ListMyLikesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RecordListensData, RecordListensErrors, RecordListensResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, UnblockUserData, UnblockUserErrors, UnblockUserResponses, UnlikeTrackData, UnlikeTrackErrors, UnlikeTrackResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
+import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, AddPlaylistTrackData, AddPlaylistTrackErrors, AddPlaylistTrackResponses, ApplyModerationActionData, ApplyModerationActionErrors, ApplyModerationActionResponses, BlockUserData, BlockUserErrors, BlockUserResponses, ChangeEmailData, ChangeEmailErrors, ChangeEmailResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, ConfirmEmailChangeData, ConfirmEmailChangeErrors, ConfirmEmailChangeResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePlaylistData, CreatePlaylistErrors, CreatePlaylistResponses, CreateReportData, CreateReportErrors, CreateReportResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, DeleteCommentData, DeleteCommentErrors, DeleteCommentResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeletePlaylistData, DeletePlaylistErrors, DeletePlaylistResponses, DeleteTrackOverridesData, DeleteTrackOverridesErrors, DeleteTrackOverridesResponses, EditCommentData, EditCommentErrors, EditCommentResponses, ExportMeData, ExportMeErrors, ExportMeResponses, FollowUserData, FollowUserErrors, FollowUserResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetAccountDeletionInfoData, GetAccountDeletionInfoResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetMeData, GetMeErrors, GetMeResponses, GetMyFeedData, GetMyFeedErrors, GetMyFeedResponses, GetOnboardingGenresData, GetOnboardingGenresErrors, GetOnboardingGenresResponses, GetPlaylistData, GetPlaylistErrors, GetPlaylistResponses, GetRecommendationsData, GetRecommendationsErrors, GetRecommendationsResponses, GetTrackData, GetTrackErrors, GetTrackResponses, GetTrackStreamData, GetTrackStreamErrors, GetTrackStreamResponses, HealthzData, HealthzResponses, LikeTrackData, LikeTrackErrors, LikeTrackResponses, ListBlockedUsersData, ListBlockedUsersErrors, ListBlockedUsersResponses, ListBpmBucketsData, ListBpmBucketsErrors, ListBpmBucketsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowersData, ListFollowersErrors, ListFollowersResponses, ListFollowingData, ListFollowingErrors, ListFollowingResponses, ListGenresData, ListGenresResponses, ListModerationQueueData, ListModerationQueueErrors, ListModerationQueueResponses, ListMyLikesData, ListMyLikesErrors, ListMyLikesResponses, ListMyPlaylistsData, ListMyPlaylistsErrors, ListMyPlaylistsResponses, ListPlaylistTracksData, ListPlaylistTracksErrors, ListPlaylistTracksResponses, ListSimilarTracksData, ListSimilarTracksErrors, ListSimilarTracksResponses, ListTracksData, ListTracksErrors, ListTracksResponses, ListUserPlaylistsData, ListUserPlaylistsErrors, ListUserPlaylistsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, PutTrackOverridesData, PutTrackOverridesErrors, PutTrackOverridesResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RecordListensData, RecordListensErrors, RecordListensResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, RemovePlaylistTrackData, RemovePlaylistTrackErrors, RemovePlaylistTrackResponses, ReorderPlaylistData, ReorderPlaylistErrors, ReorderPlaylistResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, SearchData, SearchErrors, SearchResponses, SetOnboardingGenresData, SetOnboardingGenresErrors, SetOnboardingGenresResponses, StartAvatarUploadData, StartAvatarUploadErrors, StartAvatarUploadResponses, UnblockUserData, UnblockUserErrors, UnblockUserResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeTrackData, UnlikeTrackErrors, UnlikeTrackResponses, UpdateMeData, UpdateMeErrors, UpdateMeResponses, UpdatePlaylistData, UpdatePlaylistErrors, UpdatePlaylistResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,13 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * What account deletion does (public; the page Google Play asks for)
+ *
+ * Static text for the public deletion page and the in-app screen: what is deleted, what is kept and for how long, and the steps. Deleting itself is `DELETE /me` after signing in.
+ */
+export const getAccountDeletionInfo = <ThrowOnError extends boolean = false>(options?: Options<GetAccountDeletionInfoData, ThrowOnError>): RequestResult<GetAccountDeletionInfoResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetAccountDeletionInfoResponses, unknown, ThrowOnError>({ url: '/account-deletion', ...options });
 
 /**
  * The moderation queue: open reports and held-for-review tracks
@@ -35,6 +42,20 @@ export const listModerationQueue = <ThrowOnError extends boolean = false>(option
 export const applyModerationAction = <ThrowOnError extends boolean = false>(options: Options<ApplyModerationActionData, ThrowOnError>): RequestResult<ApplyModerationActionResponses, ApplyModerationActionErrors, ThrowOnError> => (options.client ?? client).post<ApplyModerationActionResponses, ApplyModerationActionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/admin/moderation/{target_id}/actions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Confirm a new email address with the token from the link sent to it
+ *
+ * The account switches to the new address; a notice goes to the old one. The link works once and expires in 24 hours (see `POST /me/email`).
+ */
+export const confirmEmailChange = <ThrowOnError extends boolean = false>(options: Options<ConfirmEmailChangeData, ThrowOnError>): RequestResult<ConfirmEmailChangeResponses, ConfirmEmailChangeErrors, ThrowOnError> => (options.client ?? client).post<ConfirmEmailChangeResponses, ConfirmEmailChangeErrors, ThrowOnError>({
+    url: '/auth/email/confirm',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -134,6 +155,50 @@ export const verifyEmail = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
+ * Track counts per BPM bucket
+ *
+ * Under 80, 80-99, 100-119, 120-139, 140-159 and 160+ by effective BPM, optionally within a genre and style. Counts what the caller may see. List a bucket with `GET /tracks?bpm_min=&bpm_max=` using its bounds. A track with the octave flag is counted at its stored BPM only; clients show the half or double value next to it.
+ */
+export const listBpmBuckets = <ThrowOnError extends boolean = false>(options?: Options<ListBpmBucketsData, ThrowOnError>): RequestResult<ListBpmBucketsResponses, ListBpmBucketsErrors, ThrowOnError> => (options?.client ?? client).get<ListBpmBucketsResponses, ListBpmBucketsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/bpm-buckets',
+    ...options
+});
+
+/**
+ * Delete a comment (its replies are hidden with it)
+ *
+ * For its author and for the owner of the track it sits on. A soft delete: the comment and its replies disappear from every read, moderators still see it in the queue, and open reports on it stay open. Deleting again answers 204. 404 if the caller cannot see it, 403 for anyone else.
+ */
+export const deleteComment = <ThrowOnError extends boolean = false>(options: Options<DeleteCommentData, ThrowOnError>): RequestResult<DeleteCommentResponses, DeleteCommentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCommentResponses, DeleteCommentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/comments/{comment_id}',
+    ...options
+});
+
+/**
+ * Edit your own comment
+ *
+ * Needs the current terms accepted and shares the posting rate limit. 403 for someone else's comment, 409 once a moderator removed it, 422 for a filtered word.
+ */
+export const editComment = <ThrowOnError extends boolean = false>(options: Options<EditCommentData, ThrowOnError>): RequestResult<EditCommentResponses, EditCommentErrors, ThrowOnError> => (options.client ?? client).patch<EditCommentResponses, EditCommentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/comments/{comment_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * The 15 top-level genres with their styles and track counts
+ *
+ * Counts are of published public tracks by effective genre and style (the uploader's correction, else the analysis). Cached for a minute; the same for everyone.
+ */
+export const listGenres = <ThrowOnError extends boolean = false>(options?: Options<ListGenresData, ThrowOnError>): RequestResult<ListGenresResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListGenresResponses, unknown, ThrowOnError>({ url: '/genres', ...options });
+
+/**
  * Process is up
  */
 export const healthz = <ThrowOnError extends boolean = false>(options?: Options<HealthzData, ThrowOnError>): RequestResult<HealthzResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthzResponses, unknown, ThrowOnError>({ url: '/healthz', ...options });
@@ -153,11 +218,65 @@ export const getLegalDocument = <ThrowOnError extends boolean = false>(options: 
 /**
  * Record a batch of listen events
  *
- * Up to 100 `start` and `end` events, no periodic progress events. Safe to resend: events are keyed by `client_event_id` per user, so a resent batch is not counted twice. A `start` with no `end` after 24 hours is closed by the nightly job.
+ * Up to 100 `start` and `end` events, no periodic progress events. Safe to resend: events are keyed by `client_event_id` per user, so a resent batch is not counted twice. A `start` with no `end` after 24 hours is closed by the nightly job. A batch with a completed or skipped listen queues a refresh of the caller's taste (For you).
  */
 export const recordListens = <ThrowOnError extends boolean = false>(options: Options<RecordListensData, ThrowOnError>): RequestResult<RecordListensResponses, RecordListensErrors, ThrowOnError> => (options.client ?? client).post<RecordListensResponses, RecordListensErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/listens',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete your account and all your content
+ *
+ * Needs your password. The account is closed at once (no sign-in, every token revoked, hidden from everyone) and the job `accounts.delete_account` then removes the data and the stored files for good. Deleting again changes nothing. 403 `wrong-password`, or `password-required` for an account without a password: set one through 'forgot password' first. Banned accounts can delete too.
+ */
+export const deleteMe = <ThrowOnError extends boolean = false>(options: Options<DeleteMeData, ThrowOnError>): RequestResult<DeleteMeResponses, DeleteMeErrors, ThrowOnError> => (options.client ?? client).delete<DeleteMeResponses, DeleteMeErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Your own profile
+ */
+export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, GetMeErrors, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, GetMeErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me',
+    ...options
+});
+
+/**
+ * Change your display name, bio or avatar
+ *
+ * Send only what changes. To change the avatar, `POST /me/avatar`, PUT the image to the returned URL, then send the `avatar_id` here; `null` removes it. 422 for a word the filter refuses (D-054) or an avatar that is not a JPEG, PNG or WebP of at most 5 MB; 409 `avatar-not-uploaded` while the image is missing.
+ */
+export const updateMe = <ThrowOnError extends boolean = false>(options: Options<UpdateMeData, ThrowOnError>): RequestResult<UpdateMeResponses, UpdateMeErrors, ThrowOnError> => (options.client ?? client).patch<UpdateMeResponses, UpdateMeErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get a presigned URL to upload a new avatar
+ *
+ * PUT the image (JPEG, PNG or WebP, at most 5 MB) to `upload.url` with the given headers, then send `avatar_id` in `PATCH /me`. Nothing changes until then.
+ */
+export const startAvatarUpload = <ThrowOnError extends boolean = false>(options: Options<StartAvatarUploadData, ThrowOnError>): RequestResult<StartAvatarUploadResponses, StartAvatarUploadErrors, ThrowOnError> => (options.client ?? client).post<StartAvatarUploadResponses, StartAvatarUploadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/avatar',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -175,6 +294,43 @@ export const listBlockedUsers = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
+ * Ask to change your email address; a confirmation link goes to the new one
+ *
+ * Needs your password. The account keeps its old address until the link is used (`POST /auth/email/confirm`). Answers 202 whether or not the new address is free. 403 `wrong-password`, or `password-required` for an account without a password.
+ */
+export const changeEmail = <ThrowOnError extends boolean = false>(options: Options<ChangeEmailData, ThrowOnError>): RequestResult<ChangeEmailResponses, ChangeEmailErrors, ThrowOnError> => (options.client ?? client).post<ChangeEmailResponses, ChangeEmailErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/email',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Download your personal data as JSON
+ *
+ * Your profile, accepted terms, track metadata, likes, playlists, follows, followers (ids only), blocks, comments, onboarding genres and reports. Not included: audio files and listening events (ADR 0059).
+ */
+export const exportMe = <ThrowOnError extends boolean = false>(options?: Options<ExportMeData, ThrowOnError>): RequestResult<ExportMeResponses, ExportMeErrors, ThrowOnError> => (options?.client ?? client).get<ExportMeResponses, ExportMeErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/export',
+    ...options
+});
+
+/**
+ * New tracks of the users the caller follows, newest first
+ *
+ * Published public tracks only, by `published_at` with keyset pagination. Tracks of blocked, banned or deleted users and tracks made private or removed are left out.
+ */
+export const getMyFeed = <ThrowOnError extends boolean = false>(options?: Options<GetMyFeedData, ThrowOnError>): RequestResult<GetMyFeedResponses, GetMyFeedErrors, ThrowOnError> => (options?.client ?? client).get<GetMyFeedResponses, GetMyFeedErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/feed',
+    ...options
+});
+
+/**
  * The caller's liked tracks, newest like first
  *
  * Tracks the caller may no longer see (unpublished, made private by another owner) are left out.
@@ -182,6 +338,67 @@ export const listBlockedUsers = <ThrowOnError extends boolean = false>(options?:
 export const listMyLikes = <ThrowOnError extends boolean = false>(options?: Options<ListMyLikesData, ThrowOnError>): RequestResult<ListMyLikesResponses, ListMyLikesErrors, ThrowOnError> => (options?.client ?? client).get<ListMyLikesResponses, ListMyLikesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/me/likes',
+    ...options
+});
+
+/**
+ * The caller's onboarding genres
+ *
+ * Empty until the caller picks them.
+ */
+export const getOnboardingGenres = <ThrowOnError extends boolean = false>(options?: Options<GetOnboardingGenresData, ThrowOnError>): RequestResult<GetOnboardingGenresResponses, GetOnboardingGenresErrors, ThrowOnError> => (options?.client ?? client).get<GetOnboardingGenresResponses, GetOnboardingGenresErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/onboarding-genres',
+    ...options
+});
+
+/**
+ * Pick the genres For you starts from
+ *
+ * Replaces the caller's genres; at least 3 different top-level genres, else 422. Until the caller has listened to or liked anything, For you is popular tracks in these genres (and new uploads of followed users).
+ */
+export const setOnboardingGenres = <ThrowOnError extends boolean = false>(options: Options<SetOnboardingGenresData, ThrowOnError>): RequestResult<SetOnboardingGenresResponses, SetOnboardingGenresErrors, ThrowOnError> => (options.client ?? client).put<SetOnboardingGenresResponses, SetOnboardingGenresErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/onboarding-genres',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Change your password; every other sign-in ends
+ *
+ * Needs the current password. Revokes all refresh tokens and returns new tokens for this client, as `POST /auth/login` does.
+ */
+export const changePassword = <ThrowOnError extends boolean = false>(options: Options<ChangePasswordData, ThrowOnError>): RequestResult<ChangePasswordResponses, ChangePasswordErrors, ThrowOnError> => (options.client ?? client).post<ChangePasswordResponses, ChangePasswordErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/password',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * The caller's playlists, newest first
+ */
+export const listMyPlaylists = <ThrowOnError extends boolean = false>(options?: Options<ListMyPlaylistsData, ThrowOnError>): RequestResult<ListMyPlaylistsResponses, ListMyPlaylistsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyPlaylistsResponses, ListMyPlaylistsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/playlists',
+    ...options
+});
+
+/**
+ * A recommendation shelf for the caller
+ *
+ * `for_you`: tracks near the caller's taste (likes, completed and skipped listens, recent ones weighing more), new uploads of followed users and popular tracks in the onboarding genres, blended and diversified. `because_you_listened`: tracks like the caller's most recently completed track (`because`). `popular_in_genres`: most played in the onboarding genres (overall without any). Never the caller's own tracks, tracks played in the last 14 days or liked, or tracks of blocked users. The answer is logged as impressions.
+ */
+export const getRecommendations = <ThrowOnError extends boolean = false>(options?: Options<GetRecommendationsData, ThrowOnError>): RequestResult<GetRecommendationsResponses, GetRecommendationsErrors, ThrowOnError> => (options?.client ?? client).get<GetRecommendationsResponses, GetRecommendationsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/recommendations',
     ...options
 });
 
@@ -198,6 +415,110 @@ export const acceptTerms = <ThrowOnError extends boolean = false>(options: Optio
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Create a playlist
+ *
+ * Public unless `visibility` says `private`. Needs accepted terms.
+ */
+export const createPlaylist = <ThrowOnError extends boolean = false>(options: Options<CreatePlaylistData, ThrowOnError>): RequestResult<CreatePlaylistResponses, CreatePlaylistErrors, ThrowOnError> => (options.client ?? client).post<CreatePlaylistResponses, CreatePlaylistErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/playlists',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a playlist
+ *
+ * Owner only. A playlist a moderator removed cannot be deleted (403).
+ */
+export const deletePlaylist = <ThrowOnError extends boolean = false>(options: Options<DeletePlaylistData, ThrowOnError>): RequestResult<DeletePlaylistResponses, DeletePlaylistErrors, ThrowOnError> => (options.client ?? client).delete<DeletePlaylistResponses, DeletePlaylistErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/playlists/{playlist_id}',
+    ...options
+});
+
+/**
+ * Read a playlist
+ *
+ * 404 for a private playlist of someone else, a removed one, and when either side blocked the other.
+ */
+export const getPlaylist = <ThrowOnError extends boolean = false>(options: Options<GetPlaylistData, ThrowOnError>): RequestResult<GetPlaylistResponses, GetPlaylistErrors, ThrowOnError> => (options.client ?? client).get<GetPlaylistResponses, GetPlaylistErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/playlists/{playlist_id}',
+    ...options
+});
+
+/**
+ * Rename a playlist or change its visibility
+ *
+ * Owner only; 404 for anyone else, 403 once a moderator removed it.
+ */
+export const updatePlaylist = <ThrowOnError extends boolean = false>(options: Options<UpdatePlaylistData, ThrowOnError>): RequestResult<UpdatePlaylistResponses, UpdatePlaylistErrors, ThrowOnError> => (options.client ?? client).patch<UpdatePlaylistResponses, UpdatePlaylistErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/playlists/{playlist_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Move an entry to another position
+ *
+ * One transaction; positions stay contiguous. 422 for a position outside the playlist.
+ */
+export const reorderPlaylist = <ThrowOnError extends boolean = false>(options: Options<ReorderPlaylistData, ThrowOnError>): RequestResult<ReorderPlaylistResponses, ReorderPlaylistErrors, ThrowOnError> => (options.client ?? client).post<ReorderPlaylistResponses, ReorderPlaylistErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/playlists/{playlist_id}/reorder',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * A playlist's tracks in order
+ *
+ * Tracks the caller may not see (unpublished, private, blocked) are left out, so `position` can skip numbers.
+ */
+export const listPlaylistTracks = <ThrowOnError extends boolean = false>(options: Options<ListPlaylistTracksData, ThrowOnError>): RequestResult<ListPlaylistTracksResponses, ListPlaylistTracksErrors, ThrowOnError> => (options.client ?? client).get<ListPlaylistTracksResponses, ListPlaylistTracksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/playlists/{playlist_id}/tracks',
+    ...options
+});
+
+/**
+ * Add a track at the end
+ *
+ * The track must be visible to the caller. The same track may be added again. At most 500 tracks (409).
+ */
+export const addPlaylistTrack = <ThrowOnError extends boolean = false>(options: Options<AddPlaylistTrackData, ThrowOnError>): RequestResult<AddPlaylistTrackResponses, AddPlaylistTrackErrors, ThrowOnError> => (options.client ?? client).post<AddPlaylistTrackResponses, AddPlaylistTrackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/playlists/{playlist_id}/tracks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove the entry at a position
+ *
+ * Later entries move up by one, so positions stay contiguous.
+ */
+export const removePlaylistTrack = <ThrowOnError extends boolean = false>(options: Options<RemovePlaylistTrackData, ThrowOnError>): RequestResult<RemovePlaylistTrackResponses, RemovePlaylistTrackErrors, ThrowOnError> => (options.client ?? client).delete<RemovePlaylistTrackResponses, RemovePlaylistTrackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/playlists/{playlist_id}/tracks/{position}',
+    ...options
 });
 
 /**
@@ -218,6 +539,28 @@ export const createReport = <ThrowOnError extends boolean = false>(options: Opti
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Search tracks and users, with typo tolerance and filters
+ *
+ * `q` matches title, artist, tags, genre and style, and tolerates typos (`tehcno` finds `techno`). The filters are exact on the effective value: the uploader's correction where there is one, else the analysis. Without `q`, the tracks are the filtered list, newest first. Only published public tracks are returned, and never those of users the caller blocked or who blocked the caller. Sorts: `relevance` (exact word matches before typo matches), `new`, `popular` (plays of 30 s or more).
+ */
+export const search = <ThrowOnError extends boolean = false>(options?: Options<SearchData, ThrowOnError>): RequestResult<SearchResponses, SearchErrors, ThrowOnError> => (options?.client ?? client).get<SearchResponses, SearchErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/search',
+    ...options
+});
+
+/**
+ * Published tracks by genre, style and BPM range
+ *
+ * The filtered list without a text query: exact genre and style, inclusive BPM range, all on the effective values (the uploader's correction, else the analysis). Only published public tracks, never those of users the caller blocked or who blocked the caller. Sorts: `new` (published, newest first) or `popular` (plays of 30 s or more).
+ */
+export const listTracks = <ThrowOnError extends boolean = false>(options?: Options<ListTracksData, ThrowOnError>): RequestResult<ListTracksResponses, ListTracksErrors, ThrowOnError> => (options?.client ?? client).get<ListTracksResponses, ListTracksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks',
+    ...options
 });
 
 /**
@@ -242,6 +585,32 @@ export const getTrack = <ThrowOnError extends boolean = false>(options: Options<
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/tracks/{track_id}',
     ...options
+});
+
+/**
+ * Comments on a track, oldest first, with their replies
+ *
+ * First-level comments in keyset pages, each with its visible replies. 404 for a track the caller may not see. Signed-out callers allowed.
+ */
+export const listComments = <ThrowOnError extends boolean = false>(options: Options<ListCommentsData, ThrowOnError>): RequestResult<ListCommentsResponses, ListCommentsErrors, ThrowOnError> => (options.client ?? client).get<ListCommentsResponses, ListCommentsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/comments',
+    ...options
+});
+
+/**
+ * Comment on a track, or reply to a comment
+ *
+ * Needs the current terms accepted. 404 for a track or parent the caller may not see; 422 for a reply to a reply, a parent on another track, or a word the filter refuses; 429 with `Retry-After` past the rate limit.
+ */
+export const createComment = <ThrowOnError extends boolean = false>(options: Options<CreateCommentData, ThrowOnError>): RequestResult<CreateCommentResponses, CreateCommentErrors, ThrowOnError> => (options.client ?? client).post<CreateCommentResponses, CreateCommentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/comments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -278,6 +647,32 @@ export const likeTrack = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
+ * Remove every correction of a track
+ *
+ * Owner only (404 for anyone else). The analysis is shown again. Idempotent.
+ */
+export const deleteTrackOverrides = <ThrowOnError extends boolean = false>(options: Options<DeleteTrackOverridesData, ThrowOnError>): RequestResult<DeleteTrackOverridesResponses, DeleteTrackOverridesErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTrackOverridesResponses, DeleteTrackOverridesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/overrides',
+    ...options
+});
+
+/**
+ * Correct a track's genre, style or BPM
+ *
+ * Owner only (404 for anyone else). The correction is shown, searched and browsed instead of the analysis, which stays stored as it was. Send the fields to change (`null` clears one); `bpm_action` `double` or `half` starts from the effective BPM and answers 422 while there is none. `genre` must be one of the 15 top-level genres. Returns the track.
+ */
+export const putTrackOverrides = <ThrowOnError extends boolean = false>(options: Options<PutTrackOverridesData, ThrowOnError>): RequestResult<PutTrackOverridesResponses, PutTrackOverridesErrors, ThrowOnError> => (options.client ?? client).put<PutTrackOverridesResponses, PutTrackOverridesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/overrides',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Publish a ready track
  *
  * `ready` → `published`. Publishing a published track again changes nothing; any other state answers 409.
@@ -285,6 +680,17 @@ export const likeTrack = <ThrowOnError extends boolean = false>(options: Options
 export const publishTrack = <ThrowOnError extends boolean = false>(options: Options<PublishTrackData, ThrowOnError>): RequestResult<PublishTrackResponses, PublishTrackErrors, ThrowOnError> => (options.client ?? client).post<PublishTrackResponses, PublishTrackErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/tracks/{track_id}/publish',
+    ...options
+});
+
+/**
+ * Tracks that sound like this one
+ *
+ * Nearest neighbours of the track's audio embedding (active analyzer version), re-ranked for variety (MMR), with at most 2 tracks per uploader. Only published public tracks the caller may see, never the caller's own. 404 for a track the caller may not see. For a signed-in caller the answer is logged as impressions of the `more_like_this` shelf.
+ */
+export const listSimilarTracks = <ThrowOnError extends boolean = false>(options: Options<ListSimilarTracksData, ThrowOnError>): RequestResult<ListSimilarTracksResponses, ListSimilarTracksErrors, ThrowOnError> => (options.client ?? client).get<ListSimilarTracksResponses, ListSimilarTracksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/similar',
     ...options
 });
 
@@ -318,5 +724,60 @@ export const unblockUser = <ThrowOnError extends boolean = false>(options: Optio
 export const blockUser = <ThrowOnError extends boolean = false>(options: Options<BlockUserData, ThrowOnError>): RequestResult<BlockUserResponses, BlockUserErrors, ThrowOnError> => (options.client ?? client).put<BlockUserResponses, BlockUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/users/{user_id}/block',
+    ...options
+});
+
+/**
+ * Unfollow a user
+ *
+ * Idempotent: 204 whether or not the user was followed.
+ */
+export const unfollowUser = <ThrowOnError extends boolean = false>(options: Options<UnfollowUserData, ThrowOnError>): RequestResult<UnfollowUserResponses, UnfollowUserErrors, ThrowOnError> => (options.client ?? client).delete<UnfollowUserResponses, UnfollowUserErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/users/{user_id}/follow',
+    ...options
+});
+
+/**
+ * Follow a user
+ *
+ * Idempotent: following a followed user changes nothing. 404 for a user the caller may not see (unknown, banned, deleted or blocked either way); 422 for yourself. Blocking a user ends follows between the two.
+ */
+export const followUser = <ThrowOnError extends boolean = false>(options: Options<FollowUserData, ThrowOnError>): RequestResult<FollowUserResponses, FollowUserErrors, ThrowOnError> => (options.client ?? client).put<FollowUserResponses, FollowUserErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/users/{user_id}/follow',
+    ...options
+});
+
+/**
+ * A user's followers, newest follow first
+ *
+ * Users the caller blocked or who blocked the caller, and banned or deleted users, are left out. 404 for a user the caller may not see. Signed-out callers allowed.
+ */
+export const listFollowers = <ThrowOnError extends boolean = false>(options: Options<ListFollowersData, ThrowOnError>): RequestResult<ListFollowersResponses, ListFollowersErrors, ThrowOnError> => (options.client ?? client).get<ListFollowersResponses, ListFollowersErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/users/{user_id}/followers',
+    ...options
+});
+
+/**
+ * The users a user follows, newest follow first
+ *
+ * Same visibility rules as the follower list.
+ */
+export const listFollowing = <ThrowOnError extends boolean = false>(options: Options<ListFollowingData, ThrowOnError>): RequestResult<ListFollowingResponses, ListFollowingErrors, ThrowOnError> => (options.client ?? client).get<ListFollowingResponses, ListFollowingErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/users/{user_id}/following',
+    ...options
+});
+
+/**
+ * A user's public playlists, newest first
+ *
+ * Empty for a user the caller cannot see (blocked either way, banned).
+ */
+export const listUserPlaylists = <ThrowOnError extends boolean = false>(options: Options<ListUserPlaylistsData, ThrowOnError>): RequestResult<ListUserPlaylistsResponses, ListUserPlaylistsErrors, ThrowOnError> => (options.client ?? client).get<ListUserPlaylistsResponses, ListUserPlaylistsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/users/{user_id}/playlists',
     ...options
 });

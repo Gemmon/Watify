@@ -127,6 +127,17 @@ def test_comment_visible_hides_removed_blocked_and_comments_on_hidden_tracks(db:
     assert not sees(plain) and not sees(owner) and not sees(None)
     set_row(db, "UPDATE comments SET removed_at = NULL WHERE id = :id", id=comment)
 
+    # Deleted by its author or the track owner: hidden from everyone, the author included,
+    # and so are the replies under it.
+    reply = make_comment(db, track, plain)
+    set_row(db, "UPDATE comments SET parent_id = :p WHERE id = :id", p=comment, id=reply)
+    assert seen(db, comment_visible, "comments", reply, owner)
+    set_row(db, "UPDATE comments SET deleted_at = now() WHERE id = :id", id=comment)
+    assert not (sees(author) or sees(plain) or sees(owner) or sees(None))
+    assert not seen(db, comment_visible, "comments", reply, owner)
+    assert not seen(db, comment_visible, "comments", reply, plain)
+    set_row(db, "UPDATE comments SET deleted_at = NULL WHERE id = :id", id=comment)
+
     # A comment on a track the viewer cannot see is hidden with it.
     set_row(db, "UPDATE tracks SET status = 'removed' WHERE id = :id", id=track)
     assert sees(owner)  # the owner still sees their own removed track and its comments

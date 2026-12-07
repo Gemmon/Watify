@@ -36,6 +36,7 @@ Dependency updates arrive as reviewable PRs without a manual check. Secrets are 
 - Each scan job adds at least one billed minute to every run; the measured cost is in [ci-minutes.md](../operations/ci-minutes.md).
 - Semgrep and Trivy fetch rules and vulnerability data from the internet at run time, so a new upstream finding can turn a green branch red without a code change. The Semgrep version is pinned in the workflow and changes through a reviewed commit.
 - Dependabot's docker ecosystem is documented for a file named `Dockerfile`; whether it also reads `Dockerfile.api` and `Dockerfile.worker` is confirmed only by the first Dependabot run.
+- Held-back updates (2026-12-07): `.github/dependabot.yml` ignores Python minor and major updates (essentia-tensorflow ships only cp314 wheels, #76) and TypeScript major updates (typescript-eslint does not support TypeScript 7 yet, #78). Each ignore names its reason and when to lift it.
 
 ## Sources
 

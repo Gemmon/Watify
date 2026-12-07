@@ -15,11 +15,14 @@ from watify.api.routers import (
     admin,
     auth,
     browse,
+    comments,
     engagement,
+    follows,
     health,
     internal,
     legal,
     moderation,
+    playlists,
     recs,
     search,
     social,
@@ -44,7 +47,10 @@ DOMAIN_ROUTERS = (
     browse,
     recs,
     social,
+    comments,
+    playlists,
     engagement,
+    follows,
     legal,
     moderation,
     admin,
@@ -82,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.access_tokens = make_signer(settings)
     app.state.rate_limiter = RateLimiter()
+    app.state.genres_cache = None  # (expires at, model version, genres); see routers/browse.py
     app.state.mail_sender = make_mail_sender(settings)
     # boto3 connects on the first request, so creating the client here needs no network.
     app.state.storage = Storage(settings)

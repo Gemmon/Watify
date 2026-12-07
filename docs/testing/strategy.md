@@ -12,14 +12,14 @@ Developers need no Docker (D-031): unit tests run natively, and CI runs everythi
 | Backend integration | `pytest tests/integration` | `TEST_DATABASE_URL` (Postgres + pgvector service container in CI, a Neon dev branch locally) and `TEST_S3_ENDPOINT` (SeaweedFS service container in CI); console mailer | SQL, migrations, presigned URLs with Range, email flows, queue and wake | #5, #8, #14, #40 |
 | Migrations | Alembic in CI (`ci.yml` step "Migrations upgrade, downgrade, upgrade") | Fresh `pgvector/pgvector` service container | `upgrade head`, `downgrade base`, `upgrade head` all succeed | #6 |
 | Audio and analysis | pytest on generated and CC0 fixtures | Worker image | -14 ± 1 LUFS, AAC-LC near 160 kbps, 1,000 peaks, BPM within ± 2 or flagged half/double, genre per fixture, duplicates held | #10, #11, #12 |
-| Images | `ci.yml` job `images` | Real API and worker images built with buildx | Both images build, and the API image answers `/healthz` with the commit in `X-Release` | #40, #45 |
+| Images | `ci.yml` job `images` (when the Dockerfiles, the locks or the compose files change, and on main, D-057) | Real API and worker images built with buildx, then the compose stack started from them (D-056) | Both images build, the API image answers `/healthz` with the commit in `X-Release`, and the stack uploads and analyses a fixture | #40, #45, #91 |
 | Contract | Schemathesis + oasdiff | API container from `backend/openapi.json` | No 5xx on generated requests; no breaking change without notice | #41 |
 | Web unit | Vitest + Testing Library + MSW | jsdom | Components, player store, client usage | #30 |
 | Web E2E | Playwright | API and web started in the CI job, through `/api` | Journeys: register via the console mailer's link, persistent player, upload, discovery, safety and admin | #30 to #34, #42 |
 | Android unit and UI | JUnit, MockK, Turbine, Robolectric | JVM | ViewModels, repositories, authenticator, Compose screens | #35 |
 | Android E2E | Maestro flows in `android/maestro/` | Emulator against the API started in the CI job | Login, playback, upload, discovery journey, safety | #36 to #38, #43 |
 | Recommendations | `python -m watify.recs.evaluate` | Seed data, synthetic sessions | hit-rate@10 above the popularity baseline | #25 |
-| Benchmarks | Scripts over the 10,000-track seed | Local Postgres | Search p95 under 200 ms, similar p95 under 100 ms | #22, #24 |
+| Benchmarks | pytest marker `benchmark` (`test_search_benchmark.py`, `test_similar.py`) over the 10,000-track seed | Postgres service container in CI (step "Benchmarks" of job `backend`, only when search, recs, the seed or these tests change, and on main, D-057); any `TEST_DATABASE_URL` locally | Search p95 under 200 ms, similar p95 under 100 ms, kNN recall | #22, #24 |
 | Load | k6 (`grafana/k6` image), scripts in `infra/k6/` | Compose stack | p95 thresholds for browse, search, stream redirect, upload | #44 |
 | Security | gitleaks, Semgrep Free, Trivy, Dependabot | Diff, source, images, manifests | No secrets, no fixable HIGH or CRITICAL image findings | #46 |
 
@@ -107,10 +107,46 @@ Research could not confirm the terms of common free-music sites (the Free Music 
 | Check | Budget | Where | Source |
 |---|---|---|---|
 | Search | p95 under 200 ms on 10,000 seeded tracks | Local benchmark, `EXPLAIN ANALYZE` notes in the PR | plan.md § 8, #22 |
-| More like this | p95 under 100 ms at 10,000 tracks, `hnsw.ef_search` recorded | Local benchmark | plan.md § 9, #24 |
+| More like this | p95 under 100 ms at 10,000 tracks, `hnsw.ef_search` recorded | CI: `tests/integration/test_similar.py` on every backend run, table in the job summary | plan.md § 9, #24, D-050 |
+| For you offline evaluation | hit-rate@10 above the popularity baseline on held-out synthetic sessions, 10,000 seeded tracks | CI: `tests/integration/test_recs_evaluate.py` runs `python -m watify.recs.evaluate` on every backend run, report in the job summary | plan.md § 9, #25, D-058 |
 | k6 scenarios | p95 under 300 ms for JSON endpoints, about 50 virtual users | Compose stack; results in `docs/testing/load-results.md` | #44 |
 
 k6 is never run against production without the owner's yes (#44). If search misses its budget, Meilisearch is considered (D-020).
+
+### More like this: first measurement (#24, D-050)
+
+CI's backend job, GitHub's `ubuntu-24.04` runner, Postgres 18.7 with pgvector 0.8.7 in the `pgvector/pgvector:pg18` service container, 2026-12-04. 10,000 seeded tracks (seeding took 16 s), 200 query tracks, 100 candidates fetched, `hnsw.iterative_scan = relaxed_order`, default HNSW build (`m = 16`, `ef_construction = 64`). Recall is against a sequential scan of the same query; kNN times are the database call with filters, from Python.
+
+| `hnsw.ef_search` | recall@10 | recall@100 | kNN p50 ms | kNN p95 ms | Harder vectors: recall@100 | Harder: kNN p95 ms |
+|---|---|---|---|---|---|---|
+| 40 | 1.000 | 1.000 | 5.9 | 8.8 | 0.998 | 2.7 |
+| 64 | 1.000 | 1.000 | 6.2 | 7.1 | 1.000 | 2.1 |
+| **100 (default)** | 1.000 | 1.000 | 6.4 | 7.1 | 1.000 | 2.5 |
+| 200 | 1.000 | 1.000 | 6.0 | 6.6 | 1.000 | 2.3 |
+| 400 | 1.000 | 1.000 | 7.5 | 8.9 | 1.000 | 5.5 |
+| exact (sequential scan) | 1.000 | 1.000 | 107.3 | 121.3 | | |
+
+- **Final run of #24** (CI run 47556486060, 2026-12-05, after the seed moved to one cluster and offset per block of 20 tracks, 23 clusters, so candidates span uploaders): at the default `ef_search` 100, recall@10 **0.998** and kNN p95 **7.1 ms**; `GET /tracks/{id}/similar` p95 **29.5 ms** (budget < 100 ms). The table above is the first run, on the earlier seed.
+- "Harder vectors" is a separate 10,000-vector table with three times the seed's noise and no uploader structure, queried without filters, so true neighbours are near-ties inside clusters of about 250; recall@10 was 1.000 at every value.
+- `GET /tracks/{id}/similar` end to end (signed in, through the test client, ten tracks with their JSON): p50 26.9 ms, **p95 36.2 ms**, max 242.3 ms; budget p95 < 100 ms. Most of the time after the kNN is the per-track analysis and media lookups of the track JSON.
+- At this size recall saturates from `ef_search` 64, and the kNN cost hardly moves up to 200. The default 100 is at least the 100 candidates, so the first HNSW pass already covers the over-fetch and iterative scanning only runs when filters drop rows. Synthetic embeddings are easier than real ones: measure again on real embeddings once the catalogue has them, and when it passes about 20,000 tracks (`hnsw.max_scan_tuples`).
+
+### For you: offline evaluation (#25, D-058)
+
+`python -m watify.recs.evaluate` on the 10,000-track seed: 200 synthetic listeners, each with 3 random anchor tracks whose 40 nearest neighbours are its favourites; 30 distinct listens per session (75 % favourites, completed; 25 % drawn by play count, half skipped); the first 24 stored as listens, the last 6 held out, their completed tracks the targets. hit-rate@10 is the share of listeners with a target in the top 10; recall@10 the mean share of their targets found. The popularity baseline is the 10 most played tracks the listener has not played or liked. Everything runs in one rolled-back transaction.
+
+CI run 47856724847 (2026-12-07, GitHub's `ubuntu-24.04` runner, Postgres 18.7, pgvector 0.8.7, 10,005 seeded tracks with embeddings, seed 25, defaults `SIMILAR_CANDIDATES` 100, `SIMILAR_EF_SEARCH` 100, `SIMILAR_MMR_LAMBDA` 0.7). Times are the database calls from Python inside the evaluation's transaction.
+
+| Method | listeners scored | hit-rate@10 | recall@10 | p50 ms | p95 ms |
+|---|---|---|---|---|---|
+| **For you (as served)** | 200 | **0.100** | 0.019 | 53.0 | 69.6 |
+| For you without MMR (lambda 1, ablation) | 200 | 0.120 | 0.025 | 57.0 | 76.3 |
+| Popularity baseline | 200 | 0.075 | 0.013 | 25.3 | 30.0 |
+
+- For you beats the baseline (20 listeners with a hit against 15) and covered 7.5 % of the catalogue across the 200 listeners; the evaluation took 36 s. The first run (47853966855, before the popular candidates were ranked before reading their embeddings) gave 0.105 against 0.075, with For you at 192 ms p50.
+- The task is hard by construction: half of each favourite neighbourhood is cluster mates from other uploaders' blocks, which the taste cannot tell from the rest of the cluster (seed layout, D-050), and MMR with the two-per-uploader cap spreads the top 10 over blocks. Without MMR the same candidates score 0.120: on this data the diversity costs about a sixth of the hits. Tune lambda and the blend on real listens, not on this.
+- `GET /me/recommendations?shelf=for_you` for a new user with three onboarding genres (20 items, signed in, through the test client): p50 164.4 ms, **p95 202.7 ms** (JSON budget p95 < 300 ms, #44). The genre filter needs the effective-genre join for every visible track, and the 20 tracks' JSON adds the per-track analysis and media lookups.
+- `GET /tracks/{id}/similar` in the same run, now logging impressions when signed in: p95 62.2 ms (budget 100 ms).
 
 ## Mobile E2E
 

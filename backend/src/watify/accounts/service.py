@@ -39,6 +39,8 @@ TERMS_OUTDATED: Final = PROBLEM_TYPE_BASE + "terms-outdated"
 EMAIL_NOT_VERIFIED: Final = PROBLEM_TYPE_BASE + "email-not-verified"
 ACCOUNT_BANNED: Final = PROBLEM_TYPE_BASE + "account-banned"
 INVALID_TOKEN: Final = PROBLEM_TYPE_BASE + "invalid-token"
+WRONG_PASSWORD: Final = PROBLEM_TYPE_BASE + "wrong-password"
+PASSWORD_REQUIRED: Final = PROBLEM_TYPE_BASE + "password-required"
 
 type EmailPurpose = Literal["verify", "reset"]
 
@@ -87,6 +89,15 @@ def invalid_email_token() -> ProblemError:
 def normalised_email_sha256(email: str) -> str:
     """The `banned_identities` key: SHA-256 of the trimmed, lower-cased email."""
     return hashlib.sha256(email.strip().lower().encode()).hexdigest()
+
+
+async def banned_identity(session: AsyncSession, email: str) -> bool:
+    """Whether `email` belongs to an account deleted with an upheld strike or a ban (D-029)."""
+    banned = await session.execute(
+        text("SELECT EXISTS (SELECT 1 FROM banned_identities WHERE email_sha256 = :sha)"),
+        {"sha": normalised_email_sha256(email)},
+    )
+    return bool(banned.scalar_one())
 
 
 # --- terms ------------------------------------------------------------------------------
@@ -246,11 +257,7 @@ async def register(
 
     password_hash = await hash_password(password)
 
-    banned = await session.execute(
-        text("SELECT EXISTS (SELECT 1 FROM banned_identities WHERE email_sha256 = :sha)"),
-        {"sha": normalised_email_sha256(email)},
-    )
-    if banned.scalar_one():
+    if await banned_identity(session, email):
         logger.info("registration refused: banned identity")
         return None
 
@@ -447,3 +454,56 @@ async def reset_password(session: AsyncSession, *, token: str, password: str) ->
     )
     await _revoke_all(session, user_id)
     await session.commit()
+
+
+async def verify_account_password(session: AsyncSession, user_id: UUID, password: str) -> None:
+    """Re-authenticate a signed-in user (#16): raises 403 unless `password` is theirs.
+
+    A 403, not a 401, so a client does not mistake it for an expired access token. An account
+    with no password (it signed up through Google) gets 403 `password-required`: it sets one
+    through "forgot password", whose emailed link proves the mailbox (ADR 0059). A hash
+    whose parameters are out of date is replaced; the caller commits.
+    """
+    stored = (
+        await session.execute(
+            text("SELECT password_hash FROM users WHERE id = :id"), {"id": user_id}
+        )
+    ).scalar_one_or_none()
+    if stored is None:
+        raise ProblemError(
+            403,
+            "This account has no password yet. Use 'forgot password' to set one, then try again.",
+            type_=PASSWORD_REQUIRED,
+            title="Password required",
+        )
+    valid, new_hash = await verify_password(password, stored)
+    if not valid:
+        raise ProblemError(
+            403, "The password is wrong.", type_=WRONG_PASSWORD, title="Wrong password"
+        )
+    if new_hash is not None:
+        await session.execute(
+            text("UPDATE users SET password_hash = :hash WHERE id = :id"),
+            {"hash": new_hash, "id": user_id},
+        )
+
+
+async def change_password(
+    session: AsyncSession,
+    signer: AccessTokenSigner,
+    *,
+    user_id: UUID,
+    current_password: str,
+    new_password: str,
+) -> IssuedTokens:
+    """Set a new password, sign out every session and start a new one for the caller (#16)."""
+    await verify_account_password(session, user_id, current_password)
+    password_hash = await hash_password(new_password)
+    await session.execute(
+        text("UPDATE users SET password_hash = :hash, updated_at = now() WHERE id = :id"),
+        {"hash": password_hash, "id": user_id},
+    )
+    await _revoke_all(session, user_id)
+    issued = await _issue_tokens(session, signer, user_id, family_id=None)
+    await session.commit()
+    return issued

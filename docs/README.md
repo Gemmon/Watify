@@ -20,6 +20,7 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [Architecture overview](architecture/overview.md) | System context, containers, components, sequence diagrams, free-tier and VPS deployment views, cross-cutting rules. |
 | [Data model](architecture/data-model.md) | ER diagram and every table from plan.md § 3 (initial design; #6 makes it match the migration). |
 | [Audio pipeline](architecture/audio-pipeline.md) | `process_track` stages, the Analyzer interface, Essentia models, genre taxonomy, BPM octave handling, re-analysis, licensing and the swap path. |
+| [Search](architecture/search.md) | How `GET /search` finds, ranks and filters tracks, the typo threshold, the indexes, and the 10,000-track benchmark with `EXPLAIN ANALYZE` notes (#22, D-020, D-049). |
 | [API overview](api/overview.md) | Conventions (auth, problem+json, keyset pagination, idempotency, rate limits, OpenAPI clients, versioning) and the endpoint catalogue. |
 | [Test strategy](testing/strategy.md) | Test layers and tools, what runs where, commands, fixtures, coverage, load tests, mobile E2E, Actions minutes (#40 keeps it in sync). |
 | [Deployment](operations/deployment.md) | Free-tier topology, environments, CD pipeline, migrations, rollback, secret names, provider settings, budget check, backups, incident checklist. |
@@ -39,7 +40,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-044 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-059 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -93,6 +94,20 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-042](adr/0042-likes-and-listen-events.md) | Likes and listen events: idempotent likes, batched `start`/`end` events keyed by `client_event_id`, a nightly close, roll-up and stats job. |
 | [D-043](adr/0043-moderation-queue-and-visibility.md) | Reports, blocks, moderation queue and actions, strikes and upload ban, admin CLI; one visibility condition per content kind. |
 | [D-044](adr/0044-security-scanning.md) | Dependabot, gitleaks, Semgrep Free and Trivy run on every push, and `ci-gate` needs them all. |
+| [D-045](adr/0045-analyzer-interface-and-essentia-analyzer.md) | Analyzer interface and registry; Essentia in a platform-marked uv group; models pinned by SHA-256 and self-tested at image build; BPM, genre and loudness rules. |
+| [D-046](adr/0046-web-player-listen-flush-and-e2e.md) | Web player: listen events flushed on `pagehide` with a keepalive fetch that carries the bearer token; the player e2e runs in Chrome. |
+| [D-047](adr/0047-worker-on-fly-flycast-and-cron.md) | Worker on Fly: 1 GB machine behind Flycast only, created and deployed by the workflow after the API, skipped with a notice while the org token or R2 secrets are missing; secrets staged from GitHub; `/internal/cron` called every six hours. |
+| [D-049](adr/0049-search-endpoint-ranking-and-filters.md) | Search endpoint: tracks from the union of word, title-typo and artist-typo matches, tiered relevance, filters on the effective genre, BPM and key, published public tracks only, users section on the first page; unaccented trigram indexes. |
+| [D-050](adr/0050-more-like-this-knn-mmr.md) | More like this: filtered HNSW kNN with iterative scans, MMR and a two-per-uploader cap in Python; clustered synthetic embeddings in the seed; recall and p95 benchmark in CI. |
+| [D-051](adr/0051-analysis-decoupled-from-readiness.md) | Analysis decoupled from readiness: a track is ready and publishable after transcoding and peaks; `tracks.analyze_track` runs as its own job with its own retries, records failures per version without touching the track, and `analysis_status` tells clients when results arrive. |
+| [D-052](adr/0052-playlists.md) | Playlists: owner-only changes behind accepted terms, contiguous positions kept in one locked transaction, public or private, hidden tracks left out of the listing, moderator-removed playlists frozen. |
+| [D-053](adr/0053-follows-and-new-uploads-feed.md) | Follows and the new-uploads feed: idempotent follow, visibility-filtered lists, keyset feed by `published_at`, no migration. |
+| [D-054](adr/0054-comments-api-and-word-filter.md) | Comments: one reply level, soft delete by author or track owner, configurable whole-word filter, in-memory rate limit, reports and blocks reuse D-043. |
+| [D-055](adr/0055-genre-bpm-browse-and-overrides.md) | Genre and BPM browse: uploader corrections merged into `track_overrides` (no migration) with double/half, the 15-genre tree, BPM buckets and the filtered track list on search's effective-value SQL. |
+| [D-056](adr/0056-docker-compose-optional-local-setup.md) | Docker Compose as an optional local setup: shared base plus development override, placeholder `.env.compose`, a path-filtered CI check that uploads a fixture until it is ready and analysed; amends D-031. |
+| [D-057](adr/0057-ci-minutes-and-verified-merges.md) | Fewer billed CI minutes: one light `prepare` job with the filters and the scans, images and benchmarks only when their paths change and on main, cancelled superseded branch runs, and verified merges on main that skip what the branch run passed; amends D-040. |
+| [D-058](adr/0058-for-you-taste-impressions-offline-evaluation.md) | For you: onboarding genres, a recency-weighted taste vector refreshed by coalesced jobs and nightly, three shelves blended and diversified with MMR, impressions with clicks through the listen source, and a synthetic hit-rate@10 evaluation against popularity in CI. |
+| [D-059](adr/0059-profile-account-deletion-and-export.md) | Profile, account deletion and data export: password-confirmed email and password changes, `DELETE /me` closes the account and a job deletes objects, rows and the user last (listen events anonymised, `banned_identities` for strikes and bans), reported content kept hidden for moderators on a tombstone account for at most 90 days, a synchronous JSON export with the listening history, static data for the public deletion page; no migration. |
 
 All decisions are accepted; D-030 is superseded by D-031.
 

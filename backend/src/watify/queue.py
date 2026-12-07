@@ -46,6 +46,8 @@ TASK_MODULES: Final = (
     "watify.search_index",
     "watify.tracks.jobs",
     "watify.engagement.jobs",
+    "watify.accounts.deletion",
+    "watify.recs.jobs",
 )
 
 # The connector here is never opened: the API defers jobs on the caller's own
@@ -301,8 +303,16 @@ PERIODIC_JOBS: Final = (
     # Tracks left `uploaded` without a job, and originals 7 days after processing (#10).
     PeriodicJob("tracks.requeue_uploaded"),
     PeriodicJob("tracks.delete_expired_originals"),
+    # Ready tracks whose analysis job was lost (D-051).
+    PeriodicJob("tracks.requeue_unanalysed"),
     # Close orphaned listen starts, roll up events older than 180 days, refresh stats (#18).
     PeriodicJob("listens.nightly"),
+    # Deleted accounts whose deletion job was lost or failed (#16).
+    PeriodicJob("accounts.requeue_deletions"),
+    # Evidence of deleted accounts, once its reports are resolved or after 90 days (#16).
+    PeriodicJob("accounts.purge_evidence"),
+    # Recompute every taste vector, delete impressions older than 180 days (#25).
+    PeriodicJob("recs.nightly"),
 )
 
 

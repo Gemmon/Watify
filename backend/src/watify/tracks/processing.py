@@ -8,17 +8,24 @@ which calls `process_track` here:
    on a track past processing returns at once, so the job is idempotent.
 2. `TrackProcessor.process(track)` does the work, with no database transaction open.
    #10 implements it (ffprobe, loudnorm, AAC, peaks, cover) and returns it from
-   `make_processor`; #11 adds analysis and #12 the duplicate check behind the same call.
-3. The outcome is written in one transaction: `Ready` → `ready` (or `held_for_review`
-   when it carries a hold), with its file rows; `Rejected` → every object deleted and
-   `rejected`. An exception is retried by the queue; on the last attempt the track
-   becomes `failed`.
+   `make_processor`; #12 adds the duplicate check behind the same call.
+3. The outcome is written in one transaction: `Ready` → its file rows (the original's row
+   gets its hash and its pass-1 loudness), then `ready` (or `held_for_review` when it
+   carries a hold), and the job `tracks.analyze_track` is queued in that same transaction,
+   so a committed `ready` always has its analysis job (D-051, `watify.tracks.analyze`);
+   `Rejected` → every object deleted and `rejected`. An exception is retried by the
+   queue; on the last attempt the track becomes `failed`.
+
+Analysis does not run here (D-051): a track is playable and publishable as soon as its
+stream and peaks exist; BPM, key, genre, styles and the embedding arrive with the
+analysis job.
 
 `make_processor` returns the ffmpeg transcoder (#10). With no processor (None) the job
 leaves the track `uploaded`; the periodic `tracks.requeue_uploaded` job enqueues such
 tracks again.
 """
 
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -31,15 +38,16 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.types import Integer
 
+from watify import queue
 from watify.domain.tracks import PROCESSED, RejectReason, TrackStatus
 from watify.settings import Settings
 from watify.storage import Storage, cover_upload_key, original_key
-from watify.tracks.service import change_status, reject_and_delete
+from watify.tracks.service import ANALYZE_TRACK, change_status, reject_and_delete
 
 logger = structlog.stdlib.get_logger("watify.tracks")
 
-# Originals are deleted this long after processing succeeds (D-016), by the periodic
-# `tracks.delete_expired_originals` job.
+# Originals are deleted this long after their analysis ends (D-016; D-051: the analysis
+# job reads the original), by the periodic `tracks.delete_expired_originals` job.
 KEEP_ORIGINAL_FOR: Final = timedelta(days=7)
 FAILED_REASON: Final = "processing_error"
 
@@ -74,6 +82,11 @@ class Ready:
     original_fingerprint: Sequence[int] | None = None
     hold_reason: str | None = None
     matched_track_id: UUID | None = None
+    # The whole original's integrated loudness (loudnorm pass 1, LUFS); stored on the
+    # original's row, the analysis job records it as the track's loudness (D-045).
+    original_loudness_lufs: float | None = None
+    # Milliseconds per processor stage, logged with the job's total (D-051).
+    stage_ms: dict[str, int] = field(default_factory=dict[str, int])
 
 
 @dataclass(frozen=True)
@@ -93,12 +106,16 @@ class TrackProcessor(Protocol):
 
 
 def make_processor(settings: Settings, storage: Storage) -> TrackProcessor | None:
-    """The processor the worker uses: the ffmpeg transcoder (#10, `watify.tracks.transcode`)."""
+    """The processor the worker uses: the ffmpeg transcoder (#10)."""
     del settings
     # Imported here: the transcoder module imports this one for its result types.
     from watify.tracks.transcode import Transcoder
 
     return Transcoder(storage)
+
+
+def ms_since(started: float) -> int:
+    return round((time.perf_counter() - started) * 1000)
 
 
 async def process_track(
@@ -108,8 +125,10 @@ async def process_track(
     track_id: UUID,
     *,
     last_attempt: bool,
+    attempt: int = 0,
 ) -> TrackStatus | None:
     """Run the processing of one track; returns its status afterwards (None if deleted)."""
+    started = time.perf_counter()
     async with sessions() as session:
         row = (
             await session.execute(
@@ -135,6 +154,14 @@ async def process_track(
     try:
         outcome = await processor.process(job)
     except Exception:
+        logger.warning(
+            "track processing attempt failed",
+            track_id=key,
+            attempt=attempt,
+            last_attempt=last_attempt,
+            total_ms=ms_since(started),
+            exc_info=True,
+        )
         if last_attempt:
             async with sessions() as session:
                 await change_status(
@@ -147,6 +174,7 @@ async def process_track(
                 await session.commit()
         raise
 
+    processed_ms = ms_since(started)
     async with sessions() as session:
         await session.execute(
             text("SELECT 1 FROM tracks WHERE id = :id FOR UPDATE"), {"id": track_id}
@@ -159,13 +187,27 @@ async def process_track(
         else:
             target = await _record_ready(session, track_id, outcome)
         await session.commit()
+    # One line per finished job with every stage, to time the worker where it runs (D-051).
+    ready = outcome if isinstance(outcome, Ready) else None
+    logger.info(
+        "track processed",
+        track_id=key,
+        status=target.value,
+        attempt=attempt,
+        track_duration_ms=ready.duration_ms if ready else None,
+        stage_ms=ready.stage_ms if ready else {},
+        store_ms=ms_since(started) - processed_ms,
+        total_ms=ms_since(started),
+    )
     return target
 
 
+# `delete_after` is set when the analysis ends (`watify.tracks.analyze`), not here: the
+# analysis job still reads the original (D-051).
 _ORIGINAL_DONE = text(
     "UPDATE track_files SET sha256 = coalesce(:sha256, sha256), "
-    "fingerprint = coalesce(:fingerprint, fingerprint), "
-    "delete_after = now() + :keep WHERE track_id = :id AND kind = 'original'"
+    "fingerprint = coalesce(:fingerprint, fingerprint), loudness_lufs = :loudness "
+    "WHERE track_id = :id AND kind = 'original'"
 ).bindparams(bindparam("fingerprint", type_=ARRAY(Integer)))
 
 _UPSERT_FILE = text(
@@ -185,7 +227,7 @@ async def _record_ready(session: AsyncSession, track_id: UUID, ready: Ready) -> 
             "id": track_id,
             "sha256": ready.original_sha256,
             "fingerprint": fingerprint,
-            "keep": KEEP_ORIGINAL_FOR,
+            "loudness": ready.original_loudness_lufs,
         },
     )
     for stored in ready.files:
@@ -208,4 +250,9 @@ async def _record_ready(session: AsyncSession, track_id: UUID, ready: Ready) -> 
     )
     target = TrackStatus.HELD_FOR_REVIEW if ready.hold_reason else TrackStatus.READY
     await change_status(session, track_id, TrackStatus.PROCESSING, target, reason=ready.hold_reason)
+    # In this transaction: a committed `ready` always has its analysis job (D-051). The
+    # worker running this job takes the next one itself, so no wake is sent.
+    await queue.enqueue(
+        session, ANALYZE_TRACK, {"track_id": str(track_id)}, idempotency_key=str(track_id)
+    )
     return target

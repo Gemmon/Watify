@@ -6,6 +6,7 @@ environment, so the same image behaves the same everywhere.
 
 import json
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -80,8 +81,22 @@ class Settings(BaseSettings):
     upload_daily_quota: int = Field(default=20, ge=0)
     upload_url_expires_seconds: int = Field(default=900, gt=0, le=7 * 24 * 3600)
 
+    # Comments (#21, D-054): words or phrases a comment may not contain (whole words, case and
+    # accents ignored); COMMENT_BLOCKED_WORDS is a comma-separated list, empty = no filter.
+    comment_blocked_words: Annotated[list[str], NoDecode] = Field(default_factory=list[str])
+
     # The analyzer version whose results are shown and indexed (D-033: configuration).
     active_analyzer_version: str = "1"
+    # Where the analyzer's model files are (`python -m watify.analysis.models DIR` fills it);
+    # the worker image bakes them into /models at build time (#11, D-045).
+    analyzer_models_dir: Path = Path("/models")
+
+    # More like this (#24, D-050): nearest neighbours fetched before MMR picks the answer,
+    # the HNSW search breadth (`hnsw.ef_search`), and MMR's lambda (1 = nearest first,
+    # lower = more variety).
+    similar_candidates: int = Field(default=100, ge=1, le=1000)
+    similar_ef_search: int = Field(default=100, ge=1, le=1000)
+    similar_mmr_lambda: float = Field(default=0.7, ge=0.0, le=1.0)
 
     sentry_dsn: SecretStr | None = None
     sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -95,6 +110,14 @@ class Settings(BaseSettings):
             for prefix in _DRIVER_PREFIXES:
                 if raw.startswith(prefix):
                     return "postgresql+psycopg://" + raw.removeprefix(prefix)
+        return value
+
+    @field_validator("comment_blocked_words", mode="before")
+    @classmethod
+    def _split_words(cls, value: object) -> object:
+        """A comma-separated list from the environment; blank entries are dropped."""
+        if isinstance(value, str):
+            return [part.strip() for part in value.split(",") if part.strip()]
         return value
 
     @field_validator("jwt_signing_keys", mode="before")

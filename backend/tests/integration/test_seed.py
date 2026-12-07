@@ -25,6 +25,7 @@ def test_seed_creates_the_rows_and_is_idempotent(migrated_database_url: str) -> 
                     "follows",
                     "playlist_tracks",
                     "listen_events",
+                    "track_embeddings_discogs_effnet",
                 )
             ]
 
@@ -34,6 +35,7 @@ def test_seed_creates_the_rows_and_is_idempotent(migrated_database_url: str) -> 
     assert first[0] == len(USERS)
     assert first[1] >= len(TRACKS) + 20
     assert first[2] >= len(TRACKS)
+    assert first[7] >= len(TRACKS) + 20  # an embedding per seeded track (#24)
     assert all(n > 0 for n in first)
     with engine.begin() as connection:
         seed(connection, extra_tracks=20)

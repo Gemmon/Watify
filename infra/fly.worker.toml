@@ -1,0 +1,61 @@
+# Fly.io app for the Watify worker (D-006, D-015, D-035, D-047). Deployed by
+# .github/workflows/deploy.yml after the API (whose release_command migrates the database):
+#   flyctl deploy backend/ --config infra/fly.worker.toml --dockerfile backend/Dockerfile.worker
+#     --remote-only --ha=false --no-public-ips --image-label <sha> --env RELEASE_SHA=<sha>
+# The job first allocates the app's private Flycast IPv6 once (flyctl ips allocate-v6 --private).
+#
+# The worker is reachable only through Flycast: the API posts to
+# http://watify-worker.flycast/wake (WORKER_WAKE_URL in infra/fly.api.toml). That request
+# makes Fly's proxy start the stopped machine; the process drains the queue and exits after
+# WORKER_EXIT_WHEN_IDLE_SECONDS, and the machine stops with it. The proxy itself never stops
+# the machine, so a long job is never cut off.
+#
+# Secrets (DATABASE_URL, DATABASE_URL_UNPOOLED, R2_*, SENTRY_DSN) are staged from GitHub
+# repository secrets by the workflow; none is written here.
+app = "watify-worker"
+primary_region = "fra"
+kill_signal = "SIGTERM"
+# A SIGTERM lets the running job finish (Procrastinate's graceful stop); a job cut off
+# anyway goes back to `todo` when the next worker starts (stalled-job recovery, D-035).
+kill_timeout = "120s"
+
+[env]
+  ENVIRONMENT = "production"
+  LOG_LEVEL = "INFO"
+  LOG_FORMAT = "json"
+  # Exit after two idle minutes: long enough to take the next upload of a batch without a
+  # cold start and to outlast flyctl's post-deploy smoke check; billed only while running.
+  WORKER_EXIT_WHEN_IDLE_SECONDS = "120"
+  WORKER_PORT = "8080"
+  # Cloudflare R2 wants virtual-hosted addressing; the bucket and region keep the defaults
+  # (watify-media, auto).
+  R2_ADDRESSING_STYLE = "virtual"
+
+[http_service]
+  # Flycast is plain HTTP on port 80 of the private address; the worker listens on 8080.
+  internal_port = 8080
+  force_https = false
+  # The machine stops only because the process exits when idle (D-015); the proxy starts
+  # it on the next request to /wake.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+# An idle exit is code 0 and must leave the machine stopped; a crash (code 1) is retried
+# a few times. on-failure is Fly's default, written down so no one changes it to always.
+[[restart]]
+  policy = "on-failure"
+  retries = 3
+
+[[vm]]
+  # Spike 001 § 1: a 4-minute track peaks at 586 MiB (cgroup) and 7.5 CPU s on 1 CPU / 1 GB,
+  # and a second CPU barely helps. #57 confirms the size on real Fly machines.
+  size = "shared-cpu-1x"
+  memory = "1gb"

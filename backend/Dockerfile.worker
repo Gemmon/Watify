@@ -1,24 +1,34 @@
 # syntax=docker/dockerfile:1
 # Watify worker image. Built from backend/ as the context: docker build -f Dockerfile.worker .
-# `python -m watify.worker` runs the job queue (#5) and transcodes with ffmpeg (#10); the analyzer models arrive with #11.
-# x86_64 only (plan.md § 5).
+# `python -m watify.worker` runs the job queue (#5), transcodes with ffmpeg (#10) and analyses
+# with Essentia (#11). x86_64 only: essentia-tensorflow has no Linux arm64 wheel (plan.md § 5).
 FROM python:3.14-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
+# The `analysis` group adds essentia-tensorflow (AGPL-3.0, D-005, D-045); the API image leaves it out.
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --group analysis --no-install-project
+# Model files pinned by SHA-256 (CC BY-NC-SA 4.0, D-005), fetched before the source is copied
+# so a code change does not download them again; the script needs only httpx2.
+COPY src/watify/analysis/models.py /tmp/models.py
+RUN /app/.venv/bin/python /tmp/models.py /models
 COPY README.md ./
 COPY src ./src
-RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-editable
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --group analysis --no-editable
 
 FROM python:3.14-slim
-# ffmpeg and ffprobe from Debian: the transcoder runs them as subprocesses (D-018, D-041).
-RUN apt-get update     && apt-get install -y --no-install-recommends ffmpeg     && rm -rf /var/lib/apt/lists/*     && ffmpeg -hide_banner -encoders | grep -q " aac "     && ffmpeg -hide_banner -filters | grep -q " loudnorm "
+# ffmpeg and ffprobe from Debian: the transcoder and the analyzer's decoding run them (D-018, D-041).
+# libatomic1: essentia's _essentia.so links it and the slim image lacks it (docs/spikes/001-free-tier.md).
+RUN apt-get update     && apt-get install -y --no-install-recommends ffmpeg libatomic1     && rm -rf /var/lib/apt/lists/*     && ffmpeg -hide_banner -encoders | grep -q " aac "     && ffmpeg -hide_banner -filters | grep -q " loudnorm "
 RUN useradd --create-home --uid 10001 watify
 COPY --from=build --chown=watify:watify /app/.venv /app/.venv
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+COPY --from=build /models /models
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 ANALYZER_MODELS_DIR=/models TF_CPP_MIN_LOG_LEVEL=2
 USER watify
 WORKDIR /app
+# The image must be able to analyse: verify the model hashes, load Essentia and the models, and
+# analyse a generated 120 BPM click track (python -m watify.analysis exits 1 on a wrong result).
+RUN python -m watify.analysis.models --check /models && python -m watify.analysis
 EXPOSE 8080
 CMD ["python", "-m", "watify.worker"]

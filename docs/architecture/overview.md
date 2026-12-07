@@ -80,7 +80,7 @@ flowchart LR
 | Track state machine | API, one module | Owns every transition between draft, uploaded, processing, ready, published, rejected, failed, held_for_review, removed | plan.md § 4, #9 |
 | Queue and `enqueue_and_wake()` | API and worker | Insert the job in the caller's transaction, then fire `POST {WORKER_WAKE_URL}/wake` with a short timeout; on 503 or a connection error retry a few times with backoff (Fly autostart then starts a fresh machine); after the retries the job still runs at the next wake or cron | D-015, #5 |
 | Worker process | `python -m watify.worker` | `POST /wake` (202) and `GET /healthz`; drains jobs; when idle for `WORKER_EXIT_WHEN_IDLE_SECONDS` (if set) it stops accepting wakes (`/wake` answers 503), checks the queue once more and exits only if it is empty | D-015, #5 |
-| Task registry | Worker | `process_track`, `delete_account`, `refresh_taste`, track stats, cleanup of drafts and originals, `backfill_analysis`; idempotent, exponential backoff with jitter, `failed` after max attempts | D-015, #5, #9, #13, #16, #18, #25 |
+| Task registry | Worker | `process_track`, `analyze_track` (D-051), `delete_account`, `refresh_taste`, track stats, cleanup of drafts and originals, `backfill_analysis`; idempotent, exponential backoff with jitter, `failed` after max attempts | D-015, #5, #9, #13, #16, #18, #25 |
 | Analyzer registry | Worker, analyzer module | `Analyzer` protocol plus `EssentiaAnalyzer`; `ACTIVE_ANALYZER_VERSION` picks what reads use | D-005, #11, #13 |
 | Visibility helper | API | One function used by every read path so blocks, removals, privacy and publication apply everywhere | #26 |
 | Recommendation service | API (reads) and worker (taste refresh) | kNN on the active embedding, MMR, candidate blending, impression logging | D-021, #24, #25 |
@@ -110,14 +110,19 @@ sequenceDiagram
   WK->>R2: GET original
   WK->>WK: ffprobe, loudnorm to -14 LUFS, AAC 160 kbps, peaks, covers
   WK->>R2: PUT stream.m4a, peaks.json, cover-512.webp, cover-256.webp
-  WK->>WK: analysis (BPM, key, loudness, genre, embedding) and duplicate check
-  WK->>DB: track_analysis, embedding, status ready or held_for_review or rejected
+  WK->>WK: duplicate check
+  WK->>DB: status ready or held_for_review or rejected, insert analyze_track job
   C->>API: GET /tracks/{id} (polling with backoff)
-  API-->>C: status ready + analysis
-  C->>API: POST /tracks/{id}/publish
+  API-->>C: status ready, analysis_status pending
+  C->>API: POST /tracks/{id}/publish (any time from here)
+  WK->>R2: GET original
+  WK->>WK: analysis (BPM, key, genre, styles, embedding)
+  WK->>DB: track_analysis, embedding, search document
+  C->>API: GET /tracks/{id} (polling with backoff until analysis_status is done or failed)
+  API-->>C: analysis_status done + analysis
 ```
 
-Decisions: D-015 (queue and wake), D-016 (storage), D-017 (presigned PUT and validation after upload), D-018 (transcode and peaks), D-019 (duplicates), D-005 (analysis). Details: [audio-pipeline.md](audio-pipeline.md).
+Decisions: D-015 (queue and wake), D-016 (storage), D-017 (presigned PUT and validation after upload), D-018 (transcode and peaks), D-019 (duplicates), D-005 (analysis), D-051 (analysis as its own job after ready). Details: [audio-pipeline.md](audio-pipeline.md).
 
 ### Playback
 
@@ -175,22 +180,23 @@ sequenceDiagram
   participant API as API
   participant DB as Postgres
   participant WK as Worker
-  C->>API: POST /listens (batch) or like
-  API->>DB: insert events, enqueue refresh_taste(user)
-  API->>WK: POST /wake
-  GH->>API: POST /internal/cron (shared-secret header), nightly
-  API->>DB: enqueue refresh_taste for active users, stats, cleanup
+  C->>API: POST /listens (batch with a complete or skip) or like
+  API->>DB: insert events, enqueue recs.refresh_taste(user), one waiting per user
+  API->>WK: POST /wake, only when the stored taste is missing or older than 15 min
+  GH->>API: POST /internal/cron (shared-secret header), every six hours
+  API->>DB: enqueue recs.nightly (every user's taste, impressions over 180 days), stats, cleanup
   API->>WK: POST /wake
   WK->>DB: read likes, completions, skips with their embeddings
-  WK->>DB: upsert user_taste (weights 3, 1, -0.5, recency-weighted)
+  WK->>DB: upsert user_taste (weights 3, 1, -0.5, halved every 30 days)
   C->>API: GET /me/recommendations?shelf=for_you
   API->>DB: kNN on taste vector + followed uploads + popular in onboarding genres
-  API->>API: exclude recent plays and blocked users, blend, MMR
+  API->>API: exclude own, hidden, blocked, recently played and liked, blend, MMR, 2 per uploader
   API->>DB: insert rec_impressions
   API-->>C: shelf items
+  C->>API: POST /listens (start, source recs:for_you): the click
 ```
 
-Decisions: D-021 (content-first recommender), D-015 (cron through the API, worker wake URL stays private).
+Decisions: D-021 (content-first recommender), D-015 (cron through the API, worker wake URL stays private), D-058 (For you, taste refresh, impressions and offline evaluation).
 
 ## Deployment views
 
