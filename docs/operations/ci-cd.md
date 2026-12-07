@@ -14,28 +14,27 @@ The working flow: commit on a branch such as `skeleton_development`, push, wait 
 
 Run the checks locally first (the commands in [AGENTS.md](../../AGENTS.md)) and push as few times as practical: every push is a CI run, and every job in it bills at least one minute.
 
+Roll back: Actions → Deploy → Run workflow → enter the last good commit SHA.
+
 ## Verified merges on `main` (D-057)
 
 A merge into `main` would run the same tests on the same files a second time. Job `prepare` skips that repeat when all of these hold for the pushed commit:
 
 1. It is a merge commit with exactly two parents.
 2. Its tree equals its second parent's tree (`git rev-parse HEAD^{tree}`): the merged branch already contained `main`, so the files are exactly the ones the branch run tested. Merging `origin/main` into the branch before the merge (the working flow) makes this hold.
-3. That second parent has a successful run of `ci.yml` (GitHub API, `actions: read` with the workflow's own token).
+3. That second parent has a successful run of `ci.yml` (GitHub API, `actions: read` with the workflow's own token). With equal trees that run used this same `ci.yml`.
 
 Then each part that passed in that run is skipped: `backend` when its "Integration tests" step passed, the benchmarks when its "Benchmarks" step passed, `web`, `web-e2e` and `images` when the job passed, the scans when the three "Scan" steps of `prepare` passed. A part that was skipped in the branch run (its paths did not change) still runs, because every part runs on `main`; so a merge that touched only the backend still builds the images and starts the compose stack, and a docs-only merge runs everything. `ci-gate` passes and its job summary links the run it relied on. The deploy is unchanged: it waits for a green CI run on `main` and smoke-tests the new deployment.
 
 | Case | What CI on `main` does |
 |---|---|
 | Merge commit (`gh pr merge --merge`), branch up to date with `main`, branch run green | Skips the parts that passed there, runs the rest; `ci-gate` cites the run |
-| Squash or rebase merge, or a direct push to `main` (one parent) | Everything |
+| Squash or rebase merge, a fast-forward, or a direct push to `main` (not a merge commit with the branch head as second parent) | Everything |
 | Merge commit whose tree differs from the branch head (`main` moved after the branch run, or the merge resolved conflicts) | Everything |
 | Branch head with no successful run (still running, failed, cancelled, never pushed) | Everything |
-| Branch run from before this workflow (no `prepare` job, no "Benchmarks" step) | Skips `backend`, `web`, `web-e2e` and `images` if they passed; runs the benchmarks and the scans |
 | Actions → CI → Run workflow on `main` (`workflow_dispatch`) | Everything; use it to force a full run. It does not deploy (the deploy follows pushes only) |
 | Re-run of a `main` run | `prepare` decides again, with the same answer |
 | Any error while checking (API, git) | Everything |
-
-Roll back: Actions → Deploy → Run workflow → enter the last good commit SHA.
 
 ## Security scanning (D-044)
 
