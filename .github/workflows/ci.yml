@@ -106,8 +106,9 @@ jobs:
           if [ "$(git rev-parse "HEAD^{tree}")" != "$(git rev-parse "$p2^{tree}")" ]; then
             full "The merge's tree differs from its second parent $p2: main moved after the branch run, or the merge changed files."
           fi
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$p2&status=success&per_page=1" \
-            --jq '.workflow_runs[0] // empty | "\(.id) \(.html_url)"') \
+          # head_sha together with status=success returns no runs (GitHub API), so filter here.
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$p2&per_page=20" \
+            --jq 'first(.workflow_runs[] | select(.conclusion == "success")) // empty | "\(.id) \(.html_url)"') \
             || full "Could not list the CI runs of $p2."
           [ -n "$run" ] || full "No successful CI run for $p2."
           read -r id url <<< "$run"

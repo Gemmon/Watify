@@ -6,7 +6,8 @@
    (published, public, owner active, no block either way). `hnsw.iterative_scan =
    relaxed_order` lets the index scan go on past `hnsw.ef_search` rows until enough rows
    pass the filters, so filtered-out neighbours cannot starve the answer (pgvector 0.8+;
-   CI's `pgvector/pgvector:pg18` image and Neon ship it).
+   CI's `pgvector/pgvector:pg18` image and Neon ship it). `plan_cache_mode =
+   force_custom_plan` plans every execution afresh, so a cached plan never carries over.
 2. The candidates come back with their vectors (`halfvec_send`, 2 bytes a dimension);
    numpy turns them into pairwise cosine similarities.
 3. `watify.domain.similar.mmr_rerank` picks the answer: MMR with the configured lambda
@@ -56,10 +57,16 @@ ORDER BY e.embedding <=> (SELECT embedding FROM query)
 LIMIT :candidates
 """
 
-# hnsw.* settings for this transaction only; values are bound.
+# hnsw.* settings for this transaction only; values are bound. psycopg prepares a statement
+# it has run five times, and Postgres may then reuse one generic plan for it, planned
+# without the LIMIT and under the settings of whichever transaction built it: a plan built
+# with `enable_indexscan = off` (exact) kept scanning every row when the index was wanted,
+# and the reverse would make `exact` approximate. A custom plan per execution follows the
+# settings of its own transaction.
 _SET_SEARCH = text(
     "SELECT set_config('hnsw.ef_search', :ef_search, true), "
-    "set_config('hnsw.iterative_scan', 'relaxed_order', true)"
+    "set_config('hnsw.iterative_scan', 'relaxed_order', true), "
+    "set_config('plan_cache_mode', 'force_custom_plan', true)"
 )
 # A sequential scan gives the true neighbours (the benchmark's ground truth).
 _SET_EXACT = text("SELECT set_config('enable_indexscan', 'off', true)")
