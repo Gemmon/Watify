@@ -5,7 +5,10 @@ import { getTrack } from '../api/generated'
 import { Comments } from '../components/Comments'
 import { AnalysisNote } from '../components/analysis-note'
 import { Button } from '../components/ui/button'
+import { useCurrentUserId } from '../lib/current-user'
 import { problemMessage } from '../lib/problem'
+import { BlockButton } from '../safety/BlockDialog'
+import { ReportButton } from '../safety/ReportDialog'
 import { playQueue } from '../player/controller'
 import { formatTime } from '../player/format'
 import { formatBpm } from '../upload/bpm'
@@ -15,6 +18,7 @@ export const Route = createFileRoute('/tracks/$trackId')({ component: TrackPage 
 
 function TrackPage() {
   const { trackId } = Route.useParams()
+  const me = useCurrentUserId()
   const [startedAt] = useState(() => Date.now())
   const track = useQuery({
     queryKey: ['track', trackId],
@@ -84,6 +88,12 @@ function TrackPage() {
         >
           Play
         </Button>
+      )}
+      {me !== null && me !== data.owner_id && (
+        <div className="mt-4 flex flex-wrap gap-x-4 text-sm">
+          <ReportButton targetType="track" targetId={data.id} />
+          <BlockButton userId={data.owner_id} displayName="the uploader" />
+        </div>
       )}
       <Comments trackId={data.id} ownerId={data.owner_id} />
     </>
