@@ -127,9 +127,9 @@ test('upload a track with a cover, publish it, then see it analysed', async ({ p
   const detected = Number(/\d+(\.\d)?/.exec(await shown.innerText())?.[0])
   expect(detected).toBeGreaterThan(0)
   await analysis.getByRole('button', { name: 'Double BPM' }).click()
-  await expect(shown).toContainText(`${String(detected * 2)} (corrected`)
+  await expect(shown).toContainText(new RegExp(`${String(detected * 2)}\\s*\\(corrected`))
   await analysis.getByRole('button', { name: 'Half BPM' }).click()
-  await expect(shown).toContainText(`${String(detected)} (corrected`)
+  await expect(shown).toContainText(new RegExp(`${String(detected)}\\s*\\(corrected`))
 
   // The form corrects genre, style and BPM; what is saved replaces the analysis on screen.
   await analysis.getByRole('combobox', { name: 'Genre' }).selectOption('Jazz')
@@ -138,7 +138,7 @@ test('upload a track with a cover, publish it, then see it analysed', async ({ p
   await analysis.getByRole('button', { name: 'Save corrections' }).click()
   await expect(analysis.getByTestId('result-genre')).toHaveText('Jazz')
   await expect(analysis.getByTestId('result-style')).toHaveText('Bebop')
-  await expect(shown).toContainText('90 (corrected')
+  await expect(shown).toContainText(/90\s*\(corrected/)
 
   await result.getByRole('link', { name: 'Go to the track page' }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()

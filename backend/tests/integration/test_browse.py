@@ -86,7 +86,8 @@ def test_genres_lists_the_15_genres_with_counts_matching_the_data(world: World) 
     styles: dict[tuple[str, str], int] = {}
     for row in rows:
         expected[row.genre] = expected.get(row.genre, 0) + row.n
-        styles[(row.genre, row.style)] = row.n
+        if row.style is not None:
+            styles[(row.genre, row.style)] = row.n
     for entry in body["genres"]:
         assert entry["track_count"] == expected.get(entry["genre"], 0)
         assert {s["style"]: s["track_count"] for s in entry["styles"]} == {
@@ -192,14 +193,16 @@ def test_correction_clears_the_genres_cache(world: World) -> None:
 
 def test_bpm_buckets_count_the_effective_bpm(world: World) -> None:
     owner = new_user(world.db, "Browse Buckets")
-    add_track(world.db, owner, "B1", genre="Funk / Soul", style="Disco", bpm=79.9)
-    add_track(world.db, owner, "B2", genre="Funk / Soul", style="Disco", bpm=80.0)
-    add_track(world.db, owner, "B3", genre="Funk / Soul", style="Disco", bpm=99.9)
-    add_track(world.db, owner, "B4", genre="Funk / Soul", style="Disco", bpm=100.0)
-    add_track(world.db, owner, "B5", genre="Funk / Soul", style="Disco", bpm=200.0)
-    moved = add_track(world.db, owner, "B6", genre="Funk / Soul", style="Disco", bpm=90.0)
+    add_track(world.db, owner, "B1", genre="Funk / Soul", style="Bucket Style", bpm=79.9)
+    add_track(world.db, owner, "B2", genre="Funk / Soul", style="Bucket Style", bpm=80.0)
+    add_track(world.db, owner, "B3", genre="Funk / Soul", style="Bucket Style", bpm=99.9)
+    add_track(world.db, owner, "B4", genre="Funk / Soul", style="Bucket Style", bpm=100.0)
+    add_track(world.db, owner, "B5", genre="Funk / Soul", style="Bucket Style", bpm=200.0)
+    moved = add_track(world.db, owner, "B6", genre="Funk / Soul", style="Bucket Style", bpm=90.0)
     put(world, owner, moved, {"bpm": 130})
-    body = world.client.get("/bpm-buckets", params={"genre": "Funk / Soul", "style": "Disco"})
+    body = world.client.get(
+        "/bpm-buckets", params={"genre": "Funk / Soul", "style": "Bucket Style"}
+    )
     counts = {b["label"]: b["track_count"] for b in body.json()["buckets"]}
     assert counts == {
         "Under 80": 1,
@@ -210,6 +213,6 @@ def test_bpm_buckets_count_the_effective_bpm(world: World) -> None:
         "160+": 1,
     }
     for bucket in body.json()["buckets"]:
-        params: dict[str, Any] = {"genre": "Funk / Soul", "style": "Disco"}
+        params: dict[str, Any] = {"genre": "Funk / Soul", "style": "Bucket Style"}
         params |= {k: bucket[k] for k in ("bpm_min", "bpm_max") if bucket[k] is not None}
         assert len(browse_ids(world, **params)) == bucket["track_count"]

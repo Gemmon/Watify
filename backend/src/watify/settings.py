@@ -81,6 +81,10 @@ class Settings(BaseSettings):
     upload_daily_quota: int = Field(default=20, ge=0)
     upload_url_expires_seconds: int = Field(default=900, gt=0, le=7 * 24 * 3600)
 
+    # Comments (#21, D-054): words or phrases a comment may not contain (whole words, case and
+    # accents ignored); COMMENT_BLOCKED_WORDS is a comma-separated list, empty = no filter.
+    comment_blocked_words: Annotated[list[str], NoDecode] = Field(default_factory=list[str])
+
     # The analyzer version whose results are shown and indexed (D-033: configuration).
     active_analyzer_version: str = "1"
     # Where the analyzer's model files are (`python -m watify.analysis.models DIR` fills it);
@@ -106,6 +110,14 @@ class Settings(BaseSettings):
             for prefix in _DRIVER_PREFIXES:
                 if raw.startswith(prefix):
                     return "postgresql+psycopg://" + raw.removeprefix(prefix)
+        return value
+
+    @field_validator("comment_blocked_words", mode="before")
+    @classmethod
+    def _split_words(cls, value: object) -> object:
+        """A comma-separated list from the environment; blank entries are dropped."""
+        if isinstance(value, str):
+            return [part.strip() for part in value.split(",") if part.strip()]
         return value
 
     @field_validator("jwt_signing_keys", mode="before")

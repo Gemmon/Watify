@@ -126,7 +126,7 @@ def make_track(
 
 
 def make_comment(db: Engine, track: UUID, author: UUID) -> UUID:
-    """A comment row (there is no comments API before #21)."""
+    """A comment row (the comments API is tested in test_comments)."""
     with db.begin() as connection:
         return connection.execute(
             text(

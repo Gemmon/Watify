@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { getTrack } from '../api/generated'
+import { Comments } from '../components/Comments'
 import { AnalysisNote } from '../components/analysis-note'
 import { Button } from '../components/ui/button'
 import { problemMessage } from '../lib/problem'
@@ -84,6 +85,7 @@ function TrackPage() {
           Play
         </Button>
       )}
+      <Comments trackId={data.id} ownerId={data.owner_id} />
     </>
   )
 }
