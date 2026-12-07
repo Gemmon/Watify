@@ -33,6 +33,25 @@ cd backend && uv sync && uv run pytest && cd ..
 corepack pnpm --dir web install && corepack pnpm --dir web dev
 ```
 
+### With Docker (optional)
+
+If you have Docker and want the whole stack without installing Postgres, SeaweedFS or the analyzer models (D-056), run this from the repo root. Native commands above stay the default and nothing here is required.
+
+```sh
+docker compose up --build --wait   # Postgres 18 + pgvector, SeaweedFS, API, worker, web
+```
+
+The first build is slow (the worker image holds Essentia and its models). Then open http://localhost:5173 (web) or http://localhost:8000/docs (API). Account emails go to the API log: `docker compose logs api`.
+
+| To | Run |
+|---|---|
+| Seed test data | `docker compose exec api python -m watify.seed` |
+| Run the backend tests against the stack | `docker compose run --rm tests` (extra arguments go to pytest) |
+| Restart the worker after a code change | `docker compose restart worker` (the API and web reload on their own) |
+| Stop, keeping data / dropping it | `docker compose down` / `docker compose down -v` |
+
+Config is in `.env.compose` (placeholders only). To run next to a native setup, move the ports: `API_PORT`, `WEB_PORT`, `POSTGRES_PORT`, `S3_PORT` (shell variables or a git-ignored `.env`). `compose.yaml` is the shared base and `compose.override.yaml` the development parts, which Compose reads on its own.
+
 Push to any branch and CI checks it; a green push to `main` deploys. See [CI/CD setup](docs/operations/ci-cd.md).
 
 ## Before your first commit
