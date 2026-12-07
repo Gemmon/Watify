@@ -620,6 +620,18 @@ export type NewTrack = {
 };
 
 /**
+ * OnboardingGenres
+ */
+export type OnboardingGenres = {
+    /**
+     * Genres
+     *
+     * At least 3 different top-level genres (Blues; Brass & Military; Children's; Classical; Electronic; Folk, World, & Country; Funk / Soul; Hip Hop; Jazz; Latin; Non-Music; Pop; Reggae; Rock; Stage & Screen), matched case-insensitively; the answer spells them as the taxonomy does, in its order
+     */
+    genres: Array<string>;
+};
+
+/**
  * OverridesRequest
  *
  * Corrections of the analysis. A field you send replaces the stored correction and `null`
@@ -977,6 +989,41 @@ export type QueueItem = {
 };
 
 /**
+ * RecommendationShelf
+ */
+export type RecommendationShelf = {
+    /**
+     * because_you_listened: the completed track the shelf is built on
+     */
+    because?: Track | null;
+    /**
+     * Items
+     *
+     * Best first, at most 2 per uploader. Play them with the listen source `recs:<shelf>` so the click is attributed.
+     */
+    items: Array<RecommendedTrack>;
+    shelf: RecommendationShelfName;
+};
+
+/**
+ * RecommendationShelfName
+ */
+export type RecommendationShelfName = 'for_you' | 'because_you_listened' | 'popular_in_genres';
+
+/**
+ * RecommendedTrack
+ */
+export type RecommendedTrack = {
+    /**
+     * Sources
+     *
+     * Why it is here: `taste` (near your taste), `followed` (a new upload of someone you follow), `popular` (popular in your genres), `similar` (near the `because` track)
+     */
+    sources: Array<Source>;
+    track: Track;
+};
+
+/**
  * RefreshRequest
  */
 export type RefreshRequest = {
@@ -1139,6 +1186,13 @@ export type SimilarTracks = {
  * Sort
  */
 export type Sort = 'relevance' | 'new' | 'popular';
+
+/**
+ * Source
+ *
+ * Why a track is on a shelf.
+ */
+export type Source = 'taste' | 'followed' | 'popular' | 'similar';
 
 /**
  * StyleCount
@@ -2274,6 +2328,60 @@ export type ListMyLikesResponses = {
 
 export type ListMyLikesResponse = ListMyLikesResponses[keyof ListMyLikesResponses];
 
+export type GetOnboardingGenresData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/onboarding-genres';
+};
+
+export type GetOnboardingGenresErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+};
+
+export type GetOnboardingGenresError = GetOnboardingGenresErrors[keyof GetOnboardingGenresErrors];
+
+export type GetOnboardingGenresResponses = {
+    /**
+     * Successful Response
+     */
+    200: OnboardingGenres;
+};
+
+export type GetOnboardingGenresResponse = GetOnboardingGenresResponses[keyof GetOnboardingGenresResponses];
+
+export type SetOnboardingGenresData = {
+    body: OnboardingGenres;
+    path?: never;
+    query?: never;
+    url: '/me/onboarding-genres';
+};
+
+export type SetOnboardingGenresErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type SetOnboardingGenresError = SetOnboardingGenresErrors[keyof SetOnboardingGenresErrors];
+
+export type SetOnboardingGenresResponses = {
+    /**
+     * Successful Response
+     */
+    200: OnboardingGenres;
+};
+
+export type SetOnboardingGenresResponse = SetOnboardingGenresResponses[keyof SetOnboardingGenresResponses];
+
 export type ListMyPlaylistsData = {
     body?: never;
     path?: never;
@@ -2319,6 +2427,41 @@ export type ListMyPlaylistsResponses = {
 };
 
 export type ListMyPlaylistsResponse = ListMyPlaylistsResponses[keyof ListMyPlaylistsResponses];
+
+export type GetRecommendationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        shelf?: RecommendationShelfName;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/me/recommendations';
+};
+
+export type GetRecommendationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRecommendationsError = GetRecommendationsErrors[keyof GetRecommendationsErrors];
+
+export type GetRecommendationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: RecommendationShelf;
+};
+
+export type GetRecommendationsResponse = GetRecommendationsResponses[keyof GetRecommendationsResponses];
 
 export type AcceptTermsData = {
     body: AcceptTermsRequest;

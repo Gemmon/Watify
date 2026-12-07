@@ -527,8 +527,12 @@ def copy_embedding(
 
 
 def test_hidden_and_own_tracks_never_appear(
-    engine: Engine, settings: Settings, api: tuple[FastAPI, TestClient]
+    catalogue: str, engine: Engine, settings: Settings, api: tuple[FastAPI, TestClient]
 ) -> None:
+    """The filters run inside the scan: checked on the exact scan, where nothing is
+    approximate, and on the endpoint's HNSW answer. `visible` is one of about 160
+    near-duplicates of the query, and HNSW may miss one of those (CI did once), so only the
+    exact scan must hold it; the endpoint must still fill its 10 and hold the source."""
     app, client = api
     mv = settings.active_analyzer_version
     source = QUERY_TRACKS[-1]
@@ -568,10 +572,22 @@ def test_hidden_and_own_tracks_never_appear(
         connection.execute(text("ANALYZE track_embeddings_discogs_effnet"))
         connection.commit()
 
+    async def exact_ids(sessions: async_sessionmaker[AsyncSession]) -> list[UUID]:
+        found = await candidates_for(
+            sessions, query, settings, ef_search=40, exact=True, viewer=viewer
+        )
+        return [c.track_id for c in found]
+
+    exact = with_sessions(catalogue, exact_ids)
+    assert visible in exact[:2] and source in exact[:2], exact[:10]
+    for name, track in hidden.items():
+        assert track not in exact, name
+    assert query not in exact and other_version not in exact
+    assert not set(flood) & set(exact)
+
     headers = bearer(app, viewer)
     got = similar_ids(client, query, headers)
     assert len(got) == 10, "own tracks starved the answer"
-    assert visible in got
     assert source in got
     assert query not in got
     assert other_version not in got

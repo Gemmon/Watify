@@ -68,6 +68,7 @@ jobs:
               - 'backend/src/watify/seed.py'
               - 'backend/tests/integration/test_search_benchmark.py'
               - 'backend/tests/integration/test_similar.py'
+              - 'backend/tests/integration/test_recs_evaluate.py'
               - '.github/workflows/ci.yml'
             web:
               - 'web/**'
