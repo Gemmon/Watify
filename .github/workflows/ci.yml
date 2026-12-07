@@ -1,6 +1,12 @@
 # CI: runs on every push (D-027, D-031). Jobs run only for the parts a push changed,
-# compared with main; ci-gate always runs and is the one check to require.
+# compared with main; ci-gate always runs and is the one check to require (D-040).
 # Developers need no Docker: Postgres and the image builds run here.
+#
+# Billed minutes (D-057): every job bills at least one minute, so the light work (which
+# parts changed, the verified-merge check, the three security scans) shares one job,
+# `prepare`. On main a merge commit whose tree equals its second parent's tree, and whose
+# second parent has a green CI run, skips every job that passed in that run; ci-gate cites
+# it. Anything else on main runs everything.
 name: CI
 
 on:
@@ -8,24 +14,43 @@ on:
     branches: ["**"]
   workflow_dispatch:
 
+# One group per branch. On branches a newer push cancels the running one; on main runs are
+# never cancelled in progress and queue in push order, so deploys follow the same order.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 jobs:
-  changes:
+  prepare:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The verified-merge check reads this workflow's earlier runs and their jobs.
+      actions: read
     outputs:
-      backend: ${{ steps.filter.outputs.backend == 'true' || github.ref == 'refs/heads/main' }}
-      web: ${{ steps.filter.outputs.web == 'true' || github.ref == 'refs/heads/main' }}
-      compose: ${{ steps.filter.outputs.compose == 'true' || github.ref == 'refs/heads/main' }}
-      web-e2e: ${{ steps.filter.outputs.web == 'true' || steps.filter.outputs.backend == 'true' || github.ref == 'refs/heads/main' }}
+      backend: ${{ steps.decide.outputs.backend }}
+      benchmarks: ${{ steps.decide.outputs.benchmarks }}
+      web: ${{ steps.decide.outputs.web }}
+      web-e2e: ${{ steps.decide.outputs.web-e2e }}
+      images: ${{ steps.decide.outputs.images }}
+      scans: ${{ steps.decide.outputs.scans }}
+      verified-run: ${{ steps.verify.outputs.url }}
+      verified-sha: ${{ steps.verify.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          # The full history: gitleaks scans the commits of this push, the filters compare
+          # with main and the verified-merge check reads both parents.
+          fetch-depth: 0
+
+      - name: Which parts changed (compared with main)
+        # On main every part runs, unless the verified-merge check below skips it.
+        if: github.ref != 'refs/heads/main'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: |
@@ -34,24 +59,153 @@ jobs:
               - 'infra/fly.*.toml'
               - 'docs/architecture/data-model.md'
               - '.github/workflows/ci.yml'
+            # The 10,000-track benchmarks (pytest marker `benchmark`): the code they measure,
+            # the seed that builds their catalogue and the tests themselves.
+            benchmarks:
+              - 'backend/src/watify/search/**'
+              - 'backend/src/watify/search_index.py'
+              - 'backend/src/watify/recs/**'
+              - 'backend/src/watify/seed.py'
+              - 'backend/tests/integration/test_search_benchmark.py'
+              - 'backend/tests/integration/test_similar.py'
+              - '.github/workflows/ci.yml'
             web:
               - 'web/**'
               - 'backend/openapi.json'
               - '.github/workflows/ci.yml'
-            # The optional compose stack (D-056): its files, the images it builds and the
-            # locks they install from. Other code changes are covered by the jobs above.
-            compose:
+            # The images and the optional compose stack (D-056): the Dockerfiles, the locks
+            # they install from and the compose files. Code changes are covered by the jobs
+            # above; main builds the images on every push.
+            images:
+              - 'backend/Dockerfile.*'
+              - 'backend/.dockerignore'
+              - 'backend/uv.lock'
               - 'compose*.yaml'
               - '.env.compose'
               - 'infra/compose/**'
-              - 'backend/Dockerfile.*'
-              - 'backend/uv.lock'
               - 'web/pnpm-lock.yaml'
               - '.github/workflows/ci.yml'
 
+      - name: Verified merge (push to main only)
+        # A merge commit (two parents) whose tree equals its second parent's tree, where the
+        # second parent has a successful run of this workflow: the jobs that passed there
+        # tested exactly these files. Any other case, or any error here, means full CI.
+        id: verify
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          full() {
+            echo "::notice title=Full CI on main::$1"
+            exit 0
+          }
+          read -r _ _ p2 extra <<< "$(git rev-list --parents -n 1 HEAD)"
+          if [ -z "${p2:-}" ] || [ -n "${extra:-}" ]; then
+            full "$GITHUB_SHA is not a merge of two parents (a direct push, a squash or a rebase merge)."
+          fi
+          if [ "$(git rev-parse "HEAD^{tree}")" != "$(git rev-parse "$p2^{tree}")" ]; then
+            full "The merge's tree differs from its second parent $p2: main moved after the branch run, or the merge changed files."
+          fi
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$p2&status=success&per_page=1" \
+            --jq '.workflow_runs[0] // empty | "\(.id) \(.html_url)"') \
+            || full "Could not list the CI runs of $p2."
+          [ -n "$run" ] || full "No successful CI run for $p2."
+          read -r id url <<< "$run"
+          # Per part: passed in that run (a job skipped there, by its path filter or as an
+          # earlier verified run, runs here). Steps are matched by name prefix.
+          # shellcheck disable=SC2016 # jq variables, not shell ones
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '
+            def job($n): first(.jobs[] | select(.name == $n)) // {};
+            def passed($n): (job($n).conclusion // "") == "success";
+            def steps_passed($n; $p):
+              passed($n) and ([job($n).steps[]? | select(.name | startswith($p)) | .conclusion] as $c
+                | ($c | length) > 0 and all($c[]; . == "success"));
+            "passed-backend=\(steps_passed("backend"; "Integration tests"))",
+            "passed-benchmarks=\(steps_passed("backend"; "Benchmarks"))",
+            "passed-web=\(passed("web"))",
+            "passed-web-e2e=\(passed("web-e2e"))",
+            "passed-images=\(passed("images"))",
+            "passed-scans=\(steps_passed("prepare"; "Scan "))"') \
+            || full "Could not read the jobs of run $url."
+          echo "$passed"
+          {
+            echo "$passed"
+            echo "url=$url"
+            echo "sha=$p2"
+          } >> "$GITHUB_OUTPUT"
+          echo "::notice title=Verified merge::The tree of $GITHUB_SHA equals that of $p2, whose CI passed: $url"
+
+      - name: Decide what runs
+        id: decide
+        env:
+          MAIN: ${{ github.ref == 'refs/heads/main' }}
+          CHANGED_BACKEND: ${{ steps.filter.outputs.backend }}
+          CHANGED_BENCHMARKS: ${{ steps.filter.outputs.benchmarks }}
+          CHANGED_WEB: ${{ steps.filter.outputs.web }}
+          CHANGED_IMAGES: ${{ steps.filter.outputs.images }}
+          PASSED_BACKEND: ${{ steps.verify.outputs.passed-backend }}
+          PASSED_BENCHMARKS: ${{ steps.verify.outputs.passed-benchmarks }}
+          PASSED_WEB: ${{ steps.verify.outputs.passed-web }}
+          PASSED_WEB_E2E: ${{ steps.verify.outputs.passed-web-e2e }}
+          PASSED_IMAGES: ${{ steps.verify.outputs.passed-images }}
+          PASSED_SCANS: ${{ steps.verify.outputs.passed-scans }}
+        run: |
+          # run <changed> <passed in the verified run>: true when the part changed (always on
+          # main) and the verified run did not already pass it.
+          run() {
+            if [ "$2" = true ]; then echo false
+            elif [ "$MAIN" = true ] || [ "$1" = true ]; then echo true
+            else echo false; fi
+          }
+          e2e_changed=false
+          if [ "$CHANGED_WEB" = true ] || [ "$CHANGED_BACKEND" = true ]; then e2e_changed=true; fi
+          scans=true
+          if [ "$PASSED_SCANS" = true ]; then scans=false; fi
+          {
+            echo "backend=$(run "$CHANGED_BACKEND" "$PASSED_BACKEND")"
+            echo "benchmarks=$(run "$CHANGED_BENCHMARKS" "$PASSED_BENCHMARKS")"
+            echo "web=$(run "$CHANGED_WEB" "$PASSED_WEB")"
+            echo "web-e2e=$(run "$e2e_changed" "$PASSED_WEB_E2E")"
+            echo "images=$(run "$CHANGED_IMAGES" "$PASSED_IMAGES")"
+            echo "scans=$scans"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      # Security scans (D-044): not path-filtered, a secret or a vulnerable lockfile can sit
+      # anywhere. Steps of this job, not jobs of their own (D-057); each runs even when an
+      # earlier one failed, so a run reports all three. A verified merge skips them.
+      - name: Scan gitleaks (secrets in the pushed commits)
+        if: steps.decide.outputs.scans == 'true'
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          # Authenticated owner lookup: without it the action's unauthenticated API call can
+          # hit the rate limit and then fail with a "missing license" error instead of scanning.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Scan Semgrep Free rules on the app code (any finding fails)
+        # Semgrep 1.x installs from PyPI; the rule packs come from the free public registry.
+        if: ${{ !cancelled() && steps.decide.outputs.scans == 'true' }}
+        run: |
+          python -m pip install --quiet semgrep==1.188.0
+          semgrep scan --config p/python --config p/typescript --config p/react \
+            --metrics=off --error backend/src web/src web/functions
+
+      - name: Scan Trivy, HIGH and CRITICAL vulnerabilities with a fix, in the lockfiles
+        # Filesystem scan of uv.lock, pnpm and npm lockfiles and Gradle files; no image is built
+        # or pushed here, the API image is built and checked by the images job.
+        if: ${{ !cancelled() && steps.decide.outputs.scans == 'true' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
   backend:
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
+    needs: prepare
+    # `!cancelled()`: a failed security scan in `prepare` still lets the tests run.
+    if: ${{ !cancelled() && (needs.prepare.outputs.backend == 'true' || needs.prepare.outputs.benchmarks == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -67,6 +221,9 @@ jobs:
           --health-cmd "pg_isready -U watify"
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
+      # What runs (D-057): the checks and tests, the 10,000-track benchmarks, or both.
+      CHECKS: ${{ needs.prepare.outputs.backend }}
+      BENCHMARKS: ${{ needs.prepare.outputs.benchmarks }}
       TEST_DATABASE_URL: postgresql+psycopg://watify:watify@localhost:5432/watify
       TEST_S3_ENDPOINT: http://localhost:8333
       TEST_S3_ACCESS_KEY: ci-access-key
@@ -82,6 +239,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Start SeaweedFS (S3 API on 8333)
         # A service container cannot take a command, so this is a plain docker run (D-006).
+        if: env.CHECKS == 'true'
         working-directory: .
         run: |
           cat > "$RUNNER_TEMP/s3.json" <<EOF
@@ -99,6 +257,7 @@ jobs:
           done
           [ "$code" != "000" ] || { docker logs seaweedfs; exit 1; }
       - name: Install ffmpeg (the transcoder's integration tests, #10)
+        if: env.CHECKS == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
@@ -110,77 +269,58 @@ jobs:
       - name: Install, with the analysis group (essentia-tensorflow, #11)
         run: uv sync --locked --group analysis
       - name: Cache the analyzer model files
+        if: env.CHECKS == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .analyzer-models
           key: analyzer-models-${{ hashFiles('backend/src/watify/analysis/models.py') }}
       - name: Fetch and verify the analyzer model files (pinned SHA-256)
+        if: env.CHECKS == 'true'
         run: uv run python -m watify.analysis.models "$ANALYZER_MODELS_DIR"
       - name: Lint
+        if: env.CHECKS == 'true'
         run: uv run ruff check . && uv run ruff format --check .
       - name: Types
+        if: env.CHECKS == 'true'
         run: uv run pyright
       - name: OpenAPI is up to date
+        if: env.CHECKS == 'true'
         run: uv run python -m watify.export_openapi --check
       - name: Migrations upgrade, downgrade, upgrade
         # On the fresh service container, the way Fly's release command will run them (#6).
+        if: env.CHECKS == 'true'
         run: |
           export DATABASE_URL="$TEST_DATABASE_URL"
           uv run alembic upgrade head
           uv run alembic downgrade base
           uv run alembic upgrade head
       - name: Seed data, run twice to prove it is idempotent
+        if: env.CHECKS == 'true'
         run: |
           export DATABASE_URL="$TEST_DATABASE_URL"
           uv run python -m watify.seed
           uv run python -m watify.seed
       - name: Unit tests, 80% coverage gate on watify/domain
+        if: env.CHECKS == 'true'
         run: uv run pytest tests/unit -rs --cov=watify.domain --cov-report=term-missing --cov-fail-under=80
       - name: Integration tests (Postgres, SeaweedFS, ffmpeg and Essentia; none may skip)
         # Includes the analyzer's fixture accuracy tests (test_analyzer_fixtures.py, #11).
-        run: uv run pytest tests/integration -rs
+        # The verified-merge check in `prepare` reads this step's name.
+        if: env.CHECKS == 'true'
+        run: uv run pytest tests/integration -rs -m "not benchmark"
+      - name: Benchmarks, search and similar on 10,000 seeded tracks
+        # Only when their paths change and on main (D-057); the report goes to the job
+        # summary. The verified-merge check in `prepare` reads this step's name.
+        if: ${{ !cancelled() && env.BENCHMARKS == 'true' }}
+        run: uv run pytest tests/integration -rs -m benchmark
       - name: SeaweedFS logs on failure
-        if: failure()
+        if: failure() && env.CHECKS == 'true'
         working-directory: .
         run: docker logs seaweedfs || true
 
-  images:
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build API image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: backend
-          file: backend/Dockerfile.api
-          tags: watify-api:ci
-          load: true
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,scope=api,mode=max
-      - name: API image starts and answers /healthz
-        run: |
-          docker run -d --name api -p 8000:8000 -e RELEASE_SHA="$GITHUB_SHA" watify-api:ci
-          for _ in $(seq 1 30); do
-            if curl -fsS -D headers.txt http://localhost:8000/healthz; then break; fi
-            sleep 1
-          done
-          grep -i "^x-release: $GITHUB_SHA" headers.txt || { docker logs api; exit 1; }
-      - name: Build worker image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: backend
-          file: backend/Dockerfile.worker
-          push: false
-          cache-from: type=gha,scope=worker
-          cache-to: type=gha,scope=worker,mode=max
-
   web:
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.outputs.web == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -213,8 +353,8 @@ jobs:
     # Playwright tests (#30, #31): the real API on Postgres with migrations applied, the
     # worker with ffmpeg and SeaweedFS for uploaded tracks, the built web app behind
     # `vite preview`, and the /api proxy between them.
-    needs: changes
-    if: needs.changes.outputs.web-e2e == 'true'
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.outputs.web-e2e == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -244,7 +384,10 @@ jobs:
           cat > "$RUNNER_TEMP/s3.json" <<EOF
           {"identities":[{"name":"ci","credentials":[{"accessKey":"$R2_ACCESS_KEY_ID","secretKey":"$R2_SECRET_ACCESS_KEY"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
           EOF
-          docker run -d --name seaweedfs -p 8333:8333             -v "$RUNNER_TEMP/s3.json:/etc/seaweedfs/s3.json:ro"             chrislusf/seaweedfs:latest             server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+          docker run -d --name seaweedfs -p 8333:8333 \
+            -v "$RUNNER_TEMP/s3.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:latest \
+            server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
           code=000
           for _ in $(seq 1 30); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8333/ || true)
@@ -323,19 +466,19 @@ jobs:
             web/test-results
           if-no-files-found: ignore
 
-  compose:
-    # The optional local stack (D-056): `compose.yaml` plus `compose.override.yaml`. Runs only
-    # when its files, the Dockerfiles or the locks change, and on main. The images are built
-    # with the same Dockerfiles and the layer cache of the `images` job, then compose starts
-    # them; infra/compose/smoke.py uploads a fixture and waits for ready and analysed.
-    needs: changes
-    if: needs.changes.outputs.compose == 'true'
+  images:
+    # The API and worker images, then the optional local stack (D-056) started from them:
+    # one job, so the images are built once (D-057). Runs when the Dockerfiles, the locks
+    # or the compose files change, and on main. infra/compose/smoke.py uploads a fixture
+    # and waits for ready and analysed.
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.outputs.images == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build the API image (the cache the images job writes)
+      - name: Build API image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: backend
@@ -343,7 +486,18 @@ jobs:
           tags: watify-api:compose
           load: true
           cache-from: type=gha,scope=api
-      - name: Build the worker image (Essentia and the models come from the cache)
+          cache-to: type=gha,scope=api,mode=max
+      - name: API image starts and answers /healthz
+        run: |
+          docker run -d --name api -p 8000:8000 -e RELEASE_SHA="$GITHUB_SHA" watify-api:compose
+          for _ in $(seq 1 30); do
+            if curl -fsS -D headers.txt http://localhost:8000/healthz; then break; fi
+            sleep 1
+          done
+          grep -i "^x-release: $GITHUB_SHA" headers.txt || { docker logs api; exit 1; }
+          # The compose stack below publishes the same port.
+          docker rm -f api
+      - name: Build worker image (Essentia and the models)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: backend
@@ -351,7 +505,8 @@ jobs:
           tags: watify-worker:compose
           load: true
           cache-from: type=gha,scope=worker
-      - name: Start the stack (docker compose up --wait; images are already built)
+          cache-to: type=gha,scope=worker,mode=max
+      - name: Start the compose stack (docker compose up --wait; images are already built)
         run: docker compose up --no-build --wait --wait-timeout 300
       - name: Seed test data (the documented command), twice
         run: |
@@ -367,59 +522,41 @@ jobs:
           docker compose ps -a
           docker compose logs --tail 150
 
-  # Security scans (D-044, #46). Not path-filtered: a secret or a vulnerable lockfile can sit
-  # anywhere, and each scan takes about a minute. Each one is a job that ci-gate needs.
-  gitleaks:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The full history: gitleaks scans the commits of this push, not only the tip.
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          # Authenticated owner lookup: without it the action's unauthenticated API call can
-          # hit the rate limit and then fail with a "missing license" error instead of scanning.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  semgrep:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Semgrep Free rules on the app code (any finding fails)
-        # Semgrep 1.x installs from PyPI; the rule packs come from the free public registry.
-        run: |
-          python -m pip install --quiet semgrep==1.188.0
-          semgrep scan --config p/python --config p/typescript --config p/react \
-            --metrics=off --error backend/src web/src web/functions
-
-  trivy:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Trivy, HIGH and CRITICAL vulnerabilities with a fix, in the lockfiles
-        # Filesystem scan of uv.lock, pnpm and npm lockfiles and Gradle files; no image is built
-        # or pushed here, the API image is built and checked by the images job.
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-
   ci-gate:
     if: always()
-    needs: [changes, backend, images, web, web-e2e, compose, gitleaks, semgrep, trivy]
+    needs: [prepare, backend, web, web-e2e, images]
     runs-on: ubuntu-24.04
     steps:
       - name: Every triggered job passed
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}
+          VERIFIED_RUN: ${{ needs.prepare.outputs.verified-run }}
+          VERIFIED_SHA: ${{ needs.prepare.outputs.verified-sha }}
+          BACKEND: ${{ needs.prepare.outputs.backend }}
+          BENCHMARKS: ${{ needs.prepare.outputs.benchmarks }}
+          WEB: ${{ needs.prepare.outputs.web }}
+          WEB_E2E: ${{ needs.prepare.outputs.web-e2e }}
+          IMAGES: ${{ needs.prepare.outputs.images }}
+          SCANS: ${{ needs.prepare.outputs.scans }}
         run: |
           echo "$RESULTS"
           if echo "$RESULTS" | grep -qE '"(failure|cancelled)"'; then exit 1; fi
+          if [ -n "$VERIFIED_RUN" ]; then
+            echo "::notice title=Verified merge::$GITHUB_SHA has the tree of $VERIFIED_SHA, whose CI passed: $VERIFIED_RUN"
+            {
+              echo "### Verified merge (D-057)"
+              echo
+              echo "\`$GITHUB_SHA\` has the same tree as \`$VERIFIED_SHA\`, whose CI run passed: $VERIFIED_RUN"
+              echo
+              echo "The parts that passed there were skipped here; the rest ran here and passed."
+              echo
+              echo "| Part | Ran here |"
+              echo "|---|---|"
+              echo "| backend checks and tests | $BACKEND |"
+              echo "| benchmarks | $BENCHMARKS |"
+              echo "| web | $WEB |"
+              echo "| web-e2e | $WEB_E2E |"
+              echo "| images and compose | $IMAGES |"
+              echo "| security scans | $SCANS |"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
