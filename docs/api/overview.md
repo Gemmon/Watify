@@ -61,7 +61,7 @@ Every list that can grow uses keyset (cursor) pagination with one shared `Page[T
 |---|---|---|
 | Listen events | Each event carries a `client_event_id`; a resent batch adds nothing | plan.md § 7, #18 |
 | Upload complete | A retry after success returns the same state and queues no second job | #9 |
-| Account deletion | `delete_account` can run twice with the same end state | #16 |
+| Account deletion | `accounts.delete_account` can run twice with the same end state (the second run answers `gone`) | #16, D-059 |
 | Likes, follows, blocks | `PUT` and `DELETE` on a sub-resource, naturally idempotent | #18, #20, #26 |
 | Worker tasks | Every task is idempotent and retried with backoff | D-015, #5 |
 
@@ -116,6 +116,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | POST | `/auth/logout` | Revoke the refresh token | Refresh | #14 |
 | POST | `/auth/password/forgot` | Send a reset link (same response for unknown emails) | Public | #14 |
 | POST | `/auth/password/reset` | Set a new password with the reset token | Public | #14 |
+| POST | `/auth/email/confirm` | Confirm a new email address with the token from the link sent to it | Public | #16 |
 | GET | `/auth/google/start` | Start the web Google flow (PKCE, state, nonce) | Public | #15 |
 | GET | `/auth/google/callback` | Finish the web Google flow, set the refresh cookie, redirect to the app | Public | #15 |
 | POST | `/auth/google/token` | Android: exchange a Credential Manager ID token for Watify tokens | Public | #15 |
@@ -124,15 +125,19 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
-| GET | `/me` | Own profile | User | #16 |
-| PATCH | `/me` | Update display name, bio, avatar (presigned PUT for the avatar) | User | #16 |
-| (open) | path set in #16 | Change email (re-verification) and change password | User | #16 |
-| DELETE | `/me` | Delete the account (password or recent re-auth); enqueues `delete_account` | User | #16 |
-| GET | `/me/export` | Personal data as JSON | User | #16 |
-| PUT | `/me/onboarding-genres` | Store at least 3 onboarding genres | User | #25 |
+| GET | `/me` | Own profile with a presigned avatar link | User | #16 |
+| PATCH | `/me` | Update display name, bio, avatar (`avatar_id` from `POST /me/avatar`; `null` clears) | User | #16 |
+| POST | `/me/avatar` | Presigned PUT URL for a new avatar image | User | #16 |
+| POST | `/me/email` | Ask to change the email (password); a link goes to the new address, 202 | User | #16 |
+| POST | `/me/password` | Change the password (current password); signs out everywhere, returns new tokens | User | #16 |
+| DELETE | `/me` | Delete the account (password); closes it and enqueues `accounts.delete_account`, 202 | User (banned too) | #16 |
+| GET | `/me/export` | Personal data as JSON, with the listening history (D-059) | User | #16 |
+| GET | `/account-deletion` | What deletion removes and keeps, for the public deletion page (static) | Public | #16 |
+| GET | `/me/onboarding-genres` | The caller's onboarding genres, in taxonomy order (empty until picked) | User | #25 |
+| PUT | `/me/onboarding-genres` | Replace the onboarding genres: at least 3 different top-level genres, else 422 (D-058) | User | #25 |
 | GET | `/me/likes` | Liked tracks | User | #18 |
 | GET | `/me/feed` | New uploads of followed users, keyset paginated | User | #20 |
-| GET | `/me/recommendations?shelf=` | Shelves `for_you`, `because_you_listened`, `popular_in_genres` | User | #25 |
+| GET | `/me/recommendations?shelf=&limit=` | Shelves `for_you` (taste kNN, followed uploads, popular in onboarding genres, blended, MMR), `because_you_listened` (neighbours of the last completed track, named in `because`), `popular_in_genres`; never own, hidden, blocked, recently played or liked tracks; at most 2 per uploader; `limit` 1 to 50, default 20; logged in `rec_impressions` (D-058) | User | #25 |
 
 ### Tracks and uploads
 
@@ -144,7 +149,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | POST | `/tracks/{id}/publish` | Move a `ready` track to `published` | Owner | #9 |
 | GET | `/tracks/{id}/stream` | JSON `{url, expires_at}`: a 1-hour presigned GET of `stream.m4a`; no redirect, so an `<audio>` element can use the URL and audio never passes through the proxy | User (visibility helper: published, visibility allows the caller, no block either way; owners always) | #10 |
 | PUT | `/tracks/{id}/overrides` | Correct genre, style, BPM, or apply ×2 and ÷2 | Owner | #23 |
-| GET | `/tracks/{id}/similar?limit=` | More like this: nearest neighbours of the track's embedding, MMR-diversified, at most 2 per uploader, never the caller's own tracks (D-050) | User (visibility rules) | #24 |
+| GET | `/tracks/{id}/similar?limit=` | More like this: nearest neighbours of the track's embedding, MMR-diversified, at most 2 per uploader, never the caller's own tracks (D-050); logged as `more_like_this` impressions for a signed-in caller (D-058) | User (visibility rules) | #24, #25 |
 | GET | `/tracks?genre=&style=&bpm_min=&bpm_max=&sort=` | Browse published tracks; sort `new` or `popular` | User | #23 |
 
 ### Browse and search
@@ -158,9 +163,9 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
-| PUT | `/tracks/{id}/like` | Like | User | #18 |
-| DELETE | `/tracks/{id}/like` | Unlike | User | #18 |
-| POST | `/listens` | Listen events `start` and `end` (with `client_event_id`, position_ms, source, occurred_at; `end` adds listened_ms); no periodic progress events | User | #18 |
+| PUT | `/tracks/{id}/like` | Like; queues a taste refresh (D-058) | User | #18, #25 |
+| DELETE | `/tracks/{id}/like` | Unlike; queues a taste refresh (D-058) | User | #18, #25 |
+| POST | `/listens` | Listen events `start` and `end` (with `client_event_id`, position_ms, source, occurred_at; `end` adds listened_ms); no periodic progress events; a batch with a completed or skipped listen queues a taste refresh, and a play from a shelf carries `source` `recs:<shelf>`, its click (D-058) | User | #18, #25 |
 
 ### Playlists
 
@@ -229,4 +234,3 @@ Not defined by any issue yet (also listed in `results/docs-writer.md`):
 - Listing a user's playlists.
 - Editing a published track's metadata and deleting a single track.
 - Re-issuing an upload URL after the 15-minute PUT URL expired.
-- Data behind the public account-deletion page (#16 mentions "public page route data" without a path).

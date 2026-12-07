@@ -27,6 +27,38 @@ export type Accepted = {
 };
 
 /**
+ * AccountDeletionInfo
+ *
+ * What the public deletion page and the in-app screen show (Google Play needs the page).
+ */
+export type AccountDeletionInfo = {
+    /**
+     * Backup Retention Days
+     */
+    backup_retention_days: number;
+    /**
+     * Confirm With
+     */
+    confirm_with?: 'password';
+    /**
+     * Deleted
+     *
+     * What deletion removes
+     */
+    deleted: Array<string>;
+    /**
+     * Kept
+     *
+     * What stays, and why
+     */
+    kept: Array<string>;
+    /**
+     * Steps
+     */
+    steps: Array<string>;
+};
+
+/**
  * ActionRequest
  */
 export type ActionRequest = {
@@ -107,6 +139,32 @@ export type Added = {
  * runs out of retries (`failed`); a track rejected or failed in processing stays `pending`.
  */
 export type AnalysisStatus = 'pending' | 'done' | 'failed';
+
+/**
+ * AvatarRequest
+ */
+export type AvatarRequest = {
+    /**
+     * Content Type
+     */
+    content_type: 'image/jpeg' | 'image/png' | 'image/webp';
+};
+
+/**
+ * AvatarUpload
+ */
+export type AvatarUpload = {
+    /**
+     * Avatar Id
+     *
+     * Send it in `PATCH /me` once the image is uploaded
+     */
+    avatar_id: string;
+    /**
+     * PUT the image here (at most 5 MB)
+     */
+    upload: UploadTarget;
+};
 
 /**
  * BlockedUser
@@ -309,6 +367,117 @@ export type CronRun = {
 };
 
 /**
+ * DataExport
+ *
+ * Everything `GET /me/export` returns; `format_version` changes when its shape does.
+ */
+export type DataExport = {
+    /**
+     * Blocked Users
+     *
+     * The users you blocked, ids only
+     */
+    blocked_users: Array<ExportFollow>;
+    /**
+     * Comments
+     */
+    comments: Array<ExportComment>;
+    /**
+     * Exported At
+     */
+    exported_at: string;
+    /**
+     * Followers
+     *
+     * Ids only
+     */
+    followers: Array<ExportFollow>;
+    /**
+     * Following
+     */
+    following: Array<ExportFollow>;
+    /**
+     * Format Version
+     */
+    format_version?: number;
+    /**
+     * Likes
+     */
+    likes: Array<ExportLike>;
+    /**
+     * Listens
+     *
+     * Listen events, oldest first
+     */
+    listens: Array<ExportListenEvent>;
+    /**
+     * Listens Daily
+     *
+     * Events older than 180 days, rolled up per day and track
+     */
+    listens_daily: Array<ExportDailyListens>;
+    /**
+     * Onboarding Genres
+     */
+    onboarding_genres: Array<string>;
+    /**
+     * Playlists
+     */
+    playlists: Array<ExportPlaylist>;
+    profile: ExportProfile;
+    /**
+     * Reports Filed
+     */
+    reports_filed: Array<ExportReport>;
+    /**
+     * Terms Acceptances
+     */
+    terms_acceptances: Array<ExportTerms>;
+    /**
+     * Tracks
+     */
+    tracks: Array<ExportTrack>;
+};
+
+/**
+ * DeleteAccountRequest
+ */
+export type DeleteAccountRequest = {
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * DeletionScheduled
+ */
+export type DeletionScheduled = {
+    /**
+     * Message
+     */
+    message?: string;
+    /**
+     * Status
+     */
+    status?: 'scheduled';
+};
+
+/**
+ * EmailChangeRequest
+ */
+export type EmailChangeRequest = {
+    /**
+     * New Email
+     */
+    new_email: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
  * EmailTokenRequest
  */
 export type EmailTokenRequest = {
@@ -322,6 +491,342 @@ export type EmailTokenRequest = {
  * EndReason
  */
 export type EndReason = 'complete' | 'skip' | 'stop' | 'close';
+
+/**
+ * ExportComment
+ */
+export type ExportComment = {
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Deleted At
+     */
+    deleted_at: string | null;
+    /**
+     * Edited At
+     */
+    edited_at: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Parent Id
+     */
+    parent_id: string | null;
+    /**
+     * Removed By Moderator
+     */
+    removed_by_moderator: boolean;
+    /**
+     * Track Id
+     */
+    track_id: string;
+};
+
+/**
+ * ExportDailyListens
+ */
+export type ExportDailyListens = {
+    /**
+     * Completions
+     */
+    completions: number;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Listened Ms
+     */
+    listened_ms: number;
+    /**
+     * Plays
+     */
+    plays: number;
+    /**
+     * Skips
+     */
+    skips: number;
+    /**
+     * Track Id
+     */
+    track_id: string;
+};
+
+/**
+ * ExportFollow
+ */
+export type ExportFollow = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * User Id
+     */
+    user_id: string;
+};
+
+/**
+ * ExportLike
+ */
+export type ExportLike = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Track Id
+     */
+    track_id: string;
+};
+
+/**
+ * ExportListenEvent
+ */
+export type ExportListenEvent = {
+    /**
+     * Event
+     *
+     * `start` or `end`
+     */
+    event: string;
+    /**
+     * Listened Ms
+     */
+    listened_ms: number | null;
+    /**
+     * Occurred At
+     */
+    occurred_at: string;
+    /**
+     * Position Ms
+     */
+    position_ms: number;
+    /**
+     * Reason
+     *
+     * Why an `end` was recorded, when it was not a normal one
+     */
+    reason: string | null;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Track Id
+     */
+    track_id: string;
+    /**
+     * Track Title
+     *
+     * Null when the track was deleted or is no longer visible to you
+     */
+    track_title: string | null;
+};
+
+/**
+ * ExportPlaylist
+ */
+export type ExportPlaylist = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Removed By Moderator
+     */
+    removed_by_moderator: boolean;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Tracks
+     */
+    tracks: Array<ExportPlaylistEntry>;
+    /**
+     * Visibility
+     */
+    visibility: string;
+};
+
+/**
+ * ExportPlaylistEntry
+ */
+export type ExportPlaylistEntry = {
+    /**
+     * Added At
+     */
+    added_at: string;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Track Id
+     */
+    track_id: string;
+};
+
+/**
+ * ExportProfile
+ */
+export type ExportProfile = {
+    /**
+     * Avatar Url
+     *
+     * Presigned link, valid for an hour
+     */
+    avatar_url: string | null;
+    /**
+     * Bio
+     */
+    bio: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Email Verified
+     */
+    email_verified: boolean;
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * ExportReport
+ */
+export type ExportReport = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Details
+     */
+    details: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Target Id
+     */
+    target_id: string;
+    /**
+     * Target Type
+     */
+    target_type: string;
+};
+
+/**
+ * ExportTerms
+ */
+export type ExportTerms = {
+    /**
+     * Accepted At
+     */
+    accepted_at: string;
+    /**
+     * Terms Version
+     */
+    terms_version: string;
+};
+
+/**
+ * ExportTrack
+ */
+export type ExportTrack = {
+    /**
+     * Your corrections of the analysed genre, style and BPM
+     */
+    corrections: ExportTrackCorrections | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Duration Ms
+     */
+    duration_ms: number | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Published At
+     */
+    published_at: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Visibility
+     */
+    visibility: string;
+};
+
+/**
+ * ExportTrackCorrections
+ */
+export type ExportTrackCorrections = {
+    /**
+     * Bpm
+     */
+    bpm: number | null;
+    /**
+     * Genre
+     */
+    genre: string | null;
+    /**
+     * Style
+     */
+    style: string | null;
+};
 
 /**
  * FollowedUser
@@ -549,6 +1054,66 @@ export type LoginRequest = {
 };
 
 /**
+ * Me
+ */
+export type Me = {
+    /**
+     * Avatar Url
+     *
+     * Presigned link to the avatar, null without one
+     */
+    avatar_url: string | null;
+    /**
+     * Avatar Url Expires At
+     */
+    avatar_url_expires_at: string | null;
+    /**
+     * Bio
+     */
+    bio: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Email Verified
+     */
+    email_verified: boolean;
+    /**
+     * Has Password
+     *
+     * False for an account that signed up through Google and has not set a password; password-confirmed actions then need 'forgot password' first
+     */
+    has_password: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Role
+     */
+    role: 'user' | 'admin';
+    /**
+     * Terms Accepted
+     *
+     * Whether the current terms version is accepted
+     */
+    terms_accepted: boolean;
+    /**
+     * Upload Banned
+     */
+    upload_banned: boolean;
+};
+
+/**
  * ModAction
  */
 export type ModAction = 'remove' | 'restore' | 'clear_profile' | 'warn' | 'ban' | 'uphold_copyright_strike';
@@ -617,6 +1182,18 @@ export type NewTrack = {
      */
     title: string;
     visibility?: Visibility;
+};
+
+/**
+ * OnboardingGenres
+ */
+export type OnboardingGenres = {
+    /**
+     * Genres
+     *
+     * At least 3 different top-level genres (Blues; Brass & Military; Children's; Classical; Electronic; Folk, World, & Country; Funk / Soul; Hip Hop; Jazz; Latin; Non-Music; Pop; Reggae; Rock; Stage & Screen), matched case-insensitively; the answer spells them as the taxonomy does, in its order
+     */
+    genres: Array<string>;
 };
 
 /**
@@ -773,6 +1350,22 @@ export type PageTrack = {
 };
 
 /**
+ * PasswordChangeRequest
+ */
+export type PasswordChangeRequest = {
+    /**
+     * Current Password
+     */
+    current_password: string;
+    /**
+     * New Password
+     *
+     * A new password: at least 8 characters, with a lowercase letter, an uppercase letter, a digit and a symbol.
+     */
+    new_password: string;
+};
+
+/**
  * Playlist
  */
 export type Playlist = {
@@ -902,6 +1495,29 @@ export type Problem = {
 };
 
 /**
+ * ProfileChanges
+ *
+ * Fields you send change; fields you leave out stay. `null` clears `bio` and
+ * `avatar_id`; the display name cannot be cleared.
+ */
+export type ProfileChanges = {
+    /**
+     * Avatar Id
+     *
+     * The `avatar_id` from `POST /me/avatar`, after the image was PUT
+     */
+    avatar_id?: string | null;
+    /**
+     * Bio
+     */
+    bio?: string | null;
+    /**
+     * Display Name
+     */
+    display_name?: string | null;
+};
+
+/**
  * QueueItem
  */
 export type QueueItem = {
@@ -974,6 +1590,41 @@ export type QueueItem = {
      */
     target_state: string | null;
     target_type: TargetType;
+};
+
+/**
+ * RecommendationShelf
+ */
+export type RecommendationShelf = {
+    /**
+     * because_you_listened: the completed track the shelf is built on
+     */
+    because?: Track | null;
+    /**
+     * Items
+     *
+     * Best first, at most 2 per uploader. Play them with the listen source `recs:<shelf>` so the click is attributed.
+     */
+    items: Array<RecommendedTrack>;
+    shelf: RecommendationShelfName;
+};
+
+/**
+ * RecommendationShelfName
+ */
+export type RecommendationShelfName = 'for_you' | 'because_you_listened' | 'popular_in_genres';
+
+/**
+ * RecommendedTrack
+ */
+export type RecommendedTrack = {
+    /**
+     * Sources
+     *
+     * Why it is here: `taste` (near your taste), `followed` (a new upload of someone you follow), `popular` (popular in your genres), `similar` (near the `because` track)
+     */
+    sources: Array<Source>;
+    track: Track;
 };
 
 /**
@@ -1139,6 +1790,13 @@ export type SimilarTracks = {
  * Sort
  */
 export type Sort = 'relevance' | 'new' | 'popular';
+
+/**
+ * Source
+ *
+ * Why a track is on a shelf.
+ */
+export type Source = 'taste' | 'followed' | 'popular' | 'similar';
 
 /**
  * StyleCount
@@ -1494,6 +2152,22 @@ export type ValidationIssue = {
  */
 export type Visibility = 'public' | 'private';
 
+export type GetAccountDeletionInfoData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/account-deletion';
+};
+
+export type GetAccountDeletionInfoResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccountDeletionInfo;
+};
+
+export type GetAccountDeletionInfoResponse = GetAccountDeletionInfoResponses[keyof GetAccountDeletionInfoResponses];
+
 export type ListModerationQueueData = {
     body?: never;
     path?: never;
@@ -1595,6 +2269,39 @@ export type ApplyModerationActionResponses = {
 };
 
 export type ApplyModerationActionResponse = ApplyModerationActionResponses[keyof ApplyModerationActionResponses];
+
+export type ConfirmEmailChangeData = {
+    body: EmailTokenRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/email/confirm';
+};
+
+export type ConfirmEmailChangeErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+};
+
+export type ConfirmEmailChangeError = ConfirmEmailChangeErrors[keyof ConfirmEmailChangeErrors];
+
+export type ConfirmEmailChangeResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ConfirmEmailChangeResponse = ConfirmEmailChangeResponses[keyof ConfirmEmailChangeResponses];
 
 export type LoginData = {
     body: LoginRequest;
@@ -2136,6 +2843,130 @@ export type RecordListensResponses = {
 
 export type RecordListensResponse = RecordListensResponses[keyof RecordListensResponses];
 
+export type DeleteMeData = {
+    body: DeleteAccountRequest;
+    path?: never;
+    query?: never;
+    url: '/me';
+};
+
+export type DeleteMeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+};
+
+export type DeleteMeError = DeleteMeErrors[keyof DeleteMeErrors];
+
+export type DeleteMeResponses = {
+    /**
+     * Successful Response
+     */
+    202: DeletionScheduled;
+};
+
+export type DeleteMeResponse = DeleteMeResponses[keyof DeleteMeResponses];
+
+export type GetMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me';
+};
+
+export type GetMeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+};
+
+export type GetMeError = GetMeErrors[keyof GetMeErrors];
+
+export type GetMeResponses = {
+    /**
+     * Successful Response
+     */
+    200: Me;
+};
+
+export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type UpdateMeData = {
+    body: ProfileChanges;
+    path?: never;
+    query?: never;
+    url: '/me';
+};
+
+export type UpdateMeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type UpdateMeError = UpdateMeErrors[keyof UpdateMeErrors];
+
+export type UpdateMeResponses = {
+    /**
+     * Successful Response
+     */
+    200: Me;
+};
+
+export type UpdateMeResponse = UpdateMeResponses[keyof UpdateMeResponses];
+
+export type StartAvatarUploadData = {
+    body: AvatarRequest;
+    path?: never;
+    query?: never;
+    url: '/me/avatar';
+};
+
+export type StartAvatarUploadErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type StartAvatarUploadError = StartAvatarUploadErrors[keyof StartAvatarUploadErrors];
+
+export type StartAvatarUploadResponses = {
+    /**
+     * Successful Response
+     */
+    200: AvatarUpload;
+};
+
+export type StartAvatarUploadResponse = StartAvatarUploadResponses[keyof StartAvatarUploadResponses];
+
 export type ListBlockedUsersData = {
     body?: never;
     path?: never;
@@ -2181,6 +3012,72 @@ export type ListBlockedUsersResponses = {
 };
 
 export type ListBlockedUsersResponse = ListBlockedUsersResponses[keyof ListBlockedUsersResponses];
+
+export type ChangeEmailData = {
+    body: EmailChangeRequest;
+    path?: never;
+    query?: never;
+    url: '/me/email';
+};
+
+export type ChangeEmailErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+};
+
+export type ChangeEmailError = ChangeEmailErrors[keyof ChangeEmailErrors];
+
+export type ChangeEmailResponses = {
+    /**
+     * Successful Response
+     */
+    202: Accepted;
+};
+
+export type ChangeEmailResponse = ChangeEmailResponses[keyof ChangeEmailResponses];
+
+export type ExportMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/export';
+};
+
+export type ExportMeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+};
+
+export type ExportMeError = ExportMeErrors[keyof ExportMeErrors];
+
+export type ExportMeResponses = {
+    /**
+     * Successful Response
+     */
+    200: DataExport;
+};
+
+export type ExportMeResponse = ExportMeResponses[keyof ExportMeResponses];
 
 export type GetMyFeedData = {
     body?: never;
@@ -2274,6 +3171,101 @@ export type ListMyLikesResponses = {
 
 export type ListMyLikesResponse = ListMyLikesResponses[keyof ListMyLikesResponses];
 
+export type GetOnboardingGenresData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/onboarding-genres';
+};
+
+export type GetOnboardingGenresErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+};
+
+export type GetOnboardingGenresError = GetOnboardingGenresErrors[keyof GetOnboardingGenresErrors];
+
+export type GetOnboardingGenresResponses = {
+    /**
+     * Successful Response
+     */
+    200: OnboardingGenres;
+};
+
+export type GetOnboardingGenresResponse = GetOnboardingGenresResponses[keyof GetOnboardingGenresResponses];
+
+export type SetOnboardingGenresData = {
+    body: OnboardingGenres;
+    path?: never;
+    query?: never;
+    url: '/me/onboarding-genres';
+};
+
+export type SetOnboardingGenresErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type SetOnboardingGenresError = SetOnboardingGenresErrors[keyof SetOnboardingGenresErrors];
+
+export type SetOnboardingGenresResponses = {
+    /**
+     * Successful Response
+     */
+    200: OnboardingGenres;
+};
+
+export type SetOnboardingGenresResponse = SetOnboardingGenresResponses[keyof SetOnboardingGenresResponses];
+
+export type ChangePasswordData = {
+    body: PasswordChangeRequest;
+    path?: never;
+    query?: never;
+    url: '/me/password';
+};
+
+export type ChangePasswordErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type ChangePasswordError = ChangePasswordErrors[keyof ChangePasswordErrors];
+
+export type ChangePasswordResponses = {
+    /**
+     * Successful Response
+     */
+    200: Tokens;
+};
+
+export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
 export type ListMyPlaylistsData = {
     body?: never;
     path?: never;
@@ -2319,6 +3311,41 @@ export type ListMyPlaylistsResponses = {
 };
 
 export type ListMyPlaylistsResponse = ListMyPlaylistsResponses[keyof ListMyPlaylistsResponses];
+
+export type GetRecommendationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        shelf?: RecommendationShelfName;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/me/recommendations';
+};
+
+export type GetRecommendationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRecommendationsError = GetRecommendationsErrors[keyof GetRecommendationsErrors];
+
+export type GetRecommendationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: RecommendationShelf;
+};
+
+export type GetRecommendationsResponse = GetRecommendationsResponses[keyof GetRecommendationsResponses];
 
 export type AcceptTermsData = {
     body: AcceptTermsRequest;

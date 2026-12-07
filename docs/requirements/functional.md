@@ -42,10 +42,10 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 | FR-015 | Users change their email address; the change takes effect only after the new address is verified. | Must | After a change request the old address still logs in, and the new address logs in only after the link sent to it (captured from the console mailer in tests) is followed. | plan.md § 6, #16 |
 | FR-016 | Users change their password. | Must | After a password change, login with the old password fails and login with the new one succeeds. | plan.md § 6, #16, #34 |
 | FR-017 | Users delete their account in the app after re-entering their password or re-authenticating recently. | Must | `DELETE /me` without the re-authentication is refused, and with it returns success, marks the account deleted and makes its refresh tokens return 401. | plan.md § 6, D-029, #16 |
-| FR-018 | Account deletion removes the user's content and storage objects and anonymises their listen events. | Must | After the `delete_account` job, no database row references the user except anonymised listen events and no storage object remains under the prefixes of their tracks. | plan.md § 6, D-029, #16 |
+| FR-018 | Account deletion removes the user's content and storage objects and anonymises their listen events; content with an open report is kept, hidden and without the user's name, until the report is resolved or 90 days pass. | Must | After the `delete_account` job, no database row references the user except anonymised listen events and no storage object remains under the prefixes of their tracks, except that content with an open report belongs to a tombstone account, is visible only to moderators, and is purged with its objects once its reports are resolved or 90 days after the deletion. | plan.md § 6, D-029, #16 |
 | FR-107 | Deleting an account that had an upheld copyright strike or a ban keeps a `banned_identities` row, and registration and Google sign-in refuse that email. | Must | After a user with one upheld strike deletes the account, `banned_identities` holds the SHA-256 of the normalised email with reason and strike count and no other personal data, and registering or signing in with Google with that email (any letter case) is refused. | plan.md § 6, § 10, D-029, #16, #26 |
 | FR-019 | A public web page lets a person delete their account without installing the app. | Must | A Playwright test deletes an account from the public deletion page and that account can no longer log in. | plan.md § 6, § 11, D-029, #16, #34 |
-| FR-020 | Users export their personal data as JSON. | Must | `GET /me/export` returns JSON that contains the user's profile, track metadata, likes, playlists, follows and comments. | plan.md § 6, D-029, #16 |
+| FR-020 | Users export their personal data as JSON. | Must | `GET /me/export` returns JSON that contains the user's profile, track metadata, likes, playlists, follows, comments and listening history. | plan.md § 6, D-029, #16 |
 
 ## Upload and processing
 
@@ -221,6 +221,6 @@ Not decided in the inputs; each is listed in `results/docs-writer.md` too.
 5. Issue #24's `Done when` says similar tracks are "ordered by embedding distance", while `plan.md § 9` and D-021 re-rank with MMR, which changes that order. FR-055 tests the filters and the uploader cap, not the order.
 6. "Not own" in "More like this" (`plan.md § 9`) is read here as "not the caller's own tracks".
 7. What happens to an upload whose 15-minute presigned URL expired before the client finished (#9 lists it as a rejected path): new draft or re-issued URL.
-8. Whether the data export (FR-020) also includes listen history and the user's audio files.
+8. Whether the data export (FR-020) also includes listen history and the user's audio files. Answered by D-059 (accepted 2026-12-07): the export includes the listening history (listen events and the daily roll-up) and excludes the audio files.
 9. How the "Non-Music" Discogs heading is treated in browse (shown, hidden or held for review).
 10. Numeric rate limits, the word-filter list and who maintains it.

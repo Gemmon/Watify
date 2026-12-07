@@ -18,7 +18,7 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from watify.accounts import ratelimit, service
+from watify.accounts import profile, ratelimit, service
 from watify.accounts.deps import get_rate_limiter, get_signer
 from watify.accounts.passwords import (
     MAX_PASSWORD_LENGTH,
@@ -141,7 +141,7 @@ def refresh_token_of(request: Request, body: RefreshRequest | None) -> str | Non
     return request.cookies.get(REFRESH_COOKIE)
 
 
-def _token_answer(request: Request, response: Response, issued: service.IssuedTokens) -> Tokens:
+def token_answer(request: Request, response: Response, issued: service.IssuedTokens) -> Tokens:
     tokens = Tokens(access_token=issued.access_token, expires_in=issued.expires_in)
     if is_android(request):
         tokens.refresh_token = issued.refresh_token
@@ -159,7 +159,7 @@ def _token_answer(request: Request, response: Response, issued: service.IssuedTo
     return tokens
 
 
-async def _send(sender: MailSender, email: Email) -> None:
+async def send(sender: MailSender, email: Email) -> None:
     try:
         await sender.send(email)
     except Exception:
@@ -167,10 +167,10 @@ async def _send(sender: MailSender, email: Email) -> None:
         logger.exception("email not sent", subject=email.subject)
 
 
-def _send_later(tasks: BackgroundTasks, sender: MailSender, email: Email | None) -> None:
+def send_later(tasks: BackgroundTasks, sender: MailSender, email: Email | None) -> None:
     """Send after the response, so mail latency never shows in the answer or its timing."""
     if email is not None:
-        tasks.add_task(_send, sender, email)
+        tasks.add_task(send, sender, email)
 
 
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -219,7 +219,7 @@ async def register(
         terms_version=body.terms_version,
         web_url=settings.public_web_url,
     )
-    _send_later(tasks, mailer, email)
+    send_later(tasks, mailer, email)
     return Accepted()
 
 
@@ -261,7 +261,7 @@ async def login(
     limiter.check(ratelimit.LOGIN_PER_IP, client_ip(request, settings))
     limiter.check(ratelimit.LOGIN_PER_EMAIL, body.email.lower())
     issued = await service.login(session, signer, email=body.email, password=body.password)
-    return _token_answer(request, response, issued)
+    return token_answer(request, response, issued)
 
 
 @router.post(
@@ -288,7 +288,7 @@ async def refresh(
     if token is None:
         raise service.invalid_refresh_token()
     issued = await service.refresh(session, signer, token)
-    return _token_answer(request, response, issued)
+    return token_answer(request, response, issued)
 
 
 @router.post(
@@ -335,7 +335,7 @@ async def forgot_password(
     email = await service.forgot_password(
         session, email=body.email, web_url=settings.public_web_url
     )
-    _send_later(tasks, mailer, email)
+    send_later(tasks, mailer, email)
     return Accepted()
 
 
@@ -355,3 +355,26 @@ async def reset_password(
 ) -> None:
     limiter.check(ratelimit.RESET_PER_IP, client_ip(request, settings))
     await service.reset_password(session, token=body.token, password=body.password)
+
+
+@router.post(
+    "/email/confirm",
+    status_code=204,
+    summary="Confirm a new email address with the token from the link sent to it",
+    description="The account switches to the new address; a notice goes to the old one. "
+    "The link works once and expires in 24 hours (see `POST /me/email`).",
+    operation_id="confirmEmailChange",
+    responses=problem_responses(400, 422, 429),
+)
+async def confirm_email_change(
+    body: EmailTokenRequest,
+    request: Request,
+    tasks: BackgroundTasks,
+    session: Session,
+    limiter: Limiter,
+    settings: AppSettings,
+    mailer: Mailer,
+) -> None:
+    limiter.check(ratelimit.VERIFY_PER_IP, client_ip(request, settings))
+    notice = await profile.confirm_email_change(session, body.token)
+    send_later(tasks, mailer, notice)

@@ -26,6 +26,52 @@
         "title": "Accepted",
         "type": "object"
       },
+      "AccountDeletionInfo": {
+        "description": "What the public deletion page and the in-app screen show (Google Play needs the page).",
+        "properties": {
+          "backup_retention_days": {
+            "title": "Backup Retention Days",
+            "type": "integer"
+          },
+          "confirm_with": {
+            "const": "password",
+            "default": "password",
+            "title": "Confirm With",
+            "type": "string"
+          },
+          "deleted": {
+            "description": "What deletion removes",
+            "items": {
+              "type": "string"
+            },
+            "title": "Deleted",
+            "type": "array"
+          },
+          "kept": {
+            "description": "What stays, and why",
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "deleted",
+          "kept",
+          "steps",
+          "backup_retention_days"
+        ],
+        "title": "AccountDeletionInfo",
+        "type": "object"
+      },
       "ActionRequest": {
         "properties": {
           "action": {
@@ -161,6 +207,43 @@
         ],
         "title": "AnalysisStatus",
         "type": "string"
+      },
+      "AvatarRequest": {
+        "properties": {
+          "content_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Content Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content_type"
+        ],
+        "title": "AvatarRequest",
+        "type": "object"
+      },
+      "AvatarUpload": {
+        "properties": {
+          "avatar_id": {
+            "description": "Send it in `PATCH /me` once the image is uploaded",
+            "title": "Avatar Id",
+            "type": "string"
+          },
+          "upload": {
+            "$ref": "#/components/schemas/UploadTarget",
+            "description": "PUT the image here (at most 5 MB)"
+          }
+        },
+        "required": [
+          "avatar_id",
+          "upload"
+        ],
+        "title": "AvatarUpload",
+        "type": "object"
       },
       "BlockedUser": {
         "properties": {
@@ -471,6 +554,181 @@
         "title": "CronRun",
         "type": "object"
       },
+      "DataExport": {
+        "description": "Everything `GET /me/export` returns; `format_version` changes when its shape does.",
+        "properties": {
+          "blocked_users": {
+            "description": "The users you blocked, ids only",
+            "items": {
+              "$ref": "#/components/schemas/ExportFollow"
+            },
+            "title": "Blocked Users",
+            "type": "array"
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/ExportComment"
+            },
+            "title": "Comments",
+            "type": "array"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "followers": {
+            "description": "Ids only",
+            "items": {
+              "$ref": "#/components/schemas/ExportFollow"
+            },
+            "title": "Followers",
+            "type": "array"
+          },
+          "following": {
+            "items": {
+              "$ref": "#/components/schemas/ExportFollow"
+            },
+            "title": "Following",
+            "type": "array"
+          },
+          "format_version": {
+            "default": 1,
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "likes": {
+            "items": {
+              "$ref": "#/components/schemas/ExportLike"
+            },
+            "title": "Likes",
+            "type": "array"
+          },
+          "listens": {
+            "description": "Listen events, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/ExportListenEvent"
+            },
+            "title": "Listens",
+            "type": "array"
+          },
+          "listens_daily": {
+            "description": "Events older than 180 days, rolled up per day and track",
+            "items": {
+              "$ref": "#/components/schemas/ExportDailyListens"
+            },
+            "title": "Listens Daily",
+            "type": "array"
+          },
+          "onboarding_genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Onboarding Genres",
+            "type": "array"
+          },
+          "playlists": {
+            "items": {
+              "$ref": "#/components/schemas/ExportPlaylist"
+            },
+            "title": "Playlists",
+            "type": "array"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ExportProfile"
+          },
+          "reports_filed": {
+            "items": {
+              "$ref": "#/components/schemas/ExportReport"
+            },
+            "title": "Reports Filed",
+            "type": "array"
+          },
+          "terms_acceptances": {
+            "items": {
+              "$ref": "#/components/schemas/ExportTerms"
+            },
+            "title": "Terms Acceptances",
+            "type": "array"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/ExportTrack"
+            },
+            "title": "Tracks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "exported_at",
+          "profile",
+          "terms_acceptances",
+          "tracks",
+          "likes",
+          "playlists",
+          "following",
+          "followers",
+          "blocked_users",
+          "comments",
+          "onboarding_genres",
+          "reports_filed",
+          "listens",
+          "listens_daily"
+        ],
+        "title": "DataExport",
+        "type": "object"
+      },
+      "DeleteAccountRequest": {
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "DeleteAccountRequest",
+        "type": "object"
+      },
+      "DeletionScheduled": {
+        "properties": {
+          "message": {
+            "default": "Your account is closed and its data is being deleted. Sign-in no longer works.",
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "const": "scheduled",
+            "default": "scheduled",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "DeletionScheduled",
+        "type": "object"
+      },
+      "EmailChangeRequest": {
+        "properties": {
+          "new_email": {
+            "format": "email",
+            "title": "New Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_email",
+          "password"
+        ],
+        "title": "EmailChangeRequest",
+        "type": "object"
+      },
       "EmailTokenRequest": {
         "properties": {
           "token": {
@@ -495,6 +753,571 @@
         ],
         "title": "EndReason",
         "type": "string"
+      },
+      "ExportComment": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "removed_by_moderator": {
+            "title": "Removed By Moderator",
+            "type": "boolean"
+          },
+          "track_id": {
+            "format": "uuid",
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "track_id",
+          "parent_id",
+          "body",
+          "created_at",
+          "edited_at",
+          "deleted_at",
+          "removed_by_moderator"
+        ],
+        "title": "ExportComment",
+        "type": "object"
+      },
+      "ExportDailyListens": {
+        "properties": {
+          "completions": {
+            "title": "Completions",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "listened_ms": {
+            "title": "Listened Ms",
+            "type": "integer"
+          },
+          "plays": {
+            "title": "Plays",
+            "type": "integer"
+          },
+          "skips": {
+            "title": "Skips",
+            "type": "integer"
+          },
+          "track_id": {
+            "format": "uuid",
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "track_id",
+          "plays",
+          "listened_ms",
+          "completions",
+          "skips"
+        ],
+        "title": "ExportDailyListens",
+        "type": "object"
+      },
+      "ExportFollow": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "created_at"
+        ],
+        "title": "ExportFollow",
+        "type": "object"
+      },
+      "ExportLike": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "track_id": {
+            "format": "uuid",
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track_id",
+          "created_at"
+        ],
+        "title": "ExportLike",
+        "type": "object"
+      },
+      "ExportListenEvent": {
+        "properties": {
+          "event": {
+            "description": "`start` or `end`",
+            "title": "Event",
+            "type": "string"
+          },
+          "listened_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listened Ms"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "position_ms": {
+            "title": "Position Ms",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why an `end` was recorded, when it was not a normal one",
+            "title": "Reason"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "track_id": {
+            "format": "uuid",
+            "title": "Track Id",
+            "type": "string"
+          },
+          "track_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the track was deleted or is no longer visible to you",
+            "title": "Track Title"
+          }
+        },
+        "required": [
+          "track_id",
+          "track_title",
+          "event",
+          "occurred_at",
+          "position_ms",
+          "listened_ms",
+          "reason",
+          "source"
+        ],
+        "title": "ExportListenEvent",
+        "type": "object"
+      },
+      "ExportPlaylist": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "removed_by_moderator": {
+            "title": "Removed By Moderator",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/ExportPlaylistEntry"
+            },
+            "title": "Tracks",
+            "type": "array"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "visibility",
+          "removed_by_moderator",
+          "created_at",
+          "tracks"
+        ],
+        "title": "ExportPlaylist",
+        "type": "object"
+      },
+      "ExportPlaylistEntry": {
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "track_id": {
+            "format": "uuid",
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "track_id",
+          "added_at"
+        ],
+        "title": "ExportPlaylistEntry",
+        "type": "object"
+      },
+      "ExportProfile": {
+        "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Presigned link, valid for an hour",
+            "title": "Avatar Url"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "email_verified": {
+            "title": "Email Verified",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "email_verified",
+          "display_name",
+          "bio",
+          "avatar_url",
+          "created_at"
+        ],
+        "title": "ExportProfile",
+        "type": "object"
+      },
+      "ExportReport": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "title": "Target Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "target_type",
+          "target_id",
+          "reason",
+          "details",
+          "status",
+          "created_at"
+        ],
+        "title": "ExportReport",
+        "type": "object"
+      },
+      "ExportTerms": {
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "title": "Accepted At",
+            "type": "string"
+          },
+          "terms_version": {
+            "title": "Terms Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "terms_version",
+          "accepted_at"
+        ],
+        "title": "ExportTerms",
+        "type": "object"
+      },
+      "ExportTrack": {
+        "properties": {
+          "corrections": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportTrackCorrections"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your corrections of the analysed genre, style and BPM"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "tags",
+          "visibility",
+          "status",
+          "duration_ms",
+          "published_at",
+          "created_at",
+          "corrections"
+        ],
+        "title": "ExportTrack",
+        "type": "object"
+      },
+      "ExportTrackCorrections": {
+        "properties": {
+          "bpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bpm"
+          },
+          "genre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genre"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          }
+        },
+        "required": [
+          "genre",
+          "style",
+          "bpm"
+        ],
+        "title": "ExportTrackCorrections",
+        "type": "object"
       },
       "FollowedUser": {
         "properties": {
@@ -809,6 +1632,105 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "Me": {
+        "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Presigned link to the avatar, null without one",
+            "title": "Avatar Url"
+          },
+          "avatar_url_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url Expires At"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "email_verified": {
+            "title": "Email Verified",
+            "type": "boolean"
+          },
+          "has_password": {
+            "description": "False for an account that signed up through Google and has not set a password; password-confirmed actions then need 'forgot password' first",
+            "title": "Has Password",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "admin"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "terms_accepted": {
+            "description": "Whether the current terms version is accepted",
+            "title": "Terms Accepted",
+            "type": "boolean"
+          },
+          "upload_banned": {
+            "title": "Upload Banned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "email_verified",
+          "display_name",
+          "bio",
+          "avatar_url",
+          "avatar_url_expires_at",
+          "role",
+          "has_password",
+          "upload_banned",
+          "terms_accepted",
+          "created_at"
+        ],
+        "title": "Me",
+        "type": "object"
+      },
       "ModAction": {
         "enum": [
           "remove",
@@ -947,6 +1869,24 @@
           "content_type"
         ],
         "title": "NewTrack",
+        "type": "object"
+      },
+      "OnboardingGenres": {
+        "properties": {
+          "genres": {
+            "description": "At least 3 different top-level genres (Blues; Brass & Military; Children's; Classical; Electronic; Folk, World, & Country; Funk / Soul; Hip Hop; Jazz; Latin; Non-Music; Pop; Reggae; Rock; Stage & Screen), matched case-insensitively; the answer spells them as the taxonomy does, in its order",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 15,
+            "title": "Genres",
+            "type": "array"
+          }
+        },
+        "required": [
+          "genres"
+        ],
+        "title": "OnboardingGenres",
         "type": "object"
       },
       "OverridesRequest": {
@@ -1228,6 +2168,28 @@
         "title": "Page[Track]",
         "type": "object"
       },
+      "PasswordChangeRequest": {
+        "properties": {
+          "current_password": {
+            "maxLength": 128,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "description": "A new password: at least 8 characters, with a lowercase letter, an uppercase letter, a digit and a symbol.",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChangeRequest",
+        "type": "object"
+      },
       "Playlist": {
         "properties": {
           "created_at": {
@@ -1436,6 +2398,50 @@
         "title": "Problem",
         "type": "object"
       },
+      "ProfileChanges": {
+        "description": "Fields you send change; fields you leave out stay. `null` clears `bio` and\n`avatar_id`; the display name cannot be cleared.",
+        "properties": {
+          "avatar_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `avatar_id` from `POST /me/avatar`, after the image was PUT",
+            "title": "Avatar Id"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          }
+        },
+        "title": "ProfileChanges",
+        "type": "object"
+      },
       "QueueItem": {
         "properties": {
           "created_at": {
@@ -1582,6 +2588,68 @@
           "matched_track_id"
         ],
         "title": "QueueItem",
+        "type": "object"
+      },
+      "RecommendationShelf": {
+        "properties": {
+          "because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Track"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "because_you_listened: the completed track the shelf is built on"
+          },
+          "items": {
+            "description": "Best first, at most 2 per uploader. Play them with the listen source `recs:<shelf>` so the click is attributed.",
+            "items": {
+              "$ref": "#/components/schemas/RecommendedTrack"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "shelf": {
+            "$ref": "#/components/schemas/RecommendationShelfName"
+          }
+        },
+        "required": [
+          "shelf",
+          "items"
+        ],
+        "title": "RecommendationShelf",
+        "type": "object"
+      },
+      "RecommendationShelfName": {
+        "enum": [
+          "for_you",
+          "because_you_listened",
+          "popular_in_genres"
+        ],
+        "title": "RecommendationShelfName",
+        "type": "string"
+      },
+      "RecommendedTrack": {
+        "properties": {
+          "sources": {
+            "description": "Why it is here: `taste` (near your taste), `followed` (a new upload of someone you follow), `popular` (popular in your genres), `similar` (near the `because` track)",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        },
+        "required": [
+          "track",
+          "sources"
+        ],
+        "title": "RecommendedTrack",
         "type": "object"
       },
       "RefreshRequest": {
@@ -1829,6 +2897,17 @@
           "popular"
         ],
         "title": "Sort",
+        "type": "string"
+      },
+      "Source": {
+        "description": "Why a track is on a shelf.",
+        "enum": [
+          "taste",
+          "followed",
+          "popular",
+          "similar"
+        ],
+        "title": "Source",
         "type": "string"
       },
       "StyleCount": {
@@ -2491,6 +3570,28 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/account-deletion": {
+      "get": {
+        "description": "Static text for the public deletion page and the in-app screen: what is deleted, what is kept and for how long, and the steps. Deleting itself is `DELETE /me` after signing in.",
+        "operationId": "getAccountDeletionInfo",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeletionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What account deletion does (public; the page Google Play asks for)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/admin/moderation": {
       "get": {
         "operationId": "listModerationQueue",
@@ -2704,6 +3805,61 @@
         "summary": "Act on a track, comment, playlist or user",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/auth/email/confirm": {
+      "post": {
+        "description": "The account switches to the new address; a notice goes to the old one. The link works once and expires in 24 hours (see `POST /me/email`).",
+        "operationId": "confirmEmailChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Confirm a new email address with the token from the link sent to it",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -3614,7 +4770,7 @@
     },
     "/listens": {
       "post": {
-        "description": "Up to 100 `start` and `end` events, no periodic progress events. Safe to resend: events are keyed by `client_event_id` per user, so a resent batch is not counted twice. A `start` with no `end` after 24 hours is closed by the nightly job.",
+        "description": "Up to 100 `start` and `end` events, no periodic progress events. Safe to resend: events are keyed by `client_event_id` per user, so a resent batch is not counted twice. A `start` with no `end` after 24 hours is closed by the nightly job. A batch with a completed or skipped listen queues a refresh of the caller's taste (For you).",
         "operationId": "recordListens",
         "requestBody": {
           "content": {
@@ -3666,6 +4822,239 @@
         "summary": "Record a batch of listen events",
         "tags": [
           "engagement"
+        ]
+      }
+    },
+    "/me": {
+      "delete": {
+        "description": "Needs your password. The account is closed at once (no sign-in, every token revoked, hidden from everyone) and the job `accounts.delete_account` then removes the data and the stored files for good. Deleting again changes nothing. 403 `wrong-password`, or `password-required` for an account without a password: set one through 'forgot password' first. Banned accounts can delete too.",
+        "operationId": "deleteMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionScheduled"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete your account and all your content",
+        "tags": [
+          "users"
+        ]
+      },
+      "get": {
+        "operationId": "getMe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your own profile",
+        "tags": [
+          "users"
+        ]
+      },
+      "patch": {
+        "description": "Send only what changes. To change the avatar, `POST /me/avatar`, PUT the image to the returned URL, then send the `avatar_id` here; `null` removes it. 422 for a word the filter refuses (D-054) or an avatar that is not a JPEG, PNG or WebP of at most 5 MB; 409 `avatar-not-uploaded` while the image is missing.",
+        "operationId": "updateMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change your display name, bio or avatar",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/me/avatar": {
+      "post": {
+        "description": "PUT the image (JPEG, PNG or WebP, at most 5 MB) to `upload.url` with the given headers, then send `avatar_id` in `PATCH /me`. Nothing changes until then.",
+        "operationId": "startAvatarUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarUpload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get a presigned URL to upload a new avatar",
+        "tags": [
+          "users"
         ]
       }
     },
@@ -3757,6 +5146,130 @@
         "summary": "The users you blocked, newest first",
         "tags": [
           "moderation"
+        ]
+      }
+    },
+    "/me/email": {
+      "post": {
+        "description": "Needs your password. The account keeps its old address until the link is used (`POST /auth/email/confirm`). Answers 202 whether or not the new address is free. 403 `wrong-password`, or `password-required` for an account without a password.",
+        "operationId": "changeEmail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ask to change your email address; a confirmation link goes to the new one",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/me/export": {
+      "get": {
+        "description": "Your profile, accepted terms, track metadata, likes, playlists, follows, followers (ids only), blocks, comments, onboarding genres and reports. Not included: audio files and listening events (ADR 0059).",
+        "operationId": "exportMe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download your personal data as JSON",
+        "tags": [
+          "users"
         ]
       }
     },
@@ -3944,6 +5457,185 @@
         ]
       }
     },
+    "/me/onboarding-genres": {
+      "get": {
+        "description": "Empty until the caller picks them.",
+        "operationId": "getOnboardingGenres",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingGenres"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The caller's onboarding genres",
+        "tags": [
+          "recs"
+        ]
+      },
+      "put": {
+        "description": "Replaces the caller's genres; at least 3 different top-level genres, else 422. Until the caller has listened to or liked anything, For you is popular tracks in these genres (and new uploads of followed users).",
+        "operationId": "setOnboardingGenres",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingGenres"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingGenres"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pick the genres For you starts from",
+        "tags": [
+          "recs"
+        ]
+      }
+    },
+    "/me/password": {
+      "post": {
+        "description": "Needs the current password. Revokes all refresh tokens and returns new tokens for this client, as `POST /auth/login` does.",
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tokens"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change your password; every other sign-in ends",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/me/playlists": {
       "get": {
         "operationId": "listMyPlaylists",
@@ -4032,6 +5724,76 @@
         "summary": "The caller's playlists, newest first",
         "tags": [
           "playlists"
+        ]
+      }
+    },
+    "/me/recommendations": {
+      "get": {
+        "description": "`for_you`: tracks near the caller's taste (likes, completed and skipped listens, recent ones weighing more), new uploads of followed users and popular tracks in the onboarding genres, blended and diversified. `because_you_listened`: tracks like the caller's most recently completed track (`because`). `popular_in_genres`: most played in the onboarding genres (overall without any). Never the caller's own tracks, tracks played in the last 14 days or liked, or tracks of blocked users. The answer is logged as impressions.",
+        "operationId": "getRecommendations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "shelf",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RecommendationShelfName",
+              "default": "for_you"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationShelf"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "A recommendation shelf for the caller",
+        "tags": [
+          "recs"
         ]
       }
     },
@@ -6042,7 +7804,7 @@
     },
     "/tracks/{track_id}/similar": {
       "get": {
-        "description": "Nearest neighbours of the track's audio embedding (active analyzer version), re-ranked for variety (MMR), with at most 2 tracks per uploader. Only published public tracks the caller may see, never the caller's own. 404 for a track the caller may not see.",
+        "description": "Nearest neighbours of the track's audio embedding (active analyzer version), re-ranked for variety (MMR), with at most 2 tracks per uploader. Only published public tracks the caller may see, never the caller's own. 404 for a track the caller may not see. For a signed-in caller the answer is logged as impressions of the `more_like_this` shelf.",
         "operationId": "listSimilarTracks",
         "parameters": [
           {
