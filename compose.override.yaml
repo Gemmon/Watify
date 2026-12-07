@@ -61,7 +61,7 @@ services:
   # need ffmpeg or Essentia skip here; CI runs them all.
   tests:
     profiles: [test]
-    image: ghcr.io/astral-sh/uv:0.12.7-python3.14-bookworm-slim
+    image: python:3.14-slim
     env_file: [.env.compose]
     working_dir: /repo/backend
     environment:
@@ -74,7 +74,8 @@ services:
       - ./backend:/repo/backend
       - ./docs:/repo/docs:ro
       - tests_venv:/venv
-    entrypoint: ["uv", "run", "pytest"]
+    # uv, the version the Dockerfiles use, is installed per run.
+    entrypoint: ["sh", "-c", "pip install --quiet --root-user-action=ignore uv==0.12.7 && exec uv run pytest \"$$@\"", "--"]
     command: ["tests/unit", "tests/integration"]
     depends_on:
       postgres: {condition: service_healthy}
