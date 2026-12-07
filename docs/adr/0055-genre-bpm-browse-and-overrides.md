@@ -1,8 +1,8 @@
 # D-055. Genre and BPM browse with uploader corrections
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-05
-- Decided by: worker's proposal (#23), waiting for the user's review
+- Decided by: user at review (2026-12-07), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
