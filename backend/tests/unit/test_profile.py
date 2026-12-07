@@ -41,6 +41,8 @@ def test_the_deletion_jobs_are_registered_and_one_is_periodic() -> None:
     assert queue.find_task(deletion.DELETE_ACCOUNT).name == deletion.DELETE_ACCOUNT
     assert queue.find_task(deletion.REQUEUE_DELETIONS).name == deletion.REQUEUE_DELETIONS
     assert deletion.REQUEUE_DELETIONS in [job.kind for job in queue.PERIODIC_JOBS]
+    assert queue.find_task(deletion.PURGE_EVIDENCE).name == deletion.PURGE_EVIDENCE
+    assert deletion.PURGE_EVIDENCE in [job.kind for job in queue.PERIODIC_JOBS]
 
 
 def test_me_endpoints_need_sign_in(client: TestClient) -> None:

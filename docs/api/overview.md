@@ -131,7 +131,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | POST | `/me/email` | Ask to change the email (password); a link goes to the new address, 202 | User | #16 |
 | POST | `/me/password` | Change the password (current password); signs out everywhere, returns new tokens | User | #16 |
 | DELETE | `/me` | Delete the account (password); closes it and enqueues `accounts.delete_account`, 202 | User (banned too) | #16 |
-| GET | `/me/export` | Personal data as JSON (D-059) | User | #16 |
+| GET | `/me/export` | Personal data as JSON, with the listening history (D-059) | User | #16 |
 | GET | `/account-deletion` | What deletion removes and keeps, for the public deletion page (static) | Public | #16 |
 | PUT | `/me/onboarding-genres` | Store at least 3 onboarding genres | User | #25 |
 | GET | `/me/likes` | Liked tracks | User | #18 |

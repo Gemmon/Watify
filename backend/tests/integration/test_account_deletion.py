@@ -36,7 +36,12 @@ from tests.conftest import (
     set_row,
 )
 from tests.database import needs_database
-from watify.accounts.deletion import delete_account, request_deletion, requeue_deletions
+from watify.accounts.deletion import (
+    delete_account,
+    purge_evidence,
+    request_deletion,
+    requeue_deletions,
+)
 from watify.api import create_app
 from watify.storage import Storage, avatar_key, original_key, stream_key, track_prefix
 
@@ -114,6 +119,68 @@ def delete_now(url: str, storage: Storage, user: UUID) -> str:
             await engine.dispose()
 
     return run(go())
+
+
+def purge_now(url: str, storage: Storage) -> int:
+    """Run the `accounts.purge_evidence` job body, as the worker would."""
+
+    async def go() -> int:
+        engine = create_async_engine(url)
+        try:
+            sessions = async_sessionmaker[AsyncSession](engine, expire_on_commit=False)
+            return await purge_evidence(sessions, storage)
+        finally:
+            await engine.dispose()
+
+    return run(go())
+
+
+def tombstone_of(db: Engine, email: str) -> UUID | None:
+    """The tombstone account that holds a deleted user's evidence, if there is one."""
+    digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
+    with db.connect() as connection:
+        found = connection.execute(
+            text("SELECT id FROM users WHERE email = :e AND status = 'deleted'"),
+            {"e": f"{digest}@deleted.invalid"},
+        ).scalar()
+    return None if found is None else UUID(str(found))
+
+
+def report_open(db: Engine, reporter: UUID, target_type: str, target: UUID) -> None:
+    set_row(
+        db,
+        "INSERT INTO reports (reporter_id, target_type, target_id, reason) "
+        "VALUES (:r, :type, :t, 'abuse')",
+        r=reporter,
+        type=target_type,
+        t=target,
+    )
+
+
+def resolve_reports(db: Engine, *targets: UUID) -> None:
+    set_row(
+        db,
+        "UPDATE reports SET status = 'resolved', resolved_at = now() "
+        "WHERE status = 'open' AND target_id = ANY(:ids)",
+        ids=list(targets),
+    )
+
+
+def queue_targets(client: TestClient, admin_headers: dict[str, str]) -> dict[UUID, dict[str, Any]]:
+    """Every open moderation queue item by target id (other tests share the database)."""
+    items: dict[UUID, dict[str, Any]] = {}
+    cursor: str | None = None
+    while True:
+        params: dict[str, Any] = {"limit": 50}
+        if cursor:
+            params["cursor"] = cursor
+        response = client.get("/admin/moderation", params=params, headers=admin_headers)
+        assert response.status_code == 200, response.text
+        page = response.json()
+        items |= {UUID(item["target_id"]): item for item in page["items"]}
+        cursor = page["next_cursor"]
+        if cursor is None:
+            return items
 
 
 def references_to(db: Engine, user: UUID) -> dict[str, int]:
@@ -246,9 +313,10 @@ def test_deleting_an_account_removes_it_and_leaves_other_users_alone(
     )
     set_row(
         db,
-        "INSERT INTO reports (reporter_id, target_type, target_id, reason) "
-        "VALUES (:r, 'track', :t, 'abuse'), (:r, 'comment', :c, 'abuse'), "
-        "(:r, 'user', :u, 'abuse')",
+        "INSERT INTO reports (reporter_id, target_type, target_id, reason, status, resolved_at) "
+        "VALUES (:r, 'track', :t, 'abuse', 'resolved', now()), "
+        "(:r, 'comment', :c, 'abuse', 'resolved', now()), "
+        "(:r, 'user', :u, 'abuse', 'resolved', now())",
         r=fan,
         t=mine_a,
         c=fan_on_mine,
@@ -296,6 +364,10 @@ def test_deleting_an_account_removes_it_and_leaves_other_users_alone(
     assert [c["id"] for c in data["comments"]] == [str(victim_comment)]
     assert [r["target_id"] for r in data["reports_filed"]] == [str(theirs_b)]
     assert len(data["terms_acceptances"]) == 1
+    assert [
+        (e["track_id"], e["track_title"], e["event"], e["listened_ms"]) for e in data["listens"]
+    ] == [(str(theirs_a), "A track", "end", 40000)]
+    assert [(d["track_id"], d["plays"]) for d in data["listens_daily"]] == [(str(theirs_a), 3)]
     assert "password" not in json.dumps(data).lower()
 
     # --- deletion needs the password -------------------------------------------------------
@@ -610,6 +682,261 @@ def test_a_lost_deletion_job_is_queued_again(
         )
         == 1
     )
+
+
+def test_reported_content_is_kept_for_moderators_until_resolved_then_purged(
+    client: TestClient, app: FastAPI, db: Engine, migrated_database_url: str
+) -> None:
+    storage = storage_of(app)
+    victim, email = make_account(db)
+    other, fan, admin = create_user(db), create_user(db), make_admin(db)
+    admin_headers = bearer(app, admin)
+
+    # Reported: a track with files, a comment on someone else's track, a playlist.
+    # Not reported: another track with files, a comment (its report is resolved), a playlist.
+    reported_track, plain_track = make_track(db, victim), make_track(db, victim)
+    for track in (reported_track, plain_track):
+        put_object(storage, original_key(str(track)))
+        put_object(storage, stream_key(str(track)))
+    theirs = make_track(db, other)
+    reported_comment = make_comment(db, theirs, victim)
+    plain_comment = make_comment(db, theirs, victim)
+    reported_playlist, plain_playlist = make_playlist(db, victim), make_playlist(db, victim)
+    for target_type, target in (
+        ("track", reported_track),
+        ("comment", reported_comment),
+        ("playlist", reported_playlist),
+    ):
+        report_open(db, fan, target_type, target)
+    set_row(
+        db,
+        "INSERT INTO reports (reporter_id, target_type, target_id, reason, status, resolved_at) "
+        "VALUES (:r, 'comment', :c, 'abuse', 'resolved', now())",
+        r=fan,
+        c=plain_comment,
+    )
+    set_row(
+        db,
+        "INSERT INTO moderation_actions (moderator_id, target_type, target_id, action, note) "
+        "VALUES (:m, 'track', :t, 'warn', 'be nice')",
+        m=admin,
+        t=reported_track,
+    )
+    kept = [reported_track, reported_comment, reported_playlist]
+
+    assert delete_request(client, bearer(app, victim)).status_code == 202
+    assert delete_now(migrated_database_url, storage, victim) == "deleted"
+
+    # The user and everything unreported are gone, with their objects.
+    assert scalar(db, "SELECT count(*) FROM users WHERE id = :id", id=victim) == 0
+    assert {name: n for name, n in references_to(db, victim).items() if n} == {}
+    assert scalar(db, "SELECT count(*) FROM tracks WHERE id = :t", t=plain_track) == 0
+    assert scalar(db, "SELECT count(*) FROM comments WHERE id = :c", c=plain_comment) == 0
+    assert scalar(db, "SELECT count(*) FROM playlists WHERE id = :p", p=plain_playlist) == 0
+    assert scalar(db, "SELECT count(*) FROM reports WHERE target_id = :c", c=plain_comment) == 0
+    assert storage.head(original_key(str(plain_track))) is None
+    assert storage.head(stream_key(str(plain_track))) is None
+
+    # The reported ones stay, with the author replaced by a tombstone that is not the user.
+    tomb = tombstone_of(db, email)
+    assert tomb is not None
+    assert tomb != victim
+    assert scalar(db, "SELECT display_name FROM users WHERE id = :id", id=tomb) == "Deleted user"
+    assert scalar(db, "SELECT owner_id FROM tracks WHERE id = :t", t=reported_track) == tomb
+    assert scalar(db, "SELECT author_id FROM comments WHERE id = :c", c=reported_comment) == tomb
+    assert scalar(db, "SELECT owner_id FROM playlists WHERE id = :p", p=reported_playlist) == tomb
+    assert storage.head(original_key(str(reported_track))) == 4
+    assert (
+        scalar(
+            db,
+            "SELECT count(*) FROM reports WHERE status = 'open' AND target_id = ANY(:ids)",
+            ids=kept,
+        )
+        == 3
+    )
+    assert (
+        scalar(db, "SELECT count(*) FROM moderation_actions WHERE target_id = :t", t=reported_track)
+        == 1
+    )
+
+    # Moderators see them in the queue (owner is the tombstone, never the user) ...
+    queue = queue_targets(client, admin_headers)
+    for target in kept:
+        assert queue[target]["target_owner_id"] == str(tomb), target
+    assert plain_track not in queue
+    assert plain_comment not in queue
+    # ... and nobody else sees the content.
+    assert client.get(f"/tracks/{reported_track}", headers=bearer(app, other)).status_code == 404
+    assert client.get(f"/tracks/{reported_track}").status_code == 404
+    comments = client.get(f"/tracks/{theirs}/comments", headers=bearer(app, fan)).json()["items"]
+    assert str(reported_comment) not in {c["id"] for c in comments}
+
+    # The purge job leaves it alone while a report is open, or only some are resolved.
+    purge_now(migrated_database_url, storage)
+    assert scalar(db, "SELECT count(*) FROM tracks WHERE id = :t", t=reported_track) == 1
+    resolve_reports(db, reported_track)
+    purge_now(migrated_database_url, storage)
+    assert scalar(db, "SELECT count(*) FROM comments WHERE id = :c", c=reported_comment) == 1
+    assert storage.head(original_key(str(reported_track))) == 4
+
+    # Once every report is resolved, the next run removes it all, objects included.
+    resolve_reports(db, reported_comment, reported_playlist)
+    assert purge_now(migrated_database_url, storage) >= 1
+    assert tombstone_of(db, email) is None
+    assert scalar(db, "SELECT count(*) FROM tracks WHERE id = :t", t=reported_track) == 0
+    assert scalar(db, "SELECT count(*) FROM comments WHERE id = :c", c=reported_comment) == 0
+    assert scalar(db, "SELECT count(*) FROM playlists WHERE id = :p", p=reported_playlist) == 0
+    assert scalar(db, "SELECT count(*) FROM reports WHERE target_id = ANY(:ids)", ids=kept) == 0
+    assert (
+        scalar(db, "SELECT count(*) FROM moderation_actions WHERE target_id = :t", t=reported_track)
+        == 0
+    )
+    assert storage.head(original_key(str(reported_track))) is None
+    assert storage.head(stream_key(str(reported_track))) is None
+    assert scalar(db, "SELECT count(*) FROM tracks WHERE id = :t", t=theirs) == 1
+    assert scalar(db, "SELECT count(*) FROM audit_log WHERE action = 'evidence.purged'") >= 1
+
+
+def test_evidence_is_purged_after_90_days_even_with_an_open_report(
+    client: TestClient, app: FastAPI, db: Engine, migrated_database_url: str
+) -> None:
+    storage = storage_of(app)
+    victim, email = make_account(db)
+    fan = create_user(db)
+    track = make_track(db, victim)
+    put_object(storage, original_key(str(track)))
+    report_open(db, fan, "track", track)
+
+    assert delete_request(client, bearer(app, victim)).status_code == 202
+    assert delete_now(migrated_database_url, storage, victim) == "deleted"
+    tomb = tombstone_of(db, email)
+    assert tomb is not None
+
+    set_row(db, "UPDATE users SET updated_at = now() - interval '89 days' WHERE id = :id", id=tomb)
+    purge_now(migrated_database_url, storage)
+    assert scalar(db, "SELECT count(*) FROM tracks WHERE id = :t", t=track) == 1
+
+    set_row(db, "UPDATE users SET updated_at = now() - interval '91 days' WHERE id = :id", id=tomb)
+    assert purge_now(migrated_database_url, storage) >= 1
+    assert tombstone_of(db, email) is None
+    assert scalar(db, "SELECT count(*) FROM tracks WHERE id = :t", t=track) == 0
+    assert scalar(db, "SELECT count(*) FROM reports WHERE target_id = :t", t=track) == 0
+    assert storage.head(original_key(str(track))) is None
+
+
+def test_a_reported_comment_keeps_the_track_it_sits_on_and_its_replies(
+    client: TestClient, app: FastAPI, db: Engine, migrated_database_url: str
+) -> None:
+    storage = storage_of(app)
+    victim, email = make_account(db)
+    fan = create_user(db)
+    mine = make_track(db, victim)
+    comment = make_comment(db, mine, victim)
+    with db.begin() as connection:
+        reply = connection.execute(
+            text(
+                "INSERT INTO comments (track_id, author_id, parent_id, body) "
+                "VALUES (:t, :a, :p, 'Reply') RETURNING id"
+            ),
+            {"t": mine, "a": fan, "p": comment},
+        ).scalar_one()
+    report_open(db, fan, "comment", comment)
+
+    assert delete_request(client, bearer(app, victim)).status_code == 202
+    assert delete_now(migrated_database_url, storage, victim) == "deleted"
+
+    # Deleting the track would cascade to the reported comment, so the track stays with it.
+    tomb = tombstone_of(db, email)
+    assert tomb is not None
+    assert scalar(db, "SELECT owner_id FROM tracks WHERE id = :t", t=mine) == tomb
+    assert scalar(db, "SELECT author_id FROM comments WHERE id = :c", c=comment) == tomb
+    assert scalar(db, "SELECT count(*) FROM comments WHERE id = :c", c=reply) == 1
+
+    resolve_reports(db, comment)
+    purge_now(migrated_database_url, storage)
+    assert scalar(db, "SELECT count(*) FROM tracks WHERE id = :t", t=mine) == 0
+    assert (
+        scalar(db, "SELECT count(*) FROM comments WHERE id = ANY(:ids)", ids=[comment, reply]) == 0
+    )
+
+
+def test_a_reported_profile_is_kept_with_its_fields_until_resolved(
+    client: TestClient, app: FastAPI, db: Engine, migrated_database_url: str
+) -> None:
+    storage = storage_of(app)
+    victim, email = make_account(db)
+    fan = create_user(db)
+    admin_headers = bearer(app, make_admin(db))
+    key = avatar_key(str(victim), "b" * 32)
+    put_object(storage, key)
+    set_row(
+        db,
+        "UPDATE users SET avatar_key = :k, bio = 'Offending bio', display_name = 'Offender' "
+        "WHERE id = :id",
+        id=victim,
+        k=key,
+    )
+    report_open(db, fan, "user", victim)
+
+    assert delete_request(client, bearer(app, victim)).status_code == 202
+    assert delete_now(migrated_database_url, storage, victim) == "deleted"
+
+    tomb = tombstone_of(db, email)
+    assert tomb is not None
+    with db.connect() as connection:
+        row = connection.execute(
+            text("SELECT display_name, bio, avatar_key, status FROM users WHERE id = :id"),
+            {"id": tomb},
+        ).one()
+    assert tuple(row) == ("Offender", "Offending bio", key, "deleted")
+    assert storage.head(key) == 4
+    assert scalar(db, "SELECT count(*) FROM users WHERE id = :id", id=victim) == 0
+    assert scalar(db, "SELECT count(*) FROM reports WHERE target_id = :t", t=tomb) == 1
+    assert queue_targets(client, admin_headers)[tomb]["target_type"] == "user"
+
+    resolve_reports(db, tomb)
+    assert purge_now(migrated_database_url, storage) >= 1
+    assert tombstone_of(db, email) is None
+    assert storage.head(key) is None
+    assert scalar(db, "SELECT count(*) FROM reports WHERE target_id = :t", t=tomb) == 0
+
+
+def test_a_strike_upheld_on_kept_evidence_still_blocks_the_address(
+    client: TestClient, app: FastAPI, db: Engine, migrated_database_url: str
+) -> None:
+    storage = storage_of(app)
+    victim, email = make_account(db)
+    fan = create_user(db)
+    admin_headers = bearer(app, make_admin(db))
+    track = make_track(db, victim)
+    report_open(db, fan, "track", track)
+
+    assert delete_request(client, bearer(app, victim)).status_code == 202
+    assert delete_now(migrated_database_url, storage, victim) == "deleted"
+    digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()
+    sql = "SELECT count(*) FROM banned_identities WHERE email_sha256 = :h"
+    assert scalar(db, sql, h=digest) == 0
+
+    upheld = client.post(
+        f"/admin/moderation/{track}/actions",
+        json={"target_type": "track", "action": "uphold_copyright_strike"},
+        headers=admin_headers,
+    )
+    assert upheld.status_code == 200, upheld.text
+    with db.connect() as connection:
+        row = connection.execute(
+            text("SELECT reason, strike_count FROM banned_identities WHERE email_sha256 = :h"),
+            {"h": digest},
+        ).one()
+    assert (row.reason, row.strike_count) == ("copyright_strikes", 1)
+
+    terms = client.get("/auth/terms").json()["version"]
+    registered = client.post(
+        "/auth/register",
+        json={"email": email, "password": PASSWORD, "display_name": "Back", "terms_version": terms},
+    )
+    assert registered.status_code == 202  # the same answer as any registration
+    assert scalar(db, "SELECT count(*) FROM users WHERE email = :e", e=email) == 0
 
 
 def test_requesting_deletion_twice_queues_one_job(db: Engine, migrated_database_url: str) -> None:

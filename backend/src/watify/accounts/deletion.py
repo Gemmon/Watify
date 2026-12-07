@@ -12,14 +12,21 @@
 `delete_account` (the job) does the irreversible part and is safe to run again:
 
 1. Objects first: the storage prefix of every track, and the avatar prefix.
-2. Then one transaction that removes the rows. It deletes the reports and moderation actions
-   about the user's profile and content, strips the user's id from `audit_log` details,
-   closes the gaps the user's tracks leave in other people's playlists, lowers the like counts
-   of the tracks they liked, and finally deletes the `users` row. The foreign keys of the
-   baseline schema do the rest: owned rows cascade, listen events and evidence keep their row
-   with the user set to NULL (anonymised).
+2. Then one transaction that removes the rows. Content with an OPEN report (a track, comment
+   or playlist, or the profile) is kept as evidence: it moves to a tombstone account (email
+   `<sha256 of the email>@deleted.invalid`, status `deleted`, nothing can sign in to it, every
+   read hides it, moderators still see it in the queue), together with its reports and
+   moderation actions, and its objects stay. Everything else goes: reports and moderation
+   actions about it are deleted, the user's id is stripped from `audit_log` details, the gaps
+   the user's tracks leave in other people's playlists are closed, the like counts of the
+   tracks they liked are lowered, and finally the `users` row is deleted. The foreign keys of
+   the baseline schema do the rest: owned rows cascade, listen events and evidence keep their
+   row with the user set to NULL (anonymised).
 
 A run that finds no user does nothing, so a retry after success, or a second job, is harmless.
+
+`accounts.purge_evidence` (periodic) deletes a tombstone, with its content, objects, reports
+and actions, once none of its content has an open report, or 90 days after the deletion.
 """
 
 import asyncio
@@ -41,6 +48,10 @@ logger = structlog.stdlib.get_logger("watify.accounts")
 
 DELETE_ACCOUNT: Final = "accounts.delete_account"
 REQUEUE_DELETIONS: Final = "accounts.requeue_deletions"
+# Tombstone accounts that hold evidence end in this domain (a reserved one: nobody can
+# register it); the local part is the SHA-256 of the normalised email of the deleted user.
+TOMBSTONE_DOMAIN: Final = "@deleted.invalid"
+EVIDENCE_RETENTION_DAYS: Final = 90
 
 type DeletionOutcome = Literal["deleted", "gone", "not_scheduled"]
 
@@ -56,6 +67,9 @@ KEPT_DATA: Final = (
     "Listening events and daily play counts, after the link to you is removed for good "
     "(they only feed aggregate statistics)",
     "Reports you filed about other people's content, without your name",
+    "Content of yours that someone reported and a moderator has not yet decided on: it is "
+    "hidden from everyone but moderators, without your name, and deleted once the report is "
+    "resolved or after 90 days",
     "If your account had an upheld copyright strike or a ban: a one-way hash of your email "
     "address with the reason and the strike count, so the same address cannot register again",
     "Copies in database backups, until they expire 14 days after the deletion",
@@ -126,6 +140,97 @@ async def request_deletion(session: AsyncSession, user_id: UUID) -> DeletionRequ
 # --- the job --------------------------------------------------------------------------------
 
 _OWN_TRACKS = text("SELECT id FROM tracks WHERE owner_id = :id")
+_REPORTED_TRACKS = text(
+    "SELECT t.id FROM tracks t WHERE t.owner_id = :id AND (EXISTS (SELECT 1 FROM reports r "
+    "WHERE r.status = 'open' AND r.target_type = 'track' AND r.target_id = t.id) "
+    "OR EXISTS (SELECT 1 FROM comments c JOIN reports r ON r.target_type = 'comment' "
+    "AND r.target_id = c.id AND r.status = 'open' "
+    "WHERE c.track_id = t.id AND c.author_id = :id))"
+)
+_PROFILE_REPORTED = text(
+    "SELECT EXISTS (SELECT 1 FROM reports r WHERE r.status = 'open' "
+    "AND r.target_type = 'user' AND r.target_id = :id)"
+)
+
+# Content with an open report outlives its author as evidence (D-059): it moves to a tombstone
+# account that nothing can sign in to and every read hides, and `accounts.purge_evidence`
+# removes it once the reports are resolved, or 90 days after the deletion.
+_RETAINED_TABLE = text(
+    "CREATE TEMP TABLE retained_targets (target_type text NOT NULL, target_id uuid NOT NULL) "
+    "ON COMMIT DROP"
+)
+_FILL_RETAINED = (
+    text(
+        "INSERT INTO retained_targets SELECT 'track', t.id FROM tracks t "
+        "WHERE t.owner_id = :id AND EXISTS (SELECT 1 FROM reports r WHERE r.status = 'open' "
+        "AND r.target_type = 'track' AND r.target_id = t.id)"
+    ),
+    text(
+        "INSERT INTO retained_targets SELECT 'playlist', p.id FROM playlists p "
+        "WHERE p.owner_id = :id AND EXISTS (SELECT 1 FROM reports r WHERE r.status = 'open' "
+        "AND r.target_type = 'playlist' AND r.target_id = p.id)"
+    ),
+    text(
+        "INSERT INTO retained_targets SELECT 'comment', c.id FROM comments c "
+        "WHERE c.author_id = :id AND EXISTS (SELECT 1 FROM reports r WHERE r.status = 'open' "
+        "AND r.target_type = 'comment' AND r.target_id = c.id)"
+    ),
+    # The user's own comment that a kept reply hangs from stays too: deleting it would
+    # cascade to the reply.
+    # A reported comment on the user's own track keeps that track: it would cascade otherwise.
+    text(
+        "INSERT INTO retained_targets SELECT 'track', t.id FROM tracks t WHERE t.owner_id = :id "
+        "AND NOT EXISTS (SELECT 1 FROM retained_targets y "
+        "WHERE y.target_type = 'track' AND y.target_id = t.id) "
+        "AND EXISTS (SELECT 1 FROM comments c JOIN retained_targets x "
+        "ON x.target_type = 'comment' AND x.target_id = c.id WHERE c.track_id = t.id)"
+    ),
+    text(
+        "INSERT INTO retained_targets SELECT 'comment', p.id FROM comments p "
+        "WHERE p.author_id = :id AND EXISTS (SELECT 1 FROM comments c JOIN retained_targets x "
+        "ON x.target_type = 'comment' AND x.target_id = c.id WHERE c.parent_id = p.id)"
+    ),
+    text(
+        "INSERT INTO retained_targets SELECT 'user', CAST(:id AS uuid) "
+        "WHERE EXISTS (SELECT 1 FROM reports r "
+        "WHERE r.status = 'open' AND r.target_type = 'user' AND r.target_id = :id)"
+    ),
+)
+_ANY_RETAINED = text("SELECT EXISTS (SELECT 1 FROM retained_targets)")
+_PROFILE_RETAINED = text(
+    "SELECT EXISTS (SELECT 1 FROM retained_targets WHERE target_type = 'user')"
+)
+_TOMBSTONE = text(
+    "INSERT INTO users (email, display_name, bio, avatar_key, status) "
+    "VALUES (:email, :name, :bio, :avatar, 'deleted') "
+    "ON CONFLICT (email) DO UPDATE SET updated_at = now(), "
+    "display_name = CASE WHEN EXCLUDED.display_name <> 'Deleted user' "
+    "THEN EXCLUDED.display_name ELSE users.display_name END, "
+    "bio = coalesce(EXCLUDED.bio, users.bio), "
+    "avatar_key = coalesce(EXCLUDED.avatar_key, users.avatar_key) RETURNING id"
+)
+_HAND_OVER = (
+    text(
+        "UPDATE tracks SET owner_id = :tomb WHERE owner_id = :id AND id IN "
+        "(SELECT target_id FROM retained_targets WHERE target_type = 'track')"
+    ),
+    text(
+        "UPDATE playlists SET owner_id = :tomb WHERE owner_id = :id AND id IN "
+        "(SELECT target_id FROM retained_targets WHERE target_type = 'playlist')"
+    ),
+    text(
+        "UPDATE comments SET author_id = :tomb WHERE author_id = :id AND id IN "
+        "(SELECT target_id FROM retained_targets WHERE target_type = 'comment')"
+    ),
+)
+_RETARGET_PROFILE = (
+    text("UPDATE reports SET target_id = :tomb WHERE target_type = 'user' AND target_id = :id"),
+    text(
+        "UPDATE moderation_actions SET target_id = :tomb "
+        "WHERE target_type = 'user' AND target_id = :id"
+    ),
+    text("UPDATE audit_log SET target_id = :tomb WHERE target_type = 'user' AND target_id = :id"),
+)
 
 _TARGETS_TABLE = text(
     "CREATE TEMP TABLE deleting_targets (target_type text NOT NULL, target_id uuid NOT NULL) "
@@ -133,7 +238,7 @@ _TARGETS_TABLE = text(
 )
 # What disappears with the user, by the (type, id) pairs reports and moderation use: the
 # profile, their tracks and playlists, their comments, the replies under those, and every
-# comment on their tracks.
+# comment on their tracks. Retained content already belongs to the tombstone by now.
 _FILL_TARGETS = (
     text("INSERT INTO deleting_targets VALUES ('user', :id)"),
     text("INSERT INTO deleting_targets SELECT 'track', id FROM tracks WHERE owner_id = :id"),
@@ -192,32 +297,86 @@ _LOWER_LIKE_COUNTS = text(
 )
 _DELETE_USER = text("DELETE FROM users WHERE id = :id AND status = 'deleted'")
 # No actor and no target: nothing in the log names the deleted account.
-_AUDIT = text("INSERT INTO audit_log (action) VALUES ('account.deleted')")
+_AUDIT = text("INSERT INTO audit_log (action) VALUES (:action)")
+
+
+def is_tombstone(email: str) -> bool:
+    """Whether `email` belongs to a tombstone account that holds evidence (D-059)."""
+    return email.endswith(TOMBSTONE_DOMAIN)
 
 
 async def _sweep_storage(
-    sessionmaker: async_sessionmaker[AsyncSession], storage: Storage, user_id: UUID
+    sessionmaker: async_sessionmaker[AsyncSession],
+    storage: Storage,
+    user_id: UUID,
+    *,
+    keep_evidence: bool,
+    avatar_dir: str,
 ) -> None:
-    """Delete every object of the user's tracks and their avatars.
+    """Delete the objects of the user's tracks and avatars, except evidence.
 
-    A track created while this runs is found by the next listing, so the loop ends only when
-    a listing shows nothing new.
+    With `keep_evidence`, tracks with an open report stay, and so does the avatar when the
+    profile is reported. A track created while this runs is found by the next listing, so the
+    loop ends only when a listing shows nothing new.
     """
+    kept: set[UUID] = set()
+    keep_avatar = False
+    if keep_evidence:
+        async with sessionmaker() as session:
+            kept = set((await session.execute(_REPORTED_TRACKS, {"id": user_id})).scalars())
+            keep_avatar = bool((await session.execute(_PROFILE_REPORTED, {"id": user_id})).scalar())
     swept: set[UUID] = set()
     while True:
         async with sessionmaker() as session:
             ids = set((await session.execute(_OWN_TRACKS, {"id": user_id})).scalars())
-        fresh = ids - swept
+        fresh = ids - swept - kept
         if not fresh:
             break
         for track_id in sorted(fresh):
             await asyncio.to_thread(storage.delete_prefix, track_prefix(str(track_id)))
         swept |= fresh
-    await asyncio.to_thread(storage.delete_prefix, avatar_prefix(str(user_id)))
+    if not keep_avatar:
+        await asyncio.to_thread(storage.delete_prefix, avatar_dir)
 
 
-async def _remove_rows(session: AsyncSession, user_id: UUID) -> None:
+async def _hand_over_evidence(session: AsyncSession, user_id: UUID, email: str) -> None:
+    """Move the user's reported content (and a reported profile) to their tombstone."""
+    await session.execute(_RETAINED_TABLE)
     params = {"id": user_id}
+    for fill in _FILL_RETAINED:
+        await session.execute(fill, params)
+    if not (await session.execute(_ANY_RETAINED)).scalar_one():
+        return
+    profile = (await session.execute(_PROFILE_RETAINED)).scalar_one()
+    user = (
+        await session.execute(
+            text("SELECT display_name, bio, avatar_key FROM users WHERE id = :id"), params
+        )
+    ).one()
+    tomb = (
+        await session.execute(
+            _TOMBSTONE,
+            {
+                "email": f"{normalised_email_sha256(email)}{TOMBSTONE_DOMAIN}",
+                "name": user.display_name if profile else "Deleted user",
+                "bio": user.bio if profile else None,
+                "avatar": user.avatar_key if profile else None,
+            },
+        )
+    ).scalar_one()
+    for statement in _HAND_OVER:
+        await session.execute(statement, {"id": user_id, "tomb": tomb})
+    if profile:
+        for statement in _RETARGET_PROFILE:
+            await session.execute(statement, {"id": user_id, "tomb": tomb})
+
+
+async def _remove_rows(
+    session: AsyncSession, user_id: UUID, email: str, *, keep_evidence: bool, audit: str
+) -> None:
+    params = {"id": user_id}
+    if keep_evidence:
+        await _hand_over_evidence(session, user_id, email)
     await session.execute(_TARGETS_TABLE)
     for fill in _FILL_TARGETS:
         await session.execute(fill, params)
@@ -233,7 +392,38 @@ async def _remove_rows(session: AsyncSession, user_id: UUID) -> None:
     await session.execute(_LOWER_LIKE_COUNTS, params)
 
     await session.execute(_DELETE_USER, params)
-    await session.execute(_AUDIT)
+    await session.execute(_AUDIT, {"action": audit})
+
+
+async def _erase(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    storage: Storage,
+    user_id: UUID,
+    *,
+    keep_evidence: bool,
+    audit: str,
+) -> bool:
+    """Objects first, then the rows; False when the user is already gone."""
+    async with sessionmaker() as session:
+        user = (await session.execute(_USER_ROW, {"id": user_id})).first()
+        await session.rollback()
+    if user is None:
+        return False
+    avatar_dir = (
+        user.avatar_key.rsplit("/", 1)[0] + "/"
+        if is_tombstone(user.email) and user.avatar_key
+        else avatar_prefix(str(user_id))
+    )
+    await _sweep_storage(
+        sessionmaker, storage, user_id, keep_evidence=keep_evidence, avatar_dir=avatar_dir
+    )
+    async with sessionmaker() as session:
+        user = (await session.execute(_USER_ROW, {"id": user_id})).first()
+        if user is None:
+            return False
+        await _remove_rows(session, user_id, user.email, keep_evidence=keep_evidence, audit=audit)
+        await session.commit()
+    return True
 
 
 async def delete_account(
@@ -242,25 +432,21 @@ async def delete_account(
     """Remove an account that `request_deletion` marked `deleted`; safe to repeat.
 
     Returns `gone` when no such user exists (an earlier run finished) and `not_scheduled`,
-    without touching anything, for a user whose status is not `deleted`.
+    without touching anything, for a user whose status is not `deleted` or a tombstone
+    (those go through `purge_evidence`). Content with an open report is kept for moderators.
     """
     async with sessionmaker() as session:
         user = (await session.execute(_USER_ROW, {"id": user_id})).first()
-        if user is None:
-            return "gone"
-        if user.status != "deleted":
-            logger.error("delete_account for an account that is not deleted", user_id=str(user_id))
-            return "not_scheduled"
         await session.rollback()
-
-    await _sweep_storage(sessionmaker, storage, user_id)
-
-    async with sessionmaker() as session:
-        user = (await session.execute(_USER_ROW, {"id": user_id})).first()
-        if user is None:
-            return "gone"
-        await _remove_rows(session, user_id)
-        await session.commit()
+    if user is None:
+        return "gone"
+    if user.status != "deleted" or is_tombstone(user.email):
+        logger.error("delete_account for an account that is not deleted", user_id=str(user_id))
+        return "not_scheduled"
+    if not await _erase(
+        sessionmaker, storage, user_id, keep_evidence=True, audit="account.deleted"
+    ):
+        return "gone"
     logger.info("account deleted", user_id=str(user_id))
     return "deleted"
 
@@ -273,7 +459,7 @@ async def delete_account_job(context: queue.JobContext, user_id: str) -> str:
 
 
 _STUCK_DELETIONS = text(
-    "SELECT u.id FROM users u WHERE u.status = 'deleted' "
+    "SELECT u.id FROM users u WHERE u.status = 'deleted' AND u.email NOT LIKE '%@deleted.invalid' "
     "AND u.updated_at < now() - interval '5 minutes' "
     "AND NOT EXISTS (SELECT 1 FROM procrastinate_jobs j WHERE j.task_name = :kind "
     "AND j.args->>'user_id' = u.id::text AND j.status IN ('todo', 'doing')) ORDER BY u.updated_at"
@@ -301,3 +487,54 @@ async def requeue_deletions_job(context: queue.JobContext) -> int:
     resources = queue.resources(context)
     async with resources.sessionmaker() as session:
         return await requeue_deletions(session)
+
+
+# --- purging evidence -----------------------------------------------------------------------
+
+_DUE_TOMBSTONES = text(
+    "SELECT u.id FROM users u WHERE u.status = 'deleted' AND u.email LIKE '%@deleted.invalid' "
+    "AND (u.updated_at < now() - make_interval(days => :days) OR NOT EXISTS ("
+    "SELECT 1 FROM reports r WHERE r.status = 'open' AND ("
+    "(r.target_type = 'user' AND r.target_id = u.id) "
+    "OR (r.target_type = 'track' AND r.target_id IN "
+    "(SELECT id FROM tracks WHERE owner_id = u.id)) "
+    "OR (r.target_type = 'comment' AND r.target_id IN "
+    "(SELECT id FROM comments WHERE author_id = u.id)) "
+    "OR (r.target_type = 'playlist' AND r.target_id IN "
+    "(SELECT id FROM playlists WHERE owner_id = u.id))))) "
+    "ORDER BY u.updated_at LIMIT :limit"
+)
+
+
+async def purge_evidence(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    storage: Storage,
+    *,
+    days: int = EVIDENCE_RETENTION_DAYS,
+    limit: int = 50,
+) -> int:
+    """Delete the evidence of deleted accounts whose reports are all resolved, or that is
+    older than `days`: its objects, then its rows with the reports and moderation actions
+    about it. Returns how many tombstones were purged."""
+    async with sessionmaker() as session:
+        ids = list(
+            (await session.execute(_DUE_TOMBSTONES, {"days": days, "limit": limit})).scalars()
+        )
+    purged = 0
+    for tomb in ids:
+        purged += await _erase(
+            sessionmaker, storage, tomb, keep_evidence=False, audit="evidence.purged"
+        )
+    if purged:
+        logger.info("evidence purged", count=purged)
+    return purged
+
+
+PURGE_EVIDENCE: Final = "accounts.purge_evidence"
+
+
+@queue.task(PURGE_EVIDENCE)
+async def purge_evidence_job(context: queue.JobContext) -> int:
+    """Periodic job: evidence of deleted accounts goes once resolved, or after 90 days."""
+    resources = queue.resources(context)
+    return await purge_evidence(resources.sessionmaker, Storage(resources.settings))

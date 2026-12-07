@@ -405,6 +405,18 @@ export type DataExport = {
      */
     likes: Array<ExportLike>;
     /**
+     * Listens
+     *
+     * Listen events, oldest first
+     */
+    listens: Array<ExportListenEvent>;
+    /**
+     * Listens Daily
+     *
+     * Events older than 180 days, rolled up per day and track
+     */
+    listens_daily: Array<ExportDailyListens>;
+    /**
      * Onboarding Genres
      */
     onboarding_genres: Array<string>;
@@ -519,6 +531,36 @@ export type ExportComment = {
 };
 
 /**
+ * ExportDailyListens
+ */
+export type ExportDailyListens = {
+    /**
+     * Completions
+     */
+    completions: number;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Listened Ms
+     */
+    listened_ms: number;
+    /**
+     * Plays
+     */
+    plays: number;
+    /**
+     * Skips
+     */
+    skips: number;
+    /**
+     * Track Id
+     */
+    track_id: string;
+};
+
+/**
  * ExportFollow
  */
 export type ExportFollow = {
@@ -544,6 +586,50 @@ export type ExportLike = {
      * Track Id
      */
     track_id: string;
+};
+
+/**
+ * ExportListenEvent
+ */
+export type ExportListenEvent = {
+    /**
+     * Event
+     *
+     * `start` or `end`
+     */
+    event: string;
+    /**
+     * Listened Ms
+     */
+    listened_ms: number | null;
+    /**
+     * Occurred At
+     */
+    occurred_at: string;
+    /**
+     * Position Ms
+     */
+    position_ms: number;
+    /**
+     * Reason
+     *
+     * Why an `end` was recorded, when it was not a normal one
+     */
+    reason: string | null;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Track Id
+     */
+    track_id: string;
+    /**
+     * Track Title
+     *
+     * Null when the track was deleted or is no longer visible to you
+     */
+    track_title: string | null;
 };
 
 /**

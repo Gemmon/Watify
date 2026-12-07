@@ -604,6 +604,22 @@
             "title": "Likes",
             "type": "array"
           },
+          "listens": {
+            "description": "Listen events, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/ExportListenEvent"
+            },
+            "title": "Listens",
+            "type": "array"
+          },
+          "listens_daily": {
+            "description": "Events older than 180 days, rolled up per day and track",
+            "items": {
+              "$ref": "#/components/schemas/ExportDailyListens"
+            },
+            "title": "Listens Daily",
+            "type": "array"
+          },
           "onboarding_genres": {
             "items": {
               "type": "string"
@@ -655,7 +671,9 @@
           "blocked_users",
           "comments",
           "onboarding_genres",
-          "reports_filed"
+          "reports_filed",
+          "listens",
+          "listens_daily"
         ],
         "title": "DataExport",
         "type": "object"
@@ -811,6 +829,46 @@
         "title": "ExportComment",
         "type": "object"
       },
+      "ExportDailyListens": {
+        "properties": {
+          "completions": {
+            "title": "Completions",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "listened_ms": {
+            "title": "Listened Ms",
+            "type": "integer"
+          },
+          "plays": {
+            "title": "Plays",
+            "type": "integer"
+          },
+          "skips": {
+            "title": "Skips",
+            "type": "integer"
+          },
+          "track_id": {
+            "format": "uuid",
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "track_id",
+          "plays",
+          "listened_ms",
+          "completions",
+          "skips"
+        ],
+        "title": "ExportDailyListens",
+        "type": "object"
+      },
       "ExportFollow": {
         "properties": {
           "created_at": {
@@ -849,6 +907,80 @@
           "created_at"
         ],
         "title": "ExportLike",
+        "type": "object"
+      },
+      "ExportListenEvent": {
+        "properties": {
+          "event": {
+            "description": "`start` or `end`",
+            "title": "Event",
+            "type": "string"
+          },
+          "listened_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listened Ms"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "position_ms": {
+            "title": "Position Ms",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why an `end` was recorded, when it was not a normal one",
+            "title": "Reason"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "track_id": {
+            "format": "uuid",
+            "title": "Track Id",
+            "type": "string"
+          },
+          "track_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the track was deleted or is no longer visible to you",
+            "title": "Track Title"
+          }
+        },
+        "required": [
+          "track_id",
+          "track_title",
+          "event",
+          "occurred_at",
+          "position_ms",
+          "listened_ms",
+          "reason",
+          "source"
+        ],
+        "title": "ExportListenEvent",
         "type": "object"
       },
       "ExportPlaylist": {

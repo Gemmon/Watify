@@ -1,18 +1,19 @@
 """The personal data export behind `GET /me/export` (#16, D-029, D-059).
 
 One JSON document with what the user made or chose: profile, accepted terms, track metadata,
-likes, playlists, follows, comments, blocks, onboarding genres and the reports they filed.
+likes, playlists, follows, comments, blocks, onboarding genres, the reports they filed and
+their listening history (listen events of the last 180 days, then the daily roll-up).
 It is built in one request (a user's data is small at this scale); a heavier export would
 become a job that leaves the file in storage behind a presigned URL.
 
 Not included: the audio files (the uploader has them, and originals are deleted a week after
-processing, D-016), listening events (180 days of rows that feed statistics, not content the
-user wrote), and other people's data (a comment on the user's track, a follower's profile:
-followers appear as ids only).
+processing, D-016), and other people's data (a comment on the user's track, a follower's
+profile: followers appear as ids only; a track title appears only while the track is still
+visible to the user).
 """
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Final
 from uuid import UUID
 
@@ -22,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.accounts.profile import get_profile
 from watify.storage import Storage
+from watify.visibility import track_visible, visibility_params
 
 FORMAT_VERSION: Final = 1
 AVATAR_LINK_SECONDS: Final = 3600
@@ -109,6 +111,30 @@ class ExportReport(BaseModel):
     created_at: datetime
 
 
+class ExportListenEvent(BaseModel):
+    track_id: UUID
+    track_title: str | None = Field(
+        description="Null when the track was deleted or is no longer visible to you"
+    )
+    event: str = Field(description="`start` or `end`")
+    occurred_at: datetime
+    position_ms: int
+    listened_ms: int | None
+    reason: str | None = Field(
+        description="Why an `end` was recorded, when it was not a normal one"
+    )
+    source: str
+
+
+class ExportDailyListens(BaseModel):
+    day: date
+    track_id: UUID
+    plays: int
+    listened_ms: int
+    completions: int
+    skips: int
+
+
 class DataExport(BaseModel):
     """Everything `GET /me/export` returns; `format_version` changes when its shape does."""
 
@@ -125,15 +151,19 @@ class DataExport(BaseModel):
     comments: list[ExportComment]
     onboarding_genres: list[str]
     reports_filed: list[ExportReport]
+    listens: list[ExportListenEvent] = Field(description="Listen events, oldest first")
+    listens_daily: list[ExportDailyListens] = Field(
+        description="Events older than 180 days, rolled up per day and track"
+    )
 
 
 async def build_export(session: AsyncSession, storage: Storage, user_id: UUID) -> DataExport:
     params = {"id": user_id}
 
-    async def rows(sql: str) -> list[dict[str, Any]]:
+    async def rows(sql: str, extra: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         # Only constants of this module are executed; the user id is bound.
         # nosemgrep: avoid-sqlalchemy-text
-        result = await session.execute(text(sql), params)
+        result = await session.execute(text(sql), params | (extra or {}))
         return [dict(row) for row in result.mappings()]
 
     profile = await get_profile(session, user_id)
@@ -249,6 +279,24 @@ async def build_export(session: AsyncSession, storage: Storage, user_id: UUID) -
             for row in await rows(
                 "SELECT id, target_type, target_id, reason, details, status, created_at "
                 "FROM reports WHERE reporter_id = :id ORDER BY created_at, id"
+            )
+        ],
+        listens=[
+            ExportListenEvent.model_validate(row)
+            for row in await rows(
+                "SELECT le.track_id, t.title AS track_title, le.event, le.occurred_at, "
+                "le.position_ms, le.listened_ms, le.reason, le.source FROM listen_events le "
+                "LEFT JOIN tracks t ON t.id = le.track_id AND "
+                + track_visible("t")
+                + " WHERE le.user_id = :id ORDER BY le.occurred_at, le.id",
+                visibility_params(user_id),
+            )
+        ],
+        listens_daily=[
+            ExportDailyListens.model_validate(row)
+            for row in await rows(
+                "SELECT day, track_id, plays, listened_ms, completions, skips FROM listen_daily "
+                "WHERE user_id = :id ORDER BY day, track_id"
             )
         ],
     )

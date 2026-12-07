@@ -105,7 +105,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-054](adr/0054-comments-api-and-word-filter.md) | Comments: one reply level, soft delete by author or track owner, configurable whole-word filter, in-memory rate limit, reports and blocks reuse D-043. |
 | [D-055](adr/0055-genre-bpm-browse-and-overrides.md) | Genre and BPM browse: uploader corrections merged into `track_overrides` (no migration) with double/half, the 15-genre tree, BPM buckets and the filtered track list on search's effective-value SQL. |
 | [D-056](adr/0056-docker-compose-optional-local-setup.md) | Docker Compose as an optional local setup: shared base plus development override, placeholder `.env.compose`, a path-filtered CI check that uploads a fixture until it is ready and analysed; amends D-031. |
-| [D-059](adr/0059-profile-account-deletion-and-export.md) | Profile, account deletion and data export: password-confirmed email and password changes, `DELETE /me` closes the account and a job deletes objects, rows and the user last (listen events anonymised, `banned_identities` for strikes and bans), a synchronous JSON export, static data for the public deletion page; no migration. |
+| [D-059](adr/0059-profile-account-deletion-and-export.md) | Profile, account deletion and data export: password-confirmed email and password changes, `DELETE /me` closes the account and a job deletes objects, rows and the user last (listen events anonymised, `banned_identities` for strikes and bans), reported content kept hidden for moderators on a tombstone account for at most 90 days, a synchronous JSON export with the listening history, static data for the public deletion page; no migration. |
 
 All decisions are accepted; D-030 is superseded by D-031.
 

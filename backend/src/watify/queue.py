@@ -308,6 +308,8 @@ PERIODIC_JOBS: Final = (
     PeriodicJob("listens.nightly"),
     # Deleted accounts whose deletion job was lost or failed (#16).
     PeriodicJob("accounts.requeue_deletions"),
+    # Evidence of deleted accounts, once its reports are resolved or after 90 days (#16).
+    PeriodicJob("accounts.purge_evidence"),
 )
 
 
