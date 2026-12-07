@@ -1,0 +1,114 @@
+# Optional local stack with Docker Compose (D-056, amends D-031). The native commands in the
+# README stay the default; nobody needs Docker. From the repo root:
+#
+#   docker compose up --build --wait
+#
+# This file is the shared base: services, images, health checks and wiring, with no source
+# mounts, no published ports and no web server. `compose.override.yaml` is read next to it
+# automatically and adds the development parts. The VPS move (#52) can extend this base with
+# `docker compose -f compose.yaml -f compose.prod.yaml`, which skips the override.
+#
+# Config comes from `.env.compose` (local-only values, no secrets). Ports are set in the shell
+# or in a git-ignored `.env`: API_PORT, WEB_PORT, POSTGRES_PORT, S3_PORT.
+name: watify
+
+x-api-build: &api-build
+  context: backend
+  dockerfile: Dockerfile.api
+
+# Shared by every service that runs Watify code.
+x-app: &app
+  env_file: [.env.compose]
+  environment:
+    # The API signs upload URLs with this host and a browser PUTs to it, so it must resolve
+    # for the browser and for the containers: `*.localhost` is loopback in browsers, and the
+    # seaweedfs service carries it as a network alias. The port is the same inside and out.
+    R2_ENDPOINT: http://storage.localhost:${S3_PORT:-8333}
+    PUBLIC_WEB_URL: http://localhost:${WEB_PORT:-5173}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    env_file: [.env.compose]
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    env_file: [.env.compose]
+    environment:
+      S3_PORT: ${S3_PORT:-8333}
+    # The S3 identity is written at start from the keys in .env.compose.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        printf '{"identities":[{"name":"compose","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json
+        exec /entrypoint.sh server -dir=/data -s3 -s3.port=$$S3_PORT -s3.config=/tmp/s3.json
+    volumes:
+      - seaweedfs:/data
+    networks:
+      default:
+        aliases: [storage.localhost]
+    healthcheck:
+      # Any HTTP answer, even 403 for an unsigned request, means the S3 API is up.
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://localhost:$${S3_PORT}/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  bucket-init:
+    <<: *app
+    image: watify-api:compose
+    build: *api-build
+    command:
+      - python
+      - -c
+      - "from watify.settings import Settings; from watify.storage import Storage; Storage(Settings()).ensure_bucket()"
+    depends_on:
+      seaweedfs: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    <<: *app
+    image: watify-api:compose
+    build: *api-build
+    # Migrations first, then the server (the image's own CMD is the server alone).
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec uvicorn --factory watify.api:create_app --host 0.0.0.0 --port 8000 --no-proxy-headers
+    depends_on:
+      postgres: {condition: service_healthy}
+      bucket-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  worker:
+    <<: *app
+    image: watify-worker:compose
+    # The same image as production: ffmpeg, Essentia and the pinned model files in /models.
+    build:
+      context: backend
+      dockerfile: Dockerfile.worker
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+volumes:
+  pgdata:
+  seaweedfs:

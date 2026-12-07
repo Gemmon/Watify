@@ -21,6 +21,7 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend == 'true' || github.ref == 'refs/heads/main' }}
       web: ${{ steps.filter.outputs.web == 'true' || github.ref == 'refs/heads/main' }}
+      compose: ${{ steps.filter.outputs.compose == 'true' || github.ref == 'refs/heads/main' }}
       web-e2e: ${{ steps.filter.outputs.web == 'true' || steps.filter.outputs.backend == 'true' || github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,6 +37,16 @@ jobs:
             web:
               - 'web/**'
               - 'backend/openapi.json'
+              - '.github/workflows/ci.yml'
+            # The optional compose stack (D-056): its files, the images it builds and the
+            # locks they install from. Other code changes are covered by the jobs above.
+            compose:
+              - 'compose*.yaml'
+              - '.env.compose'
+              - 'infra/compose/**'
+              - 'backend/Dockerfile.*'
+              - 'backend/uv.lock'
+              - 'web/pnpm-lock.yaml'
               - '.github/workflows/ci.yml'
 
   backend:
@@ -312,6 +323,50 @@ jobs:
             web/test-results
           if-no-files-found: ignore
 
+  compose:
+    # The optional local stack (D-056): `compose.yaml` plus `compose.override.yaml`. Runs only
+    # when its files, the Dockerfiles or the locks change, and on main. The images are built
+    # with the same Dockerfiles and the layer cache of the `images` job, then compose starts
+    # them; infra/compose/smoke.py uploads a fixture and waits for ready and analysed.
+    needs: changes
+    if: needs.changes.outputs.compose == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the API image (the cache the images job writes)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          file: backend/Dockerfile.api
+          tags: watify-api:compose
+          load: true
+          cache-from: type=gha,scope=api
+      - name: Build the worker image (Essentia and the models come from the cache)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          file: backend/Dockerfile.worker
+          tags: watify-worker:compose
+          load: true
+          cache-from: type=gha,scope=worker
+      - name: Start the stack (docker compose up --wait; images are already built)
+        run: docker compose up --no-build --wait --wait-timeout 300
+      - name: Seed test data (the documented command), twice
+        run: |
+          docker compose exec -T api python -m watify.seed
+          docker compose exec -T api python -m watify.seed
+      - name: Upload a fixture through the API; ready and analysis done
+        run: python3 infra/compose/smoke.py
+      - name: Backend tests inside the stack (the documented command)
+        run: docker compose run --rm tests tests/integration/test_readyz.py -q
+      - name: Service logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail 150
+
   # Security scans (D-044, #46). Not path-filtered: a secret or a vulnerable lockfile can sit
   # anywhere, and each scan takes about a minute. Each one is a job that ci-gate needs.
   gitleaks:
@@ -359,7 +414,7 @@ jobs:
 
   ci-gate:
     if: always()
-    needs: [changes, backend, images, web, web-e2e, gitleaks, semgrep, trivy]
+    needs: [changes, backend, images, web, web-e2e, compose, gitleaks, semgrep, trivy]
     runs-on: ubuntu-24.04
     steps:
       - name: Every triggered job passed

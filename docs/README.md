@@ -40,7 +40,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-054 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-056 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -103,8 +103,9 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-052](adr/0052-playlists.md) | Playlists: owner-only changes behind accepted terms, contiguous positions kept in one locked transaction, public or private, hidden tracks left out of the listing, moderator-removed playlists frozen. |
 | [D-053](adr/0053-follows-and-new-uploads-feed.md) | Follows and the new-uploads feed: idempotent follow, visibility-filtered lists, keyset feed by `published_at`, no migration. |
 | [D-054](adr/0054-comments-api-and-word-filter.md) | Comments: one reply level, soft delete by author or track owner, configurable whole-word filter, in-memory rate limit, reports and blocks reuse D-043. |
+| [D-056](adr/0056-docker-compose-optional-local-setup.md) | Docker Compose as an optional local setup: shared base plus development override, placeholder `.env.compose`, a path-filtered CI check that uploads a fixture until it is ready and analysed; amends D-031. |
 
-All decisions are accepted; D-030 is superseded by D-031.
+All decisions are accepted except D-056, which waits for the user's review; D-030 is superseded by D-031.
 
 ## Research
 

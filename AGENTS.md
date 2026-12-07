@@ -12,6 +12,7 @@ No Docker on developer machines (D-031): run native commands locally; GitHub Act
 - Local setup (Neon dev branch, `.env.local`, API, web, console mailer): [docs/operations/local-dev.md](docs/operations/local-dev.md).
 - Backend (in `backend/`): `uv run pytest`, `uv run ruff check . && uv run ruff format --check .`, `uv run pyright`, `uv run python -m watify.export_openapi` after any API change. Run the API: `uv run uvicorn --factory watify.api:create_app --reload`.
 - Web (in `web/`): `corepack pnpm install`, then `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm dev`.
+- Docker Compose is optional (D-056): `docker compose up --build --wait` runs the whole stack; the native commands above stay the default and nobody needs Docker.
 - All hooks: `uvx pre-commit run --all-files` (after `corepack pnpm --dir web install`; skip ktlint with `SKIP=pretty-format-kotlin` while there is no JDK).
 - CI: `.github/workflows/ci.yml` on every push; the check that counts is `ci-gate`. Deploy: `.github/workflows/deploy.yml`; setup in `docs/operations/ci-cd.md`.
 - Planning package check: `sh ./verify` (rook-loop done-check; read-only).
