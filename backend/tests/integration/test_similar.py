@@ -261,8 +261,14 @@ def test_a_cached_plan_never_decides_between_index_and_exact(
     async def work(
         sessions: async_sessionmaker[AsyncSession], modes: tuple[bool, bool]
     ) -> list[tuple[bool, int]]:
+        # Counts not yet flushed to the cumulative statistics, which can outlive a
+        # transaction: compare before and after the kNN.
+        count = text("SELECT pg_stat_get_xact_numscans(CAST(:table AS regclass))")
+
         async def table_scans(*, exact: bool) -> int:
             async with sessions() as session, session.begin():
+                table = {"table": similar.EMBEDDING_TABLE}
+                before = (await session.execute(count, table)).scalar_one()
                 found = await similar.nearest_candidates(
                     session,
                     QUERY_TRACKS[0],
@@ -273,11 +279,8 @@ def test_a_cached_plan_never_decides_between_index_and_exact(
                     exact=exact,
                 )
                 assert len(found) == settings.similar_candidates
-                scans = await session.execute(
-                    text("SELECT pg_stat_get_xact_numscans(CAST(:table AS regclass))"),
-                    {"table": similar.EMBEDDING_TABLE},
-                )
-                return int(scans.scalar_one())
+                after = (await session.execute(count, table)).scalar_one()
+                return int(after) - int(before)
 
         async with sessions() as session, session.begin():
             # Session level: kept by the pool's only connection for every call below.
