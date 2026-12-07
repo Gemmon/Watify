@@ -914,6 +914,34 @@ export type Problem = {
 };
 
 /**
+ * Profile
+ */
+export type Profile = {
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Followed By Me
+     *
+     * False when signed out
+     */
+    followed_by_me: boolean;
+    /**
+     * Followers
+     */
+    followers: number;
+    /**
+     * Following
+     */
+    following: number;
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
  * QueueItem
  */
 export type QueueItem = {
@@ -3559,6 +3587,40 @@ export type GetTrackStreamResponses = {
 
 export type GetTrackStreamResponse = GetTrackStreamResponses[keyof GetTrackStreamResponses];
 
+export type GetUserData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/users/{user_id}';
+};
+
+export type GetUserErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetUserError = GetUserErrors[keyof GetUserErrors];
+
+export type GetUserResponses = {
+    /**
+     * Successful Response
+     */
+    200: Profile;
+};
+
+export type GetUserResponse = GetUserResponses[keyof GetUserResponses];
+
 export type UnblockUserData = {
     body?: never;
     path: {
@@ -3851,3 +3913,58 @@ export type ListUserPlaylistsResponses = {
 };
 
 export type ListUserPlaylistsResponse = ListUserPlaylistsResponses[keyof ListUserPlaylistsResponses];
+
+export type ListUserTracksData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: {
+        /**
+         * Order of the tracks
+         */
+        sort?: BrowseSort;
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/users/{user_id}/tracks';
+};
+
+export type ListUserTracksErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListUserTracksError = ListUserTracksErrors[keyof ListUserTracksErrors];
+
+export type ListUserTracksResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageTrack;
+};
+
+export type ListUserTracksResponse = ListUserTracksResponses[keyof ListUserTracksResponses];

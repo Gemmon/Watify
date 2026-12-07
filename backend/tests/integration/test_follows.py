@@ -154,3 +154,40 @@ def test_feed_newest_first_with_keyset(api: tuple[FastAPI, TestClient], db: Engi
     assert ids(client.get("/me/feed", headers=mine)) == [str(middle)]
     set_row(db, "UPDATE users SET status = 'banned' WHERE id = :id", id=b)
     assert ids(client.get("/me/feed", headers=mine)) == []
+
+
+def test_profile_and_uploads(api: tuple[FastAPI, TestClient], db: Engine) -> None:
+    app, client = api
+    star, fan, other = create_user(db), create_user(db), create_user(db)
+    older = publish_at(db, star, 30)
+    newer = publish_at(db, star, 10)
+    publish_at(db, other, 5)
+    make_track(db, star, status="ready")  # not published
+    make_track(db, star, visibility="private")
+    assert client.put(f"/users/{star}/follow", headers=bearer(app, fan)).status_code == 204
+
+    signed_out = client.get(f"/users/{star}")
+    assert signed_out.status_code == 200, signed_out.text
+    assert signed_out.json() == {
+        "id": str(star),
+        "display_name": "Test user",
+        "followers": 1,
+        "following": 0,
+        "followed_by_me": False,
+    }
+    assert client.get(f"/users/{star}", headers=bearer(app, fan)).json()["followed_by_me"] is True
+    assert (
+        client.get(f"/users/{star}", headers=bearer(app, other)).json()["followed_by_me"] is False
+    )
+
+    assert ids(client.get(f"/users/{star}/tracks")) == [str(newer), str(older)]
+    page = client.get(f"/users/{star}/tracks?limit=1").json()
+    assert [i["id"] for i in page["items"]] == [str(newer)]
+    rest = client.get(f"/users/{star}/tracks?limit=1&cursor={page['next_cursor']}").json()
+    assert [i["id"] for i in rest["items"]] == [str(older)]
+
+    assert client.get(f"/users/{UUID(int=1)}").status_code == 404
+    assert client.get(f"/users/{UUID(int=1)}/tracks").status_code == 404
+    block(db, fan, star)
+    assert client.get(f"/users/{star}", headers=bearer(app, fan)).status_code == 404
+    assert client.get(f"/users/{star}/tracks", headers=bearer(app, fan)).status_code == 404

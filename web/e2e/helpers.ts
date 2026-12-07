@@ -41,6 +41,7 @@ export async function signUp(
   request: APIRequestContext,
   logFile: string,
   prefix = 'player',
+  displayName = 'Player Test',
 ): Promise<string> {
   const email = `${prefix}-${String(Date.now())}@example.com`
   const terms = await json<{ version: string }>(await request.get('/api/auth/terms'))
@@ -49,7 +50,7 @@ export async function signUp(
       data: {
         email,
         password: TEST_PASSWORD,
-        display_name: 'Player Test',
+        display_name: displayName,
         terms_version: terms.version,
       },
     }),
@@ -65,4 +66,43 @@ export async function signUp(
     await request.post('/api/auth/login', { data: { email, password: TEST_PASSWORD } }),
   )
   return tokens.access_token
+}
+
+const SAMPLE_RATE = 22050
+const SECONDS = 40
+const BPM = 120
+
+/**
+ * A mono 16-bit WAV with a steady click every beat (a short burst of a low and a high
+ * tone) over a quiet chord, so the tempo and key detectors have something to find.
+ */
+export function clickTrackWav(detune = 1): Buffer {
+  const samples = SAMPLE_RATE * SECONDS
+  const wav = Buffer.alloc(44 + samples * 2)
+  wav.write('RIFF', 0)
+  wav.writeUInt32LE(36 + samples * 2, 4)
+  wav.write('WAVE', 8)
+  wav.write('fmt ', 12)
+  wav.writeUInt32LE(16, 16)
+  wav.writeUInt16LE(1, 20) // PCM
+  wav.writeUInt16LE(1, 22) // mono
+  wav.writeUInt32LE(SAMPLE_RATE, 24)
+  wav.writeUInt32LE(SAMPLE_RATE * 2, 28)
+  wav.writeUInt16LE(2, 32)
+  wav.writeUInt16LE(16, 34)
+  wav.write('data', 36)
+  wav.writeUInt32LE(samples * 2, 40)
+  const beat = (60 / BPM) * SAMPLE_RATE
+  const chord = [220, 277.18, 329.63].map((hz) => hz * detune) // A major, moved by `detune`
+  for (let i = 0; i < samples; i++) {
+    const t = i / SAMPLE_RATE
+    const sinceBeat = (i % beat) / SAMPLE_RATE
+    const click =
+      Math.exp(-sinceBeat * 60) *
+      (Math.sin(2 * Math.PI * 90 * sinceBeat) + 0.6 * Math.sin(2 * Math.PI * 1800 * sinceBeat))
+    const pad = chord.reduce((sum, hz) => sum + Math.sin(2 * Math.PI * hz * t), 0) / 3
+    const value = 0.7 * click + 0.15 * pad
+    wav.writeInt16LE(Math.round(Math.max(-1, Math.min(1, value)) * 20000), 44 + i * 2)
+  }
+  return wav
 }

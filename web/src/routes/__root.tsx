@@ -53,10 +53,19 @@ function RootLayout() {
           <Link to="/" className="underline-offset-4 hover:underline">
             Home
           </Link>
+          <Link to="/search" className="underline-offset-4 hover:underline">
+            Search
+          </Link>
+          <Link to="/browse" className="underline-offset-4 hover:underline">
+            Browse
+          </Link>
           {signedIn && (
             <>
               <Link to="/upload" className="underline-offset-4 hover:underline">
                 Upload
+              </Link>
+              <Link to="/library" className="underline-offset-4 hover:underline">
+                Library
               </Link>
               <Link to="/likes" className="underline-offset-4 hover:underline">
                 Liked tracks
@@ -89,7 +98,7 @@ function RootLayout() {
           )}
         </nav>
       </header>
-      <main id="main" className="mx-auto w-full max-w-md flex-1 px-6 py-8">
+      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-6 py-8">
         <Outlet />
       </main>
       {/* The persistent audio player (plan.md § 11): in the layout, so it outlives navigation. */}
