@@ -1,8 +1,8 @@
 # D-057. Fewer billed CI minutes: one light job, narrower filters, verified merges on main
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-07
-- Decided by: owner's request in issue #92 (2026-12-07), on the worker's proposal; waits for the user's review. Amends D-040, which stays accepted; also changes how D-044's scans and D-056's compose check are run, not what they check.
+- Decided by: user at review (2026-12-07), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
