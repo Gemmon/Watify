@@ -45,6 +45,7 @@ TASK_MODULES: Final = (
     "watify.queue",
     "watify.search_index",
     "watify.tracks.jobs",
+    "watify.tracks.backfill",
     "watify.engagement.jobs",
     "watify.recs.jobs",
 )
