@@ -28,7 +28,7 @@ from watify.api import create_app
 from watify.search import service
 from watify.seed import MODEL_VERSION, seed
 
-pytestmark = needs_database
+pytestmark = [needs_database, pytest.mark.benchmark]
 
 TRACKS = 10_000
 BUDGET_MS = 200.0

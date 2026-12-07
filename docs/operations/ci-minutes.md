@@ -37,16 +37,40 @@ What this shows:
 - The fake-key proof: gitleaks reports `aws-access-token` in `tests/gitleaks_fake_key.test.txt` and `ci-gate` turns red. The branch was deleted after the run.
 - Earlier attempts that do not count as proof: the first fake-key run (47335277331) was cut from `main` and had no scan jobs; run 47335361551 failed the gitleaks job with "missing gitleaks license" because the action's unauthenticated owner lookup hit the API rate limit. Passing `GITHUB_TOKEN` to the action (in `ci.yml`) removed that path.
 
+## Fewer billed minutes (#92, D-057), measured
+
+Measured on 2026-12-07 with the same rule (each job rounded up to a whole minute). Before: ten jobs per run, four of them a few seconds each (`changes`, `gitleaks`, `semgrep`, `trivy`) plus `ci-gate`; images built on every backend change; the 10,000-track benchmarks inside every backend run; every merge into `main` ran everything again. After: job `prepare` holds the filters, the verified-merge check and the scans; `images` builds the images and runs the compose check in one job; the benchmarks have their own step (see [ci-cd.md](ci-cd.md#verified-merges-on-main-d-057)).
+
+| Run | What | Jobs that ran (seconds) | Billed min |
+|---|---|---|---|
+| [47572302562](https://github.com/Gemmon/Watify/actions/runs/47572302562) | before: `main`, merge of #89 (672be76), full run | changes 5, gitleaks 14, semgrep 25, trivy 68, backend 286, images 201, web 59, web-e2e 174, ci-gate 3 | 19 |
+| [47838974949](https://github.com/Gemmon/Watify/actions/runs/47838974949) | before: #91 branch, full run with the compose job | changes 7, gitleaks 13, semgrep 28, trivy 24, backend 418, images 39, compose 161, web 54, web-e2e 168, ci-gate 3 | 20 |
+| [47843936321](https://github.com/Gemmon/Watify/actions/runs/47843936321) | after: this branch, full run (`ci.yml` changed), first run of a new branch so the image layer cache was cold | prepare 56, backend 384 (integration 114, benchmarks 153), images 430 (worker image built from scratch, 244), web 69, web-e2e 209, ci-gate 3 | 23 |
+| [47845337363](https://github.com/Gemmon/Watify/actions/runs/47845337363) | after: docs-only push (throwaway branch `test/issue-92-docs-only`, deleted) | prepare 49, ci-gate 4 | 2 |
+| [47847247261](https://github.com/Gemmon/Watify/actions/runs/47847247261) | after: typical feature push, one comment line in `web/src/main.tsx` and one in `backend/src/watify/logs.py` (same throwaway branch) | prepare 60, backend 224 (no benchmarks), web 64, web-e2e 166, ci-gate 6 | 11 |
+
+The throwaway branch compared with this branch instead of `main` (`base:` on the filter, `ci.yml` left out of the filters): every branch that carries this `ci.yml` before it is merged differs from `main` in `ci.yml`, which runs every part. Run [47845808696](https://github.com/Gemmon/Watify/actions/runs/47845808696) on that branch does not count: the backend comment line failed `ruff format --check`.
+
+What this shows:
+
+- A docs-only push bills 2 minutes instead of 5 (`changes`, three scans, `ci-gate`).
+- A typical feature push (backend and web code, no lockfile or Dockerfile) bills 11 minutes instead of 19 to 20: no image builds, no benchmarks, one light job instead of four.
+- A full run costs about the same as before (the images and compose check share one job; the benchmarks are a step of `backend`). Full runs happen on `main` when the merge is not verified, and on pushes that change `ci.yml`.
+- A verified merge into `main` skips every part the branch run passed. What still runs is what the branch run skipped: for a typical feature, `images` (about 3 minutes with a warm cache) and the benchmarks (a `backend` job of about 4 minutes), plus `prepare` and `ci-gate`: about 9 minutes instead of about 20. Not measured yet: the first verified merge is the merge of #92 itself.
+
 ## Per run, typical
 
 | Push touches | Billed min per run |
 |---|---|
-| docs only (`changes`, `ci-gate`) | 2 |
-| `web/` only | 3 |
-| `backend/` (backend, images) | 5 to 6 |
-| `main`, or `ci.yml` itself (everything) | 5 to 6 |
-| any push, plus 3 for the security scans (#46) | +3 |
+| docs only (`prepare`, `ci-gate`) | 2 |
+| `web/` only (`prepare`, `web`, `web-e2e`, `ci-gate`) | 7 |
+| `backend/` code (`prepare`, `backend` without benchmarks, `web-e2e`, `ci-gate`) | 9 |
+| `backend/` and `web/` code | 11 |
+| plus `watify/search`, `watify/recs` or `seed.py` (the benchmarks step) | +3 |
+| plus a Dockerfile, a lockfile or the compose files (`images`) | +3 to 4 (+8 with a cold cache) |
+| `main`, not a verified merge, or `ci.yml` itself (everything) | 19 to 23 |
+| `main`, verified merge | 2 plus the parts the branch run skipped |
 
-`changes` and `ci-gate` each bill a full minute for 2 to 9 s of work. At 6 minutes for the heaviest run, 2,000 minutes allow about 330 full runs a month; with the deploy workflow (3 to 5 minutes per `main` push) that is still well above the expected push rate for a small team. `concurrency` (`ci-<ref>`, cancel in progress) stops a superseded push from being billed to the end.
+`prepare` and `ci-gate` bill a minute each; `prepare` does about 50 s of work (checkout, filters, three scans). At 2,000 minutes a month (D-007), a feature pushed twice and merged costs about 35 minutes with its deploy (2 × 11, about 9 for the verified merge, 3 to 5 for the deploy), so about 55 such features a month. `concurrency` (`ci-<ref>`) cancels a superseded branch run; runs on `main` are never cancelled in progress.
 
-Recheck against Settings → Billing → Usage once a month, and add a row here when a job is added (web unit tests #30, Android #48).
+Recheck against Settings → Billing → Usage once a month, and add a row here when a job is added (Android #48).
