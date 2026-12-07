@@ -14,7 +14,8 @@ left as it was. For each of `--users` synthetic listeners:
    are the targets;
 4. `refresh_taste`, then the For you shelf (top 10) and the popularity baseline (the 10
    most played tracks the listener has not played) are scored by hit-rate@10: the share of
-   listeners with at least one target in their top 10.
+   listeners with at least one target in their top 10. For you without MMR (lambda 1, same
+   candidates and blend) is reported beside them, to show what the diversity costs here.
 
 The report is Markdown; the exit code is 1 when For you does not beat the baseline, so CI
 fails (`tests/integration/test_recs_evaluate.py`). It also lists the logged impressions
@@ -30,7 +31,7 @@ import random
 import sys
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID
@@ -57,6 +58,12 @@ K: Final = 10
 MIN_CATALOGUE: Final = 1_000
 ONLINE_DAYS: Final = 30
 SEED: Final = 25
+# (key, label): the shelf as served first, the baseline last.
+METHODS: Final = (
+    ("for_you", "For you"),
+    ("no_mmr", "For you without MMR (lambda 1)"),
+    ("popularity", "Popularity baseline"),
+)
 
 
 @dataclass(frozen=True)
@@ -77,11 +84,13 @@ class Report:
 
     @property
     def for_you(self) -> Method:
+        """The shelf as served: the first method."""
         return self.methods[0]
 
     @property
     def popularity(self) -> Method:
-        return self.methods[1]
+        """The baseline: the last method."""
+        return self.methods[-1]
 
     @property
     def passed(self) -> bool:
@@ -231,8 +240,9 @@ async def evaluate(
                     f"{len(embedded)} tracks with embeddings of version {params.model_version}; "
                     f"seed at least {MIN_CATALOGUE} (python -m watify.seed --tracks 10000)"
                 )
-            recommended: dict[str, list[list[UUID]]] = {"for_you": [], "popularity": []}
-            times: dict[str, list[float]] = {"for_you": [], "popularity": []}
+            no_mmr = replace(params, lam=1.0)
+            recommended: dict[str, list[list[UUID]]] = {key: [] for key, _ in METHODS}
+            times: dict[str, list[float]] = {key: [] for key, _ in METHODS}
             targets: list[set[UUID]] = []
             shown: set[UUID] = set()
             for _ in range(users):
@@ -278,6 +288,12 @@ async def evaluate(
                 recommended["for_you"].append(picks)
                 shown.update(picks)
 
+                # Ablation: the same candidates and blend without MMR's diversity.
+                started = time.perf_counter()
+                plain = await for_you.for_you(session, user_id, no_mmr, limit=K)
+                times["no_mmr"].append((time.perf_counter() - started) * 1000)
+                recommended["no_mmr"].append([item.track_id for item in plain.items])
+
                 started = time.perf_counter()
                 baseline = await for_you.popular_tracks(
                     session,
@@ -298,7 +314,7 @@ async def evaluate(
             hit_rate(recommended[key], targets, K),
             *_ms(times[key]),
         )
-        for key, label in (("for_you", "For you"), ("popularity", "Popularity baseline"))
+        for key, label in METHODS
     ]
     return Report(
         catalogue=len(embedded),

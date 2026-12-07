@@ -169,6 +169,7 @@ def test_the_report_passes_only_when_for_you_beats_popularity() -> None:
             users=200,
             methods=[
                 evaluate.Method("For you", recs.HitRate(190, for_you, 0.1), 20.0, 30.0),
+                evaluate.Method("No MMR", recs.HitRate(190, 0.9, 0.3), 20.0, 30.0),
                 evaluate.Method("Popularity baseline", recs.HitRate(190, popular, 0.05), 5, 9),
             ],
             shelves=[impressions.ShelfStats("for_you", 40, 2, 3)],
