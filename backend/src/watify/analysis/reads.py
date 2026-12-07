@@ -54,6 +54,8 @@ class TrackAnalysis:
     top_style: str | None
 
 
+# Only the constant `ANALYSIS_LATERAL` is interpolated; the values are bound.
+# nosemgrep: avoid-sqlalchemy-text
 _FOR_TRACKS = text(
     "SELECT t.id AS track_id, a.bpm, a.key, a.scale, a.top_genre, a.top_style "
     f"FROM tracks t {ANALYSIS_LATERAL}WHERE t.id = ANY(:ids) AND a.analysis_id IS NOT NULL"
