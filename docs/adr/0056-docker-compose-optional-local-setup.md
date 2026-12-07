@@ -1,8 +1,8 @@
 # D-056. Docker Compose as an optional local setup
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-07
-- Decided by: user's request in issue #91 (2026-12-07), on the worker's proposal; waits for the user's review. Amends D-031, which stays accepted.
+- Decided by: user at review (2026-12-07), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context

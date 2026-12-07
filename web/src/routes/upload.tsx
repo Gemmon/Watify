@@ -18,6 +18,8 @@ import { isSignedIn } from '../lib/session'
 import { formatTime } from '../player/format'
 import { AnalysisNote } from '../components/analysis-note'
 import { isAnalysing, isSettled, needsPolling, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
+import { formatBpm } from '../upload/bpm'
+import { BpmButtons, CorrectionForm } from '../upload/corrections'
 import { putFile } from '../upload/put'
 import { checkAudioFile, checkCoverFile, formatBytes } from '../upload/validate'
 
@@ -367,6 +369,9 @@ function Result({ trackId }: { trackId: string }) {
           onPublish={() => {
             publish.mutate()
           }}
+          onCorrected={(corrected) => {
+            queryClient.setQueryData(['track', trackId], corrected)
+          }}
         />
       )}
     </>
@@ -379,12 +384,14 @@ function Outcome({
   publishing,
   publishError,
   onPublish,
+  onCorrected,
 }: {
   track: Track
   analysisGaveUp: boolean
   publishing: boolean
   publishError: string | null
   onPublish: () => void
+  onCorrected: (track: Track) => void
 }) {
   if (track.status === 'rejected' || track.status === 'failed' || track.status === 'removed') {
     return (
@@ -427,7 +434,7 @@ function Outcome({
       )}
       <section aria-label="Analysis results" className="space-y-2">
         {track.analysis_status === 'done' ? (
-          <AnalysisResults track={track} />
+          <AnalysisResults track={track} onCorrected={onCorrected} />
         ) : (
           <AnalysisNote
             status={track.analysis_status}
@@ -456,9 +463,17 @@ function Outcome({
   )
 }
 
-/** BPM, key, genre and style the analyzer found. */
-function AnalysisResults({ track }: { track: Track }) {
+/** BPM, key, genre and style: the uploader's corrections where there are any, else the analysis. */
+function AnalysisResults({
+  track,
+  onCorrected,
+}: {
+  track: Track
+  onCorrected: (track: Track) => void
+}) {
   const analysis = track.analysis
+  const { bpm, genre, style } = track.effective
+  const corrected = track.overrides?.bpm != null
   return (
     <>
       <p role="status" aria-live="polite" className="text-sm">
@@ -466,14 +481,19 @@ function AnalysisResults({ track }: { track: Track }) {
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">BPM</dt>
-        <dd data-testid="result-bpm">
-          {analysis?.bpm != null ? Math.round(analysis.bpm) : 'Not detected'}
-          {analysis?.octave_flag && (
+        <dd data-testid="result-bpm" aria-live="polite">
+          {bpm != null ? formatBpm(bpm) : 'Not detected'}
+          {corrected && analysis?.bpm != null && (
+            <span className="ml-2 text-xs text-muted-foreground">
+              (corrected, detected {formatBpm(analysis.bpm)})
+            </span>
+          )}
+          {analysis?.octave_flag && !corrected && (
             <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs">
               May be half or double time
             </span>
           )}
-          {/* TODO(#23): double and half buttons, and the genre and BPM override form. */}
+          <BpmButtons track={track} onChanged={onCorrected} />
         </dd>
         <dt className="text-muted-foreground">Key</dt>
         <dd data-testid="result-key">
@@ -482,25 +502,33 @@ function AnalysisResults({ track }: { track: Track }) {
             : 'Not detected'}
         </dd>
         <dt className="text-muted-foreground">Genre</dt>
-        <dd>
+        <dd aria-live="polite">
           <ul aria-label="Genre and style" className="flex flex-wrap gap-2">
-            {analysis?.top_genre && (
+            {genre && (
               <li
                 data-testid="result-genre"
                 className="rounded-full bg-muted px-3 py-0.5 text-xs font-medium"
               >
-                {analysis.top_genre}
+                {genre}
               </li>
             )}
-            {analysis?.top_style && (
-              <li className="rounded-full border border-border px-3 py-0.5 text-xs">
-                {analysis.top_style}
+            {style && (
+              <li
+                data-testid="result-style"
+                className="rounded-full border border-border px-3 py-0.5 text-xs"
+              >
+                {style}
               </li>
             )}
-            {!analysis?.top_genre && !analysis?.top_style && <li>Not detected</li>}
+            {!genre && !style && <li>Not detected</li>}
           </ul>
         </dd>
       </dl>
+      <CorrectionForm
+        key={`${String(bpm)}-${genre ?? ''}-${style ?? ''}`}
+        track={track}
+        onChanged={onCorrected}
+      />
     </>
   )
 }

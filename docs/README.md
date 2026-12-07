@@ -103,9 +103,10 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-052](adr/0052-playlists.md) | Playlists: owner-only changes behind accepted terms, contiguous positions kept in one locked transaction, public or private, hidden tracks left out of the listing, moderator-removed playlists frozen. |
 | [D-053](adr/0053-follows-and-new-uploads-feed.md) | Follows and the new-uploads feed: idempotent follow, visibility-filtered lists, keyset feed by `published_at`, no migration. |
 | [D-054](adr/0054-comments-api-and-word-filter.md) | Comments: one reply level, soft delete by author or track owner, configurable whole-word filter, in-memory rate limit, reports and blocks reuse D-043. |
+| [D-055](adr/0055-genre-bpm-browse-and-overrides.md) | Genre and BPM browse: uploader corrections merged into `track_overrides` (no migration) with double/half, the 15-genre tree, BPM buckets and the filtered track list on search's effective-value SQL. |
 | [D-056](adr/0056-docker-compose-optional-local-setup.md) | Docker Compose as an optional local setup: shared base plus development override, placeholder `.env.compose`, a path-filtered CI check that uploads a fixture until it is ready and analysed; amends D-031. |
 
-All decisions are accepted except D-056, which waits for the user's review; D-030 is superseded by D-031.
+All decisions are accepted; D-030 is superseded by D-031.
 
 ## Research
 

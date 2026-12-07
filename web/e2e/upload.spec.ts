@@ -8,7 +8,8 @@ import { signUp } from './helpers.ts'
  * analysis and read BPM, key and genre.
  *
  * It needs what CI's web-e2e job starts: the API, the worker with the analyzer models
- * and SeaweedFS. Correcting genre and BPM waits for the override API (#23).
+ * and SeaweedFS. It also corrects the analysis (#23): the BPM double and half buttons, then
+ * the genre and BPM form, and checks the track page shows the corrected values.
  */
 
 const SAMPLE_RATE = 22050
@@ -121,9 +122,27 @@ test('upload a track with a cover, publish it, then see it analysed', async ({ p
   await expect(analysis.getByTestId('result-key')).not.toContainText('Not detected')
   await expect(analysis.getByTestId('result-genre')).not.toBeEmpty()
 
+  // Half or double time is a common mistake: the buttons correct it in one click.
+  const shown = analysis.getByTestId('result-bpm')
+  const detected = Number(/\d+(\.\d)?/.exec(await shown.innerText())?.[0])
+  expect(detected).toBeGreaterThan(0)
+  await analysis.getByRole('button', { name: 'Double BPM' }).click()
+  await expect(shown).toContainText(new RegExp(`${String(detected * 2)}\\s*\\(corrected`))
+  await analysis.getByRole('button', { name: 'Half BPM' }).click()
+  await expect(shown).toContainText(new RegExp(`${String(detected)}\\s*\\(corrected`))
+
+  // The form corrects genre, style and BPM; what is saved replaces the analysis on screen.
+  await analysis.getByRole('combobox', { name: 'Genre' }).selectOption('Jazz')
+  await analysis.getByRole('textbox', { name: 'Style' }).fill('Bebop')
+  await analysis.getByRole('spinbutton', { name: 'BPM' }).fill('90')
+  await analysis.getByRole('button', { name: 'Save corrections' }).click()
+  await expect(analysis.getByTestId('result-genre')).toHaveText('Jazz')
+  await expect(analysis.getByTestId('result-style')).toHaveText('Bebop')
+  await expect(shown).toContainText(/90\s*\(corrected/)
+
   await result.getByRole('link', { name: 'Go to the track page' }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   await expect(page.getByRole('main').getByRole('button', { name: 'Play' })).toBeVisible()
-  await expect(page.getByTestId('track-bpm')).toContainText(/\d+/)
-  await expect(page.getByTestId('track-genre')).not.toBeEmpty()
+  await expect(page.getByTestId('track-bpm')).toHaveText('90')
+  await expect(page.getByTestId('track-genre')).toHaveText('Jazz / Bebop')
 })

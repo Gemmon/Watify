@@ -187,6 +187,82 @@
         "title": "BlockedUser",
         "type": "object"
       },
+      "BpmAction": {
+        "enum": [
+          "double",
+          "half"
+        ],
+        "title": "BpmAction",
+        "type": "string"
+      },
+      "BpmBucket": {
+        "properties": {
+          "bpm_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `bpm_max` to list the bucket; null if open",
+            "title": "Bpm Max"
+          },
+          "bpm_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `bpm_min` to list the bucket; null if open",
+            "title": "Bpm Min"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "track_count": {
+            "title": "Track Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "bpm_min",
+          "bpm_max",
+          "track_count"
+        ],
+        "title": "BpmBucket",
+        "type": "object"
+      },
+      "BpmBuckets": {
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/BpmBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "buckets"
+        ],
+        "title": "BpmBuckets",
+        "type": "object"
+      },
+      "BrowseSort": {
+        "enum": [
+          "new",
+          "popular"
+        ],
+        "title": "BrowseSort",
+        "type": "string"
+      },
       "Comment": {
         "properties": {
           "author_display_name": {
@@ -457,6 +533,50 @@
           "email"
         ],
         "title": "ForgotPasswordRequest",
+        "type": "object"
+      },
+      "GenreCount": {
+        "properties": {
+          "genre": {
+            "title": "Genre",
+            "type": "string"
+          },
+          "styles": {
+            "description": "Styles with at least one track, most first",
+            "items": {
+              "$ref": "#/components/schemas/StyleCount"
+            },
+            "title": "Styles",
+            "type": "array"
+          },
+          "track_count": {
+            "title": "Track Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "genre",
+          "track_count",
+          "styles"
+        ],
+        "title": "GenreCount",
+        "type": "object"
+      },
+      "Genres": {
+        "properties": {
+          "genres": {
+            "description": "The 15 top-level genres, in taxonomy order",
+            "items": {
+              "$ref": "#/components/schemas/GenreCount"
+            },
+            "title": "Genres",
+            "type": "array"
+          }
+        },
+        "required": [
+          "genres"
+        ],
+        "title": "Genres",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -827,6 +947,61 @@
           "content_type"
         ],
         "title": "NewTrack",
+        "type": "object"
+      },
+      "OverridesRequest": {
+        "description": "Corrections of the analysis. A field you send replaces the stored correction and `null`\nclears it; a field you leave out stays as it is. `bpm_action` sets the BPM to double or\nhalf of the effective one, and cannot be sent with `bpm`.",
+        "properties": {
+          "bpm": {
+            "anyOf": [
+              {
+                "maximum": 400.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bpm"
+          },
+          "bpm_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BpmAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "genre": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the 15 top-level genres, any case",
+            "title": "Genre"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          }
+        },
+        "title": "OverridesRequest",
         "type": "object"
       },
       "Page_BlockedUser_": {
@@ -1656,6 +1831,24 @@
         "title": "Sort",
         "type": "string"
       },
+      "StyleCount": {
+        "properties": {
+          "style": {
+            "title": "Style",
+            "type": "string"
+          },
+          "track_count": {
+            "title": "Track Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "style",
+          "track_count"
+        ],
+        "title": "StyleCount",
+        "type": "object"
+      },
       "TargetType": {
         "description": "What a report or moderator action points at; `user` is the profile (D-029).",
         "enum": [
@@ -1766,6 +1959,9 @@
             ],
             "title": "Duration Ms"
           },
+          "effective": {
+            "$ref": "#/components/schemas/TrackEffective"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1773,6 +1969,17 @@
           },
           "media": {
             "$ref": "#/components/schemas/TrackMedia"
+          },
+          "overrides": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackOverrides"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The uploader's corrections of genre, style and BPM (D-055)"
           },
           "owner_id": {
             "format": "uuid",
@@ -1840,7 +2047,8 @@
           "published_at",
           "created_at",
           "updated_at",
-          "analysis_status"
+          "analysis_status",
+          "effective"
         ],
         "title": "Track",
         "type": "object"
@@ -1972,6 +2180,51 @@
         "title": "TrackDraft",
         "type": "object"
       },
+      "TrackEffective": {
+        "description": "What is shown, searched and browsed: the correction where there is one, else the\nanalysis (null until one of them exists).",
+        "properties": {
+          "bpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bpm"
+          },
+          "genre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genre"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          }
+        },
+        "required": [
+          "genre",
+          "style",
+          "bpm"
+        ],
+        "title": "TrackEffective",
+        "type": "object"
+      },
       "TrackMedia": {
         "description": "Presigned GET URLs, null where the file does not exist (yet).",
         "properties": {
@@ -2023,6 +2276,51 @@
           }
         },
         "title": "TrackMedia",
+        "type": "object"
+      },
+      "TrackOverrides": {
+        "description": "The uploader's corrections; a field that is null is not corrected.",
+        "properties": {
+          "bpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bpm"
+          },
+          "genre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genre"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          }
+        },
+        "required": [
+          "genre",
+          "style",
+          "bpm"
+        ],
+        "title": "TrackOverrides",
         "type": "object"
       },
       "TrackStatus": {
@@ -2891,6 +3189,93 @@
         ]
       }
     },
+    "/bpm-buckets": {
+      "get": {
+        "description": "Under 80, 80-99, 100-119, 120-139, 140-159 and 160+ by effective BPM, optionally within a genre and style. Counts what the caller may see. List a bucket with `GET /tracks?bpm_min=&bpm_max=` using its bounds. A track with the octave flag is counted at its stored BPM only; clients show the half or double value next to it.",
+        "operationId": "listBpmBuckets",
+        "parameters": [
+          {
+            "description": "Exact genre, case-insensitive",
+            "in": "query",
+            "name": "genre",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact genre, case-insensitive",
+              "title": "Genre"
+            }
+          },
+          {
+            "description": "Exact style, case-insensitive",
+            "in": "query",
+            "name": "style",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact style, case-insensitive",
+              "title": "Style"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BpmBuckets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Track counts per BPM bucket",
+        "tags": [
+          "browse"
+        ]
+      }
+    },
     "/comments/{comment_id}": {
       "delete": {
         "description": "For its author and for the owner of the track it sits on. A soft delete: the comment and its replies disappear from every read, moderators still see it in the queue, and open reports on it stay open. Deleting again answers 204. 404 if the caller cannot see it, 403 for anyone else.",
@@ -3067,6 +3452,28 @@
         "summary": "Edit your own comment",
         "tags": [
           "comments"
+        ]
+      }
+    },
+    "/genres": {
+      "get": {
+        "description": "Counts are of published public tracks by effective genre and style (the uploader's correction, else the analysis). Cached for a minute; the same for everyone.",
+        "operationId": "listGenres",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Genres"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The 15 top-level genres with their styles and track counts",
+        "tags": [
+          "browse"
         ]
       }
     },
@@ -4652,6 +5059,185 @@
       }
     },
     "/tracks": {
+      "get": {
+        "description": "The filtered list without a text query: exact genre and style, inclusive BPM range, all on the effective values (the uploader's correction, else the analysis). Only published public tracks, never those of users the caller blocked or who blocked the caller. Sorts: `new` (published, newest first) or `popular` (plays of 30 s or more).",
+        "operationId": "listTracks",
+        "parameters": [
+          {
+            "description": "Exact genre, case-insensitive",
+            "in": "query",
+            "name": "genre",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact genre, case-insensitive",
+              "title": "Genre"
+            }
+          },
+          {
+            "description": "Exact style, case-insensitive",
+            "in": "query",
+            "name": "style",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact style, case-insensitive",
+              "title": "Style"
+            }
+          },
+          {
+            "description": "Lowest BPM, inclusive",
+            "in": "query",
+            "name": "bpm_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 400,
+                  "minimum": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Lowest BPM, inclusive",
+              "title": "Bpm Min"
+            }
+          },
+          {
+            "description": "Highest BPM, inclusive",
+            "in": "query",
+            "name": "bpm_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 400,
+                  "minimum": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Highest BPM, inclusive",
+              "title": "Bpm Max"
+            }
+          },
+          {
+            "description": "Order of the tracks",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BrowseSort",
+              "default": "new",
+              "description": "Order of the tracks"
+            }
+          },
+          {
+            "description": "`next_cursor` from the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Track_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Published tracks by genre, style and BPM range",
+        "tags": [
+          "browse"
+        ]
+      },
       "post": {
         "operationId": "createTrack",
         "requestBody": {
@@ -5203,6 +5789,165 @@
         "summary": "Like a track",
         "tags": [
           "engagement"
+        ]
+      }
+    },
+    "/tracks/{track_id}/overrides": {
+      "delete": {
+        "description": "Owner only (404 for anyone else). The analysis is shown again. Idempotent.",
+        "operationId": "deleteTrackOverrides",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove every correction of a track",
+        "tags": [
+          "tracks"
+        ]
+      },
+      "put": {
+        "description": "Owner only (404 for anyone else). The correction is shown, searched and browsed instead of the analysis, which stays stored as it was. Send the fields to change (`null` clears one); `bpm_action` `double` or `half` starts from the effective BPM and answers 422 while there is none. `genre` must be one of the 15 top-level genres. Returns the track.",
+        "operationId": "putTrackOverrides",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverridesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Track"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Correct a track's genre, style or BPM",
+        "tags": [
+          "tracks"
         ]
       }
     },
