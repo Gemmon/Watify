@@ -408,6 +408,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | updated_at | timestamptz | no | Written by `refresh_taste` (#25) |
 
 - Keys and indexes: primary key (`user_id`, `model_version`). A model with another dimension gets its own table, like the embeddings.
+- The weighted mean is of unit embeddings, each signal halved every 30 days, over the 500 heaviest tracks; a user with no positive weight left has no row. Written by `recs.refresh_taste` (queued by likes and listen batches) and `recs.nightly` (D-058).
 
 ### rec_impressions
 
@@ -420,7 +421,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | track_id | uuid | no | FK `tracks`, ON DELETE CASCADE |
 | shown_at | timestamptz | no | |
 
-- Keys and indexes: index (`user_id`, `shown_at`); index `track_id`. Clicks are attributed through the listen `source` (#25).
+- Keys and indexes: index (`user_id`, `shown_at`); index `track_id`. Clicks are attributed through the listen `source` (#25): an impression is clicked when the same user starts that track with `source` `recs:<shelf>` within 24 hours (`received_at`). `recs.nightly` deletes rows older than 180 days (D-058).
 
 ### onboarding_genres
 

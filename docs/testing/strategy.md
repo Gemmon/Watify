@@ -108,6 +108,7 @@ Research could not confirm the terms of common free-music sites (the Free Music 
 |---|---|---|---|
 | Search | p95 under 200 ms on 10,000 seeded tracks | Local benchmark, `EXPLAIN ANALYZE` notes in the PR | plan.md § 8, #22 |
 | More like this | p95 under 100 ms at 10,000 tracks, `hnsw.ef_search` recorded | CI: `tests/integration/test_similar.py` on every backend run, table in the job summary | plan.md § 9, #24, D-050 |
+| For you offline evaluation | hit-rate@10 above the popularity baseline on held-out synthetic sessions, 10,000 seeded tracks | CI: `tests/integration/test_recs_evaluate.py` runs `python -m watify.recs.evaluate` on every backend run, report in the job summary | plan.md § 9, #25, D-058 |
 | k6 scenarios | p95 under 300 ms for JSON endpoints, about 50 virtual users | Compose stack; results in `docs/testing/load-results.md` | #44 |
 
 k6 is never run against production without the owner's yes (#44). If search misses its budget, Meilisearch is considered (D-020).
@@ -129,6 +130,23 @@ CI's backend job, GitHub's `ubuntu-24.04` runner, Postgres 18.7 with pgvector 0.
 - "Harder vectors" is a separate 10,000-vector table with three times the seed's noise and no uploader structure, queried without filters, so true neighbours are near-ties inside clusters of about 250; recall@10 was 1.000 at every value.
 - `GET /tracks/{id}/similar` end to end (signed in, through the test client, ten tracks with their JSON): p50 26.9 ms, **p95 36.2 ms**, max 242.3 ms; budget p95 < 100 ms. Most of the time after the kNN is the per-track analysis and media lookups of the track JSON.
 - At this size recall saturates from `ef_search` 64, and the kNN cost hardly moves up to 200. The default 100 is at least the 100 candidates, so the first HNSW pass already covers the over-fetch and iterative scanning only runs when filters drop rows. Synthetic embeddings are easier than real ones: measure again on real embeddings once the catalogue has them, and when it passes about 20,000 tracks (`hnsw.max_scan_tuples`).
+
+### For you: offline evaluation (#25, D-058)
+
+`python -m watify.recs.evaluate` on the 10,000-track seed: 200 synthetic listeners, each with 3 random anchor tracks whose 40 nearest neighbours are its favourites; 30 distinct listens per session (75 % favourites, completed; 25 % drawn by play count, half skipped); the first 24 stored as listens, the last 6 held out, their completed tracks the targets. hit-rate@10 is the share of listeners with a target in the top 10; recall@10 the mean share of their targets found. The popularity baseline is the 10 most played tracks the listener has not played or liked. Everything runs in one rolled-back transaction.
+
+CI run 47856724847 (2026-12-07, GitHub's `ubuntu-24.04` runner, Postgres 18.7, pgvector 0.8.7, 10,005 seeded tracks with embeddings, seed 25, defaults `SIMILAR_CANDIDATES` 100, `SIMILAR_EF_SEARCH` 100, `SIMILAR_MMR_LAMBDA` 0.7). Times are the database calls from Python inside the evaluation's transaction.
+
+| Method | listeners scored | hit-rate@10 | recall@10 | p50 ms | p95 ms |
+|---|---|---|---|---|---|
+| **For you (as served)** | 200 | **0.100** | 0.019 | 53.0 | 69.6 |
+| For you without MMR (lambda 1, ablation) | 200 | 0.120 | 0.025 | 57.0 | 76.3 |
+| Popularity baseline | 200 | 0.075 | 0.013 | 25.3 | 30.0 |
+
+- For you beats the baseline (20 listeners with a hit against 15) and covered 7.5 % of the catalogue across the 200 listeners; the evaluation took 36 s. The first run (47853966855, before the popular candidates were ranked before reading their embeddings) gave 0.105 against 0.075, with For you at 192 ms p50.
+- The task is hard by construction: half of each favourite neighbourhood is cluster mates from other uploaders' blocks, which the taste cannot tell from the rest of the cluster (seed layout, D-050), and MMR with the two-per-uploader cap spreads the top 10 over blocks. Without MMR the same candidates score 0.120: on this data the diversity costs about a sixth of the hits. Tune lambda and the blend on real listens, not on this.
+- `GET /me/recommendations?shelf=for_you` for a new user with three onboarding genres (20 items, signed in, through the test client): p50 164.4 ms, **p95 202.7 ms** (JSON budget p95 < 300 ms, #44). The genre filter needs the effective-genre join for every visible track, and the 20 tracks' JSON adds the per-track analysis and media lookups.
+- `GET /tracks/{id}/similar` in the same run, now logging impressions when signed in: p95 62.2 ms (budget 100 ms).
 
 ## Mobile E2E
 

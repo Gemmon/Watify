@@ -152,6 +152,10 @@ _JOINS: Final = (
     "ORDER BY ta.created_at DESC LIMIT 1) a ON true "
     "LEFT JOIN track_stats s ON s.track_id = t.id "
 )
+# The effective genre and the joins it needs (`t` is the track; `:model_version` bound),
+# for other read paths that filter by genre (For you, #25).
+EFFECTIVE_GENRE: Final = _GENRE
+EFFECTIVE_JOINS: Final = _JOINS
 
 
 def effective_sort(sort: Sort, query: str | None) -> Sort:

@@ -24,10 +24,14 @@ from watify.domain.listens import (
     ListenEventType,
 )
 from watify.engagement import service
+from watify.recs import taste
 
 router = APIRouter(tags=["engagement"])
 
 User = Annotated[CurrentUser, Depends(current_user)]
+
+# End reasons that change a taste vector (`watify.domain.recs.SIGNAL_WEIGHTS`).
+TASTE_REASONS = frozenset({EndReason.COMPLETE, EndReason.SKIP})
 
 
 @router.put(
@@ -39,8 +43,11 @@ User = Annotated[CurrentUser, Depends(current_user)]
     operation_id="likeTrack",
     responses=problem_responses(401, 404),
 )
-async def like_track(track_id: UUID, session: Session, user: User) -> Response:
+async def like_track(
+    track_id: UUID, session: Session, settings: AppSettings, user: User
+) -> Response:
     await service.like(session, user.id, track_id)
+    await taste.schedule_refresh(session, user.id, model_version=settings.active_analyzer_version)
     await session.commit()
     return Response(status_code=204)
 
@@ -53,8 +60,11 @@ async def like_track(track_id: UUID, session: Session, user: User) -> Response:
     operation_id="unlikeTrack",
     responses=problem_responses(401),
 )
-async def unlike_track(track_id: UUID, session: Session, user: User) -> Response:
+async def unlike_track(
+    track_id: UUID, session: Session, settings: AppSettings, user: User
+) -> Response:
     await service.unlike(session, user.id, track_id)
+    await taste.schedule_refresh(session, user.id, model_version=settings.active_analyzer_version)
     await session.commit()
     return Response(status_code=204)
 
@@ -142,11 +152,14 @@ class ListenBatchResult(BaseModel):
     description=f"Up to {MAX_BATCH} `start` and `end` events, no periodic progress events. "
     "Safe to resend: events are keyed by `client_event_id` per user, so a resent batch "
     "is not counted twice. A `start` with no `end` after 24 hours is closed by the "
-    "nightly job.",
+    "nightly job. A batch with a completed or skipped listen queues a refresh of the "
+    "caller's taste (For you).",
     operation_id="recordListens",
     responses=problem_responses(401, 422),
 )
-async def record_listens(body: ListenBatch, session: Session, user: User) -> ListenBatchResult:
+async def record_listens(
+    body: ListenBatch, session: Session, settings: AppSettings, user: User
+) -> ListenBatchResult:
     result = await service.record_events(
         session,
         user.id,
@@ -164,6 +177,10 @@ async def record_listens(body: ListenBatch, session: Session, user: User) -> Lis
             for e in body.events
         ],
     )
+    if result.accepted and any(e.reason in TASTE_REASONS for e in body.events):
+        await taste.schedule_refresh(
+            session, user.id, model_version=settings.active_analyzer_version
+        )
     await session.commit()
     return ListenBatchResult(
         accepted=result.accepted, duplicates=result.duplicates, ignored=result.ignored

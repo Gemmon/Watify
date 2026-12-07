@@ -1871,6 +1871,24 @@
         "title": "NewTrack",
         "type": "object"
       },
+      "OnboardingGenres": {
+        "properties": {
+          "genres": {
+            "description": "At least 3 different top-level genres (Blues; Brass & Military; Children's; Classical; Electronic; Folk, World, & Country; Funk / Soul; Hip Hop; Jazz; Latin; Non-Music; Pop; Reggae; Rock; Stage & Screen), matched case-insensitively; the answer spells them as the taxonomy does, in its order",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 15,
+            "title": "Genres",
+            "type": "array"
+          }
+        },
+        "required": [
+          "genres"
+        ],
+        "title": "OnboardingGenres",
+        "type": "object"
+      },
       "OverridesRequest": {
         "description": "Corrections of the analysis. A field you send replaces the stored correction and `null`\nclears it; a field you leave out stays as it is. `bpm_action` sets the BPM to double or\nhalf of the effective one, and cannot be sent with `bpm`.",
         "properties": {
@@ -2572,6 +2590,68 @@
         "title": "QueueItem",
         "type": "object"
       },
+      "RecommendationShelf": {
+        "properties": {
+          "because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Track"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "because_you_listened: the completed track the shelf is built on"
+          },
+          "items": {
+            "description": "Best first, at most 2 per uploader. Play them with the listen source `recs:<shelf>` so the click is attributed.",
+            "items": {
+              "$ref": "#/components/schemas/RecommendedTrack"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "shelf": {
+            "$ref": "#/components/schemas/RecommendationShelfName"
+          }
+        },
+        "required": [
+          "shelf",
+          "items"
+        ],
+        "title": "RecommendationShelf",
+        "type": "object"
+      },
+      "RecommendationShelfName": {
+        "enum": [
+          "for_you",
+          "because_you_listened",
+          "popular_in_genres"
+        ],
+        "title": "RecommendationShelfName",
+        "type": "string"
+      },
+      "RecommendedTrack": {
+        "properties": {
+          "sources": {
+            "description": "Why it is here: `taste` (near your taste), `followed` (a new upload of someone you follow), `popular` (popular in your genres), `similar` (near the `because` track)",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        },
+        "required": [
+          "track",
+          "sources"
+        ],
+        "title": "RecommendedTrack",
+        "type": "object"
+      },
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -2817,6 +2897,17 @@
           "popular"
         ],
         "title": "Sort",
+        "type": "string"
+      },
+      "Source": {
+        "description": "Why a track is on a shelf.",
+        "enum": [
+          "taste",
+          "followed",
+          "popular",
+          "similar"
+        ],
+        "title": "Source",
         "type": "string"
       },
       "StyleCount": {
@@ -4679,7 +4770,7 @@
     },
     "/listens": {
       "post": {
-        "description": "Up to 100 `start` and `end` events, no periodic progress events. Safe to resend: events are keyed by `client_event_id` per user, so a resent batch is not counted twice. A `start` with no `end` after 24 hours is closed by the nightly job.",
+        "description": "Up to 100 `start` and `end` events, no periodic progress events. Safe to resend: events are keyed by `client_event_id` per user, so a resent batch is not counted twice. A `start` with no `end` after 24 hours is closed by the nightly job. A batch with a completed or skipped listen queues a refresh of the caller's taste (For you).",
         "operationId": "recordListens",
         "requestBody": {
           "content": {
@@ -5366,6 +5457,98 @@
         ]
       }
     },
+    "/me/onboarding-genres": {
+      "get": {
+        "description": "Empty until the caller picks them.",
+        "operationId": "getOnboardingGenres",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingGenres"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The caller's onboarding genres",
+        "tags": [
+          "recs"
+        ]
+      },
+      "put": {
+        "description": "Replaces the caller's genres; at least 3 different top-level genres, else 422. Until the caller has listened to or liked anything, For you is popular tracks in these genres (and new uploads of followed users).",
+        "operationId": "setOnboardingGenres",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingGenres"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingGenres"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pick the genres For you starts from",
+        "tags": [
+          "recs"
+        ]
+      }
+    },
     "/me/password": {
       "post": {
         "description": "Needs the current password. Revokes all refresh tokens and returns new tokens for this client, as `POST /auth/login` does.",
@@ -5541,6 +5724,76 @@
         "summary": "The caller's playlists, newest first",
         "tags": [
           "playlists"
+        ]
+      }
+    },
+    "/me/recommendations": {
+      "get": {
+        "description": "`for_you`: tracks near the caller's taste (likes, completed and skipped listens, recent ones weighing more), new uploads of followed users and popular tracks in the onboarding genres, blended and diversified. `because_you_listened`: tracks like the caller's most recently completed track (`because`). `popular_in_genres`: most played in the onboarding genres (overall without any). Never the caller's own tracks, tracks played in the last 14 days or liked, or tracks of blocked users. The answer is logged as impressions.",
+        "operationId": "getRecommendations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "shelf",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RecommendationShelfName",
+              "default": "for_you"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationShelf"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "A recommendation shelf for the caller",
+        "tags": [
+          "recs"
         ]
       }
     },
@@ -7551,7 +7804,7 @@
     },
     "/tracks/{track_id}/similar": {
       "get": {
-        "description": "Nearest neighbours of the track's audio embedding (active analyzer version), re-ranked for variety (MMR), with at most 2 tracks per uploader. Only published public tracks the caller may see, never the caller's own. 404 for a track the caller may not see.",
+        "description": "Nearest neighbours of the track's audio embedding (active analyzer version), re-ranked for variety (MMR), with at most 2 tracks per uploader. Only published public tracks the caller may see, never the caller's own. 404 for a track the caller may not see. For a signed-in caller the answer is logged as impressions of the `more_like_this` shelf.",
         "operationId": "listSimilarTracks",
         "parameters": [
           {
