@@ -1,4 +1,4 @@
-"""One embedding row per track and analyzer version (#13, D-059).
+"""One embedding row per track and analyzer version (#13, D-060).
 
 Revision ID: 0009
 Revises: 0008

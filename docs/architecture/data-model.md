@@ -251,12 +251,12 @@ Every published version of the terms of use (D-029). The current version is the 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | track_id | uuid | no | Part of the primary key; FK `tracks`, ON DELETE CASCADE |
-| model_version | text | no | Part of the primary key (migration 0009, D-059): the vectors of two analyzer versions coexist during a backfill |
+| model_version | text | no | Part of the primary key (migration 0009, D-060): the vectors of two analyzer versions coexist during a backfill |
 | embedding | halfvec(1280) | no | Discogs-EffNet (`discogs-effnet-bs64`) embedding, mean over patches (plan.md § 5) |
 | created_at | timestamptz | no | |
 
 - Keys and indexes: HNSW `track_embeddings_discogs_effnet_embedding_idx` on `embedding` with `halfvec_cosine_ops` (#24).
-- A new model or dimension gets a new `track_embeddings_<model>` table and its own HNSW index, filled beside this one by the backfill (D-014, D-059); the steps are in [embedding-dimensions](../operations/embedding-dimensions.md).
+- A new model or dimension gets a new `track_embeddings_<model>` table and its own HNSW index, filled beside this one by the backfill (D-014, D-060); the steps are in [embedding-dimensions](../operations/embedding-dimensions.md).
 
 ### track_overrides
 

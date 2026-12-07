@@ -9,7 +9,7 @@
   `audit_log`, and resolves the target's open reports.
 
 - `POST /admin/analysis/backfill`: start (or continue) the backfill of an analyzer version
-  (#13, D-059): `analysis.backfill` analyses existing tracks from their streams in batches.
+  (#13, D-060): `analysis.backfill` analyses existing tracks from their streams in batches.
 
 No endpoint grants the admin role: `python -m watify.admin promote <email>` does.
 """

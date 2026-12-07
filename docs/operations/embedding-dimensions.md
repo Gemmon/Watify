@@ -1,6 +1,6 @@
 # Analyzer versions, backfills and new embedding dimensions
 
-How a new analyzer version, or an embedding of another size, goes live without downtime (#13, D-059, D-014).
+How a new analyzer version, or an embedding of another size, goes live without downtime (#13, D-060, D-014).
 
 ## Rules
 

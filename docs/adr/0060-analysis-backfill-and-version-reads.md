@@ -1,4 +1,4 @@
-# D-059. Analysis backfill from streams, one version-aware read module, embeddings keyed by version
+# D-060. Analysis backfill from streams, one version-aware read module, embeddings keyed by version
 
 - Status: proposed (awaiting the owner)
 - Date: 2026-12-07

@@ -1,4 +1,4 @@
-"""Backfill of a new analyzer version beside the active one (#13, D-059).
+"""Backfill of a new analyzer version beside the active one (#13, D-060).
 
 A fake analyzer v2 runs over seeded tracks that already have v1 rows and embeddings. v1 and v2
 rows coexist; `ACTIVE_ANALYZER_VERSION` decides what the shared read helper

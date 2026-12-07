@@ -48,6 +48,10 @@ REFRESH_PER_IP = Limit("refresh-ip", 120, 900)
 FORGOT_PER_IP = Limit("forgot-ip", 5, 3600)
 FORGOT_PER_EMAIL = Limit("forgot-email", 3, 3600)
 RESET_PER_IP = Limit("reset-ip", 10, 3600)
+# Per signed-in user (#16): guessing the password through a stolen access token, and the
+# export, which reads many tables.
+SENSITIVE_PER_USER = Limit("sensitive-user", 10, 900)
+EXPORT_PER_USER = Limit("export-user", 5, 3600)
 
 
 class RateLimiter:
