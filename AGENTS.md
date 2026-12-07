@@ -24,7 +24,7 @@ Tests that need a database run when `TEST_DATABASE_URL` points at a Postgres; in
 1. **Plan.** A piece of work starts as a plan: `plan.md` at the root, one at a time. A finished plan moves to `docs/plan/done/`, next to its issue split in `docs/plan/`.
 2. **Split.** The plan is split into issues with the `split-plan` skill (`.agents/skills/split-plan/`). Every issue carries `Source: plan.md § <n>` and `Done when:`.
 3. **Human review.** A human reviews the split before any issue is published. No issue is published without their yes.
-4. **Workers.** One worker per issue, each on its own branch or worktree. Pick the model and the effort per issue: the strongest for logic, a cheaper one for views, copy and tests.
+4. **Workers.** One worker per issue, each on its own branch or worktree. Pick the model and the effort per issue: the strongest for logic, a cheaper one for views, copy and tests. A worker runs the local checks (Commands above) before it pushes, and pushes as few times as practical: every push is a CI run, and every job in it bills at least one Actions minute (D-057).
 5. **Closing comment.** A worker closes its issue with a comment in exactly this shape:
 
    ```
