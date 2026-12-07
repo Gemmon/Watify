@@ -48,6 +48,15 @@ def track_prefix(track_id: str) -> str:
     return f"tracks/{track_id}/"
 
 
+def avatar_prefix(user_id: str) -> str:
+    return f"avatars/{user_id}/"
+
+
+def avatar_key(user_id: str, avatar_id: str) -> str:
+    """One object per avatar upload; the profile points at the one in use (#16)."""
+    return f"avatars/{user_id}/{avatar_id}"
+
+
 class Storage:
     def __init__(self, settings: Settings) -> None:
         self.bucket = settings.r2_bucket
