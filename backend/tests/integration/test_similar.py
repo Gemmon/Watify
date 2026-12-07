@@ -48,7 +48,7 @@ from watify.domain.similar import PER_UPLOADER
 from watify.recs import similar
 from watify.settings import Settings
 
-pytestmark = needs_database
+pytestmark = [needs_database, pytest.mark.benchmark]
 
 BULK_TRACKS = 10_000
 # Every 50th bulk track: 200 query tracks spread over all clusters and uploaders.
