@@ -39,7 +39,7 @@ class Limit:
 
 # Per IP limits leave room for a household or office behind one address; per email limits
 # stop guessing against one account from many addresses.
-REGISTER_PER_IP = Limit("register-ip", 10, 3600)
+REGISTER_PER_IP = Limit("register-ip", 10, 3600)  # count from REGISTER_PER_IP_PER_HOUR
 REGISTER_PER_EMAIL = Limit("register-email", 3, 3600)
 VERIFY_PER_IP = Limit("verify-ip", 20, 3600)
 LOGIN_PER_IP = Limit("login-ip", 30, 900)
@@ -112,3 +112,10 @@ def client_ip(request: Request, settings: Settings) -> str:
         except ValueError:
             pass
     return request.client.host if request.client else "unknown"
+
+
+def register_per_ip(settings: Settings) -> Limit:
+    """`REGISTER_PER_IP` with the count of `REGISTER_PER_IP_PER_HOUR`."""
+    return Limit(
+        REGISTER_PER_IP.name, settings.register_per_ip_per_hour, REGISTER_PER_IP.window_seconds
+    )

@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     jwt_active_kid: str | None = None
     # Shared with the Pages Function: X-Client-IP is trusted only with this secret (D-023).
     proxy_shared_secret: SecretStr | None = None
+    # Sign-ups per client IP per hour (#14). Raised only for the CI end-to-end run, whose
+    # browser tests all sign up from one address.
+    register_per_ip_per_hour: int = Field(default=10, ge=1)
     # Where links in emails point: the web app serves /verify-email and /reset-password.
     public_web_url: str = "http://localhost:5173"
 
