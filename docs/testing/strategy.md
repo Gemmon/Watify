@@ -108,6 +108,7 @@ Research could not confirm the terms of common free-music sites (the Free Music 
 |---|---|---|---|
 | Search | p95 under 200 ms on 10,000 seeded tracks | Local benchmark, `EXPLAIN ANALYZE` notes in the PR | plan.md § 8, #22 |
 | More like this | p95 under 100 ms at 10,000 tracks, `hnsw.ef_search` recorded | CI: `tests/integration/test_similar.py` on every backend run, table in the job summary | plan.md § 9, #24, D-050 |
+| For you offline evaluation | hit-rate@10 above the popularity baseline on held-out synthetic sessions, 10,000 seeded tracks | CI: `tests/integration/test_recs_evaluate.py` runs `python -m watify.recs.evaluate` on every backend run, report in the job summary | plan.md § 9, #25, D-058 |
 | k6 scenarios | p95 under 300 ms for JSON endpoints, about 50 virtual users | Compose stack; results in `docs/testing/load-results.md` | #44 |
 
 k6 is never run against production without the owner's yes (#44). If search misses its budget, Meilisearch is considered (D-020).
@@ -129,6 +130,12 @@ CI's backend job, GitHub's `ubuntu-24.04` runner, Postgres 18.7 with pgvector 0.
 - "Harder vectors" is a separate 10,000-vector table with three times the seed's noise and no uploader structure, queried without filters, so true neighbours are near-ties inside clusters of about 250; recall@10 was 1.000 at every value.
 - `GET /tracks/{id}/similar` end to end (signed in, through the test client, ten tracks with their JSON): p50 26.9 ms, **p95 36.2 ms**, max 242.3 ms; budget p95 < 100 ms. Most of the time after the kNN is the per-track analysis and media lookups of the track JSON.
 - At this size recall saturates from `ef_search` 64, and the kNN cost hardly moves up to 200. The default 100 is at least the 100 candidates, so the first HNSW pass already covers the over-fetch and iterative scanning only runs when filters drop rows. Synthetic embeddings are easier than real ones: measure again on real embeddings once the catalogue has them, and when it passes about 20,000 tracks (`hnsw.max_scan_tuples`).
+
+### For you: offline evaluation (#25, D-058)
+
+`python -m watify.recs.evaluate` on the 10,000-track seed: 200 synthetic listeners, each with 3 random anchor tracks whose 40 nearest neighbours are its favourites; 30 distinct listens per session (75 % favourites, completed; 25 % drawn by play count, half skipped); the first 24 stored as listens, the last 6 held out, their completed tracks the targets. hit-rate@10 is the share of listeners with a target in the top 10; recall@10 the mean share of their targets found. The popularity baseline is the 10 most played tracks the listener has not played or liked. Everything runs in one rolled-back transaction.
+
+Numbers: pending the first CI run.
 
 ## Mobile E2E
 

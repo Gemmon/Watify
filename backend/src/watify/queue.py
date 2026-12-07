@@ -46,6 +46,7 @@ TASK_MODULES: Final = (
     "watify.search_index",
     "watify.tracks.jobs",
     "watify.engagement.jobs",
+    "watify.recs.jobs",
 )
 
 # The connector here is never opened: the API defers jobs on the caller's own
@@ -305,6 +306,8 @@ PERIODIC_JOBS: Final = (
     PeriodicJob("tracks.requeue_unanalysed"),
     # Close orphaned listen starts, roll up events older than 180 days, refresh stats (#18).
     PeriodicJob("listens.nightly"),
+    # Recompute every taste vector, delete impressions older than 180 days (#25).
+    PeriodicJob("recs.nightly"),
 )
 
 

@@ -14,9 +14,11 @@
 
 `SIMILAR_EF_SEARCH`, `SIMILAR_CANDIDATES` and `SIMILAR_MMR_LAMBDA` tune it; the benchmark
 in `tests/integration/test_similar.py` measures recall and latency on 10,000 tracks.
+For you (#25, `watify.recs.for_you`) runs the same kNN around a taste vector (`knn_sql`).
 """
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
@@ -34,13 +36,21 @@ from watify.visibility import VIEWER_PARAM, track_visible, visibility_params
 EMBEDDING_TABLE: Final = "track_embeddings_discogs_effnet"
 HNSW_INDEX: Final = "track_embeddings_discogs_effnet_embedding_idx"
 
-# The query vector is read once (a materialized CTE, an InitPlan below), so the ORDER BY
-# compares against a constant and the planner can drive the scan from the HNSW index.
-# Only constants and a validated alias are interpolated; every value is bound.
-CANDIDATES_SQL: Final = f"""
+type Vector = np.ndarray[Any, np.dtype[np.float32]]
+
+
+def knn_sql(query: str, condition: str) -> str:
+    """The filtered kNN around the vector that `query` selects (as `embedding`).
+
+    The query vector is read once (a materialized CTE, an InitPlan below), so the ORDER BY
+    compares against a constant and the planner can drive the scan from the HNSW index.
+    Every filter is inside the scan: the active version, `condition` on the embedding row
+    `e`, not the viewer's own tracks, visible to the viewer. `query` and `condition` are
+    constant SQL of this package; every value is bound.
+    """
+    return f"""
 WITH query AS MATERIALIZED (
-    SELECT embedding FROM {EMBEDDING_TABLE}
-    WHERE track_id = :track_id AND model_version = :model_version
+    {query}
 )
 SELECT e.track_id, t.owner_id,
        e.embedding <=> (SELECT embedding FROM query) AS distance,
@@ -49,12 +59,24 @@ FROM {EMBEDDING_TABLE} e
 JOIN tracks t ON t.id = e.track_id
 WHERE EXISTS (SELECT 1 FROM query)
   AND e.model_version = :model_version
-  AND e.track_id <> :track_id
+  AND {condition}
   AND t.owner_id IS DISTINCT FROM :{VIEWER_PARAM}
   AND {track_visible("t")}
 ORDER BY e.embedding <=> (SELECT embedding FROM query)
 LIMIT :candidates
 """
+
+
+_TRACK_VECTOR: Final = (
+    f"SELECT embedding FROM {EMBEDDING_TABLE} "
+    "WHERE track_id = :track_id AND model_version = :model_version"
+)
+# Tracks in :exclude (a uuid[]) are left out inside the scan too.
+EXCLUDE_CONDITION: Final = "e.track_id <> ALL(CAST(:exclude AS uuid[]))"
+CANDIDATES_SQL: Final = knn_sql(_TRACK_VECTOR, "e.track_id <> :track_id")
+CANDIDATES_EXCLUDING_SQL: Final = knn_sql(
+    _TRACK_VECTOR, f"e.track_id <> :track_id AND {EXCLUDE_CONDITION}"
+)
 
 # hnsw.* settings for this transaction only; values are bound.
 _SET_SEARCH = text(
@@ -69,8 +91,8 @@ _SET_EXACT = text("SELECT set_config('enable_indexscan', 'off', true)")
 class Candidate:
     track_id: UUID
     owner_id: UUID
-    distance: float  # cosine distance to the track: 0 identical, 2 opposite
-    vector: np.ndarray[Any, np.dtype[np.float32]]
+    distance: float  # cosine distance to the query vector: 0 identical, 2 opposite
+    vector: Vector
 
     @property
     def similarity(self) -> float:
@@ -88,7 +110,7 @@ def candidate_params(
     }
 
 
-def decode_halfvec(data: bytes) -> np.ndarray[Any, np.dtype[np.float32]]:
+def decode_halfvec(data: bytes) -> Vector:
     """A halfvec from `halfvec_send`: int16 dim, int16 unused, then big-endian halves."""
     return np.frombuffer(data, dtype=">f2", offset=4).astype(np.float32)
 
@@ -102,24 +124,43 @@ async def nearest_candidates(
     candidates: int,
     ef_search: int,
     exact: bool = False,
+    exclude: Sequence[UUID] = (),
 ) -> list[Candidate]:
     """The nearest visible neighbours, nearest first; empty when the track has no embedding
-    of `model_version`. `exact` scans every row instead of the index (benchmarks only).
+    of `model_version`. `exact` scans every row instead of the index (benchmarks only);
+    tracks in `exclude` are left out inside the scan.
 
     Sets `hnsw.*` with SET LOCAL semantics: the caller's transaction keeps them until it
     ends.
     """
+    params = candidate_params(
+        track_id, viewer_id, model_version=model_version, candidates=candidates
+    )
+    sql = CANDIDATES_SQL
+    if exclude:
+        sql = CANDIDATES_EXCLUDING_SQL
+        params["exclude"] = list(exclude)
+    return await run_knn(session, sql, params, ef_search=ef_search, exact=exact)
+
+
+async def run_knn(
+    session: AsyncSession,
+    sql: str,
+    params: dict[str, Any],
+    *,
+    ef_search: int,
+    exact: bool = False,
+) -> list[Candidate]:
+    """Run a `knn_sql` statement with the HNSW settings; candidates nearest first."""
     await session.execute(_SET_SEARCH, {"ef_search": str(ef_search)})
     if exact:
         await session.execute(_SET_EXACT)
     rows = (
         await session.execute(
-            # Only constants and a validated alias are interpolated; values are bound.
+            # Only this package's constant SQL (`knn_sql`) is run; values are bound.
             # nosemgrep: avoid-sqlalchemy-text
-            text(CANDIDATES_SQL),
-            candidate_params(
-                track_id, viewer_id, model_version=model_version, candidates=candidates
-            ),
+            text(sql),
+            params,
         )
     ).all()
     found = [
@@ -134,15 +175,20 @@ async def nearest_candidates(
     return found
 
 
-def pairwise_similarity(candidates: list[Candidate]) -> list[list[float]]:
-    """Cosine similarity of every pair of candidates."""
-    if not candidates:
+def similarity_matrix(vectors: Sequence[Vector]) -> list[list[float]]:
+    """Cosine similarity of every pair of vectors; a zero vector is 0 to everything."""
+    if not vectors:
         return []
-    vectors = np.stack([c.vector for c in candidates])
-    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
-    unit = vectors / np.where(norms == 0, 1.0, norms)
+    stacked = np.stack(vectors)
+    norms = np.linalg.norm(stacked, axis=1, keepdims=True)
+    unit = stacked / np.where(norms == 0, 1.0, norms)
     matrix: list[list[float]] = (unit @ unit.T).tolist()
     return matrix
+
+
+def pairwise_similarity(candidates: list[Candidate]) -> list[list[float]]:
+    """Cosine similarity of every pair of candidates."""
+    return similarity_matrix([c.vector for c in candidates])
 
 
 def rerank(
@@ -158,6 +204,21 @@ def rerank(
         per_uploader=per_uploader,
     )
     return [candidates[i] for i in picked]
+
+
+async def tracks_by_id(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, tracks.Track]:
+    """The track rows of `ids`; the caller has already applied the visibility rules."""
+    if not ids:
+        return {}
+    rows = (
+        await session.execute(
+            # Only the constant column list is interpolated; the ids are bound.
+            # nosemgrep: avoid-sqlalchemy-text
+            text(f"SELECT {tracks.TRACK_COLUMNS} FROM tracks t WHERE t.id = ANY(:ids)"),
+            {"ids": list(ids)},
+        )
+    ).all()
+    return {row.id: tracks.track_from_row(row) for row in rows}
 
 
 @dataclass(frozen=True)
@@ -187,17 +248,7 @@ async def similar_tracks(
         ef_search=ef_search,
     )
     picked = rerank(nearest, lam=lam, limit=limit)
-    if not picked:
-        return []
-    rows = (
-        await session.execute(
-            # Only the constant column list is interpolated; the ids are bound.
-            # nosemgrep: avoid-sqlalchemy-text
-            text(f"SELECT {tracks.TRACK_COLUMNS} FROM tracks t WHERE t.id = ANY(:ids)"),
-            {"ids": [c.track_id for c in picked]},
-        )
-    ).all()
-    by_id = {row.id: tracks.track_from_row(row) for row in rows}
+    by_id = await tracks_by_id(session, [c.track_id for c in picked])
     return [
         SimilarTrack(by_id[c.track_id], round(c.similarity, 4))
         for c in picked
