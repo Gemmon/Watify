@@ -29,7 +29,7 @@ from watify import seed
 from watify.api import create_app
 from watify.recs import evaluate
 
-pytestmark = needs_database
+pytestmark = [needs_database, pytest.mark.benchmark]
 
 BULK_TRACKS = 10_000
 GENRES = ["Electronic", "Jazz", "Reggae"]

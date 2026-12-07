@@ -48,7 +48,7 @@ from watify.domain.similar import PER_UPLOADER
 from watify.recs import similar
 from watify.settings import Settings
 
-pytestmark = needs_database
+pytestmark = [needs_database, pytest.mark.benchmark]
 
 BULK_TRACKS = 10_000
 # Every 50th bulk track: 200 query tracks spread over all clusters and uploaders.
@@ -200,29 +200,109 @@ def test_the_knn_runs_on_the_hnsw_index(catalogue: str, settings: Settings) -> N
 def test_the_answer_is_mmr_over_the_nearest_neighbours(
     catalogue: str, settings: Settings, api: tuple[FastAPI, TestClient]
 ) -> None:
+    """The answer is exactly MMR over the kNN's candidates, and those are the true neighbours.
+
+    Not "MMR over the exact neighbours": past each query's own block the seed's candidates
+    are near ties (ranks 20 to 100 within about 0.02 cosine similarity), and MMR is greedy,
+    so one candidate swapped at rank 90 changes later picks through the redundancy term
+    (down to 5 of 10 in common in a numpy replay of the seed). HNSW's recall@100 of about
+    0.998 makes such a swap likely somewhere among 40 queries; comparing the two MMR answers
+    failed on that, not on a wrong answer.
+    """
     _, client = api
     queries = QUERY_TRACKS[:40]
 
-    async def expected(sessions: async_sessionmaker[AsyncSession]) -> list[list[UUID]]:
-        answers: list[list[UUID]] = []
-        for track in queries:
-            exact = await candidates_for(sessions, track, settings, ef_search=40, exact=True)
-            picked = similar.rerank(exact, lam=settings.similar_mmr_lambda, limit=10)
-            answers.append([c.track_id for c in picked])
-        return answers
+    async def fetch(
+        sessions: async_sessionmaker[AsyncSession],
+    ) -> list[tuple[list[similar.Candidate], list[similar.Candidate]]]:
+        return [
+            (
+                await candidates_for(sessions, track, settings, ef_search=40, exact=True),
+                await candidates_for(
+                    sessions, track, settings, ef_search=settings.similar_ef_search
+                ),
+            )
+            for track in queries
+        ]
 
-    wanted = with_sessions(catalogue, expected)
-    same = 0
-    overlaps: list[float] = []
-    for track, want in zip(queries, wanted, strict=True):
+    fetched = with_sessions(catalogue, fetch)
+    for track, (exact, knn) in zip(queries, fetched, strict=True):
+        exact_ids = [c.track_id for c in exact]
+        knn_ids = [c.track_id for c in knn]
+        rank = {t: i for i, t in enumerate(exact_ids)}
+        about = (
+            f"query {track}: {len(knn)} kNN and {len(exact)} exact candidates; farthest "
+            f"distance kNN {knn[-1].distance if knn else None}, exact "
+            f"{exact[-1].distance if exact else None}; exact top 10 missing from the kNN at "
+            f"exact ranks {sorted(rank[t] for t in set(exact_ids[:10]) - set(knn_ids))}; "
+            f"kNN candidates past the exact 100: {len(set(knn_ids) - set(exact_ids))}"
+        )
+        # The kNN is approximate, but holds the true neighbourhood.
+        assert len(knn) == len(exact) == settings.similar_candidates, about
+        assert len(set(knn_ids[:10]) & set(exact_ids[:10])) >= 9, about
+        assert len(set(knn_ids) & set(exact_ids)) >= 0.9 * len(exact_ids), about
+
+        want = [c.track_id for c in similar.rerank(knn, lam=settings.similar_mmr_lambda, limit=10)]
         got = similar_ids(client, track)
         assert len(got) == 10
         assert track not in got
-        overlaps.append(len(set(got) & set(want)) / len(want))
-        same += got == want
-    # HNSW is approximate: nearly every answer is exactly MMR over the true neighbours.
-    assert min(overlaps) >= 0.8, overlaps
-    assert same >= 0.9 * len(queries), f"{same} of {len(queries)} identical"
+        assert got == want, f"{about}; endpoint {got}, MMR over the kNN {want}"
+
+
+def test_a_cached_plan_never_decides_between_index_and_exact(
+    catalogue: str, settings: Settings
+) -> None:
+    """psycopg prepares a statement on its sixth run; Postgres may then reuse one generic
+    plan for it, built under the settings of the transaction that first ran it. CI once
+    measured the "index" kNN at the speed and recall of the exact one this way. With
+    `plan_cache_mode = force_generic_plan` on the connection, a plan cached by one mode would
+    always leak into the other: an exact kNN must still scan the table, an index kNN not."""
+
+    async def work(
+        sessions: async_sessionmaker[AsyncSession], modes: tuple[bool, bool]
+    ) -> list[tuple[bool, int]]:
+        # Counts not yet flushed to the cumulative statistics, which can outlive a
+        # transaction: compare before and after the kNN.
+        count = text("SELECT pg_stat_get_xact_numscans(CAST(:table AS regclass))")
+
+        async def table_scans(*, exact: bool) -> int:
+            async with sessions() as session, session.begin():
+                table = {"table": similar.EMBEDDING_TABLE}
+                before = (await session.execute(count, table)).scalar_one()
+                found = await similar.nearest_candidates(
+                    session,
+                    QUERY_TRACKS[0],
+                    None,
+                    model_version=settings.active_analyzer_version,
+                    candidates=settings.similar_candidates,
+                    ef_search=settings.similar_ef_search,
+                    exact=exact,
+                )
+                assert len(found) == settings.similar_candidates
+                after = (await session.execute(count, table)).scalar_one()
+                return int(after) - int(before)
+
+        async with sessions() as session, session.begin():
+            # Session level: kept by the pool's only connection for every call below.
+            await session.execute(text("SET plan_cache_mode = force_generic_plan"))
+            await session.execute(text("SET max_parallel_workers_per_gather = 0"))
+        runs: list[tuple[bool, int]] = []
+        for exact in modes:
+            runs += [(exact, await table_scans(exact=exact)) for _ in range(8)]
+        return runs
+
+    async def go(modes: tuple[bool, bool]) -> list[tuple[bool, int]]:
+        engine = create_async_engine(catalogue, pool_size=1, max_overflow=0)
+        try:
+            return await work(async_sessionmaker[AsyncSession](engine), modes)
+        finally:
+            await engine.dispose()
+
+    for modes in ((True, False), (False, True)):
+        runs = run(go(modes))
+        # (exact, sequential scans of the embedding table in that transaction)
+        for exact, scans in runs:
+            assert (scans >= 1) if exact else (scans == 0), runs
 
 
 def test_at_most_two_tracks_per_uploader_and_the_seed_needs_the_cap(
@@ -372,6 +452,10 @@ def test_recall_on_harder_vectors(
 
     def neighbours(query: int, ef_search: int | None) -> tuple[list[int], float]:
         with engine.connect() as connection:
+            # As in `similar.nearest_candidates`: no cached plan across the two modes.
+            connection.execute(
+                text("SELECT set_config('plan_cache_mode', 'force_custom_plan', true)")
+            )
             if ef_search is None:
                 connection.execute(text("SELECT set_config('enable_indexscan', 'off', true)"))
             else:

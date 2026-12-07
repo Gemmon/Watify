@@ -1,8 +1,8 @@
 # D-058. For you: taste refresh, blended shelves, impressions and an offline evaluation
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-07
-- Decided by: worker's proposal (#25), waiting for the user's review
+- Decided by: user at review (2026-12-07), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)
 
 ## Context

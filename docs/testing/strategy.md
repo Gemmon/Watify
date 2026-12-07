@@ -12,14 +12,14 @@ Developers need no Docker (D-031): unit tests run natively, and CI runs everythi
 | Backend integration | `pytest tests/integration` | `TEST_DATABASE_URL` (Postgres + pgvector service container in CI, a Neon dev branch locally) and `TEST_S3_ENDPOINT` (SeaweedFS service container in CI); console mailer | SQL, migrations, presigned URLs with Range, email flows, queue and wake | #5, #8, #14, #40 |
 | Migrations | Alembic in CI (`ci.yml` step "Migrations upgrade, downgrade, upgrade") | Fresh `pgvector/pgvector` service container | `upgrade head`, `downgrade base`, `upgrade head` all succeed | #6 |
 | Audio and analysis | pytest on generated and CC0 fixtures | Worker image | -14 ± 1 LUFS, AAC-LC near 160 kbps, 1,000 peaks, BPM within ± 2 or flagged half/double, genre per fixture, duplicates held | #10, #11, #12 |
-| Images | `ci.yml` job `images` | Real API and worker images built with buildx | Both images build, and the API image answers `/healthz` with the commit in `X-Release` | #40, #45 |
+| Images | `ci.yml` job `images` (when the Dockerfiles, the locks or the compose files change, and on main, D-057) | Real API and worker images built with buildx, then the compose stack started from them (D-056) | Both images build, the API image answers `/healthz` with the commit in `X-Release`, and the stack uploads and analyses a fixture | #40, #45, #91 |
 | Contract | Schemathesis + oasdiff | API container from `backend/openapi.json` | No 5xx on generated requests; no breaking change without notice | #41 |
 | Web unit | Vitest + Testing Library + MSW | jsdom | Components, player store, client usage | #30 |
 | Web E2E | Playwright | API and web started in the CI job, through `/api` | Journeys: register via the console mailer's link, persistent player, upload, discovery, safety and admin | #30 to #34, #42 |
 | Android unit and UI | JUnit, MockK, Turbine, Robolectric | JVM | ViewModels, repositories, authenticator, Compose screens | #35 |
 | Android E2E | Maestro flows in `android/maestro/` | Emulator against the API started in the CI job | Login, playback, upload, discovery journey, safety | #36 to #38, #43 |
 | Recommendations | `python -m watify.recs.evaluate` | Seed data, synthetic sessions | hit-rate@10 above the popularity baseline | #25 |
-| Benchmarks | Scripts over the 10,000-track seed | Local Postgres | Search p95 under 200 ms, similar p95 under 100 ms | #22, #24 |
+| Benchmarks | pytest marker `benchmark` (`test_search_benchmark.py`, `test_similar.py`) over the 10,000-track seed | Postgres service container in CI (step "Benchmarks" of job `backend`, only when search, recs, the seed or these tests change, and on main, D-057); any `TEST_DATABASE_URL` locally | Search p95 under 200 ms, similar p95 under 100 ms, kNN recall | #22, #24 |
 | Load | k6 (`grafana/k6` image), scripts in `infra/k6/` | Compose stack | p95 thresholds for browse, search, stream redirect, upload | #44 |
 | Security | gitleaks, Semgrep Free, Trivy, Dependabot | Diff, source, images, manifests | No secrets, no fixable HIGH or CRITICAL image findings | #46 |
 
