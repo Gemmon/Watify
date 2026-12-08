@@ -47,7 +47,14 @@ RECENT_PLAYS: Final = timedelta(days=14)
 # Uploads of followed users published this recently are For you candidates.
 FOLLOWED_UPLOADS: Final = timedelta(days=30)
 
-# Relevance = TASTE_WEIGHT * similarity to the taste vector (0 without one)
+# For you also searches around each of the listener's latest liked or completed tracks (at
+# most ANCHOR_TRACKS, each giving ANCHOR_CANDIDATES neighbours): a mean of several distinct
+# interests can sit between them, near none (D-060).
+ANCHOR_TRACKS: Final = 8
+ANCHOR_CANDIDATES: Final = 25
+
+# Relevance = TASTE_WEIGHT * similarity (the higher of: to the taste vector, to the nearest
+#             anchor track; 0 without either)
 #           + FOLLOWED_BONUS when a followed user uploaded it
 #           + POPULAR_WEIGHT * popularity score (0 to 1).
 TASTE_WEIGHT: Final = 1.0
@@ -72,7 +79,7 @@ class Source(StrEnum):
     TASTE = "taste"  # near the listener's taste vector
     FOLLOWED = "followed"  # a recent upload of a followed user
     POPULAR = "popular"  # popular in the onboarding genres (or overall)
-    SIMILAR = "similar"  # near a track the listener completed
+    SIMILAR = "similar"  # near a track the listener completed (or liked, in For you)
 
 
 @dataclass(frozen=True)

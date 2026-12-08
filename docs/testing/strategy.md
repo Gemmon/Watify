@@ -133,7 +133,7 @@ CI's backend job, GitHub's `ubuntu-24.04` runner, Postgres 18.7 with pgvector 0.
 
 ### For you: offline evaluation (#25, D-058)
 
-`python -m watify.recs.evaluate` on the 10,000-track seed: 200 synthetic listeners, each with 3 random anchor tracks whose 40 nearest neighbours are its favourites; 30 distinct listens per session (75 % favourites, completed; 25 % drawn by play count, half skipped); the first 24 stored as listens, the last 6 held out, their completed tracks the targets. hit-rate@10 is the share of listeners with a target in the top 10; recall@10 the mean share of their targets found. The popularity baseline is the 10 most played tracks the listener has not played or liked. Everything runs in one rolled-back transaction.
+`python -m watify.recs.evaluate` on the 10,000-track seed: 500 synthetic listeners (200 before D-060), each with 3 random anchor tracks whose 40 nearest neighbours are its favourites; 30 distinct listens per session (75 % favourites, completed; 25 % drawn by play count, half skipped); the first 24 stored as listens, the last 6 held out, their completed tracks the targets. hit-rate@10 is the share of listeners with a target in the top 10; recall@10 the mean share of their targets found. The popularity baseline is the 10 most played tracks the listener has not played or liked. Everything runs in one rolled-back transaction.
 
 CI run 47856724847 (2026-12-07, GitHub's `ubuntu-24.04` runner, Postgres 18.7, pgvector 0.8.7, 10,005 seeded tracks with embeddings, seed 25, defaults `SIMILAR_CANDIDATES` 100, `SIMILAR_EF_SEARCH` 100, `SIMILAR_MMR_LAMBDA` 0.7). Times are the database calls from Python inside the evaluation's transaction.
 
