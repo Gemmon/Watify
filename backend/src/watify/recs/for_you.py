@@ -24,6 +24,7 @@ import numpy as np
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from watify.analysis.reads import EMBEDDING_TABLE
 from watify.domain.recs import (
     ANCHOR_CANDIDATES,
     ANCHOR_TRACKS,
@@ -36,7 +37,6 @@ from watify.domain.recs import (
 )
 from watify.domain.similar import mmr_rerank
 from watify.recs.similar import (
-    EMBEDDING_TABLE,
     EXCLUDE_CONDITION,
     Vector,
     decode_halfvec,
