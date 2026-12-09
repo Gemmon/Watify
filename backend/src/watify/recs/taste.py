@@ -20,8 +20,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify import queue
+from watify.analysis.reads import EMBEDDING_TABLE
 from watify.domain.recs import Signal, TasteSignal, heaviest, taste_weights
-from watify.recs.similar import EMBEDDING_TABLE, Vector, decode_halfvec
+from watify.recs.similar import Vector, decode_halfvec
 
 REFRESH_TASTE: Final = "recs.refresh_taste"
 # The API wakes the worker for a refresh only when the stored taste is older than this.

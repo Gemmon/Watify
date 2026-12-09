@@ -20,6 +20,10 @@ def reset_link(web_url: str, token: str) -> str:
     return f"{web_url}/reset-password?{urlencode({'token': token})}"
 
 
+def email_change_link(web_url: str, token: str) -> str:
+    return f"{web_url}/confirm-email-change?{urlencode({'token': token})}"
+
+
 def _email(to: str, subject: str, paragraphs: list[str], link: tuple[str, str] | None) -> Email:
     """Build both bodies from the same paragraphs and an optional (label, url) link."""
     text = list(paragraphs)
@@ -74,4 +78,29 @@ def reset_email(to: str, link: str) -> Email:
             "email: your password stays the same.",
         ],
         ("Choose a new password", link),
+    )
+
+
+def email_change_email(to: str, display_name: str, link: str) -> Email:
+    return _email(
+        to,
+        "Confirm your new Watify email",
+        [
+            f"Hi {display_name}, confirm this address to use it for your Watify account.",
+            "The link works once and expires in 24 hours. Until you open it, the account keeps "
+            "its old address. If you did not ask for this, ignore this email.",
+        ],
+        ("Confirm your new email", link),
+    )
+
+
+def email_changed_notice(to: str, new_address: str) -> Email:
+    return _email(
+        to,
+        "Your Watify email was changed",
+        [
+            f"The email address of your Watify account is now {new_address}.",
+            "If you did not do this, reset your password and contact us at once.",
+        ],
+        None,
     )

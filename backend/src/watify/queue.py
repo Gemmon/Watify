@@ -45,7 +45,9 @@ TASK_MODULES: Final = (
     "watify.queue",
     "watify.search_index",
     "watify.tracks.jobs",
+    "watify.tracks.backfill",
     "watify.engagement.jobs",
+    "watify.accounts.deletion",
     "watify.recs.jobs",
 )
 
@@ -306,6 +308,10 @@ PERIODIC_JOBS: Final = (
     PeriodicJob("tracks.requeue_unanalysed"),
     # Close orphaned listen starts, roll up events older than 180 days, refresh stats (#18).
     PeriodicJob("listens.nightly"),
+    # Deleted accounts whose deletion job was lost or failed (#16).
+    PeriodicJob("accounts.requeue_deletions"),
+    # Evidence of deleted accounts, once its reports are resolved or after 90 days (#16).
+    PeriodicJob("accounts.purge_evidence"),
     # Recompute every taste vector, delete impressions older than 180 days (#25).
     PeriodicJob("recs.nightly"),
 )

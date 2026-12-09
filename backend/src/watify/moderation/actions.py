@@ -236,6 +236,19 @@ async def _uphold_strike(
             {"user": target.owner_id},
         )
     ).scalar_one()
+    # The owner may be the tombstone of a deleted account that held this track as evidence
+    # (D-059, its email is `<sha256>@deleted.invalid`): the strike goes on the identity list
+    # too, so the same address cannot register again.
+    await session.execute(
+        text(
+            "INSERT INTO banned_identities (email_sha256, reason, strike_count) "
+            "SELECT split_part(email, '@', 1), 'copyright_strikes', 1 FROM users "
+            "WHERE id = :id AND email LIKE '%@deleted.invalid' "
+            "ON CONFLICT (email_sha256) DO UPDATE "
+            "SET strike_count = banned_identities.strike_count + 1"
+        ),
+        {"id": target.owner_id},
+    )
     banned = uploads_banned_after(count)
     if banned:
         await session.execute(

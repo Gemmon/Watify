@@ -44,6 +44,7 @@ from tests.conftest import (
 )
 from tests.database import alembic_config, needs_database, scratch_database
 from watify import seed
+from watify.analysis.reads import EMBEDDING_TABLE, HNSW_INDEX
 from watify.domain.similar import PER_UPLOADER
 from watify.recs import similar
 from watify.settings import Settings
@@ -194,7 +195,7 @@ def test_the_knn_runs_on_the_hnsw_index(catalogue: str, settings: Settings) -> N
             return "\n".join(row[0] for row in rows)
 
     plan = with_sessions(catalogue, explain)
-    assert similar.HNSW_INDEX in plan, plan
+    assert HNSW_INDEX in plan, plan
 
 
 def test_the_answer_is_mmr_over_the_nearest_neighbours(
@@ -267,7 +268,7 @@ def test_a_cached_plan_never_decides_between_index_and_exact(
 
         async def table_scans(*, exact: bool) -> int:
             async with sessions() as session, session.begin():
-                table = {"table": similar.EMBEDDING_TABLE}
+                table = {"table": EMBEDDING_TABLE}
                 before = (await session.execute(count, table)).scalar_one()
                 found = await similar.nearest_candidates(
                     session,
