@@ -3,19 +3,18 @@ import { Link } from '@tanstack/react-router'
 import { useId, useState, type SyntheticEvent } from 'react'
 import {
   acceptTerms,
-  blockUser,
   createComment,
-  createReport,
   currentTerms,
   deleteComment,
   editComment,
   listComments,
   type Comment,
-  type ReportReason,
 } from '../api/generated'
 import { useCurrentUserId } from '../lib/current-user'
 import { problemMessage } from '../lib/problem'
 import { useSignedIn } from '../lib/session'
+import { BlockDialog } from '../safety/BlockDialog'
+import { ReportDialog } from '../safety/ReportDialog'
 import { FormError } from './form'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
@@ -304,8 +303,12 @@ function CommentItem({
         />
       )}
       {panel === 'delete' && <DeletePanel comment={comment} trackId={trackId} onDone={close} />}
-      {panel === 'report' && <ReportPanel comment={comment} onDone={close} />}
-      {panel === 'block' && <BlockPanel comment={comment} trackId={trackId} onDone={close} />}
+      {panel === 'report' && (
+        <ReportDialog targetType="comment" targetId={comment.id} onClose={close} />
+      )}
+      {panel === 'block' && (
+        <BlockDialog userId={comment.author_id} displayName={name} onClose={close} />
+      )}
     </article>
   )
 }
@@ -355,132 +358,6 @@ function DeletePanel({
           }}
         >
           Delete
-        </Button>
-        <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-const REASONS: { value: ReportReason; label: string }[] = [
-  { value: 'abuse', label: 'Abuse or harassment' },
-  { value: 'spam', label: 'Spam' },
-  { value: 'other', label: 'Something else' },
-]
-
-function ReportPanel({ comment, onDone }: { comment: Comment; onDone: () => void }) {
-  const id = useId()
-  const [reason, setReason] = useState<ReportReason>('abuse')
-  const [details, setDetails] = useState('')
-  const report = useMutation({
-    mutationFn: async () =>
-      createReport({
-        body: {
-          target_type: 'comment',
-          target_id: comment.id,
-          reason,
-          details: details.trim() || null,
-        },
-        throwOnError: true,
-      }),
-  })
-  if (report.isSuccess) {
-    return (
-      <p role="status" className="mt-2 text-sm">
-        Thanks. A moderator will look at this comment.{' '}
-        <Button type="button" variant="link" className="h-auto py-0" onClick={onDone}>
-          Close
-        </Button>
-      </p>
-    )
-  }
-  return (
-    <form
-      className="mt-2 space-y-2 rounded-md border border-border p-3 text-sm"
-      aria-label="Report this comment"
-      onSubmit={(event) => {
-        event.preventDefault()
-        report.mutate()
-      }}
-    >
-      <Label htmlFor={`${id}-reason`}>Why are you reporting it?</Label>
-      <select
-        id={`${id}-reason`}
-        value={reason}
-        onChange={(event) => {
-          setReason(event.target.value as ReportReason)
-        }}
-        className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
-      >
-        {REASONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <Label htmlFor={`${id}-details`}>Details (optional)</Label>
-      <textarea
-        id={`${id}-details`}
-        value={details}
-        maxLength={2000}
-        rows={2}
-        onChange={(event) => {
-          setDetails(event.target.value)
-        }}
-        className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
-      />
-      <FormError message={report.isError ? problemMessage(report.error) : null} />
-      <div className="flex gap-2">
-        <Button type="submit" disabled={report.isPending}>
-          Send report
-        </Button>
-        <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-function BlockPanel({
-  comment,
-  trackId,
-  onDone,
-}: {
-  comment: Comment
-  trackId: string
-  onDone: () => void
-}) {
-  const queryClient = useQueryClient()
-  const block = useMutation({
-    mutationFn: async () => blockUser({ path: { user_id: comment.author_id }, throwOnError: true }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['comments', trackId] })
-      onDone()
-    },
-  })
-  return (
-    <div
-      className="mt-2 space-y-2 rounded-md border border-border p-3 text-sm"
-      role="group"
-      aria-label="Confirm block"
-    >
-      <p>
-        Block {comment.author_display_name}? You will not see each other&apos;s comments, and any
-        follows between you end.
-      </p>
-      <FormError message={block.isError ? problemMessage(block.error) : null} />
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          disabled={block.isPending}
-          onClick={() => {
-            block.mutate()
-          }}
-        >
-          Block
         </Button>
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
