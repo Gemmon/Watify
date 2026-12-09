@@ -167,6 +167,50 @@ export type AvatarUpload = {
 };
 
 /**
+ * BackfillRequest
+ */
+export type BackfillRequest = {
+    /**
+     * Batch Size
+     *
+     * Tracks analysed per job; the job queues the next one while tracks remain
+     */
+    batch_size?: number;
+    /**
+     * Version
+     *
+     * The analyzer `model_version` to backfill
+     */
+    version: string;
+};
+
+/**
+ * BackfillStarted
+ */
+export type BackfillStarted = {
+    /**
+     * Batch Size
+     */
+    batch_size: number;
+    /**
+     * Job Id
+     *
+     * The queued job; null when one already waits
+     */
+    job_id: number | null;
+    /**
+     * Remaining
+     *
+     * Tracks without an analysis or failure of the version
+     */
+    remaining: number;
+    /**
+     * Version
+     */
+    version: string;
+};
+
+/**
  * BlockedUser
  */
 export type BlockedUser = {
@@ -2167,6 +2211,39 @@ export type GetAccountDeletionInfoResponses = {
 };
 
 export type GetAccountDeletionInfoResponse = GetAccountDeletionInfoResponses[keyof GetAccountDeletionInfoResponses];
+
+export type StartAnalysisBackfillData = {
+    body: BackfillRequest;
+    path?: never;
+    query?: never;
+    url: '/admin/analysis/backfill';
+};
+
+export type StartAnalysisBackfillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type StartAnalysisBackfillError = StartAnalysisBackfillErrors[keyof StartAnalysisBackfillErrors];
+
+export type StartAnalysisBackfillResponses = {
+    /**
+     * Successful Response
+     */
+    202: BackfillStarted;
+};
+
+export type StartAnalysisBackfillResponse = StartAnalysisBackfillResponses[keyof StartAnalysisBackfillResponses];
 
 export type ListModerationQueueData = {
     body?: never;

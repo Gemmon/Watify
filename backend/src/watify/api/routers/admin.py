@@ -8,6 +8,9 @@
   the body names its `target_type`. Every action is written to `moderation_actions` and
   `audit_log`, and resolves the target's open reports.
 
+- `POST /admin/analysis/backfill`: start (or continue) the backfill of an analyzer version
+  (#13, D-060): `analysis.backfill` analyses existing tracks from their streams in batches.
+
 No endpoint grants the admin role: `python -m watify.admin promote <email>` does.
 """
 
@@ -21,9 +24,12 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from watify import queue
 from watify.accounts.deps import CurrentUser, require_admin
+from watify.analysis import backlog
+from watify.analysis.registry import ANALYZERS
 from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
-from watify.api.problems import problem_responses
+from watify.api.problems import ProblemError, problem_responses
 from watify.db import get_session
 from watify.domain.moderation import ModAction, ReportReason, TargetType
 from watify.moderation import actions
@@ -147,3 +153,56 @@ async def apply_action(
             # The profile is cleared already; a leftover object is cleaned up later.
             logger.exception("avatar delete failed", user_id=str(target_id))
     return ActionResult.model_validate(result, from_attributes=True)
+
+
+class BackfillRequest(BaseModel):
+    version: str = Field(
+        min_length=1, max_length=32, description="The analyzer `model_version` to backfill"
+    )
+    batch_size: int = Field(
+        default=backlog.DEFAULT_BATCH_SIZE,
+        ge=1,
+        le=backlog.MAX_BATCH_SIZE,
+        description="Tracks analysed per job; the job queues the next one while tracks remain",
+    )
+
+
+class BackfillStarted(BaseModel):
+    version: str
+    batch_size: int
+    remaining: int = Field(description="Tracks without an analysis or failure of the version")
+    job_id: int | None = Field(description="The queued job; null when one already waits")
+
+
+@router.post(
+    "/admin/analysis/backfill",
+    summary="Backfill an analyzer version over existing tracks",
+    description="Queues `analysis.backfill`, which analyses tracks that have a stream and no "
+    "row of `version` from their stream files, `batch_size` at a time, and queues itself "
+    "again until none remain. Repeating the call resumes it; tracks already done are skipped. "
+    "Reads keep showing `ACTIVE_ANALYZER_VERSION`; 422 for a version no analyzer has.",
+    operation_id="startAnalysisBackfill",
+    status_code=202,
+    responses=problem_responses(401, 403, 422),
+)
+async def start_backfill(body: BackfillRequest, admin: Admin, session: Session) -> BackfillStarted:
+    if body.version not in ANALYZERS:
+        known = ", ".join(sorted(ANALYZERS))
+        raise ProblemError(422, f"No analyzer has version {body.version!r} (known: {known}).")
+    job_id = await queue.enqueue_and_wake(
+        session,
+        backlog.BACKFILL_ANALYSIS,
+        {"version": body.version, "batch_size": body.batch_size},
+        idempotency_key=body.version,
+    )
+    left = await backlog.remaining(session, body.version)
+    await session.commit()
+    logger.info(
+        "analysis backfill requested",
+        admin_id=str(admin.id),
+        model_version=body.version,
+        remaining=left,
+    )
+    return BackfillStarted(
+        version=body.version, batch_size=body.batch_size, remaining=left, job_id=job_id
+    )
