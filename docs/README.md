@@ -45,6 +45,14 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
 | [split-plan skill](../.agents/skills/split-plan/SKILL.md) | How a plan becomes reviewed issues (D-008, D-011). |
+| [rook-loop skill](../.agents/skills/rook-loop/SKILL.md) | Recall from earlier agent sessions, and the done-check behind `./verify`. |
+| [hands skill](../.agents/skills/hands/SKILL.md) | Building or changing a tool an agent calls: TOOL.md contract first, then a check of the running tool. |
+| [crew skill](../.agents/skills/crew/SKILL.md) | Handing jobs to other agents and answering from what they bring back. |
+| [keep skill](../.agents/skills/keep/SKILL.md) | Keeping findings that must outlast a session in KEEP.md. |
+| [read skill](../.agents/skills/read/SKILL.md) | Reading an API contract before calling it, and other read-before-acting checks. |
+| [rig skill](../.agents/skills/rig/SKILL.md) | Setting up a repo for agent work across Claude Code, Codex and Cursor. |
+| [ask skill](../.agents/skills/ask/SKILL.md) | Issues held for a person (needs-human): one question to whoever decides, then intent and acceptance from the answer. |
+| [capture skill](../.agents/skills/capture/SKILL.md) | Turning a folder of mixed files into one cited requirements list. |
 
 ### Decision records
 
