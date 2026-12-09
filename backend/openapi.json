@@ -2459,6 +2459,41 @@
         "title": "Problem",
         "type": "object"
       },
+      "Profile": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "followed_by_me": {
+            "description": "False when signed out",
+            "title": "Followed By Me",
+            "type": "boolean"
+          },
+          "followers": {
+            "title": "Followers",
+            "type": "integer"
+          },
+          "following": {
+            "title": "Following",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "followers",
+          "following",
+          "followed_by_me"
+        ],
+        "title": "Profile",
+        "type": "object"
+      },
       "ProfileChanges": {
         "description": "Fields you send change; fields you leave out stay. `null` clears `bio` and\n`avatar_id`; the display name cannot be cleared.",
         "properties": {
@@ -8090,6 +8125,65 @@
         ]
       }
     },
+    "/users/{user_id}": {
+      "get": {
+        "description": "Display name, follower and following counts (users the caller may see) and whether the caller follows them. Uploads are `GET /users/{id}/tracks`, public playlists `GET /users/{id}/playlists`. 404 for a user the caller may not see. Signed-out callers allowed.",
+        "operationId": "getUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "A user's public profile",
+        "tags": [
+          "follows"
+        ]
+      }
+    },
     "/users/{user_id}/block": {
       "delete": {
         "description": "Unblocking someone you did not block changes nothing.",
@@ -8607,6 +8701,119 @@
         "summary": "A user's public playlists, newest first",
         "tags": [
           "playlists"
+        ]
+      }
+    },
+    "/users/{user_id}/tracks": {
+      "get": {
+        "description": "The uploads on a profile page: published public tracks of one user, as in `GET /tracks`. 404 for a user the caller may not see. Signed-out callers allowed.",
+        "operationId": "listUserTracks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Order of the tracks",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BrowseSort",
+              "default": "new",
+              "description": "Order of the tracks"
+            }
+          },
+          {
+            "description": "`next_cursor` from the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Track_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "A user's published tracks, newest first or most played first",
+        "tags": [
+          "browse"
         ]
       }
     }

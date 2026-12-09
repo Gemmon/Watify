@@ -180,6 +180,8 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
+| GET | `/users/{id}` | Public profile: display name, follower and following counts, `followed_by_me`; 404 for a hidden user | Public | #33 |
+| GET | `/users/{id}/tracks?sort=` | The user's published public tracks, newest first or most played, keyset paginated | Public | #33 |
 | PUT | `/users/{id}/follow` | Follow | User | #20 |
 | DELETE | `/users/{id}/follow` | Unfollow | User | #20 |
 | GET | `/users/{id}/followers` | Followers | User | #20 |
@@ -230,7 +232,6 @@ The first admin is not made through the API: `python -m watify.admin promote <em
 
 Not defined by any issue yet (also listed in `results/docs-writer.md`):
 
-- Public profile read (`GET /users/{id}` with uploads and public playlists) used by the profile pages (#33).
 - Listing a user's playlists.
 - Editing a published track's metadata and deleting a single track.
 - Re-issuing an upload URL after the 15-minute PUT URL expired.

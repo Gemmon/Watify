@@ -88,6 +88,7 @@ class Filters:
     bpm_min: float | None = None
     bpm_max: float | None = None
     key: KeyFilter | None = None
+    owner_id: UUID | None = None  # one uploader's tracks (the profile page)
 
 
 @dataclass(frozen=True)
@@ -194,6 +195,9 @@ def build_search_sql(
     if filters.bpm_max is not None:
         conditions.append(f"{_BPM} <= CAST(:bpm_max AS real)")
         params["bpm_max"] = filters.bpm_max
+    if filters.owner_id is not None:
+        conditions.append("t.owner_id = :owner_id")
+        params["owner_id"] = filters.owner_id
     if filters.key is not None:
         names = [f":key_note_{i}" for i in range(len(filters.key.notes))]
         conditions.append(f"lower(a.key) IN ({', '.join(names)})")

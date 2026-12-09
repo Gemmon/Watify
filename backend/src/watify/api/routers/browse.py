@@ -23,6 +23,7 @@ from watify.api.pagination import (
 )
 from watify.api.problems import ProblemError, problem_responses
 from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answer
+from watify.follows.service import require_visible_user
 from watify.search import service
 from watify.search.service import Sort
 
@@ -172,6 +173,52 @@ async def list_tracks(
         viewer_id=viewer_id,
         query=None,
         filters=service.Filters(genre=genre, style=style, bpm_min=bpm_min, bpm_max=bpm_max),
+        sort=order,
+        after=after,
+        limit=params.limit + 1,
+        model_version=settings.active_analyzer_version,
+    )
+    page_hits = hits[: params.limit]
+    items = [
+        await track_answer(session, storage, settings, hit.track, viewer_id) for hit in page_hits
+    ]
+    next_cursor = (
+        encode_cursor((page_hits[-1].sort_key, page_hits[-1].track.id))
+        if len(hits) > params.limit
+        else None
+    )
+    return Page[Track](items=items, next_cursor=next_cursor)
+
+
+@router.get(
+    "/users/{user_id}/tracks",
+    summary="A user's published tracks, newest first or most played first",
+    description="The uploads on a profile page: published public tracks of one user, as in "
+    "`GET /tracks`. 404 for a user the caller may not see. Signed-out callers allowed.",
+    operation_id="listUserTracks",
+    responses=problem_responses(400, 404),
+)
+async def list_user_tracks(
+    user_id: UUID,
+    session: Session,
+    storage: AppStorage,
+    settings: AppSettings,
+    viewer: Annotated[CurrentUser | None, Depends(optional_user)],
+    params: Annotated[PageParams, Depends(page_params)],
+    sort: Annotated[BrowseSort, Query(description="Order of the tracks")] = BrowseSort.NEW,
+) -> Page[Track]:
+    viewer_id = viewer.id if viewer else None
+    await require_visible_user(session, user_id, viewer_id)
+    order = Sort(sort.value)
+    after: tuple[CursorValue, UUID] | None = None
+    if params.cursor:
+        key_value, track_id = decode_cursor(params.cursor, service.cursor_types(order))
+        after = (key_value, track_id)
+    hits = await service.search_tracks(
+        session,
+        viewer_id=viewer_id,
+        query=None,
+        filters=service.Filters(owner_id=user_id),
         sort=order,
         after=after,
         limit=params.limit + 1,
