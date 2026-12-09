@@ -40,7 +40,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-060 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-061 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -108,7 +108,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-057](adr/0057-ci-minutes-and-verified-merges.md) | Fewer billed CI minutes: one light `prepare` job with the filters and the scans, images and benchmarks only when their paths change and on main, cancelled superseded branch runs, and verified merges on main that skip what the branch run passed; amends D-040. |
 | [D-058](adr/0058-for-you-taste-impressions-offline-evaluation.md) | For you: onboarding genres, a recency-weighted taste vector refreshed by coalesced jobs and nightly, three shelves blended and diversified with MMR, impressions with clicks through the listen source, and a synthetic hit-rate@10 evaluation against popularity in CI. |
 | [D-059](adr/0059-profile-account-deletion-and-export.md) | Profile, account deletion and data export: password-confirmed email and password changes, `DELETE /me` closes the account and a job deletes objects, rows and the user last (listen events anonymised, `banned_identities` for strikes and bans), reported content kept hidden for moderators on a tombstone account for at most 90 days, a synchronous JSON export with the listening history, static data for the public deletion page; no migration. |
-| [D-060](adr/0060-for-you-anchor-tracks.md) | For you also searches around the latest liked and completed tracks (amends D-058); the offline evaluation runs 500 listeners |
+| [D-061](adr/0061-for-you-anchor-tracks.md) | For you also searches around the latest liked and completed tracks (amends D-058); the offline evaluation runs 500 listeners |
 
 All decisions are accepted; D-030 is superseded by D-031.
 

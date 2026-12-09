@@ -49,7 +49,7 @@ FOLLOWED_UPLOADS: Final = timedelta(days=30)
 
 # For you also searches around each of the listener's latest liked or completed tracks (at
 # most ANCHOR_TRACKS, each giving ANCHOR_CANDIDATES neighbours): a mean of several distinct
-# interests can sit between them, near none (D-060).
+# interests can sit between them, near none (D-061).
 ANCHOR_TRACKS: Final = 8
 ANCHOR_CANDIDATES: Final = 25
 

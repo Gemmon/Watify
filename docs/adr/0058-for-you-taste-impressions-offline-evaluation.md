@@ -1,6 +1,6 @@
 # D-058. For you: taste refresh, blended shelves, impressions and an offline evaluation
 
-- Status: accepted (amended by [D-060](0060-for-you-anchor-tracks.md): anchor tracks, 500 listeners)
+- Status: accepted (amended by [D-061](0061-for-you-anchor-tracks.md): anchor tracks, 500 listeners)
 - Date: 2026-12-07
 - Decided by: user at review (2026-12-07), on the worker's proposal
 - Log: [decisions log](../decisions-log.md)

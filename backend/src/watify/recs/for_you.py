@@ -6,7 +6,7 @@ blocked users either way, unpublished, private, removed) and tracks they played 
 iterative scan cannot be starved by them.
 
 - `for_you`: candidates from the kNN of the taste vector (`user_taste`), the kNN around
-  each of the latest liked or completed tracks (anchors, D-060), recent uploads of followed
+  each of the latest liked or completed tracks (anchors, D-061), recent uploads of followed
   users and popular tracks in the onboarding genres (overall without any); one relevance
   each (`watify.domain.recs.blend`, similarity being the higher of taste and nearest
   anchor), then MMR with the two-per-uploader cap. A new user without a taste vector or
