@@ -28,14 +28,10 @@ import numpy as np
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from watify.analysis.reads import EMBEDDING_TABLE
 from watify.domain.similar import PER_UPLOADER, mmr_rerank
 from watify.tracks import service as tracks
 from watify.visibility import VIEWER_PARAM, track_visible, visibility_params
-
-# One embedding table per model family (D-014). Every analyzer so far writes Discogs-EffNet
-# embeddings (1280-d); a new family adds its table here, chosen by the active version.
-EMBEDDING_TABLE: Final = "track_embeddings_discogs_effnet"
-HNSW_INDEX: Final = "track_embeddings_discogs_effnet_embedding_idx"
 
 type Vector = np.ndarray[Any, np.dtype[np.float32]]
 

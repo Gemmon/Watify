@@ -285,7 +285,7 @@ def seed_embeddings(
                 " ) AS vector) AS halfvec)"
                 " FROM wanted w JOIN centres c ON c.c = w.cluster JOIN offsets o ON o.g = w.grp"
                 " ORDER BY w.track_id"
-                " ON CONFLICT (track_id) DO NOTHING"
+                " ON CONFLICT (track_id, model_version) DO NOTHING"
             ),
             {
                 "dims": EMBEDDING_DIMENSIONS,

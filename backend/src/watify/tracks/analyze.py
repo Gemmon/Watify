@@ -139,7 +139,7 @@ _RECORD_FAILURE = text(
     "ON CONFLICT (track_id, model_version) DO UPDATE SET attempts = excluded.attempts, "
     "error = excluded.error, failed_at = now()"
 )
-_CLEAR_FAILURE = text(
+CLEAR_FAILURE = text(
     "DELETE FROM track_analysis_failures WHERE track_id = :id AND model_version = :version"
 )
 
@@ -167,7 +167,7 @@ async def analyze_track(
             log.info("track not analysed: it has no stream", status=row.status)
             return None
         if row.storage_key is None or row.object_deleted_at is not None:
-            await _record_failure(session, track_id, model_version, attempt, ORIGINAL_DELETED)
+            await record_failure(session, track_id, model_version, attempt, ORIGINAL_DELETED)
             await session.commit()
             log.warning("track analysis failed", error=ORIGINAL_DELETED, total_ms=ms_since(started))
             return AnalysisStatus.FAILED
@@ -184,19 +184,19 @@ async def analyze_track(
         )
         if last_attempt:
             async with sessions() as session:
-                if await _still_there(session, track_id):
+                if await still_there(session, track_id):
                     message = f"{type(error).__name__}: {error}"[:ERROR_CHARS]
-                    await _record_failure(session, track_id, model_version, attempt, message)
+                    await record_failure(session, track_id, model_version, attempt, message)
                     await session.commit()
             log.error("track analysis failed", error=type(error).__name__)
         raise
 
     analysed_ms = ms_since(started)
     async with sessions() as session:
-        if not await _still_there(session, track_id):
+        if not await still_there(session, track_id):
             return None
         await record_analysis(session, track_id, record)
-        await session.execute(_CLEAR_FAILURE, {"id": track_id, "version": model_version})
+        await session.execute(CLEAR_FAILURE, {"id": track_id, "version": model_version})
         await session.execute(_START_ORIGINAL_CLOCK, {"id": track_id, "keep": KEEP_ORIGINAL_FOR})
         await refresh_search_documents(session, [track_id], model_version)
         await session.commit()
@@ -215,7 +215,7 @@ async def analyze_track(
     return AnalysisStatus.DONE
 
 
-async def _still_there(session: AsyncSession, track_id: UUID) -> bool:
+async def still_there(session: AsyncSession, track_id: UUID) -> bool:
     """Lock the track against deletion until the commit (the rows below reference it)."""
     found = await session.execute(
         text("SELECT 1 FROM tracks WHERE id = :id FOR KEY SHARE"), {"id": track_id}
@@ -223,7 +223,7 @@ async def _still_there(session: AsyncSession, track_id: UUID) -> bool:
     return found.first() is not None
 
 
-async def _record_failure(
+async def record_failure(
     session: AsyncSession, track_id: UUID, model_version: str, attempt: int, error: str
 ) -> None:
     await session.execute(
@@ -251,7 +251,7 @@ EMBEDDING_UPSERTS: Final = {
     "discogs-effnet-bs64-1": text(
         "INSERT INTO track_embeddings_discogs_effnet (track_id, model_version, embedding) "
         "VALUES (:id, :model_version, CAST(:embedding AS halfvec)) "
-        "ON CONFLICT (track_id) DO UPDATE SET model_version = excluded.model_version, "
+        "ON CONFLICT (track_id, model_version) DO UPDATE SET "
         "embedding = excluded.embedding, created_at = now()"
     ),
 }
