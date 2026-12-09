@@ -26,6 +26,7 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [Deployment](operations/deployment.md) | Free-tier topology, environments, CD pipeline, migrations, rollback, secret names, provider settings, budget check, backups, incident checklist. |
 | [Local development](operations/local-dev.md) | Personal Neon branch, running the API and web without Docker, console mailer, R2 dev prefix (D-031). |
 | [CI/CD setup](operations/ci-cd.md) | What runs on each push, how main deploys, the one-time owner setup (accounts and repository secrets), rollback (D-031). |
+| [Analyzer versions](operations/embedding-dimensions.md) | Backfilling a new analyzer version, switching reads, and the migration pattern for a new embedding dimension (D-059). |
 | [CI minutes](operations/ci-minutes.md) | Measured Actions minutes per run, and the runs that proved the path filters and the gate. |
 | [Spike 001: free-tier assumptions](spikes/001-free-tier.md) | The research assumptions checked before code depends on them: essentia install and cost, Neon, Fly, R2, Procrastinate, Pages cookies, branch protection, Actions minutes (#3, #57). |
 | [Legal drafts](legal/terms.md) | Drafts of the [terms of use](legal/terms.md), [privacy policy](legal/privacy.md) and [copyright and takedown policy](legal/copyright.md), pending owner approval (#28); served by `GET /legal/{doc}` (#27, D-038). |
@@ -40,7 +41,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-059 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-061 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -116,6 +117,8 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-057](adr/0057-ci-minutes-and-verified-merges.md) | Fewer billed CI minutes: one light `prepare` job with the filters and the scans, images and benchmarks only when their paths change and on main, cancelled superseded branch runs, and verified merges on main that skip what the branch run passed; amends D-040. |
 | [D-058](adr/0058-for-you-taste-impressions-offline-evaluation.md) | For you: onboarding genres, a recency-weighted taste vector refreshed by coalesced jobs and nightly, three shelves blended and diversified with MMR, impressions with clicks through the listen source, and a synthetic hit-rate@10 evaluation against popularity in CI. |
 | [D-059](adr/0059-profile-account-deletion-and-export.md) | Profile, account deletion and data export: password-confirmed email and password changes, `DELETE /me` closes the account and a job deletes objects, rows and the user last (listen events anonymised, `banned_identities` for strikes and bans), reported content kept hidden for moderators on a tombstone account for at most 90 days, a synchronous JSON export with the listening history, static data for the public deletion page; no migration. |
+| [D-060](adr/0060-analysis-backfill-and-version-reads.md) | Analysis backfill from streams, one version-aware read module, embeddings keyed by (track, version); new-dimension pattern in [embedding-dimensions](operations/embedding-dimensions.md). |
+| [D-061](adr/0061-for-you-anchor-tracks.md) | For you also searches around the latest liked and completed tracks (amends D-058); the offline evaluation runs 500 listeners |
 
 All decisions are accepted; D-030 is superseded by D-031.
 

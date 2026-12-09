@@ -5,10 +5,12 @@ blocked users either way, unpublished, private, removed) and tracks they played 
 `RECENT_PLAYS` or liked; these filters sit inside each candidate query, so the kNN's
 iterative scan cannot be starved by them.
 
-- `for_you`: candidates from the kNN of the taste vector (`user_taste`), recent uploads of
-  followed users and popular tracks in the onboarding genres (overall without any); one
-  relevance each (`watify.domain.recs.blend`), then MMR with the two-per-uploader cap. A
-  new user without a taste vector gets the followed and popular candidates only.
+- `for_you`: candidates from the kNN of the taste vector (`user_taste`), the kNN around
+  each of the latest liked or completed tracks (anchors, D-061), recent uploads of followed
+  users and popular tracks in the onboarding genres (overall without any); one relevance
+  each (`watify.domain.recs.blend`, similarity being the higher of taste and nearest
+  anchor), then MMR with the two-per-uploader cap. A new user without a taste vector or
+  anchors gets the followed and popular candidates only.
 - `because_you_listened`: More like this around the user's most recently completed track
   that has an embedding (the answer names it).
 - `popular_in_genres`: most played first in the onboarding genres, two per uploader.
@@ -22,7 +24,10 @@ import numpy as np
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from watify.analysis.reads import EMBEDDING_TABLE
 from watify.domain.recs import (
+    ANCHOR_CANDIDATES,
+    ANCHOR_TRACKS,
     FOLLOWED_UPLOADS,
     RECENT_PLAYS,
     Shelf,
@@ -32,7 +37,6 @@ from watify.domain.recs import (
 )
 from watify.domain.similar import mmr_rerank
 from watify.recs.similar import (
-    EMBEDDING_TABLE,
     EXCLUDE_CONDITION,
     Vector,
     decode_halfvec,
@@ -85,6 +89,13 @@ class _Pooled:
     vector: Vector | None
     sources: set[Source] = field(default_factory=set[Source])
     taste_similarity: float | None = None
+    anchor_similarity: float | None = None
+
+    @property
+    def similarity(self) -> float | None:
+        """The higher of the similarities to the taste vector and to the nearest anchor."""
+        known = [x for x in (self.taste_similarity, self.anchor_similarity) if x is not None]
+        return max(known) if known else None
 
 
 _EXCLUDED = text(
@@ -259,6 +270,51 @@ async def _plays(session: AsyncSession, ids: list[UUID]) -> dict[UUID, int]:
     return {row.track_id: int(row.play_count) for row in rows}
 
 
+# Only constants and a validated alias are interpolated; every value is bound.
+# nosemgrep: avoid-sqlalchemy-text
+_ANCHORS = text(
+    f"""
+    SELECT a.track_id, halfvec_send(e.embedding) AS vector FROM (
+      SELECT x.track_id, max(x.at) AS at FROM (
+        SELECT track_id, created_at AS at FROM likes WHERE user_id = :user
+        UNION ALL
+        SELECT track_id, occurred_at FROM listen_events
+         WHERE user_id = :user AND event = 'end' AND reason = 'complete'
+        UNION ALL
+        SELECT track_id, day::timestamptz FROM listen_daily
+         WHERE user_id = :user AND completions > 0
+      ) x
+      JOIN tracks t ON t.id = x.track_id
+      WHERE EXISTS (SELECT 1 FROM {EMBEDDING_TABLE} h
+                    WHERE h.track_id = x.track_id AND h.model_version = :model_version)
+        AND {track_visible("t")}
+      GROUP BY x.track_id
+      ORDER BY max(x.at) DESC, x.track_id LIMIT :limit
+    ) a
+    JOIN {EMBEDDING_TABLE} e ON e.track_id = a.track_id AND e.model_version = :model_version
+    ORDER BY a.at DESC, a.track_id
+    """
+)
+
+
+async def anchor_tracks(
+    session: AsyncSession, user_id: UUID, model_version: str
+) -> list[tuple[UUID, Vector]]:
+    """The user's latest liked or completed visible tracks with an embedding, newest first."""
+    rows = (
+        await session.execute(
+            _ANCHORS,
+            {
+                "user": user_id,
+                "model_version": model_version,
+                "limit": ANCHOR_TRACKS,
+                **visibility_params(user_id),
+            },
+        )
+    ).all()
+    return [(row.track_id, decode_halfvec(bytes(row.vector))) for row in rows]
+
+
 def _cosine(a: Vector, b: Vector) -> float:
     norms = float(np.linalg.norm(a) * np.linalg.norm(b))
     return float(a @ b) / norms if norms else 0.0
@@ -291,6 +347,20 @@ async def for_you(
         )
         for c in found:
             add(c.track_id, c.owner_id, c.vector, Source.TASTE).taste_similarity = c.similarity
+    anchors = await anchor_tracks(session, user_id, params.model_version)
+    # An anchor is never recommended back by another anchor's search.
+    around = [*exclude, *(track_id for track_id, _ in anchors)]
+    for track_id, _ in anchors:
+        for c in await nearest_candidates(
+            session,
+            track_id,
+            user_id,
+            model_version=params.model_version,
+            candidates=ANCHOR_CANDIDATES,
+            ef_search=params.ef_search,
+            exclude=around,
+        ):
+            add(c.track_id, c.owner_id, c.vector, Source.SIMILAR)
     for row in await _followed_uploads(session, user_id, exclude, params.model_version):
         add(row.track_id, row.owner_id, row.vector, Source.FOLLOWED)
     genres = await onboarding_genres(session, user_id)
@@ -311,10 +381,26 @@ async def for_you(
         for entry in entries:
             if entry.taste_similarity is None and entry.vector is not None:
                 entry.taste_similarity = _cosine(taste, entry.vector)
+    if anchors:
+        with_vector = [e for e in entries if e.vector is not None]
+        if with_vector:
+            nearest = np.max(
+                np.asarray(
+                    similarity_matrix(
+                        [
+                            *(v for _, v in anchors),
+                            *(e.vector for e in with_vector if e.vector is not None),
+                        ]
+                    )
+                )[len(anchors) :, : len(anchors)],
+                axis=1,
+            )
+            for entry, value in zip(with_vector, nearest.tolist(), strict=True):
+                entry.anchor_similarity = float(value)
     plays = await _plays(session, [e.track_id for e in entries])
     popularity = popularity_scores([plays.get(e.track_id, 0) for e in entries])
     relevance = [
-        blend(e.taste_similarity, followed=Source.FOLLOWED in e.sources, popularity=p)
+        blend(e.similarity, followed=Source.FOLLOWED in e.sources, popularity=p)
         for e, p in zip(entries, popularity, strict=True)
     ]
     # Best first, so MMR's ties go to the more relevant candidate.

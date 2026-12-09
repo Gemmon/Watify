@@ -42,6 +42,38 @@ async def require_visible_user(
         raise ProblemError(404, "User not found.")
 
 
+@dataclass(frozen=True)
+class Profile:
+    id: UUID
+    display_name: str
+    followers: int
+    following: int
+    followed_by_me: bool
+
+
+async def get_profile(session: AsyncSession, user_id: UUID, viewer_id: UUID | None) -> Profile:
+    """The public profile of a visible user; 404 like any hidden user."""
+    await require_visible_user(session, user_id, viewer_id)
+    row = (
+        await session.execute(
+            # Only constants and fixed code choices are interpolated; user values are bound.
+            # nosemgrep: avoid-sqlalchemy-text
+            text(
+                "SELECT u.id, u.display_name, "
+                "(SELECT count(*) FROM follows f JOIN users fu ON fu.id = f.follower_id "
+                f"WHERE f.followee_id = u.id AND {profile_visible('fu')}) AS followers, "
+                "(SELECT count(*) FROM follows f JOIN users fu ON fu.id = f.followee_id "
+                f"WHERE f.follower_id = u.id AND {profile_visible('fu')}) AS following, "
+                "EXISTS (SELECT 1 FROM follows f WHERE f.followee_id = u.id "
+                "AND f.follower_id = :visibility_viewer_id) AS followed_by_me "
+                "FROM users u WHERE u.id = :id"
+            ),
+            {"id": user_id, **visibility_params(viewer_id)},
+        )
+    ).one()
+    return Profile(row.id, row.display_name, row.followers, row.following, row.followed_by_me)
+
+
 async def follow(session: AsyncSession, follower_id: UUID, followee_id: UUID) -> None:
     """Follow a visible user; following twice changes nothing."""
     if follower_id == followee_id:

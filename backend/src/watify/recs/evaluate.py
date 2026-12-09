@@ -40,14 +40,15 @@ import numpy as np
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from watify.analysis.reads import EMBEDDING_TABLE
 from watify.domain.listens import EndReason
 from watify.domain.recs import HitRate, Listen, hit_rate, split_session, synthetic_session
 from watify.recs import for_you, impressions, taste
-from watify.recs.similar import EMBEDDING_TABLE, nearest_candidates
+from watify.recs.similar import nearest_candidates
 from watify.seed import check_not_production
 from watify.settings import Settings
 
-USERS: Final = 200
+USERS: Final = 500
 ANCHORS: Final = 3
 NEIGHBOURHOOD: Final = 40
 SESSION_LENGTH: Final = 30

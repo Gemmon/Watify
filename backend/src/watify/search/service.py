@@ -39,6 +39,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.analysis.base import TOP_LEVEL_GENRES
+from watify.analysis.reads import ANALYSIS_LATERAL
 from watify.api.pagination import CursorValue
 from watify.tracks import service as tracks
 from watify.visibility import profile_visible, track_visible, visibility_params
@@ -87,6 +88,7 @@ class Filters:
     bpm_min: float | None = None
     bpm_max: float | None = None
     key: KeyFilter | None = None
+    owner_id: UUID | None = None  # one uploader's tracks (the profile page)
 
 
 @dataclass(frozen=True)
@@ -147,10 +149,8 @@ _BPM: Final = "coalesce(o.bpm, a.bpm)"
 _JOINS: Final = (
     "JOIN users u ON u.id = t.owner_id "
     "LEFT JOIN track_overrides o ON o.track_id = t.id "
-    "LEFT JOIN LATERAL (SELECT ta.bpm, ta.key, ta.scale, ta.top_genre, ta.top_style "
-    "FROM track_analysis ta WHERE ta.track_id = t.id AND ta.model_version = :model_version "
-    "ORDER BY ta.created_at DESC LIMIT 1) a ON true "
-    "LEFT JOIN track_stats s ON s.track_id = t.id "
+    + ANALYSIS_LATERAL
+    + "LEFT JOIN track_stats s ON s.track_id = t.id "
 )
 # The effective genre and the joins it needs (`t` is the track; `:model_version` bound),
 # for other read paths that filter by genre (For you, #25).
@@ -195,6 +195,9 @@ def build_search_sql(
     if filters.bpm_max is not None:
         conditions.append(f"{_BPM} <= CAST(:bpm_max AS real)")
         params["bpm_max"] = filters.bpm_max
+    if filters.owner_id is not None:
+        conditions.append("t.owner_id = :owner_id")
+        params["owner_id"] = filters.owner_id
     if filters.key is not None:
         names = [f":key_note_{i}" for i in range(len(filters.key.notes))]
         conditions.append(f"lower(a.key) IN ({', '.join(names)})")

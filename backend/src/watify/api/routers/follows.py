@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from watify.accounts.deps import CurrentUser, current_user, optional_user
 from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
@@ -18,6 +18,35 @@ router = APIRouter(tags=["follows"])
 User = Annotated[CurrentUser, Depends(current_user)]
 Viewer = Annotated[CurrentUser | None, Depends(optional_user)]
 Params = Annotated[PageParams, Depends(page_params)]
+
+
+class Profile(BaseModel):
+    id: UUID
+    display_name: str
+    followers: int
+    following: int
+    followed_by_me: bool = Field(description="False when signed out")
+
+
+@router.get(
+    "/users/{user_id}",
+    summary="A user's public profile",
+    description="Display name, follower and following counts (users the caller may see) and "
+    "whether the caller follows them. Uploads are `GET /users/{id}/tracks`, public playlists "
+    "`GET /users/{id}/playlists`. 404 for a user the caller may not see. Signed-out callers "
+    "allowed.",
+    operation_id="getUser",
+    responses=problem_responses(404),
+)
+async def get_user(user_id: UUID, session: Session, viewer: Viewer) -> Profile:
+    profile = await service.get_profile(session, user_id, viewer.id if viewer else None)
+    return Profile(
+        id=profile.id,
+        display_name=profile.display_name,
+        followers=profile.followers,
+        following=profile.following,
+        followed_by_me=profile.followed_by_me,
+    )
 
 
 @router.put(

@@ -167,6 +167,50 @@ export type AvatarUpload = {
 };
 
 /**
+ * BackfillRequest
+ */
+export type BackfillRequest = {
+    /**
+     * Batch Size
+     *
+     * Tracks analysed per job; the job queues the next one while tracks remain
+     */
+    batch_size?: number;
+    /**
+     * Version
+     *
+     * The analyzer `model_version` to backfill
+     */
+    version: string;
+};
+
+/**
+ * BackfillStarted
+ */
+export type BackfillStarted = {
+    /**
+     * Batch Size
+     */
+    batch_size: number;
+    /**
+     * Job Id
+     *
+     * The queued job; null when one already waits
+     */
+    job_id: number | null;
+    /**
+     * Remaining
+     *
+     * Tracks without an analysis or failure of the version
+     */
+    remaining: number;
+    /**
+     * Version
+     */
+    version: string;
+};
+
+/**
  * BlockedUser
  */
 export type BlockedUser = {
@@ -1495,6 +1539,34 @@ export type Problem = {
 };
 
 /**
+ * Profile
+ */
+export type Profile = {
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Followed By Me
+     *
+     * False when signed out
+     */
+    followed_by_me: boolean;
+    /**
+     * Followers
+     */
+    followers: number;
+    /**
+     * Following
+     */
+    following: number;
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
  * ProfileChanges
  *
  * Fields you send change; fields you leave out stay. `null` clears `bio` and
@@ -2167,6 +2239,39 @@ export type GetAccountDeletionInfoResponses = {
 };
 
 export type GetAccountDeletionInfoResponse = GetAccountDeletionInfoResponses[keyof GetAccountDeletionInfoResponses];
+
+export type StartAnalysisBackfillData = {
+    body: BackfillRequest;
+    path?: never;
+    query?: never;
+    url: '/admin/analysis/backfill';
+};
+
+export type StartAnalysisBackfillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type StartAnalysisBackfillError = StartAnalysisBackfillErrors[keyof StartAnalysisBackfillErrors];
+
+export type StartAnalysisBackfillResponses = {
+    /**
+     * Successful Response
+     */
+    202: BackfillStarted;
+};
+
+export type StartAnalysisBackfillResponse = StartAnalysisBackfillResponses[keyof StartAnalysisBackfillResponses];
 
 export type ListModerationQueueData = {
     body?: never;
@@ -4443,6 +4548,40 @@ export type GetTrackStreamResponses = {
 
 export type GetTrackStreamResponse = GetTrackStreamResponses[keyof GetTrackStreamResponses];
 
+export type GetUserData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/users/{user_id}';
+};
+
+export type GetUserErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetUserError = GetUserErrors[keyof GetUserErrors];
+
+export type GetUserResponses = {
+    /**
+     * Successful Response
+     */
+    200: Profile;
+};
+
+export type GetUserResponse = GetUserResponses[keyof GetUserResponses];
+
 export type UnblockUserData = {
     body?: never;
     path: {
@@ -4735,3 +4874,58 @@ export type ListUserPlaylistsResponses = {
 };
 
 export type ListUserPlaylistsResponse = ListUserPlaylistsResponses[keyof ListUserPlaylistsResponses];
+
+export type ListUserTracksData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: {
+        /**
+         * Order of the tracks
+         */
+        sort?: BrowseSort;
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/users/{user_id}/tracks';
+};
+
+export type ListUserTracksErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListUserTracksError = ListUserTracksErrors[keyof ListUserTracksErrors];
+
+export type ListUserTracksResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageTrack;
+};
+
+export type ListUserTracksResponse = ListUserTracksResponses[keyof ListUserTracksResponses];

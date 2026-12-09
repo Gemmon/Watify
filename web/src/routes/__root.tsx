@@ -1,5 +1,6 @@
 import { createRootRoute, Link, Outlet, useNavigate } from '@tanstack/react-router'
 import { Button } from '../components/ui/button'
+import { useMe } from '../lib/me'
 import { restoreSession, signOut, useSignedIn } from '../lib/session'
 import { stopPlayback } from '../player/controller'
 import { Player } from '../player/Player'
@@ -35,6 +36,7 @@ function CrashScreen({ error }: { error: unknown }) {
 
 function RootLayout() {
   const signedIn = useSignedIn()
+  const me = useMe()
   const navigate = useNavigate()
 
   return (
@@ -53,14 +55,31 @@ function RootLayout() {
           <Link to="/" className="underline-offset-4 hover:underline">
             Home
           </Link>
+          <Link to="/search" className="underline-offset-4 hover:underline">
+            Search
+          </Link>
+          <Link to="/browse" className="underline-offset-4 hover:underline">
+            Browse
+          </Link>
           {signedIn && (
             <>
               <Link to="/upload" className="underline-offset-4 hover:underline">
                 Upload
               </Link>
+              <Link to="/library" className="underline-offset-4 hover:underline">
+                Library
+              </Link>
               <Link to="/likes" className="underline-offset-4 hover:underline">
                 Liked tracks
               </Link>
+              <Link to="/settings" className="underline-offset-4 hover:underline">
+                Settings
+              </Link>
+              {me.data?.role === 'admin' && (
+                <Link to="/admin/moderation" className="underline-offset-4 hover:underline">
+                  Moderation
+                </Link>
+              )}
             </>
           )}
         </nav>
@@ -89,11 +108,28 @@ function RootLayout() {
           )}
         </nav>
       </header>
-      <main id="main" className="mx-auto w-full max-w-md flex-1 px-6 py-8">
+      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-6 py-8">
         <Outlet />
       </main>
       {/* The persistent audio player (plan.md § 11): in the layout, so it outlives navigation. */}
       <footer className="sticky bottom-0 border-t border-border bg-background">
+        <nav
+          aria-label="Legal"
+          className="flex flex-wrap gap-x-4 px-6 py-1 text-xs text-muted-foreground"
+        >
+          <Link to="/legal/$doc" params={{ doc: 'terms' }} className="underline">
+            Terms
+          </Link>
+          <Link to="/legal/$doc" params={{ doc: 'privacy' }} className="underline">
+            Privacy
+          </Link>
+          <Link to="/legal/$doc" params={{ doc: 'copyright' }} className="underline">
+            Copyright
+          </Link>
+          <Link to="/account-deletion" className="underline">
+            Delete your account
+          </Link>
+        </nav>
         <Player />
       </footer>
     </div>

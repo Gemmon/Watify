@@ -1,0 +1,201 @@
+import { expect, test, type APIRequestContext } from '@playwright/test'
+import { clickTrackWav, json, signUp } from './helpers.ts'
+
+/**
+ * The discovery journey (#33): a listener searches, narrows the results by BPM range, opens
+ * a track, sees More like this, likes it, adds it to a playlist, follows its uploader and
+ * then finds the uploader's next upload on the home page's feed shelf.
+ *
+ * It needs what CI's web-e2e job starts: the API, the worker (ffmpeg and the analyzer) and
+ * SeaweedFS. An uploader account puts tracks in through the API; the BPM is corrected with
+ * the uploader's override (D-055) so the filter does not depend on the detector. The first
+ * two tracks wait for their analysis because More like this reads their embeddings.
+ */
+
+interface Draft {
+  track: { id: string }
+  upload: { url: string; headers: Record<string, string> }
+}
+
+async function uploadTrack(
+  request: APIRequestContext,
+  token: string,
+  title: string,
+  detune: number,
+): Promise<string> {
+  const auth = { Authorization: `Bearer ${token}` }
+  const draft = await json<Draft>(
+    await request.post('/api/tracks', {
+      headers: auth,
+      data: { title, content_type: 'audio/wav' },
+    }),
+  )
+  const put = await request.put(draft.upload.url, {
+    headers: draft.upload.headers,
+    data: clickTrackWav(detune),
+  })
+  expect(put.ok(), `PUT to storage: HTTP ${String(put.status())}`).toBe(true)
+  const id = draft.track.id
+  await json(await request.post(`/api/tracks/${id}/complete`, { headers: auth }))
+  return id
+}
+
+async function publishWhenReady(request: APIRequestContext, token: string, id: string) {
+  const auth = { Authorization: `Bearer ${token}` }
+  await expect
+    .poll(
+      async () =>
+        (await json<{ status: string }>(await request.get(`/api/tracks/${id}`, { headers: auth })))
+          .status,
+      { timeout: 120_000, intervals: [1_000] },
+    )
+    .toBe('ready')
+  await json(await request.post(`/api/tracks/${id}/publish`, { headers: auth }))
+}
+
+async function setBpm(request: APIRequestContext, token: string, id: string, bpm: number) {
+  await json(
+    await request.put(`/api/tracks/${id}/overrides`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { bpm },
+    }),
+  )
+}
+
+async function waitForAnalysis(request: APIRequestContext, token: string, id: string) {
+  await expect
+    .poll(
+      async () =>
+        (
+          await json<{ analysis_status: string }>(
+            await request.get(`/api/tracks/${id}`, {
+              headers: { Authorization: `Bearer ${token}` },
+            }),
+          )
+        ).analysis_status,
+      { timeout: 180_000, intervals: [2_000] },
+    )
+    .toBe('done')
+}
+
+test('search, filter by BPM, open a track, like it, add it to a playlist, follow, see the feed', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.setTimeout(480_000)
+  const logFile = process.env.API_LOG_FILE
+  if (!logFile) throw new Error('Set API_LOG_FILE to the API log (JSON lines).')
+
+  const stamp = String(Date.now())
+  const word = `Neon${stamp}`
+  const alpha = `${word} Alpha`
+  const beta = `${word} Beta`
+  const slow = `${word} Slow`
+  const fresh = `${word} Fresh`
+  const mix = `Mix ${stamp}`
+
+  // The uploader, in a context of their own so the listener's session stays the page's.
+  const uploader = await playwright.request.newContext({ baseURL: baseURL ?? '' })
+  const uploaderToken = await signUp(uploader, logFile, 'uploader', `Uploader ${stamp}`)
+  const alphaId = await uploadTrack(uploader, uploaderToken, alpha, 1)
+  const betaId = await uploadTrack(uploader, uploaderToken, beta, 1.02)
+  const slowId = await uploadTrack(uploader, uploaderToken, slow, 1.04)
+  for (const id of [alphaId, betaId, slowId]) await publishWhenReady(uploader, uploaderToken, id)
+  await setBpm(uploader, uploaderToken, alphaId, 128)
+  await setBpm(uploader, uploaderToken, betaId, 126)
+  await setBpm(uploader, uploaderToken, slowId, 70)
+  await waitForAnalysis(uploader, uploaderToken, alphaId)
+  await waitForAnalysis(uploader, uploaderToken, betaId)
+
+  // The listener signs up; the login left the refresh cookie in the page's context.
+  await signUp(page.request, logFile, 'listener', `Listener ${stamp}`)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Watify' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Search' }).click()
+  await expect(page.getByRole('heading', { name: 'Search', exact: true })).toBeVisible()
+
+  // Search by words: all three tracks.
+  await page.getByLabel('Search words').fill(word)
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const results = page.getByRole('list', { name: 'Search results' })
+  await expect(results.getByRole('link', { name: alpha })).toBeVisible()
+  await expect(results.getByRole('link', { name: beta })).toBeVisible()
+  await expect(results.getByRole('link', { name: slow })).toBeVisible()
+
+  // Narrow by BPM range: the slow track drops out.
+  await page.getByLabel('Minimum BPM').fill('100')
+  await page.getByLabel('Maximum BPM').fill('140')
+  await expect(page.getByTestId('bpm-range-text')).toHaveText('100 to 140 BPM')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page).toHaveURL(/bpm_min=100/)
+  await expect(results.getByRole('link', { name: slow })).toHaveCount(0)
+  await expect(results.getByRole('link', { name: alpha })).toBeVisible()
+  await expect(results.getByRole('link', { name: beta })).toBeVisible()
+
+  // The result list takes the arrow keys.
+  await results.getByRole('link').first().focus()
+  const first = await results.getByRole('link').first().innerText()
+  await page.keyboard.press('ArrowDown')
+  await expect(results.getByRole('link').filter({ hasNotText: first }).first()).toBeFocused()
+
+  // Open a track: More like this lists the uploader's other track.
+  await results.getByRole('link', { name: alpha }).click()
+  await expect(page.getByRole('heading', { name: alpha, exact: true })).toBeVisible()
+  await expect(page.getByTestId('track-bpm')).toHaveText('128')
+  await expect(page.getByRole('heading', { name: 'More like this' })).toBeVisible()
+  await expect(
+    page.getByRole('list', { name: 'More like this' }).getByRole('link', { name: beta }),
+  ).toBeVisible({ timeout: 30_000 })
+
+  // Like it.
+  await page.getByRole('button', { name: 'Like', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Liked', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  // Add it to a new playlist.
+  await page.getByLabel('New playlist name').fill(mix)
+  await page.getByRole('button', { name: 'Add to playlist' }).click()
+  await expect(page.getByRole('status').filter({ hasText: `Added to ${mix}` })).toBeVisible()
+
+  // Follow the uploader.
+  await page.getByRole('button', { name: 'Follow', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Following', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  // Their next upload shows up on the home page's feed shelf.
+  const freshId = await uploadTrack(uploader, uploaderToken, fresh, 1.06)
+  await publishWhenReady(uploader, uploaderToken, freshId)
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
+  const feed = page.getByRole('region', { name: 'New from people you follow' })
+  await expect(feed.getByRole('link', { name: fresh })).toBeVisible()
+
+  // The library has the playlist with the track, and the like.
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Library' })
+    .click()
+  await page.getByRole('list', { name: 'Your playlists' }).getByRole('link', { name: mix }).click()
+  await expect(page.getByRole('heading', { name: mix })).toBeVisible()
+  await expect(
+    page.getByRole('list', { name: 'Playlist tracks' }).getByRole('link', { name: alpha }),
+  ).toBeVisible()
+  await page.goto('/likes')
+  await expect(
+    page.getByRole('list', { name: 'Liked tracks' }).getByRole('link', { name: alpha }),
+  ).toBeVisible()
+
+  // The uploader's profile lists the uploads and the follower.
+  await page.goto(`/search?q=${encodeURIComponent(`Uploader ${stamp}`)}`)
+  await page.getByRole('list', { name: 'People' }).getByRole('link').first().click()
+  await expect(page.getByRole('heading', { name: `Uploader ${stamp}` })).toBeVisible()
+  await expect(page.getByTestId('profile-counts')).toContainText('1 follower')
+  await expect(
+    page.getByRole('list', { name: 'Uploads' }).getByRole('link', { name: fresh }),
+  ).toBeVisible()
+  await uploader.dispose()
+})
