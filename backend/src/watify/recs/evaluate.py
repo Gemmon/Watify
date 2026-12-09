@@ -48,7 +48,7 @@ from watify.recs.similar import nearest_candidates
 from watify.seed import check_not_production
 from watify.settings import Settings
 
-USERS: Final = 200
+USERS: Final = 500
 ANCHORS: Final = 3
 NEIGHBOURHOOD: Final = 40
 SESSION_LENGTH: Final = 30
