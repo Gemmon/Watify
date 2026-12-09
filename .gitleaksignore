@@ -1,0 +1,3 @@
+# False positives that gitleaks reports by fingerprint (commit:file:rule:line).
+# rook-loop self-test: fake `curl -u` credentials that prove the redactor removes them.
+02d25746f8ac30225fea939680ececc4dafed5be:.agents/skills/rook-loop/scripts/recall.selftest.mjs:curl-auth-user:146
