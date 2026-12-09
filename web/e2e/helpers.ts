@@ -43,7 +43,17 @@ export async function signUp(
   prefix = 'player',
   displayName = 'Player Test',
 ): Promise<string> {
-  const email = `${prefix}-${String(Date.now())}@example.com`
+  return (await signUpAs(request, logFile, prefix, displayName)).token
+}
+
+/** Like `signUp`, and also returns the account's email address. */
+export async function signUpAs(
+  request: APIRequestContext,
+  logFile: string,
+  prefix = 'player',
+  displayName = 'Player Test',
+): Promise<{ email: string; token: string }> {
+  const email = `${prefix}-${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}@example.com`
   const terms = await json<{ version: string }>(await request.get('/api/auth/terms'))
   await json(
     await request.post('/api/auth/register', {
@@ -65,7 +75,7 @@ export async function signUp(
   const tokens = await json<{ access_token: string }>(
     await request.post('/api/auth/login', { data: { email, password: TEST_PASSWORD } }),
   )
-  return tokens.access_token
+  return { email, token: tokens.access_token }
 }
 
 const SAMPLE_RATE = 22050

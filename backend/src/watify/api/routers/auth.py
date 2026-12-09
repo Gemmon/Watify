@@ -209,7 +209,7 @@ async def register(
     settings: AppSettings,
     mailer: Mailer,
 ) -> Accepted:
-    limiter.check(ratelimit.REGISTER_PER_IP, client_ip(request, settings))
+    limiter.check(ratelimit.register_per_ip(settings), client_ip(request, settings))
     limiter.check(ratelimit.REGISTER_PER_EMAIL, body.email.lower())
     email = await service.register(
         session,

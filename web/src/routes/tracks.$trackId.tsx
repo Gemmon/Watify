@@ -15,6 +15,8 @@ import { playQueue } from '../player/controller'
 import { formatTime } from '../player/format'
 import { currentTrack, usePlayer } from '../player/store'
 import { Waveform } from '../player/Waveform'
+import { BlockButton } from '../safety/BlockDialog'
+import { ReportButton } from '../safety/ReportDialog'
 import { formatBpm } from '../upload/bpm'
 import { isAnalysing, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
 
@@ -22,6 +24,7 @@ export const Route = createFileRoute('/tracks/$trackId')({ component: TrackPage 
 
 function TrackPage() {
   const { trackId } = Route.useParams()
+  const me = useCurrentUserId()
   const [startedAt] = useState(() => Date.now())
   const track = useQuery({
     queryKey: ['track', trackId],
@@ -95,6 +98,12 @@ function TrackPage() {
       )}
       {playable && <TrackWaveform trackId={data.id} durationMs={data.duration_ms} />}
       {data.status === 'published' && <Actions trackId={data.id} ownerId={data.owner_id} />}
+      {me !== null && me !== data.owner_id && (
+        <div className="mt-4 flex flex-wrap gap-x-4 text-sm">
+          <ReportButton targetType="track" targetId={data.id} />
+          <BlockButton userId={data.owner_id} displayName="the uploader" />
+        </div>
+      )}
       {data.status === 'published' && <MoreLikeThis trackId={data.id} />}
       <Comments trackId={data.id} ownerId={data.owner_id} />
     </>
