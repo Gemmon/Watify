@@ -52,3 +52,6 @@ backend/tests/fixtures/generated/
 playwright-report/
 test-results/
 openapi-ts-error-*.log
+
+# Schemathesis cache (contract run, #41)
+.schemathesis/

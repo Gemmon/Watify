@@ -41,7 +41,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-061 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-063 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -77,7 +77,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-016](adr/0016-object-storage-r2.md) | Cloudflare R2 in production, SeaweedFS locally. |
 | [D-017](adr/0017-direct-upload-presigned-put.md) | Direct uploads with one presigned PUT, validated afterwards. |
 | [D-018](adr/0018-audio-delivery-progressive-aac.md) | Progressive AAC delivery with presigned URLs and Range requests. |
-| [D-019](adr/0019-duplicate-and-copyright-detection.md) | Duplicate detection with Chromaprint plus AcoustID lookup. |
+| [D-019](adr/0019-duplicate-and-copyright-detection.md) | Duplicate detection with Chromaprint plus AcoustID lookup (superseded by D-062). |
 | [D-020](adr/0020-search-postgres-fts.md) | Search with Postgres full-text search and trigram fuzziness. |
 | [D-021](adr/0021-recommendations-content-first.md) | Content-embedding recommendations first, collaborative filtering later. |
 | [D-022](adr/0022-auth-tokens.md) | Short JWT access token, rotating refresh token. |
@@ -119,6 +119,8 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-059](adr/0059-profile-account-deletion-and-export.md) | Profile, account deletion and data export: password-confirmed email and password changes, `DELETE /me` closes the account and a job deletes objects, rows and the user last (listen events anonymised, `banned_identities` for strikes and bans), reported content kept hidden for moderators on a tombstone account for at most 90 days, a synchronous JSON export with the listening history, static data for the public deletion page; no migration. |
 | [D-060](adr/0060-analysis-backfill-and-version-reads.md) | Analysis backfill from streams, one version-aware read module, embeddings keyed by (track, version); new-dimension pattern in [embedding-dimensions](operations/embedding-dimensions.md). |
 | [D-061](adr/0061-for-you-anchor-tracks.md) | For you also searches around the latest liked and completed tracks (amends D-058); the offline evaluation runs 500 listeners |
+| [D-062](adr/0062-no-duplicate-check.md) | No duplicate or known-recording check on upload (supersedes D-019) |
+| [D-063](adr/0063-contract-checks-in-ci.md) | API contract checks in CI: Schemathesis inside `web-e2e`, oasdiff against main inside `prepare` |
 
 All decisions are accepted; D-030 is superseded by D-031.
 

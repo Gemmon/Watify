@@ -44,7 +44,7 @@ How well Watify must work: performance, availability on the free tier, security,
 |---|---|---|---|---|
 | NFR-019 | Data is kept no longer than its retention period: email tokens 24 h, unfinished drafts 24 h, incomplete multipart uploads 1 day, originals 7 days, refresh tokens 30 days, database backups 14 days. | Must | Tests and the R2 lifecycle file show each item gone after its period, and `backups/` never holds an object older than 14 days. | plan.md § 4, § 6, D-016, D-028, #8, #9, #51 |
 | NFR-020 | Deletion and export are self-service and idempotent; deleted accounts leave the backups within 14 days (derived). | Must | Deletion and export complete from the app and the web without staff action, and running `delete_account` twice for one user leaves the same end state. | D-029, D-028, #16 |
-| NFR-021 | The privacy policy names every processor. | Must | The privacy-policy draft in `docs/legal/` names Cloudflare, Neon, Fly.io, Sentry, the email provider and AcoustID with their purpose. | plan.md § 10, #27 |
+| NFR-021 | The privacy policy names every processor. | Must | The privacy-policy draft in `docs/legal/` names Cloudflare, Neon, Fly.io, Sentry and the email provider with their purpose (AcoustID is not used since D-062). | plan.md § 10, #27 |
 | NFR-022 | Error reports carry no personal data. | Must | A test error raised during a request that contains an email address and a token reaches Sentry without either value. | D-028, #50 |
 | NFR-023 | Data stays in the EU regions chosen for the free tier. | Should | The owner's confirmation in #49 shows Neon in `aws-eu-central-1`, Fly apps in `fra` and the R2 bucket location Europe. | plan.md § 15, D-006, #49 |
 
@@ -108,8 +108,8 @@ How well Watify must work: performance, availability on the free tier, security,
 | ID | Requirement | Priority | Acceptance criteria | Source |
 |---|---|---|---|---|
 | NFR-044 | Essentia (AGPL-3.0) and its CC BY-NC-SA 4.0 weights are used only while Watify is non-commercial and only behind the analyzer interface. | Must | A check finds `essentia` imported only inside the analyzer module, and the licensing review row (#29) exists before opening beyond the team. | AGENTS.md, D-005, D-007, #11, #29 |
-| NFR-045 | Every third-party asset and binary has a recorded licence: CC0 fixtures, ffmpeg and Chromaprint notices, no GPL waveform tool. | Must | Every non-generated fixture has an entry in `backend/tests/fixtures/LICENSES.md`, peaks are computed with numpy, and #29 records the ffmpeg and Chromaprint notice decision. | D-018, D-019, D-026, #7, #29 |
-| NFR-046 | AcoustID is used only non-commercially, behind a feature flag and at most 3 requests per second. | Must | With the flag off or no key set no AcoustID request leaves the worker, and a burst test never exceeds 3 requests per second. | D-019, #12 |
+| NFR-045 | Every third-party asset and binary has a recorded licence: CC0 fixtures, ffmpeg notices, no GPL waveform tool (Chromaprint is not used since D-062). | Must | Every non-generated fixture has an entry in `backend/tests/fixtures/LICENSES.md`, peaks are computed with numpy, and #29 records the ffmpeg notice decision. | D-018, D-019, D-026, #7, #29 |
+| NFR-046 | AcoustID is used only non-commercially, behind a feature flag and at most 3 requests per second. | Won't | Dropped by D-062 (2026-12-11): AcoustID is not used. Was: with the flag off or no key set no AcoustID request leaves the worker, and a burst test never exceeds 3 requests per second. | D-019, #12 |
 
 ## Store compliance
 
