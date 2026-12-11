@@ -8,7 +8,7 @@ which calls `process_track` here:
    on a track past processing returns at once, so the job is idempotent.
 2. `TrackProcessor.process(track)` does the work, with no database transaction open.
    #10 implements it (ffprobe, loudnorm, AAC, peaks, cover) and returns it from
-   `make_processor`; #12 adds the duplicate check behind the same call.
+   `make_processor`. There is no duplicate check (D-062).
 3. The outcome is written in one transaction: `Ready` → its file rows (the original's row
    gets its hash and its pass-1 loudness), then `ready` (or `held_for_review` when it
    carries a hold), and the job `tracks.analyze_track` is queued in that same transaction,

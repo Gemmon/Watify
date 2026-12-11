@@ -41,7 +41,7 @@ Do not post content, or behave in a way, that:
 
 ## 5. Checks, reports and moderation
 
-- We run automatic checks on uploads, including a file fingerprint and a lookup against a database of known recordings. A flagged upload may be held for review before it is published.
+- We do not check uploads automatically against other tracks or known recordings. Reports are the safeguard: a moderator may hold or remove a track after one.
 - Anyone can report a track, comment, playlist or profile. You can block a user, which hides each other's content.
 - Moderators can remove content, clear a profile's bio or avatar, warn, suspend or ban accounts. We log every moderation action. We try to say why, unless the law or safety says otherwise.
 - Copyright complaints follow the copyright and takedown policy, including the repeat-infringer rule: three upheld copyright strikes mean you can no longer upload.
