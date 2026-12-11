@@ -6,7 +6,7 @@ Terms used across the Watify documentation, the [plan](../plan.md), the [decisio
 |---|---|---|
 | AAC-LC | The Advanced Audio Coding low-complexity profile. Watify stores one AAC-LC 160 kbps, 48 kHz stereo `.m4a` per track because it plays natively in every browser and in ExoPlayer. | D-018 |
 | Access token | A short-lived JWT (HS256 with a key id, 15 minutes) sent as `Authorization: Bearer`. The web keeps it in memory only. | D-022 |
-| AcoustID | A web service that identifies known released recordings from a Chromaprint fingerprint; free for non-commercial use, at most 3 requests per second. Watify uses it to flag uploads for review. | D-019 |
+| AcoustID | A web service that identifies known released recordings from a Chromaprint fingerprint; free for non-commercial use, at most 3 requests per second. Not used by Watify (D-062 dropped the lookup). | D-019, D-062 |
 | `ACTIVE_ANALYZER_VERSION` | The environment variable that selects which analyzer version's rows search, browse and recommendations read; switching it after a backfill moves reads to a new model. | plan.md § 5, #13 |
 | ADR | Architecture decision record: one file per decision in `docs/adr/`, with a matching row in the decisions log. | [AGENTS.md](../AGENTS.md) |
 | age | A small file-encryption tool. Nightly database dumps are encrypted with `age` to a public key (`BACKUP_AGE_RECIPIENT`); the private key stays offline with the owner. | D-028, #51 |
@@ -14,11 +14,11 @@ Terms used across the Watify documentation, the [plan](../plan.md), the [decisio
 | Analyzer | The pluggable interface (`name`, `model_id`, `model_version`, `analyze(path)`) behind which all audio ML runs, so the Essentia models can be swapped for permissive ones. | D-005, [audio pipeline](architecture/audio-pipeline.md) |
 | Audio focus | Android's mechanism for deciding which app plays sound; the playback service pauses or ducks when another app takes focus. | plan.md § 12 |
 | Becoming noisy | The Android event fired when headphones disconnect; Watify pauses playback on it. | plan.md § 12, #36 |
-| Bit-error rate (BER) | The share of differing bits between two Chromaprint fingerprints at their best alignment; below a threshold two uploads count as the same recording. | D-019, #12 |
+| Bit-error rate (BER) | The share of differing bits between two Chromaprint fingerprints at their best alignment; below a threshold two uploads count as the same recording. Not used by Watify since D-062. | D-019, D-062 |
 | Block | A user action that hides the other user's content in both directions in feed, search, comments, playlists and recommendations. | D-029, #26 |
 | BPM | Beats per minute, the tempo of a track. Watify estimates it with two Essentia methods and stores a confidence and an octave flag. | D-005, plan.md § 5 |
 | BPM bucket | A tempo range used for browsing: under 80, 80-99, 100-119, 120-139, 140-159, 160+. | plan.md § 8 |
-| Chromaprint (fpcalc) | An open-source audio fingerprinting library; its `fpcalc` command produces the fingerprint used for duplicate detection. Detects near-identical audio only. | D-019 |
+| Chromaprint (fpcalc) | An open-source audio fingerprinting library; its `fpcalc` command produces an audio fingerprint. Not used by Watify since D-062 dropped duplicate detection. | D-019, D-062 |
 | ci-gate | The one CI job that always runs and is green only when every job the pull request triggered passed; it stands in for required checks that path filters would leave pending. | D-027, #45 |
 | Class A and Class B operations | Cloudflare R2's billing units for write-like and read-like requests (1M and 10M free a month); Range reads count as Class B. | D-018 |
 | Client event id | A unique id the client attaches to each listen event so that a resent batch is not counted twice. | plan.md § 7, #18 |
@@ -37,7 +37,7 @@ Terms used across the Watify documentation, the [plan](../plan.md), the [decisio
 | Foreground service | An Android service with a visible notification that the system keeps alive; playback uses type `mediaPlayback`, uploads use type `dataSync`. | D-025, #36, #37 |
 | Genre Discogs400 | The Essentia classifier head that scores 400 Discogs styles from Discogs-EffNet embeddings; Watify keeps the top 3. | D-005 |
 | halfvec | pgvector's half-precision vector type; it halves storage compared with `vector`, which matters inside Neon Free's 1 GB. | D-014 |
-| held_for_review | The track state for uploads flagged as a duplicate or a known recording; nothing in it is published until a moderator decides. | D-019, #12 |
+| held_for_review | A track state that waits for a moderator; nothing in it is published until a moderator decides. Since D-062 processing never puts a track there by itself. | D-019, D-062 |
 | Hit-rate@10 | The share of held-out listens whose track appears in the top 10 recommendations; compared with a popularity baseline. | plan.md § 9, #25 |
 | HNSW | Hierarchical Navigable Small World, the approximate nearest-neighbour index pgvector uses for fast similarity search. | D-014, #24 |
 | Idempotency | An operation that gives the same result when repeated: upload `complete`, listen events (by `client_event_id`), account deletion and every worker task are idempotent. | D-015, #9, #18 |

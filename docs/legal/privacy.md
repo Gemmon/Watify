@@ -17,7 +17,7 @@ Version: `2026-12-04-draft`
 | Which terms version you accepted and when | Prove you accepted the terms | Legal obligation and legitimate interest (Art. 6(1)(c), (f)) |
 | Profile: avatar, bio | Show your profile to others | Contract |
 | Your content: tracks (audio, title, artist, tags, cover), playlists, likes, follows, comments | Run the service | Contract |
-| Results of audio analysis (genre, tempo, a numeric "embedding" of how the track sounds) and a file fingerprint | Group, search and recommend music; spot duplicates and known recordings | Legitimate interest (Art. 6(1)(f)): running the service and protecting rights holders |
+| Results of audio analysis (genre, tempo, a numeric "embedding" of how the track sounds) | Group, search and recommend music | Legitimate interest (Art. 6(1)(f)): running the service |
 | Listening events (which track, when, how long, where in the app) and a taste profile derived from them | Recommendations, play counts | Legitimate interest. You can object by writing to us |
 | Reports, blocks, moderation actions, strikes | Keep the service safe and respond to copyright complaints | Legitimate interest and legal obligation |
 | IP address, device and error information in server logs, rate-limit counters, error reports | Security, abuse prevention, fixing bugs | Legitimate interest |
@@ -37,7 +37,6 @@ We use these providers to run Watify. Each acts on our instructions, and some ma
 | Sentry | Collects error reports | Technical error data; we configure it to leave out personal data where we can |
 | [EMAIL PROVIDER] | Sends verification and password-reset emails | Your email address and the message |
 | Google | Sign-in with Google, if you choose it | Google account id and email |
-| AcoustID (MusicBrainz) | Checks whether an uploaded recording matches a known release | An audio fingerprint, not your identity |
 | GitHub | Runs our automated tests and stores nightly database backups | Database backups [OWNER TO CONFIRM they are encrypted] |
 
 Other users see your display name, avatar, bio, public tracks, playlists, likes and comments. We give data to authorities only when the law requires it.
