@@ -1,0 +1,9 @@
+# Image for the compose `tests` service (D-056): the tools the CI backend job has, so
+# `docker compose run --rm tests` runs the integration tests that need ffmpeg and Essentia
+# instead of skipping them. The source, the virtualenv and the analyzer models are volumes.
+FROM python:3.14-slim
+# ffmpeg and ffprobe for the transcoder; libatomic1 for essentia's _essentia.so (as in Dockerfile.worker).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /bin/uv
