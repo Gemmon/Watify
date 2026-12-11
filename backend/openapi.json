@@ -6043,7 +6043,51 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "addPlaylistTrack": {
+                "operationId": "addPlaylistTrack",
+                "parameters": {
+                  "playlist_id": "$response.body#/id"
+                }
+              },
+              "deletePlaylist": {
+                "operationId": "deletePlaylist",
+                "parameters": {
+                  "playlist_id": "$response.body#/id"
+                }
+              },
+              "getPlaylist": {
+                "operationId": "getPlaylist",
+                "parameters": {
+                  "playlist_id": "$response.body#/id"
+                }
+              },
+              "listPlaylistTracks": {
+                "operationId": "listPlaylistTracks",
+                "parameters": {
+                  "playlist_id": "$response.body#/id"
+                }
+              },
+              "removePlaylistTrack": {
+                "operationId": "removePlaylistTrack",
+                "parameters": {
+                  "playlist_id": "$response.body#/id"
+                }
+              },
+              "reorderPlaylist": {
+                "operationId": "reorderPlaylist",
+                "parameters": {
+                  "playlist_id": "$response.body#/id"
+                }
+              },
+              "updatePlaylist": {
+                "operationId": "updatePlaylist",
+                "parameters": {
+                  "playlist_id": "$response.body#/id"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -7184,7 +7228,75 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "completeTrackUpload": {
+                "operationId": "completeTrackUpload",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "createComment": {
+                "operationId": "createComment",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "deleteTrackOverrides": {
+                "operationId": "deleteTrackOverrides",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "getTrack": {
+                "operationId": "getTrack",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "getTrackStream": {
+                "operationId": "getTrackStream",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "likeTrack": {
+                "operationId": "likeTrack",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "listComments": {
+                "operationId": "listComments",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "listSimilarTracks": {
+                "operationId": "listSimilarTracks",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "publishTrack": {
+                "operationId": "publishTrack",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "putTrackOverrides": {
+                "operationId": "putTrackOverrides",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "unlikeTrack": {
+                "operationId": "unlikeTrack",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -7442,7 +7554,21 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "deleteComment": {
+                "operationId": "deleteComment",
+                "parameters": {
+                  "comment_id": "$response.body#/id"
+                }
+              },
+              "editComment": {
+                "operationId": "editComment",
+                "parameters": {
+                  "comment_id": "$response.body#/id"
+                }
+              }
+            }
           },
           "401": {
             "content": {

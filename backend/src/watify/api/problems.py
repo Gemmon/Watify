@@ -16,6 +16,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
@@ -120,6 +121,7 @@ def install_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ProblemError, _handle_problem)  # pyright: ignore[reportArgumentType]
     app.add_exception_handler(StarletteHTTPException, _handle_http)  # pyright: ignore[reportArgumentType]
     app.add_exception_handler(RequestValidationError, _handle_validation)  # pyright: ignore[reportArgumentType]
+    app.add_exception_handler(DataError, _handle_data_error)  # pyright: ignore[reportArgumentType]
     app.add_exception_handler(Exception, _handle_unexpected)
 
 
@@ -148,6 +150,17 @@ async def _handle_validation(request: Request, exc: RequestValidationError) -> J
         422,
         detail="The request is not valid.",
         extensions={"errors": issues},
+    )
+
+
+async def _handle_data_error(request: Request, exc: DataError) -> JSONResponse:
+    # The database refused a value it cannot store, for example a NUL character in text
+    # (found by the contract run, #41): the client sent it, so 422 and not 500.
+    logger.warning("the database rejected a value: %s", type(exc.orig).__name__)
+    return problem_response(
+        request,
+        422,
+        detail="The request contains a value that cannot be stored.",
     )
 
 

@@ -169,6 +169,16 @@ def test_the_word_filter_covers_the_display_name_and_the_bio(
     assert client.get("/me", headers=headers).json()["display_name"] == "Test user"
 
 
+def test_a_nul_character_is_a_422_not_a_500(client: TestClient, app: FastAPI, db: Engine) -> None:
+    # Found by the Schemathesis contract run (#41): Postgres cannot store NUL in text.
+    user, _ = make_account(db)
+    headers = bearer(app, user)
+    refused = client.patch("/me", json={"bio": "a\u0000b"}, headers=headers)
+    assert refused.status_code == 422
+    assert refused.headers["content-type"].startswith("application/problem+json")
+    assert client.get("/me", headers=headers).json()["bio"] is None
+
+
 def test_avatar_upload_replace_and_remove(client: TestClient, app: FastAPI, db: Engine) -> None:
     storage = storage_of(app)
     user, _ = make_account(db)
