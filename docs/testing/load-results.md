@@ -1,6 +1,6 @@
 # Load test results (k6)
 
-Status: **pending the first run.** The workflow exists; nothing has been measured yet. The first dispatched run fills the table below (issue #44, D-064).
+Status: **one local run, red; the workflow run is pending.** A run by hand on a developer machine (2026-12-11) failed every p95 threshold, with no failed requests; the cause is below. The first dispatched workflow run fills the table under Results (issue #44, D-064).
 
 ## Method
 
@@ -41,3 +41,24 @@ Status: **pending the first run.** The workflow exists; nothing has been measure
 | upload: PUT to storage (not gated) | | | | | n/a |
 
 Failed requests: pending. 429 answers (expected 0): pending. Notes and cause of any red threshold: pending.
+
+## Local runs (by hand, not the workflow)
+
+Numbers from a developer machine are not comparable with the workflow's runner; they are here because they found a cause worth fixing.
+
+| Date | Commit | Machine | Seed | VUs |
+|---|---|---|---|---|
+| 2026-12-11 | `a774290` (feat/issue-47-k6-load-test) | WSL2, 8 vCPU; one native `uvicorn` process; Postgres and SeaweedFS in the compose stack, reached through Docker's port proxy | 10,000 | 50 |
+
+| Scenario | Requests | p50 | p95 | max | p95 < 300 ms |
+|---|---|---|---|---|---|
+| browse | 1,600 | 1,057 ms | 2,000 ms | 3,869 ms | FAIL |
+| search | 998 | 1,286 ms | 2,201 ms | 3,423 ms | FAIL |
+| stream URL | 1,009 | 752 ms | 1,678 ms | 4,761 ms | FAIL |
+| upload: create draft | | 921 ms | 2,024 ms | 3,159 ms | FAIL |
+| upload: complete | | 1,006 ms | 1,963 ms | 3,421 ms | FAIL |
+| upload: PUT to storage (not gated) | | 12 ms | 20 ms | 1,159 ms | n/a |
+
+Requests: 3,907 (31.8/s). Failed: 0.00 %. 429 answers: 0. Checks passed: 100.00 %.
+
+**Cause.** Every scenario is slow by the same amount, including the stream URL (3 queries, about 30 ms alone), so the one API process was saturated rather than any single endpoint being slow. The track lists are the reason: a page of 20 tracks from `GET /tracks` or `GET /search` runs 62 to 65 SQL statements, because each track loads its analysis, its overrides and its cover and peaks files with one query each (3 x 20). No statement took over 20 ms (`log_min_duration_statement`), but each round trip cost about 3.6 ms here, so one page took about 225 ms with no load at all, and about 30 requests a second filled the process. A service container on the workflow's runner has shorter round trips, but on Neon every round trip crosses the network, so batching these three lookups per page is the fix, not a looser threshold.
