@@ -22,6 +22,7 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [Audio pipeline](architecture/audio-pipeline.md) | `process_track` stages, the Analyzer interface, Essentia models, genre taxonomy, BPM octave handling, re-analysis, licensing and the swap path. |
 | [Search](architecture/search.md) | How `GET /search` finds, ranks and filters tracks, the typo threshold, the indexes, and the 10,000-track benchmark with `EXPLAIN ANALYZE` notes (#22, D-020, D-049). |
 | [API overview](api/overview.md) | Conventions (auth, problem+json, keyset pagination, idempotency, rate limits, OpenAPI clients, versioning) and the endpoint catalogue. |
+| [Load test results](testing/load-results.md) | The k6 method, setup and the table of results (#44, D-064); [`infra/k6/`](../infra/k6/README.md) holds the scripts. |
 | [Test strategy](testing/strategy.md) | Test layers and tools, what runs where, commands, fixtures, coverage, load tests, mobile E2E, Actions minutes (#40 keeps it in sync). |
 | [Deployment](operations/deployment.md) | Free-tier topology, environments, CD pipeline, migrations, rollback, secret names, provider settings, budget check, backups, incident checklist. |
 | [Local development](operations/local-dev.md) | Personal Neon branch, running the API and web without Docker, console mailer, R2 dev prefix (D-031). |
@@ -33,7 +34,7 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
 | [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, Play checklist, testing, release flow. |
 
-Documents that later issues create (not there yet): `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45), `docs/testing/load-results.md` (#44).
+Documents that later issues create (not there yet): `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45).
 
 ## Plan, decisions and issues
 
@@ -41,7 +42,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-063 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-064 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -121,6 +122,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-061](adr/0061-for-you-anchor-tracks.md) | For you also searches around the latest liked and completed tracks (amends D-058); the offline evaluation runs 500 listeners |
 | [D-062](adr/0062-no-duplicate-check.md) | No duplicate or known-recording check on upload (supersedes D-019) |
 | [D-063](adr/0063-contract-checks-in-ci.md) | API contract checks in CI: Schemathesis inside `web-e2e`, oasdiff against main inside `prepare` |
+| [D-064](adr/0064-k6-load-test-workflow.md) | The k6 load test runs in a manual workflow on the API started in the job |
 
 All decisions are accepted; D-030 is superseded by D-031.
 
