@@ -12,7 +12,7 @@ By uploading, you warrant that you made the content or have the rights or permis
 
 ## 2. Automatic checks
 
-On every upload we compute a file hash and an audio fingerprint. An upload that matches another Watify track, or a known released recording (looked up through AcoustID), is held for review by a moderator instead of being published. These checks help but are not perfect, so complaints remain the main safeguard.
+We do not check uploads automatically against other tracks or known releases. Complaints are the safeguard: report infringing content as described below, and a moderator acts on it.
 
 ## 3. How to report infringement
 

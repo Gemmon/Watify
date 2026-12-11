@@ -120,7 +120,7 @@ Research warns that 4 GB of RAM shared by Postgres, the API and the ML worker is
 | Presigned upload and stream flow | Clients still talk to R2 directly (D-017, D-018) |
 | Google OAuth redirect URIs | They point at the Pages domain (#17) |
 | Docker images and environment variable names | Same images everywhere, config only from env (D-006) |
-| Sentry projects, SMTP provider, AcoustID key | Reached by env vars |
+| Sentry projects, SMTP provider | Reached by env vars |
 | CI on GitHub Actions | Unchanged; only the deploy target changes |
 
 ## What changes
