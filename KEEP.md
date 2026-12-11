@@ -33,7 +33,8 @@ found: curl at /usr/bin/curl
 - Node 25 on this machine has no corepack; `npx -y pnpm@12.26.0` runs the pinned pnpm · source: web/package.json:59 · how: ran
 - `docker compose run --rm tests` runs the whole backend suite with nothing skipped (ffmpeg image, analysis group, models volume): 520 passed; with `.env.compose` loaded into it, 3 settings tests and the worker test failed, so the service takes only the test variables · source: compose.override.yaml:64 · how: ran
 - Behind this network's TLS proxy the compose `tests` service needs a personal override file that mounts the host CA bundle and sets `UV_SYSTEM_CERTS=1`, and the `watify_tests_models` volume pre-filled with curl-fetched models · source: compose.override.yaml:64 · how: ran
-- The owner accepted D-060 and D-061 at review on 2026-12-11; `sh ./verify` passes all 8 checks after that · source: human · how: told
+- The owner accepted D-060 and D-061 on 2026-12-10 (commit 3434178 by Gemmon, merged as d2a64b3); `sh ./verify` passes all 8 checks after that · source: docs/adr/0061-for-you-anchor-tracks.md:5 · how: read
+- The `Gemmon` account also pushes to `chrapson551/Watify`'s main, so fetch and check main before a PR that touches docs or decisions · source: docs/decisions-log.md:1 · how: ran
 - gitleaks flags fake `curl -u` credentials in rook-loop's self-test; it is ignored by fingerprint so the skill text stays as its source · source: .gitleaksignore:3 · how: ran
 
 ## Receipts

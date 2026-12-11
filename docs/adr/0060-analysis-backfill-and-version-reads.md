@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-07
-- Decided by: user at review (2026-12-11), on the worker's proposal (#13)
+- Decided by: the owner at review (2026-12-10), on the worker's proposal (#13)
 - Log: [decisions log](../decisions-log.md)
 
 ## Context

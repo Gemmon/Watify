@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-08
-- Decided by: user (chose this option on 2026-12-08; accepted at review 2026-12-11); amends D-058
+- Decided by: the owner (chose this option 2026-12-08, accepted the text 2026-12-10)
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
