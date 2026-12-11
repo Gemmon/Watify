@@ -14,7 +14,7 @@
   `tracks.analyze_track` job, gets a new job.
 - `tracks.delete_expired_originals` (periodic, #10): originals past `delete_after`
   (7 days after the analysis ended, D-016, D-051) are deleted; the row stays, without its
-  key, so its hash and fingerprint keep working for duplicate detection (D-019).
+  key, so its hash stays recorded (D-062: no duplicate detection).
 """
 
 import asyncio

@@ -7,11 +7,19 @@
 # `prepare`. On main a merge commit whose tree equals its second parent's tree, and whose
 # second parent has a green CI run, skips every job that passed in that run; ci-gate cites
 # it. Anything else on main runs everything.
+#
+# Nightly: a `schedule` run on main (default branch) runs every part like a direct push to
+# main, so the E2E suite and the rest are checked daily even when nothing was pushed. It
+# does not deploy (deploy.yml reacts to push runs only), and it skips itself when `main`'s
+# HEAD already has a green scheduled run.
 name: CI
 
 on:
   push:
     branches: ["**"]
+  schedule:
+    # 02:17 UTC, off the hour and outside working hours.
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 # One group per branch. On branches a newer push cancels the running one; on main runs are
@@ -73,6 +81,7 @@ jobs:
             web:
               - 'web/**'
               - 'backend/openapi.json'
+              - 'infra/contract/**'
               - '.github/workflows/ci.yml'
             # The images and the optional compose stack (D-056): the Dockerfiles, the locks
             # they install from and the compose files. Code changes are covered by the jobs
@@ -137,9 +146,25 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "::notice title=Verified merge::The tree of $GITHUB_SHA equals that of $p2, whose CI passed: $url"
 
+      - name: Nightly already green (scheduled runs only)
+        # Same commit, already checked by an earlier scheduled run: nothing to repeat.
+        # Any error here means a full run.
+        id: nightly
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=schedule&per_page=20" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success" and .id != (env.GITHUB_RUN_ID | tonumber))] | first | .html_url // empty') || prev=
+          if [ -n "$prev" ]; then
+            echo "::notice title=Nightly skipped::$GITHUB_SHA already passed a scheduled run: $prev"
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Decide what runs
         id: decide
         env:
+          NIGHTLY_DONE: ${{ steps.nightly.outputs.done }}
           MAIN: ${{ github.ref == 'refs/heads/main' }}
           CHANGED_BACKEND: ${{ steps.filter.outputs.backend }}
           CHANGED_BENCHMARKS: ${{ steps.filter.outputs.benchmarks }}
@@ -155,14 +180,15 @@ jobs:
           # run <changed> <passed in the verified run>: true when the part changed (always on
           # main) and the verified run did not already pass it.
           run() {
-            if [ "$2" = true ]; then echo false
+            if [ "$NIGHTLY_DONE" = true ]; then echo false
+            elif [ "$2" = true ]; then echo false
             elif [ "$MAIN" = true ] || [ "$1" = true ]; then echo true
             else echo false; fi
           }
           e2e_changed=false
           if [ "$CHANGED_WEB" = true ] || [ "$CHANGED_BACKEND" = true ]; then e2e_changed=true; fi
           scans=true
-          if [ "$PASSED_SCANS" = true ]; then scans=false; fi
+          if [ "$PASSED_SCANS" = true ] || [ "$NIGHTLY_DONE" = true ]; then scans=false; fi
           {
             echo "backend=$(run "$CHANGED_BACKEND" "$PASSED_BACKEND")"
             echo "benchmarks=$(run "$CHANGED_BENCHMARKS" "$PASSED_BENCHMARKS")"
@@ -203,6 +229,29 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+
+      - name: API contract, breaking changes against main (oasdiff, ERR only; #41, D-063)
+        # There is no pull_request trigger (D-040), so "the PR" is the pushed branch compared
+        # with origin/main. Runs only when backend/openapi.json differs from main, never on
+        # main itself. ERR covers a removed or renamed response field, a removed operation,
+        # a new required request field; WARN does not fail. Pinned release, SHA-256 checked.
+        if: ${{ !cancelled() && github.ref != 'refs/heads/main' }}
+        env:
+          OASDIFF_VERSION: "1.43.0"
+          OASDIFF_SHA256: bbea2c3c731e5f68fca65d459a239cc8cd55b2e9a0b67322c001c0c2d1ffb4c5
+        run: |
+          if git diff --quiet origin/main -- backend/openapi.json; then
+            echo "backend/openapi.json is the same as on main: nothing to compare."
+            exit 0
+          fi
+          archive="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/$archive"
+          echo "$OASDIFF_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" oasdiff
+          git show origin/main:backend/openapi.json > "$RUNNER_TEMP/openapi.main.json"
+          "$RUNNER_TEMP/oasdiff" breaking "$RUNNER_TEMP/openapi.main.json" backend/openapi.json \
+            --fail-on ERR
 
   backend:
     needs: prepare
@@ -455,6 +504,24 @@ jobs:
           CI: "true"
           API_ORIGIN: http://localhost:8000
         run: pnpm test:e2e
+      - name: Contract test user (registered, verified through the console mailer, logged in)
+        # The token goes to CONTRACT_TOKEN in the job env, masked; never printed (#41, D-063).
+        run: python3 infra/contract/make_user.py
+      - name: API contract (Schemathesis, no 5xx; #41, D-063)
+        # The committed backend/openapi.json against the native API above. Pinned through uvx,
+        # no lockfile. Fixed seed; 50 examples per operation is about 2 to 3 minutes. Left out:
+        # operations that end the session or the account, change credentials, need an admin or
+        # the cron secret; integration tests cover them.
+        working-directory: backend
+        run: |
+          uvx schemathesis@4.35.3 run openapi.json --url http://localhost:8000 \
+            -H "Authorization: Bearer $CONTRACT_TOKEN" \
+            --checks not_a_server_error --seed 41 --max-examples 50 \
+            --phases examples,coverage,fuzzing,stateful \
+            --exclude-operation-id logout --exclude-operation-id deleteMe \
+            --exclude-operation-id runCron --exclude-operation-id changePassword \
+            --exclude-operation-id changeEmail --exclude-operation-id refreshTokens \
+            --exclude-tag admin
       - name: API and worker logs on failure
         if: failure()
         run: |

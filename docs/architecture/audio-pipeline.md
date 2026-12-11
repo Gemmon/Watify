@@ -3,7 +3,7 @@
 What happens to a file between "upload complete" and "ready to publish": validation, loudness normalisation, transcoding, peaks, covers, analysis, duplicate detection and publication, plus the analyzer interface, the models, re-analysis and the licensing limits. Sources: [plan.md § 4 and § 5](../../plan.md), decisions D-005, D-016 to D-019 in [the decisions log](../decisions-log.md), issues #9 to #13 in [the approved split](../plan/issues.md), and [the audio-ML research](../../results/audio-ml-researcher.md).
 
 - Status: initial design, 2026-11-22. Facts the research marked "unconfirmed" are marked unconfirmed here; the spike (#3) and #10 to #12 measure them.
-- Where it runs: the worker (`Dockerfile.worker`, x86_64, ffmpeg, fpcalc and model files baked in) woken on demand by the API (D-015). See [architecture overview](overview.md).
+- Where it runs: the worker (`Dockerfile.worker`, x86_64, ffmpeg and model files baked in) woken on demand by the API (D-015). See [architecture overview](overview.md).
 
 ## The `process_track` and `analyze_track` tasks
 
@@ -20,9 +20,7 @@ flowchart TD
   F --> G["5 Peaks: 1,000 max-abs bins with numpy"]
   G --> H["6 Covers: WebP 512 and 256 with Pillow"]
   H --> I["Upload outputs to R2, record track_files"]
-  I --> K["8 Duplicates: SHA-256, Chromaprint, candidates, bit-error rate, AcoustID"]
-  K -- "match" --> HR["status held_for_review with matched_track_id"]
-  K -- "no match" --> RD["status ready, enqueue analyze_track in the same transaction"]
+  I --> RD["status ready, enqueue analyze_track in the same transaction"]
   RD --> P["9 Uploader publishes: status published (any time)"]
   RD --> J["7 analyze_track job: download the original, Analyzer.analyze"]
   HR --> J
@@ -41,7 +39,7 @@ flowchart TD
 | 5 | Peaks | 1,000 max-abs bins computed with numpy (not the GPL `audiowaveform` binary) | `tracks/{track_id}/peaks.json` | Retry, then `failed` | D-018, #10 |
 | 6 | Covers | Uploaded cover resized to WebP 512 and 256 with Pillow | `cover-512.webp`, `cover-256.webp` | Retry, then `failed` | plan.md § 4, #10 |
 | 7 | Analysis (own job `tracks.analyze_track`, after `ready`) | `Analyzer.analyze()` on the original; bounded windows on long tracks; loudness is stage 3's pass 1, kept on the original's row | `track_analysis` row and an embedding row, search document refreshed | Its own retries (30, 60, 120 s), then a `track_analysis_failures` row; the track's status never changes; `tracks.requeue_unanalysed` re-queues a lost job | D-005, #11, D-051 |
-| 8 | Duplicate detection | SHA-256 of the original, Chromaprint fingerprint, candidate search, fingerprint comparison, optional AcoustID lookup | `held_for_review` with `matched_track_id`, or no flag | Lookup errors skip AcoustID; the internal check still runs | D-019, #12 |
+| 8 | Duplicate detection | None: dropped by D-062 (supersedes D-019); copies are not checked | n/a | n/a | D-062 |
 | 9 | Publication | Track moves to `ready`; the uploader calls `POST /tracks/{id}/publish`; nothing flagged is published automatically | `published`, `published_at` | Illegal transitions are refused by the state machine | plan.md § 4, D-019, #9 |
 | after | Clean-up | Original deleted 7 days after its analysis ended (done or failed); the stream file is the kept master for re-analysis | Storage freed | Cleanup job retries | D-016, #10, D-051 |
 
@@ -133,21 +131,11 @@ Recommendations depend on the active embedding, so a model swap always needs a f
 | Memory | decode streamed through ffmpeg pipes, not whole-file numpy arrays | #10 |
 | Worker RAM | the ML worker needs about 1-2 GB; size picked by the spike (shared-cpu-1x 1 GB or shared-cpu-2x 2 GB) | D-006, #3 |
 | CPU time per track | **unconfirmed**: no benchmark in research; the spike measures a 4-minute track | #3 |
-| AcoustID rate | at most 3 requests per second | D-019 |
 | Timing | recorded per track | #11 |
 
 ## Duplicate and known-recording detection
 
-| Step | Detail | Source |
-|---|---|---|
-| Exact | SHA-256 of the original (`track_files.checksum`) | D-019, #12 |
-| Fingerprint | Chromaprint `fpcalc -raw` (fpcalc 1.6.x bundled in the worker image) stored on the original file row (`track_files.fingerprint`, a property of the file that survives re-analysis) | D-019, #12 |
-| Candidates | Tracks with duration within ± 3 s and embedding distance below a configurable threshold (pgvector) | plan.md § 5, #12 |
-| Confirmation | Fingerprint bit-error rate over the best offset; above the threshold the new track goes `held_for_review` with `matched_track_id` | D-019, #12 |
-| Known recordings | AcoustID lookup with `ACOUSTID_API_KEY`, non-commercial, behind a feature flag; matched recording metadata stored as evidence; skipped cleanly without a key | D-019, #12 |
-| Limits | Chromaprint detects near-identical audio only: covers, remixes and pitch-shifted copies pass; the report and takedown process covers them | D-019, D-029 |
-
-Thresholds are config values and the scores are logged so moderators can tune them (#12).
+None. The owner decided on 2026-12-11 that copies do not matter (D-062, superseding D-019): no fingerprint, no comparison with other tracks, no AcoustID lookup. Copyright complaints go through reports and takedowns (D-029). The SHA-256 of the original is still stored, because the transcoder computes it anyway.
 
 ## Licensing constraints and the swap path
 
@@ -158,8 +146,6 @@ Watify is non-commercial while it uses this stack; the licensing review (#29) mu
 | Essentia code | AGPL-3.0 | Network use: publish the worker source or license commercially from UPF |
 | Essentia / Discogs-EffNet / Genre Discogs400 / TempoCNN weights | CC BY-NC-SA 4.0 | Non-commercial only; a proprietary licence from UPF/MTG exists, price and terms **unconfirmed** |
 | Discogs taxonomy labels | Discogs data terms | Commercial use **unconfirmed** |
-| AcoustID web service | Free for non-commercial use | Commercial use needs a paid plan |
-| Chromaprint / fpcalc | MIT own code; LGPL 2.1 as a whole; GPL if built with FFTW | Ship notices (#29) |
 | ffmpeg | Not researched (**unconfirmed**) | Notices reviewed in #29 |
 | Peaks | numpy | Chosen to avoid the GPL-3.0 `audiowaveform` binary (D-018) |
 
@@ -182,6 +168,6 @@ Steps for a swap: implement a new `Analyzer`, run the backfill (#13), compare wi
 2. Answered by D-045 (proposed): `top_genre` is the genre of the top style.
 3. Answered by D-045 (proposed): `loudness_lufs` is the whole original's integrated loudness from the transcoder's loudnorm pass 1; the analyzer's own EBU R128 value over its windows is there for the backfill, which reads stream files.
 4. Answered by D-045 (proposed): the first analysis reads the original; the backfill must use the stream file.
-5. Duplicate thresholds (embedding distance, bit-error rate) have no starting values.
+5. Answered by [D-062](../adr/0062-no-duplicate-check.md): there is no duplicate check, so there are no thresholds.
 6. Treatment of tracks whose top genre is "Non-Music".
 7. The worker machine size and per-track CPU time wait for the spike (#3).

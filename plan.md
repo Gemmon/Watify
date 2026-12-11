@@ -24,7 +24,7 @@ flowchart LR
   API -- presigned PUT/GET URLs --> Android
   Web -- upload / stream --> R2[(Cloudflare R2 watify-media)]
   Android -- upload / stream --> R2
-  API -- POST /wake --> W[Worker on Fly.io: ffmpeg, Essentia, Chromaprint]
+  API -- POST /wake --> W[Worker on Fly.io: ffmpeg, Essentia]
   W --> PG
   W --> R2
 ```
@@ -32,7 +32,7 @@ flowchart LR
 | Component | Technology | Runs on (free phase) | Runs on (VPS phase) | Decision |
 |---|---|---|---|---|
 | API | Python 3.14, FastAPI, SQLAlchemy 2, Alembic | Fly.io shared-cpu-1x, auto-stop | docker compose | D-002, D-013 |
-| Worker | same Python project, ffmpeg, Essentia, Chromaprint | Fly.io machine woken on demand | docker compose, always on | D-005, D-015 |
+| Worker | same Python project, ffmpeg, Essentia | Fly.io machine woken on demand | docker compose, always on | D-005, D-015 |
 | Database and queue | PostgreSQL 18 (or 17) + pgvector, pg_trgm, unaccent, citext | Neon Free (Frankfurt) | docker compose | D-014, D-015 |
 | Object storage | S3 API: R2 (prod and a dev prefix for local runs), SeaweedFS (CI tests) | R2 | R2 | D-016, D-031 |
 | Web | React + TypeScript + Vite, TanStack, Tailwind + shadcn/ui | Cloudflare Pages + Pages Function proxy | same | D-003, D-023, D-024 |
@@ -43,7 +43,7 @@ flowchart LR
 
 Goal: anyone on Windows, macOS or Linux clones the repo and runs the API and web natively, without Docker; GitHub Actions runs everything that needs containers (D-031).
 
-- Monorepo layout (D-012): `backend/` (one uv project, package `watify`, two Dockerfiles: `Dockerfile.api` slim, `Dockerfile.worker` with ffmpeg, fpcalc and models), `web/` (pnpm), `android/` (Gradle wrapper, version catalog), `infra/` (`fly.api.toml`, `fly.worker.toml`, Pages Function, R2 CORS JSON), `docs/`, `.github/workflows/`.
+- Monorepo layout (D-012): `backend/` (one uv project, package `watify`, two Dockerfiles: `Dockerfile.api` slim, `Dockerfile.worker` with ffmpeg and models), `web/` (pnpm), `android/` (Gradle wrapper, version catalog), `infra/` (`fly.api.toml`, `fly.worker.toml`, Pages Function, R2 CORS JSON), `docs/`, `.github/workflows/`.
 - Local development without Docker (D-031, replaces D-030): a personal Neon branch per developer in `.env.local`, the API with `uv run uvicorn --reload`, the web with `corepack pnpm dev` and its `/api` proxy, a console mail sender, and a dev prefix in the R2 bucket; written up in `docs/operations/local-dev.md` (#2).
 - `.env.example` documents every variable; config is read only from the environment (D-006 portability rules).
 - pre-commit hooks: ruff, prettier/eslint, ktlint, gitleaks, end-of-file fixes.
@@ -94,12 +94,12 @@ Goal: files go straight between clients and object storage; the API only signs U
 
 ## 5. Audio analysis pipeline
 
-Goal: every published track gets BPM, key, loudness, genre and style, an embedding for similarity, and a duplicate check, automatically (D-005, D-019).
+Goal: every published track gets BPM, key, loudness, genre and style, and an embedding for similarity, automatically (D-005). There is no duplicate check (D-062, superseding D-019).
 
 - `Analyzer` interface: `name`, `model_id`, `model_version`, `analyze(path) -> AnalysisResult`; results stored per (track, analyzer, model_version); `ACTIVE_ANALYZER_VERSION` selects what reads use.
 - `EssentiaAnalyzer` (non-commercial): decode once to 16 kHz mono; BPM from RhythmExtractor2013 and TempoCNN with confidence and a half/double-time flag; key and scale; loudness; Discogs-EffNet embedding (mean over patches) and Genre Discogs400 head → top-3 styles, mapped to the 15 top-level Discogs genres for grouping. Long tracks are analysed on bounded windows to cap CPU.
 - Models are fetched at image build time with pinned checksums; the worker image is x86_64 (no Linux arm64 wheel).
-- Duplicates: SHA-256 of the original and a Chromaprint fingerprint; candidates by duration (± 3 s) and embedding distance, confirmed by fingerprint bit-error rate → `held_for_review`. AcoustID lookup (non-commercial, needs an app key) flags known released recordings for review.
+- Duplicates: not checked (D-062, decided 2026-12-11, supersedes D-019); copies may be uploaded, and copyright complaints go through reports and takedowns (D-029).
 - Re-analysis: a backfill task runs a new analyzer version over all tracks in batches beside the old rows, then a config switch moves reads.
 - Uploaders can correct genre and BPM (×2/÷2 buttons); corrections are kept as labelled data for a future own classifier.
 - Before monetisation: swap to permissive models (librosa or Beat This! for tempo, LAION-CLAP for embeddings and zero-shot genre) or license the Essentia models (licensing review issue).
@@ -157,7 +157,7 @@ Goal: meet Google Play's UGC and account-deletion rules and handle infringing up
 - Report a track, comment, playlist or user profile; block a user; admin role with a moderation queue (held-for-review uploads, reports) and actions (remove and restore tracks, comments and playlists; clear a profile's bio and avatar; warn; ban); repeat-infringer rule: 3 upheld copyright strikes ban uploads, and it survives account deletion through `banned_identities`; every action in the audit log.
 - The first admin is made with a CLI command, `python -m watify.admin promote <email>`, run against the database and logged; no endpoint grants the admin role.
 - Legal texts are drafted by a worker and approved by the owner (waiting issue). Not legal advice.
-- Licensing review before opening beyond the team or earning money: AGPL (Essentia, worker source), CC BY-NC-SA model weights, Discogs taxonomy terms, AcoustID non-commercial terms (D-005, D-007).
+- Licensing review before opening beyond the team or earning money: AGPL (Essentia, worker source), CC BY-NC-SA model weights, Discogs taxonomy terms (D-005, D-007).
 
 ## 11. Web frontend
 
@@ -207,7 +207,7 @@ Goal: every pull request is tested within the private repo's minute budget, and 
 
 Goal: run at $0 with visible limits, real backups and a rehearsed path to a VPS (D-006, D-028).
 
-- Owner creates accounts: Cloudflare (R2 bucket, Pages project, scoped token), Neon (Frankfurt), Fly.io (card, `watify-api`, `watify-worker`, deploy token), Sentry, a transactional email provider (free tier, SMTP), AcoustID app key; secrets go into GitHub repository secrets (environment secrets need GitHub Pro on a private repository, D-031).
+- Owner creates accounts: Cloudflare (R2 bucket, Pages project, scoped token), Neon (Frankfurt), Fly.io (card, `watify-api`, `watify-worker`, deploy token), Sentry, a transactional email provider (free tier, SMTP); secrets go into GitHub repository secrets (environment secrets need GitHub Pro on a private repository, D-031).
 - Fly: API `auto_stop_machines` with `min_machines_running = 0`; worker reachable only through Flycast with `auto_stop_machines = "off"` and `auto_start_machines = true`, so the proxy never stops it mid-job: it autostarts on `/wake` and stops only because the process exits when idle; region `fra` next to Neon `aws-eu-central-1`.
 - Observability: Sentry in all four components with release = SHA; JSON logs; a weekly budget workflow reports Neon storage and compute-hours, R2 storage and Fly usage against the move thresholds (Neon > ~800 MB, compute-hours low, Fly bill > $5, analysis waits growing).
 - Backups: nightly pg_dump → age-encrypted → R2 `backups/` (14 days); monthly restore drill into a fresh Neon branch.
@@ -221,7 +221,7 @@ Rough sequencing for a small team; issues carry the exact order through `Depends
 | Milestone | Content | Plan sections |
 |---|---|---|
 | M0 Foundations | skeleton, local development without Docker, API skeleton, schema, queue, external accounts, spike | § 1, § 2, § 3, § 15 (accounts) |
-| M1 Upload → analyse → play | storage, upload, transcode, analyzer, duplicates, email auth, web skeleton, player, upload UI | § 4, § 5, § 6, § 11 |
+| M1 Upload → analyse → play | storage, upload, transcode, analyzer, email auth, web skeleton, player, upload UI | § 4, § 5, § 6, § 11 |
 | M2 Discover | search, browse, likes, playlists, follows, comments, recommendations, web discovery screens | § 7, § 8, § 9, § 11 |
 | M3 Android | skeleton, playback service, upload, screens, Play internal testing | § 12 |
 | M4 Hardening and closed beta | moderation, legal, CI/CD, security, E2E, load test, backups, observability, VPS runbook, launch | § 10, § 13, § 14, § 15 |

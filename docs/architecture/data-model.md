@@ -177,7 +177,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | visibility | text | no | `public` (default) or `private`; others see a track only when it is `published` and `public` (`watify.visibility`, D-037) |
 | duration_ms | integer | yes | From ffprobe; not negative |
 | published_at | timestamptz | yes | Feed and "new" sort key |
-| matched_track_id | uuid | yes | Duplicate evidence (#12); FK `tracks`, ON DELETE SET NULL |
+| matched_track_id | uuid | yes | Duplicate evidence; unused since D-062 (no duplicate check), kept until a contract migration; FK `tracks`, ON DELETE SET NULL |
 | search_document | tsvector | no | Default empty; see [Search](#search) |
 | created_at | timestamptz | no | |
 | updated_at | timestamptz | no | |
@@ -196,9 +196,9 @@ Every published version of the terms of use (D-029). The current version is the 
 | variant | text | yes | Cover size `512` or `256`; null for the other kinds |
 | storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4); cleared when the object is deleted (originals after 7 days). The `original` row is created with the draft (#9); the uploaded cover `cover-original` gets no row: the worker turns it into the two `cover` rows and deletes it (#10) |
 | size_bytes | bigint | yes | Set after the HEAD check at `complete` (D-017); not negative |
-| sha256 | text | yes | Lower-case hex SHA-256 of the file; on the `original` row it is the exact-duplicate key (D-019) |
-| fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis (D-019, #12) |
-| object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays so `sha256` and `fingerprint` keep working for duplicate detection |
+| sha256 | text | yes | Lower-case hex SHA-256 of the file; on the `original` row; no longer a duplicate key since D-062 |
+| fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis; never written since D-062 (no duplicate check) |
+| object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays with `sha256` |
 | delete_after | timestamptz | yes | Originals: 7 days after the analysis job ends, done or failed (D-016, D-051), since it reads the original; the periodic `tracks.delete_expired_originals` job then deletes the object (#10) |
 | created_at | timestamptz | no | |
 | loudness_lufs | real | yes | Only on the `original` row: integrated loudness of the whole original (loudnorm pass 1, LUFS), stored when the track becomes ready; the analysis job records it in `track_analysis.loudness_lufs` (D-045, D-051, 0007) |
@@ -225,7 +225,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | genres | jsonb | no | Default `[]`; top-3 Discogs styles with scores |
 | top_genre | text | yes | One of the 15 top-level genres |
 | top_style | text | yes | |
-| acoustid_match | jsonb | yes | Matched recording metadata as evidence (#12) |
+| acoustid_match | jsonb | yes | Unused: D-062 dropped the AcoustID lookup; to be dropped by a contract migration |
 | analysis_ms | integer | yes | Timing per track (#11) |
 | created_at | timestamptz | no | |
 

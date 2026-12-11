@@ -90,7 +90,7 @@ The numeric limits (other than the upload quota) and whether a `Retry-After` hea
 ### Versioning and breaking changes
 
 - No URL version prefix is decided; the API is versioned by the commit SHA it reports in `X-Release` (plan.md § 2).
-- An oasdiff check compares a PR's `openapi.json` with main's and fails on a breaking change such as a removed response field (#41).
+- An oasdiff check compares a pushed branch's `openapi.json` with main's and fails on a breaking change such as a removed response field (#41, D-063).
 - Changes are additive first (expand), and removals come one release later (contract), the same rule as database migrations ([AGENTS.md](../../AGENTS.md)).
 - Open: Android builds in the field lag behind the API; how long a removed field must survive for old app versions is not decided.
 

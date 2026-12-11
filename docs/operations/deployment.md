@@ -101,7 +101,6 @@ Names only; values live in GitHub repository secrets (environment secrets need G
 | `FLY_API_TOKEN` | Deploy workflow | #49 |
 | `SENTRY_DSN_*` (api, worker, web, android), `SENTRY_AUTH_TOKEN` | Each component; release creation | #49 |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | API mailer | #49 |
-| `ACOUSTID_API_KEY` | Worker (lookup skipped when unset) | #49 |
 | `BACKUP_AGE_RECIPIENT` | Backup workflow (a public key; the private key stays offline with the owner) | #49 |
 | `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_WEB_CLIENT_SECRET`, `GOOGLE_ANDROID_CLIENT_ID` | API (Google sign-in) | #17 |
 | `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON` | Android release workflow | #39 |
