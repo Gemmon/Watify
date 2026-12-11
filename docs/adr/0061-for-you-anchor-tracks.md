@@ -1,8 +1,8 @@
 # D-061. For you also searches around the latest liked and completed tracks
 
-- Status: proposed (awaiting the owner)
+- Status: accepted
 - Date: 2026-12-08
-- Decided by: pending (amends D-058; the owner chose this option on 2026-12-08, the text awaits acceptance)
+- Decided by: user (chose this option on 2026-12-08; accepted at review 2026-12-11); amends D-058
 - Log: [decisions log](../decisions-log.md)
 
 ## Context

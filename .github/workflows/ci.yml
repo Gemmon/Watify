@@ -519,7 +519,7 @@ jobs:
       - name: Upload a fixture through the API; ready and analysis done
         run: python3 infra/compose/smoke.py
       - name: Backend tests inside the stack (the documented command)
-        run: docker compose run --rm tests tests/integration/test_readyz.py -q
+        run: docker compose run --rm -e TESTS_LIGHT=1 tests tests/integration/test_readyz.py -q
       - name: Service logs on failure
         if: failure()
         run: |

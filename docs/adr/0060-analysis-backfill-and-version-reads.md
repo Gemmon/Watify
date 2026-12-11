@@ -1,8 +1,8 @@
 # D-060. Analysis backfill from streams, one version-aware read module, embeddings keyed by version
 
-- Status: proposed (awaiting the owner)
+- Status: accepted
 - Date: 2026-12-07
-- Decided by: pending (the worker's proposal, #13)
+- Decided by: user at review (2026-12-11), on the worker's proposal (#13)
 - Log: [decisions log](../decisions-log.md)
 
 ## Context

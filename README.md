@@ -46,7 +46,7 @@ The first build is slow (the worker image holds Essentia and its models). Then o
 | To | Run |
 |---|---|
 | Seed test data | `docker compose exec api python -m watify.seed` |
-| Run the backend tests against the stack | `docker compose run --rm tests` (extra arguments go to pytest) |
+| Run the backend tests against the stack | `docker compose run --rm tests` (extra arguments go to pytest; the first run installs the analysis group and fetches the analyzer models, so nothing skips; `TESTS_LIGHT=1` for a quick run without them) |
 | Restart the worker after a code change | `docker compose restart worker` (the API and web reload on their own) |
 | Stop, keeping data / dropping it | `docker compose down` / `docker compose down -v` |
 

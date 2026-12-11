@@ -57,12 +57,18 @@ services:
 
   # Backend tests against this stack's Postgres and SeaweedFS:
   #   docker compose run --rm tests [pytest arguments]
-  # Each database test makes its own scratch database, so the stack's data stays. Tests that
-  # need ffmpeg or Essentia skip here; CI runs them all.
+  # Each database test makes its own scratch database, so the stack's data stays. Like the CI
+  # backend job, the image has ffmpeg, the run installs the analysis group and fetches the
+  # analyzer models (pinned SHA-256, kept in a volume), so no test skips. TESTS_LIGHT=1 skips
+  # the analysis group and the models, for a quick run of tests that need neither.
   tests:
     profiles: [test]
-    image: python:3.14-slim
-    env_file: [.env.compose]
+    build:
+      context: backend
+      dockerfile: Dockerfile.tests
+    image: watify-tests:compose
+    # Only the test settings, not .env.compose: the app settings there (JWT keys, worker URL)
+    # would change what the settings tests expect.
     working_dir: /repo/backend
     environment:
       UV_PROJECT_ENVIRONMENT: /venv
@@ -70,12 +76,27 @@ services:
       UV_PYTHON_DOWNLOADS: never
       TEST_DATABASE_URL: postgresql+psycopg://watify:watify@postgres:5432/watify
       TEST_S3_ENDPOINT: http://seaweedfs:${S3_PORT:-8333}
+      TEST_S3_ACCESS_KEY: compose-access-key
+      TEST_S3_SECRET_KEY: compose-secret-key
+      ANALYZER_MODELS_DIR: /models
+      TESTS_LIGHT: ${TESTS_LIGHT:-0}
     volumes:
       - ./backend:/repo/backend
       - ./docs:/repo/docs:ro
       - tests_venv:/venv
-    # uv, the version the Dockerfiles use, is installed per run.
-    entrypoint: ["sh", "-c", "pip install --quiet --root-user-action=ignore uv==0.12.7 && exec uv run pytest \"$$@\"", "--"]
+      - tests_models:/models
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        if [ "$$TESTS_LIGHT" = 1 ]; then
+          uv sync --quiet --locked
+        else
+          uv sync --quiet --locked --group analysis
+          uv run --no-sync python -m watify.analysis.models /models
+        fi
+        exec uv run --no-sync pytest "$$@"
+      - --
     command: ["tests/unit", "tests/integration"]
     depends_on:
       postgres: {condition: service_healthy}
@@ -84,3 +105,4 @@ services:
 volumes:
   web_node_modules:
   tests_venv:
+  tests_models:
