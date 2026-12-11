@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -115,7 +116,40 @@ def _register_problem_schema(app: FastAPI) -> None:
             problem = Problem.model_json_schema(ref_template="#/components/schemas/{model}")
             schemas.update(problem.pop("$defs", {}))
             schemas["Problem"] = problem
+            _add_links(schema)
             app.openapi_schema = schema
         return app.openapi_schema
 
     app.openapi = openapi
+
+
+# OpenAPI links (#41, D-063): where a created resource's id is used next. Schemathesis follows
+# them in its stateful phase, so the contract run reaches the operations behind an id instead
+# of getting 404 for a random one. Generated clients ignore links.
+_LINK_SOURCES = (
+    # (operation that creates it, id in its response body, path parameter it feeds)
+    ("createTrack", "/track/id", "track_id"),
+    ("createPlaylist", "/id", "playlist_id"),
+    ("createComment", "/id", "comment_id"),
+)
+
+
+def _add_links(schema: dict[str, Any]) -> None:
+    operations: dict[str, dict[str, Any]] = {}
+    for item in schema.get("paths", {}).values():
+        for operation in item.values():
+            if isinstance(operation, dict) and "operationId" in operation:
+                operations[operation["operationId"]] = operation
+    for source_id, pointer, parameter in _LINK_SOURCES:
+        source = operations[source_id]
+        status = next(code for code in source["responses"] if code.startswith("2"))
+        links: dict[str, Any] = {}
+        for target_id, target in sorted(operations.items()):
+            names = {p["name"] for p in target.get("parameters", []) if p["in"] == "path"}
+            if parameter in names and target_id != source_id:
+                links[target_id] = {
+                    "operationId": target_id,
+                    "parameters": {parameter: f"$response.body#{pointer}"},
+                }
+        if links:
+            source["responses"][status]["links"] = links
