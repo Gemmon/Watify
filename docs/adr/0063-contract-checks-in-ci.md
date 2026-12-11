@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-11
-- Decided by: the owner's go-ahead (2026-12-11) on the main agent's recommendation
+- Decided by: the owner (accepted 2026-12-11) on the main agent's recommendation
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
