@@ -1,0 +1,117 @@
+# Load test with k6 (#44, D-026), by hand only: Actions, Run workflow.
+#
+# The API starts inside the job on a local Postgres (pgvector) with SeaweedFS for storage, as
+# in `web-e2e` of ci.yml, seeded with 10,000 tracks. There is no URL input and nothing here
+# reaches a hosted environment, so a run can never load production. No worker runs: the upload
+# scenario stops at `POST /tracks/{id}/complete`. A run bills about 5 to 8 minutes (D-057), so
+# it is not part of ci.yml or its gate. Method and results: docs/testing/load-results.md.
+name: Load
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: load
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: watify
+          POSTGRES_PASSWORD: watify
+          POSTGRES_DB: watify
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U watify"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://watify:watify@localhost:5432/watify
+      API_LOG_FILE: ${{ github.workspace }}/api.log
+      R2_ENDPOINT: http://localhost:8333
+      R2_ACCESS_KEY_ID: ci-access-key
+      R2_SECRET_ACCESS_KEY: ci-secret-key
+      # Made-up value for this job only: it lets prepare.py give each user its own client
+      # address, so the per-address rate limits do not shape the test (a 429 fails the run).
+      PROXY_SHARED_SECRET: k6-load-test-not-a-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start SeaweedFS (S3 API on 8333)
+        run: |
+          cat > "$RUNNER_TEMP/s3.json" <<EOF
+          {"identities":[{"name":"ci","credentials":[{"accessKey":"$R2_ACCESS_KEY_ID","secretKey":"$R2_SECRET_ACCESS_KEY"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+          EOF
+          docker run -d --name seaweedfs -p 8333:8333 \
+            -v "$RUNNER_TEMP/s3.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:latest \
+            server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+          code=000
+          for _ in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8333/ || true)
+            [ "$code" != "000" ] && break
+            sleep 2
+          done
+          [ "$code" != "000" ] || { docker logs seaweedfs; exit 1; }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install the API, apply migrations, create the bucket, seed 10,000 tracks
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run alembic upgrade head
+          uv run python -c "from watify.settings import Settings; from watify.storage import Storage; Storage(Settings()).ensure_bucket()"
+          uv run python -m watify.seed --tracks 10000
+      - name: Start the API (console mailer, JSON log in api.log)
+        working-directory: backend
+        env:
+          MAIL_BACKEND: console
+          LOG_FORMAT: json
+          PUBLIC_WEB_URL: http://localhost:5173
+          # Production keeps 10 registrations per hour per address and 20 uploads per day per
+          # user; the test makes 20 users and 100 uploads.
+          REGISTER_PER_IP_PER_HOUR: '100000'
+          UPLOAD_DAILY_QUOTA: '100000'
+        run: |
+          nohup uv run uvicorn --factory watify.api:create_app --port 8000 > "$API_LOG_FILE" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS http://localhost:8000/readyz && exit 0
+            sleep 1
+          done
+          cat "$API_LOG_FILE"
+          exit 1
+      - name: Register users and add stream files (tokens.json, tracks.json)
+        working-directory: backend
+        run: uv run python ../infra/k6/prepare.py
+      - name: Install k6
+        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: 2.4.0
+      - name: Run k6 (thresholds fail the step)
+        run: k6 run infra/k6/load.js
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### k6 load test"
+            echo
+            if [ -f k6-summary.md ]; then cat k6-summary.md; else echo "k6 did not finish: no summary."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the k6 summary and the API log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6
+          path: |
+            k6-summary.json
+            api.log
+          if-no-files-found: ignore
+          retention-days: 30

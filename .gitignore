@@ -27,6 +27,12 @@ __pycache__/
 .coverage
 htmlcov/
 
+# k6 load test (infra/k6/): users' access tokens and track ids written by prepare.py
+infra/k6/tokens.json
+infra/k6/tracks.json
+infra/k6/k6-summary.*
+/k6-summary.*
+
 # Node (web/)
 node_modules/
 dist/

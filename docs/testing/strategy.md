@@ -20,7 +20,7 @@ Developers need no Docker (D-031): unit tests run natively, and CI runs everythi
 | Android E2E | Maestro flows in `android/maestro/` | Emulator against the API started in the CI job | Login, playback, upload, discovery journey, safety | #36 to #38, #43 |
 | Recommendations | `python -m watify.recs.evaluate` | Seed data, synthetic sessions | hit-rate@10 above the popularity baseline | #25 |
 | Benchmarks | pytest marker `benchmark` (`test_search_benchmark.py`, `test_similar.py`) over the 10,000-track seed | Postgres service container in CI (step "Benchmarks" of job `backend`, only when search, recs, the seed or these tests change, and on main, D-057); any `TEST_DATABASE_URL` locally | Search p95 under 200 ms, similar p95 under 100 ms, kNN recall | #22, #24 |
-| Load | k6 (`grafana/k6` image), scripts in `infra/k6/` | Compose stack | p95 thresholds for browse, search, stream redirect, upload | #44 |
+| Load | k6 binary from `grafana/setup-k6-action`, scripts in `infra/k6/`, manual workflow `load.yml` (D-064) | API started in the workflow job on a local Postgres and SeaweedFS | p95 thresholds for browse, search, stream URL, upload | #44 |
 | Security | gitleaks, Semgrep Free, Trivy, Dependabot | Diff, source, images, manifests | No secrets, no fixable HIGH or CRITICAL image findings | #46 |
 
 ### Backend test layout
@@ -72,7 +72,7 @@ From [AGENTS.md](../../AGENTS.md) and D-031 (no Docker on developer machines):
 | Backend integration, as CI runs it | `WATIFY_REQUIRE_INTEGRATION=1 uv run pytest tests/integration -rs` with both variables set |
 | Backend lint and types | `uv run ruff check . && uv run ruff format --check .` and `uv run pyright` in `backend/` |
 | Web lint, types, build | `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build` in `web/` |
-| Load test | the manual k6 workflow (#44) |
+| Load test | the manual k6 workflow `load.yml` (#44, D-064), Actions, Run workflow |
 | Seed data | `uv run python -m watify.seed` in `backend/` (add `--tracks 10000` for benchmarks, #7) |
 | Clean reset | recreate your Neon dev branch (#2) |
 | Planning package check (exists now) | `sh ./verify` |
@@ -109,7 +109,7 @@ Research could not confirm the terms of common free-music sites (the Free Music 
 | Search | p95 under 200 ms on 10,000 seeded tracks | Local benchmark, `EXPLAIN ANALYZE` notes in the PR | plan.md § 8, #22 |
 | More like this | p95 under 100 ms at 10,000 tracks, `hnsw.ef_search` recorded | CI: `tests/integration/test_similar.py` on every backend run, table in the job summary | plan.md § 9, #24, D-050 |
 | For you offline evaluation | hit-rate@10 above the popularity baseline on held-out synthetic sessions, 10,000 seeded tracks | CI: `tests/integration/test_recs_evaluate.py` runs `python -m watify.recs.evaluate` on every backend run, report in the job summary | plan.md § 9, #25, D-058 |
-| k6 scenarios | p95 under 300 ms for JSON endpoints, about 50 virtual users | Compose stack; results in `docs/testing/load-results.md` | #44 |
+| k6 scenarios | p95 under 300 ms for JSON endpoints, about 50 virtual users | API started in the workflow job (`load.yml`); results in `docs/testing/load-results.md` | #44, D-064 |
 
 k6 is never run against production without the owner's yes (#44). If search misses its budget, Meilisearch is considered (D-020).
 
