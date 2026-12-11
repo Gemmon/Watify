@@ -132,7 +132,7 @@ The inputs do not set product targets such as user counts or retention. The metr
 
 ### 9. Moderate a report and a held upload
 
-1. Rui opens the moderation queue: one abuse report and one upload held as a duplicate with the matched track (FR-079).
+1. Rui opens the moderation queue: two abuse reports, one about a comment and one about a track (FR-079).
 2. He removes the abusive comment; the action lands in the audit log (FR-080).
 3. He compares the held upload with the matched track, confirms a re-upload of someone else's work and upholds a copyright strike (FR-080).
 4. On a third upheld strike the user can no longer upload (FR-081).

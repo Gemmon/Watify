@@ -14,7 +14,6 @@ flowchart LR
   M["Moderator / admin"] --> W
   W -- "OIDC sign-in" --> G["Google identity"]
   W -- "SMTP: verification and reset mail" --> E["Transactional email provider"]
-  W -- "fingerprint lookup, non-commercial" --> A["AcoustID web service"]
   W -- "errors with release SHA" --> S["Sentry"]
   GH["GitHub Actions"] -- "deploy, cron, backups, budget check" --> W
   W -- "Android builds" --> P["Google Play internal testing"]
@@ -24,7 +23,6 @@ flowchart LR
 |---|---|---|
 | Google identity (OAuth client ids for web and Android) | Sign in with Google | D-010, D-022, D-025 |
 | Transactional email provider over SMTP (provider not chosen yet) | Verification, password reset, email change | D-010 |
-| AcoustID web service | Flag uploads that match known released recordings | D-019 |
 | Sentry (Developer free plan) | Errors from all four components | D-028 |
 | GitHub Actions | CI, deploy, scheduled cron call, nightly backup, weekly budget check | D-007, D-015, D-027, D-028 |
 | Google Play Console | Android distribution through internal testing | D-025 |
@@ -44,7 +42,7 @@ flowchart LR
   end
   subgraph Fly["Fly.io, region fra"]
     API["API: FastAPI, watify-api"]
-    WK["Worker: ffmpeg, Essentia, Chromaprint, watify-worker"]
+    WK["Worker: ffmpeg, Essentia, watify-worker"]
   end
   PG[("Neon Postgres: data, pgvector, FTS, job queue")]
   SPA -- "same-origin JSON" --> PF
@@ -65,7 +63,7 @@ flowchart LR
 | Pages Function proxy | `web/functions/api/[[path]].ts` | Forwards `/api/*` (method, path, query, body, cookies, `Set-Cookie`) to `API_ORIGIN` so the refresh cookie is first-party; never follows redirects (`redirect: "manual"`); sends the client IP as `X-Client-IP` with `X-Proxy-Secret` | D-023, D-031 |
 | Android app | Kotlin 2, Compose Material 3, Hilt, Retrofit + OkHttp, Media3, WorkManager | All screens, background playback service, background uploads; talks to the API through the same Pages Function proxy as the web (`https://<pages-domain>/api`) | D-004, D-025 |
 | API | Python 3.14, FastAPI, SQLAlchemy 2 async, psycopg 3, Alembic, pydantic v2 | Auth, all REST endpoints, URL signing, state machine, enqueue and wake | D-002, D-013 |
-| Worker | Same Python project, `Dockerfile.worker` with ffmpeg, fpcalc and models, x86_64 | Drains the Postgres queue: processing, analysis, duplicates, recommendations refresh, stats, deletion, cleanup, backfill | D-005, D-013, D-015 |
+| Worker | Same Python project, `Dockerfile.worker` with ffmpeg and models, x86_64 | Drains the Postgres queue: processing, analysis, recommendations refresh, stats, deletion, cleanup, backfill | D-005, D-013, D-015 |
 | Postgres | PostgreSQL 18 (or 17) with vector, pg_trgm, unaccent, citext | Relational data, full-text and trigram search, embeddings with HNSW, job queue | D-014, D-015, D-020 |
 | Object storage | Cloudflare R2 (prod), SeaweedFS (local and tests), via the S3 API | Originals (7 days), stream files, peaks, covers, avatars, encrypted backups | D-016 |
 
@@ -110,8 +108,7 @@ sequenceDiagram
   WK->>R2: GET original
   WK->>WK: ffprobe, loudnorm to -14 LUFS, AAC 160 kbps, peaks, covers
   WK->>R2: PUT stream.m4a, peaks.json, cover-512.webp, cover-256.webp
-  WK->>WK: duplicate check
-  WK->>DB: status ready or held_for_review or rejected, insert analyze_track job
+  WK->>DB: status ready or rejected, insert analyze_track job
   C->>API: GET /tracks/{id} (polling with backoff)
   API-->>C: status ready, analysis_status pending
   C->>API: POST /tracks/{id}/publish (any time from here)
@@ -122,7 +119,7 @@ sequenceDiagram
   API-->>C: analysis_status done + analysis
 ```
 
-Decisions: D-015 (queue and wake), D-016 (storage), D-017 (presigned PUT and validation after upload), D-018 (transcode and peaks), D-019 (duplicates), D-005 (analysis), D-051 (analysis as its own job after ready). Details: [audio-pipeline.md](audio-pipeline.md).
+Decisions: D-015 (queue and wake), D-016 (storage), D-017 (presigned PUT and validation after upload), D-018 (transcode and peaks), D-062 (no duplicate check, supersedes D-019), D-005 (analysis), D-051 (analysis as its own job after ready). Details: [audio-pipeline.md](audio-pipeline.md).
 
 ### Playback
 
@@ -262,7 +259,7 @@ Web and audio never move, which is why the move is estimated at half a day to a 
 | Health | `/healthz` (process up), `/readyz` (database reachable), `X-Release` header with the commit SHA | plan.md § 2, #4 |
 | Security | argon2id, short JWTs plus rotating refresh tokens, first-party cookie through the proxy, rate limits on auth and posting, one visibility helper, private bucket with short-lived URLs, gitleaks, Semgrep, Trivy | D-022, D-023, D-027, #26 |
 | Portability | Same Docker images locally, in CI and on every host; storage only through the S3 API; queue in Postgres; no provider SDK (no Neon serverless driver, no Fly Machines API, no hosted auth); aligned Postgres and pgvector versions | AGENTS.md, D-006 |
-| Licensing boundary | Every Essentia import stays inside the analyzer module so a permissive analyzer can replace it; AcoustID behind a feature flag | D-005, D-019, #11, #12 |
+| Licensing boundary | Every Essentia import stays inside the analyzer module so a permissive analyzer can replace it | D-005, #11 |
 | Contract | `backend/openapi.json` is exported by `python -m watify.export_openapi`; both clients are generated from it and never hand-edited | AGENTS.md, D-012, D-024, D-025 |
 | Database changes | Alembic only, expand then contract, backward compatible for one release | AGENTS.md, D-014 |
 | User-generated content | Every publishing feature ships with report, block, moderation hooks and terms acceptance | AGENTS.md, D-009, D-029 |

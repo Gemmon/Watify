@@ -1,6 +1,6 @@
 # D-019. Duplicate and copyright detection: Chromaprint plus AcoustID lookup
 
-- Status: accepted
+- Status: superseded by D-062 (2026-12-11, the owner: no duplicate check)
 - Date: 2026-11-22
 - Decided by: main agent recommendation from research; accepted by user 2026-11-22 at split review
 - Log: [decisions log](../decisions-log.md)
