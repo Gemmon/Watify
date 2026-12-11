@@ -73,4 +73,8 @@ What this shows:
 
 `prepare` and `ci-gate` bill a minute each; `prepare` does about 50 s of work (checkout, filters, three scans). At 2,000 minutes a month (D-007), a feature pushed twice and merged costs about 35 minutes with its deploy (2 × 11, about 9 for the verified merge, 3 to 5 for the deploy), so about 55 such features a month. `concurrency` (`ci-<ref>`) cancels a superseded branch run; runs on `main` are never cancelled in progress.
 
+## Nightly run on `main`
+
+`ci.yml` also runs on a `schedule` (02:17 UTC), as a full run like a non-verified push to `main`: 19 to 23 billed minutes. When `main`'s HEAD already has a green scheduled run, the nightly skips itself and bills 2 minutes (`prepare`, `ci-gate`). Worst case, a push to `main` every day: about 30 x 21 = 630 minutes a month, a third of the 2,000 free minutes (D-007). Typical for this team (a few merge days a week): about 4 full runs a week and idle nights at 2 minutes, roughly 350 to 400 minutes a month. Estimate, not yet measured: add the first real nightly run here. If the budget gets tight, cut the cron to weekdays.
+
 Recheck against Settings → Billing → Usage once a month, and add a row here when a job is added (Android #48).

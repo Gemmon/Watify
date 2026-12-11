@@ -49,7 +49,7 @@ backend/tests/
 | `openapi.json` drift check | yes | yes | yes | | | |
 | Contract (Schemathesis, oasdiff) | yes | yes | yes | | | |
 | Web lint, typecheck, unit, build | yes | yes, when `web/` changes | yes | | | |
-| Web E2E (Playwright) | yes | no (saves minutes) | yes | yes | yes | yes |
+| Web E2E (Playwright) | yes | yes, when `web/` or `backend/` changes (D-057) | yes | yes (`ci.yml` `schedule`, skipped when `main`'s HEAD already passed one) | yes (`workflow_dispatch`) | yes |
 | Android lint, unit, Robolectric, assembleDebug | yes | yes, when `android/` changes | yes | | | |
 | Android E2E (Maestro on emulator) | yes | no | no | no | yes (`workflow_dispatch`) | yes, before releases |
 | Recommendation evaluation | yes | yes, on seed data | yes | | | |
