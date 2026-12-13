@@ -28,21 +28,21 @@ function ResetPassword() {
 
   if (!token) {
     return (
-      <>
-        <h1 className="text-2xl font-semibold">Choose a new password</h1>
+      <div className="mx-auto max-w-sm">
+        <h1 className="text-3xl font-bold">Choose a new password</h1>
         <p className="mt-4" role="alert">
           This link is incomplete.{' '}
           <Link to="/forgot-password" className="text-primary underline">
             Ask for a new reset link
           </Link>
         </p>
-      </>
+      </div>
     )
   }
 
   return (
-    <>
-      <h1 className="text-2xl font-semibold">Choose a new password</h1>
+    <div className="mx-auto max-w-sm">
+      <h1 className="text-3xl font-bold">Choose a new password</h1>
       {reset.isSuccess ? (
         <p className="mt-4" role="status">
           Your password is changed and every device is signed out.{' '}
@@ -51,7 +51,10 @@ function ResetPassword() {
           </Link>
         </p>
       ) : (
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        <form
+          onSubmit={onSubmit}
+          className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-5"
+        >
           <Field
             label="New password"
             type="password"
@@ -65,11 +68,15 @@ function ResetPassword() {
             hint={<PasswordRules password={password} />}
           />
           <FormError message={reset.isError ? problemMessage(reset.error) : null} />
-          <Button type="submit" disabled={!passwordIsValid(password) || reset.isPending}>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={!passwordIsValid(password) || reset.isPending}
+          >
             {reset.isPending ? 'Saving…' : 'Set new password'}
           </Button>
         </form>
       )}
-    </>
+    </div>
   )
 }

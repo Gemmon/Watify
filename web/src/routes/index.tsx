@@ -27,7 +27,7 @@ function Home() {
   const signedIn = useSignedIn()
   return (
     <>
-      <h1 className="text-2xl font-semibold">Watify</h1>
+      <h1 className="text-3xl font-bold">Watify</h1>
       <p className="mt-2">Share and listen to music.</p>
       <p className="mt-2 text-sm">
         <Link to="/search" className="text-primary underline underline-offset-4">

@@ -26,8 +26,8 @@ function VerifyEmail() {
   }, [token, verify])
 
   return (
-    <>
-      <h1 className="text-2xl font-semibold">Confirm your email</h1>
+    <div className="mx-auto max-w-sm">
+      <h1 className="text-3xl font-bold">Confirm your email</h1>
       <div className="mt-4" role="status">
         {!token ? (
           <p>This link is incomplete. Open the link from the email again.</p>
@@ -47,6 +47,6 @@ function VerifyEmail() {
           <p>Confirming your email…</p>
         )}
       </div>
-    </>
+    </div>
   )
 }

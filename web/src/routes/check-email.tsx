@@ -9,8 +9,8 @@ export const Route = createFileRoute('/check-email')({
 function CheckEmail() {
   const { email } = Route.useSearch()
   return (
-    <>
-      <h1 className="text-2xl font-semibold">Check your email</h1>
+    <div className="mx-auto max-w-sm">
+      <h1 className="text-3xl font-bold">Check your email</h1>
       <p className="mt-4" role="status">
         If {email ? <strong>{email}</strong> : 'the address'} can be used, an email with a link to
         confirm it is on its way. Open the link to finish creating your account.
@@ -22,6 +22,6 @@ function CheckEmail() {
         </Link>
         .
       </p>
-    </>
+    </div>
   )
 }

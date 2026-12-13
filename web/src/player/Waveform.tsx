@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react'
 import { usePrefersReducedMotion } from '../lib/reduced-motion'
+import { useTheme } from '../lib/theme'
 import { currentTimeMs, seek } from './controller'
 import { formatTime } from './format'
 import { barHeights, loadPeaks } from './peaks'
@@ -25,6 +26,7 @@ interface Props {
 export function Waveform({ trackId, durationMs, currentMs, playing }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const reducedMotion = usePrefersReducedMotion()
+  const dark = useTheme((state) => state.dark)
   const peaks = useQuery({
     queryKey: ['track-peaks', trackId],
     queryFn: () => loadPeaks(trackId),
@@ -83,7 +85,8 @@ export function Waveform({ trackId, durationMs, currentMs, playing }: Props) {
   useEffect(() => {
     if (playing && !reducedMotion) return
     draw(stepped)
-  }, [stepped, playing, reducedMotion, draw])
+    // `dark`: the colours are read from CSS while drawing, so a theme change redraws.
+  }, [stepped, playing, reducedMotion, draw, dark])
 
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()

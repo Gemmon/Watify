@@ -2,6 +2,9 @@
 @import '@fontsource-variable/bricolage-grotesque';
 @import '@fontsource-variable/figtree';
 
+/* `dark` is a class on <html>, set from the theme choice (lib/theme.ts, public/theme-init.js). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * The look taken over from WatSound (D-065): violet-tinted neutrals and one amber accent.
  * Amber has two tokens. `primary` is amber as text, lines and focus rings; `action` is the
@@ -23,18 +26,16 @@
   --danger: #b91c1c;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #131224;
-    --surface: #1a182e;
-    --foreground: #ecebf4;
-    --muted: #2a2744;
-    --muted-foreground: #a5a0be;
-    --border: #2a2744;
-    --input: #7d77a0;
-    --primary: #ffc24d;
-    --danger: #f87171;
-  }
+:root.dark {
+  --background: #131224;
+  --surface: #1a182e;
+  --foreground: #ecebf4;
+  --muted: #2a2744;
+  --muted-foreground: #a5a0be;
+  --border: #2a2744;
+  --input: #7d77a0;
+  --primary: #ffc24d;
+  --danger: #f87171;
 }
 
 @theme inline {
@@ -55,7 +56,10 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
 }
 
 @layer base {

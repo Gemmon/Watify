@@ -138,7 +138,7 @@ function Upload() {
   const busy = start.isPending
   return (
     <>
-      <h1 className="text-2xl font-semibold">Upload a track</h1>
+      <h1 className="text-3xl font-bold">Upload a track</h1>
       {needsTerms ? (
         <TermsGate
           onAccepted={() => {
@@ -147,7 +147,10 @@ function Upload() {
           }}
         />
       ) : (
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        <form
+          onSubmit={onSubmit}
+          className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-5"
+        >
           <div
             onDragOver={(event) => {
               event.preventDefault()
@@ -349,7 +352,7 @@ function Result({ trackId }: { trackId: string }) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{data?.title ?? 'Your upload'}</h1>
+      <h1 className="text-3xl font-bold">{data?.title ?? 'Your upload'}</h1>
       {track.isError && !data ? (
         <FormError message={problemMessage(track.error)} />
       ) : !data || !settled ? (

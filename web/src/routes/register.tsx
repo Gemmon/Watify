@@ -49,9 +49,12 @@ function Register() {
   }
 
   return (
-    <>
-      <h1 className="text-2xl font-semibold">Create an account</h1>
-      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+    <div className="mx-auto max-w-sm">
+      <h1 className="text-3xl font-bold">Create an account</h1>
+      <form
+        onSubmit={onSubmit}
+        className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-5"
+      >
         <Field
           label="Email"
           type="email"
@@ -108,7 +111,7 @@ function Register() {
           ) : null}
         </div>
         <FormError message={signUp.isError ? problemMessage(signUp.error) : null} />
-        <Button type="submit" disabled={!canSubmit || signUp.isPending}>
+        <Button type="submit" className="w-full" disabled={!canSubmit || signUp.isPending}>
           {signUp.isPending ? 'Creating account…' : 'Create account'}
         </Button>
       </form>
@@ -118,6 +121,6 @@ function Register() {
           Log in
         </Link>
       </p>
-    </>
+    </div>
   )
 }

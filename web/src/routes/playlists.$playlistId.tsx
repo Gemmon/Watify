@@ -56,7 +56,7 @@ function PlaylistPage() {
   const items = entries.data?.pages.flatMap((page) => page.items) ?? []
   return (
     <>
-      <h1 className="text-2xl font-semibold">{playlist.data.title}</h1>
+      <h1 className="text-3xl font-bold">{playlist.data.title}</h1>
       <p className="mt-1 text-sm">
         <Link
           to="/users/$userId"

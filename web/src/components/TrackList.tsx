@@ -7,7 +7,7 @@ import { currentTrack, usePlayer } from '../player/store'
 import { toQueueTrack, trackMeta } from '../lib/tracks'
 import { cn } from '../lib/utils'
 import { Cover } from './Cover'
-import { PlayIcon, PlayingBars } from './icons'
+import { Icon, PlayingBars } from './icons'
 
 /** Up, Down, Home and End move between the rows' title links (Tab still reaches every control). */
 function moveBetweenRows(event: KeyboardEvent<HTMLUListElement>) {
@@ -54,7 +54,7 @@ export function TrackList({ tracks, label, source, actions }: Props) {
   )
   return (
     <ul
-      className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
+      className="isolate divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
       aria-label={label}
       onKeyDown={moveBetweenRows}
     >
@@ -108,7 +108,7 @@ export function TrackList({ tracks, label, source, actions }: Props) {
                   'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100',
               )}
             >
-              {isPlaying ? <PlayingBars /> : <PlayIcon />}
+              {isPlaying ? <PlayingBars /> : <Icon name="play" />}
             </button>
             {actions && <div className="relative z-10 shrink-0">{actions(track, index)}</div>}
           </li>

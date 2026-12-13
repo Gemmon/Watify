@@ -7,7 +7,7 @@
 
 ## Context
 
-The web client works but has no look of its own: system font, one indigo accent, grey squares where a track has no cover. WatSound, a sibling project of a team member, has a worked-out one: violet-tinted neutrals, one amber accent, two typefaces, and covers drawn as sound waves. Both apps use React 19 and Tailwind 4, and Watify already keeps its colours in CSS variables, so the look can move without its code structure.
+The web client works but has no look of its own: system font, one indigo accent, grey squares where a track has no cover. WatSound, a sibling project of a team member, has a worked-out one: violet-tinted neutrals, one amber accent, two typefaces, and covers drawn as sound waves. WatSound also has a side menu where Watify has a row of text links that does not fit on a phone. Both apps use React 19 and Tailwind 4, and Watify already keeps its colours in CSS variables, so the look can move without its code structure.
 
 Copied as it is, the palette would miss WCAG 2.2 AA, the target of NFR-032. Measured on WatSound's values: amber `#ffae1f` as text on the light background 1.7:1, secondary text `#736d96` 4.45:1 (light) and 3.8:1 (dark), the focus ring 2.1:1, field edges 1.4:1.
 
@@ -19,18 +19,20 @@ Copied as it is, the palette would miss WCAG 2.2 AA, the target of NFR-032. Meas
 - **Components.** Buttons are pills; `Input`, `Select` and `Textarea` in `web/src/components/ui/` share one class, so no screen repeats the field styles.
 - **Covers.** An uploaded cover always wins. A track without one gets sound waves in colours computed from its id, in the browser; nothing is stored.
 - **Track lists.** The row opens the track, the button on the cover plays. On the row playing from the same list that button pauses. The liked tracks page uses the same list.
+- **Layout.** The header becomes a side menu with icons, the account, the theme switch and the legal links; on a phone a button in the top bar opens it. A quick search sits above every page except the search page, which has its own field with filters.
+- **Player.** It stays a bar at the bottom of the page, with the waveform, as the user asked; WatSound has it inside the side menu. Only its controls are redrawn: icons, the cover, and a visible state for shuffle and repeat. On a phone the volume slider is hidden and mute stays.
+- **Theme.** Light, dark or system, system by default. The choice is kept in `localStorage` (`watify.theme`) and never sent to the API. `web/public/theme-init.js` sets it before the first paint.
 - **Not taken.** WatSound's Polish copy, star ratings and queue panel: they are content and features, not look.
-
-The side menu, the player's redesign and a manual theme switch are not part of this decision. The theme follows the system, as before.
 
 ## Reason
 
-It gives Watify a recognisable look at the cost of one stylesheet and a few shared components, with no backend or API change. The generated covers solve a real gap, since the cover is optional on upload. Splitting amber in two keeps the bright colour where it works and readable text everywhere else.
+It gives Watify a recognisable look at the cost of one stylesheet, a new layout and a few shared components, with no backend or API change. The generated covers solve a real gap, since the cover is optional on upload. Splitting amber in two keeps the bright colour where it works and readable text everywhere else.
 
 ## Alternatives considered
 
 - **Keep the current look:** no work, but nothing tells Watify apart and coverless lists stay grey.
 - **Copy WatSound one to one:** fails NFR-032 in the places measured above.
+- **The player inside the side menu, as in WatSound:** at 240 px the waveform is too narrow to seek in.
 - **One amber for both text and fills:** dark enough to read, it turns buttons brown; bright enough for buttons, it cannot be read as text.
 - **Fonts from Google Fonts:** sends every visitor's IP address to a third party.
 
@@ -38,8 +40,9 @@ It gives Watify a recognisable look at the cost of one stylesheet and a few shar
 
 - Two more runtime packages, font files only; the browser loads just the character sets a page uses.
 - A new colour goes into `index.css` as a token and is checked for contrast on all three backgrounds.
-- The header and the player keep their old layout with the new colours until they are decided on.
-- Accessible names and test ids stay, so the Playwright selectors hold.
+- The theme rule lives twice, in `theme-init.js` and `web/src/lib/theme.ts`: change both together.
+- A new main screen gets its link in `web/src/components/SideMenu.tsx`.
+- Accessible names, landmarks and test ids that the Playwright tests use stay as they were.
 
 ## Sources
 

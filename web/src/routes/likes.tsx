@@ -29,7 +29,7 @@ function Likes() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Liked tracks</h1>
+      <h1 className="text-3xl font-bold">Liked tracks</h1>
       {likes.isPending ? (
         <p className="mt-4" role="status">
           Loading…

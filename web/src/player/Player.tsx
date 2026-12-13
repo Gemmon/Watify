@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
-import { Button } from '../components/ui/button'
+import { Cover } from '../components/Cover'
+import { Icon } from '../components/icons'
+import { cn } from '../lib/utils'
 import {
   attachAudio,
   cycleRepeat,
@@ -17,6 +19,11 @@ import { currentTrack, nextPosition, usePlayer } from './store'
 import { Waveform } from './Waveform'
 
 const REPEAT_LABEL = { off: 'Repeat: off', all: 'Repeat: all', one: 'Repeat: one' } as const
+
+const CONTROL =
+  'relative flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40'
+/** A mode that is on: colour and a fill, so it does not rest on colour alone. */
+const CONTROL_ON = 'bg-muted text-primary hover:text-primary'
 
 /** Keys that belong to the focused element and must not trigger a shortcut. */
 function ownsKey(target: EventTarget | null, key: string): boolean {
@@ -75,18 +82,26 @@ export function Player() {
   useShortcuts(track !== null)
 
   return (
-    <section aria-label="Player" className="px-6 py-3">
+    <section
+      aria-label="Player"
+      className={track ? 'border-t border-border bg-surface px-4 py-3 sm:px-8' : undefined}
+    >
       {/* Music only, no captions: the title and the controls carry everything. */}
       <audio ref={audioRef} data-testid="player-audio" />
       {track && (
-        <div className="mx-auto flex max-w-3xl flex-col gap-2">
-          <div className="flex items-center justify-between gap-4 text-sm">
-            <p className="min-w-0 truncate">
+        <div className="mx-auto flex max-w-4xl flex-col gap-2">
+          <div className="flex items-center gap-3 text-sm">
+            <Cover
+              trackId={track.id}
+              url={track.coverUrl}
+              className="size-10 shrink-0 rounded-lg"
+            />
+            <p className="min-w-0 flex-1 truncate">
               <span className="sr-only">Now playing: </span>
               <Link
                 to="/tracks/$trackId"
                 params={{ trackId: track.id }}
-                className="font-medium underline-offset-4 hover:underline"
+                className="font-semibold underline-offset-4 hover:underline"
                 data-testid="now-playing"
               >
                 {track.title}
@@ -102,45 +117,66 @@ export function Player() {
             currentMs={state.currentMs}
             playing={state.playing}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
+          <div className="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
               aria-label="Previous track"
               aria-keyshortcuts="Shift+P"
               onClick={previous}
+              className={CONTROL}
             >
-              <span aria-hidden="true">⏮</span>
-            </Button>
-            <Button
+              <Icon name="previous" />
+            </button>
+            <button
+              type="button"
               aria-label={state.playing ? 'Pause' : 'Play'}
               aria-keyshortcuts="Space K"
               onClick={togglePlay}
+              className="mx-1 flex size-11 items-center justify-center rounded-full bg-action text-action-foreground transition-colors hover:bg-action-hover"
             >
-              <span aria-hidden="true">{state.playing ? '⏸' : '▶'}</span>
-            </Button>
-            <Button
-              variant="outline"
+              <Icon name={state.playing ? 'pause' : 'play'} />
+            </button>
+            <button
+              type="button"
               aria-label="Next track"
               aria-keyshortcuts="Shift+N"
               disabled={nextPosition(state, false) === null}
               onClick={next}
+              className={CONTROL}
             >
-              <span aria-hidden="true">⏭</span>
-            </Button>
-            <Button
-              variant="outline"
+              <Icon name="next" />
+            </button>
+            <button
+              type="button"
               aria-label="Shuffle"
               aria-pressed={state.shuffle}
               onClick={toggleShuffle}
+              className={cn(CONTROL, state.shuffle && CONTROL_ON)}
             >
-              <span aria-hidden="true">⇄</span>
-            </Button>
-            <Button variant="outline" aria-label={REPEAT_LABEL[state.repeat]} onClick={cycleRepeat}>
-              <span aria-hidden="true">{state.repeat === 'one' ? '↻1' : '↻'}</span>
-            </Button>
-            <Button variant="outline" aria-keyshortcuts="M" onClick={toggleMute}>
-              {state.muted ? 'Unmute' : 'Mute'}
-            </Button>
+              <Icon name="shuffle" />
+            </button>
+            <button
+              type="button"
+              aria-label={REPEAT_LABEL[state.repeat]}
+              onClick={cycleRepeat}
+              className={cn(CONTROL, state.repeat !== 'off' && CONTROL_ON)}
+            >
+              <Icon name="repeat" />
+              {state.repeat === 'one' && (
+                <span aria-hidden="true" className="absolute top-0.5 right-1 text-xs font-bold">
+                  1
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              aria-label={state.muted ? 'Unmute' : 'Mute'}
+              aria-keyshortcuts="M"
+              onClick={toggleMute}
+              className={CONTROL}
+            >
+              <Icon name={state.muted ? 'muted' : 'volume'} />
+            </button>
             <input
               type="range"
               aria-label="Volume"
@@ -150,9 +186,9 @@ export function Player() {
               onChange={(event) => {
                 setVolume(Number(event.target.value) / 100)
               }}
-              className="w-28 accent-primary"
+              className="w-24 accent-primary max-sm:hidden"
             />
-            <p role="status" className="text-sm text-muted-foreground">
+            <p role="status" className="ml-2 text-sm text-muted-foreground">
               {state.error ?? (state.loading ? 'Loading…' : '')}
             </p>
           </div>

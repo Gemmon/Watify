@@ -11,6 +11,7 @@ import {
 } from '../api/generated'
 import { Field, FormError, PasswordRules } from '../components/form'
 import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
 import { Textarea } from '../components/ui/textarea'
 import { ME_KEY } from '../lib/me'
@@ -25,7 +26,7 @@ const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="mt-10 border-t border-border pt-6">
+    <section aria-labelledby={id} className="mt-6 rounded-2xl border border-border bg-surface p-5">
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
@@ -152,14 +153,13 @@ export function ProfileSection({ me }: { me: Me }) {
               className="mb-2 size-16 rounded-full"
             />
           )}
-          <input
+          <Input
             id={avatarId}
             type="file"
             accept={AVATAR_TYPES.join(',')}
             onChange={(event) => {
               pickAvatar(event.target.files?.[0])
             }}
-            className="block text-sm"
           />
           {avatarError && (
             <p role="alert" className="mt-1 text-sm text-danger">

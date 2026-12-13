@@ -43,7 +43,7 @@ function Library() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Library</h1>
+      <h1 className="text-3xl font-bold">Library</h1>
       <p className="mt-2">
         <Link to="/likes" className="text-primary underline underline-offset-4">
           Liked tracks
