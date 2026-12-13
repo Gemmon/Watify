@@ -1,9 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { Track } from '../api/generated'
-import { playQueue } from '../player/controller'
+import { playQueue, togglePlay } from '../player/controller'
+import { formatTime } from '../player/format'
+import { currentTrack, usePlayer } from '../player/store'
 import { toQueueTrack, trackMeta } from '../lib/tracks'
-import { Button } from './ui/button'
+import { cn } from '../lib/utils'
+import { Cover } from './Cover'
+import { Icon, PlayingBars } from './icons'
 
 /** Up, Down, Home and End move between the rows' title links (Tab still reaches every control). */
 function moveBetweenRows(event: KeyboardEvent<HTMLUListElement>) {
@@ -32,47 +36,81 @@ interface Props {
 }
 
 /**
- * Tracks as a list: a title link and a Play button per row, which plays the whole list from
- * that row. Keyboard: Tab through the controls, or the arrow keys between the title links.
+ * Tracks as a list: the whole row opens the track, and the button on the cover plays the list
+ * from that row. On the row that is playing from this same list the button pauses and resumes.
+ * Keyboard: Tab through the controls, or the arrow keys between the title links.
  */
 export function TrackList({ tracks, label, source, actions }: Props) {
   const queue = tracks.map(toQueueTrack)
+  const currentId = usePlayer((state) => currentTrack(state)?.id)
+  const playing = usePlayer((state) => state.playing)
+  // Where playback is in this list, or -1 when the player's queue is another one.
+  const currentRow = usePlayer((state) =>
+    state.source === source &&
+    state.tracks.length === tracks.length &&
+    state.tracks.every((queued, index) => queued.id === tracks[index]?.id)
+      ? (state.order[state.position] ?? -1)
+      : -1,
+  )
   return (
-    <ul className="divide-y divide-border" aria-label={label} onKeyDown={moveBetweenRows}>
+    <ul
+      className="isolate divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
+      aria-label={label}
+      onKeyDown={moveBetweenRows}
+    >
       {tracks.map((track, index) => {
         const meta = trackMeta(track)
+        const isCurrent = track.id === currentId
+        const isRow = index === currentRow
+        const isPlaying = isRow && playing
         return (
-          <li key={`${track.id}-${String(index)}`} className="flex items-center gap-3 py-2">
-            {track.media?.cover_256_url ? (
-              <img
-                src={track.media.cover_256_url}
-                alt=""
-                className="size-10 shrink-0 rounded object-cover"
-              />
-            ) : (
-              <div aria-hidden="true" className="size-10 shrink-0 rounded bg-muted" />
-            )}
+          <li
+            key={`${track.id}-${String(index)}`}
+            className="group relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/60 sm:gap-4 sm:px-4"
+          >
+            <Cover
+              trackId={track.id}
+              url={track.media?.cover_256_url}
+              className="size-12 shrink-0 rounded-lg"
+            />
             <div className="min-w-0 flex-1">
+              {/* The link's ::after covers the row; the other controls sit above it (z-10). */}
               <Link
                 to="/tracks/$trackId"
                 params={{ trackId: track.id }}
                 data-row-link=""
-                className="block truncate underline-offset-4 hover:underline"
+                aria-current={isCurrent ? 'true' : undefined}
+                className={cn(
+                  'block truncate font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary',
+                  isCurrent && 'text-primary',
+                )}
               >
                 {track.title}
               </Link>
               {meta && <p className="truncate text-sm text-muted-foreground">{meta}</p>}
             </div>
-            <Button
-              variant="outline"
-              aria-label={`Play ${track.title}`}
+            {track.duration_ms != null && (
+              <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                {formatTime(track.duration_ms)}
+              </span>
+            )}
+            {/* After the link in the DOM, so Tab reaches the title first; drawn over the cover. */}
+            <button
+              type="button"
+              aria-label={`${isPlaying ? 'Pause' : 'Play'} ${track.title}`}
               onClick={() => {
-                playQueue(queue, index, source)
+                if (isRow) togglePlay()
+                else playQueue(queue, index, source)
               }}
+              className={cn(
+                'absolute top-1/2 left-3 z-10 flex size-12 -translate-y-1/2 items-center justify-center rounded-lg bg-black/50 text-white transition-opacity focus-visible:opacity-100 sm:left-4',
+                !isRow &&
+                  'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100',
+              )}
             >
-              Play
-            </Button>
-            {actions?.(track, index)}
+              {isPlaying ? <PlayingBars /> : <Icon name="play" />}
+            </button>
+            {actions && <div className="relative z-10 shrink-0">{actions(track, index)}</div>}
           </li>
         )
       })}

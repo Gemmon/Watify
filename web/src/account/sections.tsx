@@ -11,7 +11,9 @@ import {
 } from '../api/generated'
 import { Field, FormError, PasswordRules } from '../components/form'
 import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
+import { Textarea } from '../components/ui/textarea'
 import { ME_KEY } from '../lib/me'
 import { passwordIsValid } from '../lib/password'
 import { problemMessage } from '../lib/problem'
@@ -24,7 +26,7 @@ const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="mt-10 border-t border-border pt-6">
+    <section aria-labelledby={id} className="mt-6 rounded-2xl border border-border bg-surface p-5">
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
@@ -132,7 +134,7 @@ export function ProfileSection({ me }: { me: Me }) {
         />
         <div>
           <Label htmlFor={bioId}>Bio</Label>
-          <textarea
+          <Textarea
             id={bioId}
             value={bio}
             maxLength={500}
@@ -140,7 +142,6 @@ export function ProfileSection({ me }: { me: Me }) {
             onChange={(event) => {
               setBio(event.target.value)
             }}
-            className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
           />
         </div>
         <div>
@@ -152,14 +153,13 @@ export function ProfileSection({ me }: { me: Me }) {
               className="mb-2 size-16 rounded-full"
             />
           )}
-          <input
+          <Input
             id={avatarId}
             type="file"
             accept={AVATAR_TYPES.join(',')}
             onChange={(event) => {
               pickAvatar(event.target.files?.[0])
             }}
-            className="block text-sm"
           />
           {avatarError && (
             <p role="alert" className="mt-1 text-sm text-danger">

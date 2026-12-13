@@ -5,6 +5,7 @@ import { FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
+import { Select } from '../components/ui/select'
 import { problemMessage } from '../lib/problem'
 import { formatBpm } from './bpm'
 
@@ -93,18 +94,17 @@ export function CorrectionForm({
     <form
       onSubmit={onSubmit}
       aria-label="Correct genre and BPM"
-      className="mt-4 space-y-3 rounded-md border border-border p-3"
+      className="mt-4 space-y-3 rounded-2xl border border-border bg-surface p-4"
     >
       <p className="text-sm font-medium">Not right? Correct it.</p>
       <div>
         <Label htmlFor={ids.genre}>Genre</Label>
-        <select
+        <Select
           id={ids.genre}
           value={genre}
           onChange={(event) => {
             setGenre(event.target.value)
           }}
-          className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
         >
           <option value="">Not set</option>
           {options.map((name) => (
@@ -112,7 +112,7 @@ export function CorrectionForm({
               {name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div>
         <Label htmlFor={ids.style}>Style</Label>

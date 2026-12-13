@@ -12,7 +12,8 @@ export const Route = createFileRoute('/browse')({
 })
 
 const PAGE_SIZE = 20
-const linkClass = 'underline-offset-4 hover:underline data-[current=true]:font-semibold'
+const linkClass =
+  'inline-block rounded-full border border-border bg-surface px-3 py-1 transition-colors hover:bg-muted data-[current=true]:border-foreground data-[current=true]:bg-foreground data-[current=true]:text-background'
 
 /** Genre and BPM browse (D-020): the genre tree and BPM buckets narrow one list of tracks. */
 function Browse() {
@@ -38,10 +39,10 @@ function Browse() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Browse</h1>
+      <h1 className="text-3xl font-bold">Browse</h1>
       <nav aria-label="Genres" className="mt-4">
         <h2 className="text-xl font-semibold">Genres</h2>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <ul className="mt-2 flex flex-wrap gap-2 text-sm">
           <li>
             <Link
               to="/browse"
@@ -76,7 +77,7 @@ function Browse() {
       {params.genre && styles.length > 0 && (
         <nav aria-label="Styles" className="mt-4">
           <h2 className="text-xl font-semibold">Styles in {params.genre}</h2>
-          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <ul className="mt-2 flex flex-wrap gap-2 text-sm">
             {styles.map((entry) => (
               <li key={entry.style}>
                 <Link
@@ -94,7 +95,7 @@ function Browse() {
       )}
       <nav aria-label="BPM" className="mt-4">
         <h2 className="text-xl font-semibold">BPM</h2>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <ul className="mt-2 flex flex-wrap gap-2 text-sm">
           <li>
             <Link
               to="/browse"

@@ -5,6 +5,8 @@ import { FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Dialog } from '../components/ui/dialog'
 import { Label } from '../components/ui/label'
+import { Select } from '../components/ui/select'
+import { Textarea } from '../components/ui/textarea'
 import { problemMessage } from '../lib/problem'
 
 const KIND_NAME: Record<TargetType, string> = {
@@ -13,9 +15,6 @@ const KIND_NAME: Record<TargetType, string> = {
   playlist: 'playlist',
   user: 'profile',
 }
-
-const FIELD =
-  'block w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary'
 
 function reasonsFor(type: TargetType): { value: ReportReason; label: string }[] {
   const copyright = { value: 'copyright', label: 'Copyright infringement' } as const
@@ -78,24 +77,23 @@ export function ReportDialog({
       >
         <div>
           <Label htmlFor={`${id}-reason`}>Why are you reporting it?</Label>
-          <select
+          <Select
             id={`${id}-reason`}
             value={reason}
             onChange={(event) => {
               setReason(event.target.value as ReportReason)
             }}
-            className={FIELD}
           >
             {reasonsFor(targetType).map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div>
           <Label htmlFor={`${id}-details`}>Details (optional)</Label>
-          <textarea
+          <Textarea
             id={`${id}-details`}
             value={details}
             maxLength={2000}
@@ -103,7 +101,6 @@ export function ReportDialog({
             onChange={(event) => {
               setDetails(event.target.value)
             }}
-            className={FIELD}
           />
         </div>
         <FormError message={report.isError ? problemMessage(report.error) : null} />

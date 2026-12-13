@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { listUserPlaylists, listUserTracks } from '../api/generated'
 import { FollowButton } from '../components/TrackActions'
+import { Avatar } from '../components/Avatar'
 import { TrackList } from '../components/TrackList'
 import { Button } from '../components/ui/button'
 import { useCurrentUserId } from '../lib/current-user'
@@ -30,11 +31,16 @@ function Profile() {
   const data = profile.data
   return (
     <>
-      <h1 className="text-2xl font-semibold">{data.display_name}</h1>
-      <p className="mt-1 text-sm text-muted-foreground" data-testid="profile-counts">
-        {data.followers} {data.followers === 1 ? 'follower' : 'followers'} · following{' '}
-        {data.following}
-      </p>
+      <div className="flex items-center gap-4">
+        <Avatar name={data.display_name} className="size-20 text-3xl" />
+        <div className="min-w-0">
+          <h1 className="text-3xl font-bold">{data.display_name}</h1>
+          <p className="mt-1 text-sm text-muted-foreground" data-testid="profile-counts">
+            {data.followers} {data.followers === 1 ? 'follower' : 'followers'} · following{' '}
+            {data.following}
+          </p>
+        </div>
+      </div>
       <div className="mt-3">
         {signedIn && me !== userId ? (
           <FollowButton userId={userId} />
@@ -132,9 +138,12 @@ function Playlists({ userId }: { userId: string }) {
       ) : playlists.data.length === 0 ? (
         <p className="mt-2">No public playlists.</p>
       ) : (
-        <ul aria-label="Playlists" className="mt-2 divide-y divide-border">
+        <ul
+          aria-label="Playlists"
+          className="mt-2 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
+        >
           {playlists.data.map((playlist) => (
-            <li key={playlist.id} className="py-2">
+            <li key={playlist.id} className="px-4 py-3">
               <Link
                 to="/playlists/$playlistId"
                 params={{ playlistId: playlist.id }}

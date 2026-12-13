@@ -13,6 +13,7 @@ import {
 import { Field, FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Label } from '../components/ui/label'
+import { Textarea } from '../components/ui/textarea'
 import { problemMessage } from '../lib/problem'
 import { isSignedIn } from '../lib/session'
 import { formatTime } from '../player/format'
@@ -137,7 +138,7 @@ function Upload() {
   const busy = start.isPending
   return (
     <>
-      <h1 className="text-2xl font-semibold">Upload a track</h1>
+      <h1 className="text-3xl font-bold">Upload a track</h1>
       {needsTerms ? (
         <TermsGate
           onAccepted={() => {
@@ -146,7 +147,10 @@ function Upload() {
           }}
         />
       ) : (
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        <form
+          onSubmit={onSubmit}
+          className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-5"
+        >
           <div
             onDragOver={(event) => {
               event.preventDefault()
@@ -157,8 +161,8 @@ function Upload() {
             }}
             onDrop={onDrop}
             data-testid="drop-zone"
-            className={`rounded-md border-2 border-dashed p-6 text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary ${
-              dragging ? 'border-primary bg-muted' : 'border-border'
+            className={`rounded-2xl border-2 border-dashed p-6 text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary ${
+              dragging ? 'border-primary bg-muted' : 'border-input bg-surface'
             }`}
           >
             <p className="text-sm">
@@ -166,7 +170,7 @@ function Upload() {
                 ? `${file.name} (${formatBytes(file.size)})`
                 : 'Drop an audio file here, or use the button. Up to 200 MB.'}
             </p>
-            <label className="mt-3 inline-flex cursor-pointer items-center rounded-md border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted">
+            <label className="mt-3 inline-flex cursor-pointer items-center rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-muted">
               {file ? 'Choose another audio file' : 'Choose audio file'}
               <input
                 type="file"
@@ -192,7 +196,7 @@ function Upload() {
           />
           <div>
             <Label htmlFor="upload-description">Description (optional)</Label>
-            <textarea
+            <Textarea
               id="upload-description"
               rows={3}
               maxLength={5000}
@@ -201,7 +205,6 @@ function Upload() {
               onChange={(event) => {
                 setDescription(event.target.value)
               }}
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
             />
           </div>
           <Field
@@ -349,7 +352,7 @@ function Result({ trackId }: { trackId: string }) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{data?.title ?? 'Your upload'}</h1>
+      <h1 className="text-3xl font-bold">{data?.title ?? 'Your upload'}</h1>
       {track.isError && !data ? (
         <FormError message={problemMessage(track.error)} />
       ) : !data || !settled ? (
@@ -395,7 +398,7 @@ function Outcome({
 }) {
   if (track.status === 'rejected' || track.status === 'failed' || track.status === 'removed') {
     return (
-      <div role="alert" className="mt-4 space-y-2 rounded-md border border-danger px-3 py-2">
+      <div role="alert" className="mt-4 space-y-2 rounded-xl border border-danger px-3 py-2">
         <p className="font-medium text-danger">
           {track.status === 'rejected'
             ? 'This file was rejected.'
@@ -412,7 +415,10 @@ function Outcome({
   }
   if (track.status === 'held_for_review') {
     return (
-      <div role="status" className="mt-4 space-y-2 rounded-md border border-border px-3 py-2">
+      <div
+        role="status"
+        className="mt-4 space-y-2 rounded-xl border border-border bg-surface px-3 py-2"
+      >
         <p className="font-medium">Held for review.</p>
         <p className="text-sm">
           {track.status_reason ?? 'A moderator will look at this track before it can be published.'}

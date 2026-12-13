@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { BPM_DOMAIN, describeBpmRange } from '../lib/bpm-range'
 import { Label } from './ui/label'
+import { Select } from './ui/select'
 
 export function SelectField({
   label,
@@ -19,21 +20,20 @@ export function SelectField({
   return (
     <div>
       <Label htmlFor={id}>{label}</Label>
-      <select
+      <Select
         id={id}
         value={value}
         disabled={disabled}
         onChange={(event) => {
           onChange(event.target.value)
         }}
-        className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-50"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   )
 }

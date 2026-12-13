@@ -67,7 +67,7 @@ export function Markdown({ source }: { source: string }) {
       const content = inline(heading[2] ?? '')
       blocks.push(
         heading[1] === '#' ? (
-          <h1 key={blocks.length} className="text-2xl font-semibold">
+          <h1 key={blocks.length} className="text-3xl font-bold">
             {content}
           </h1>
         ) : (

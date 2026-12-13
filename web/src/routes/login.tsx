@@ -33,9 +33,12 @@ function Login() {
   }
 
   return (
-    <>
-      <h1 className="text-2xl font-semibold">Log in</h1>
-      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+    <div className="mx-auto max-w-sm">
+      <h1 className="text-3xl font-bold">Log in</h1>
+      <form
+        onSubmit={onSubmit}
+        className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-5"
+      >
         <Field
           label="Email"
           type="email"
@@ -57,7 +60,7 @@ function Login() {
           }}
         />
         <FormError message={signIn.isError ? problemMessage(signIn.error) : null} />
-        <Button type="submit" disabled={signIn.isPending}>
+        <Button type="submit" className="w-full" disabled={signIn.isPending}>
           {signIn.isPending ? 'Logging in…' : 'Log in'}
         </Button>
       </form>
@@ -71,6 +74,6 @@ function Login() {
           Create one
         </Link>
       </p>
-    </>
+    </div>
   )
 }

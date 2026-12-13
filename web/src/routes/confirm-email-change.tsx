@@ -26,8 +26,8 @@ function ConfirmEmailChange() {
   }, [token, confirm])
 
   return (
-    <>
-      <h1 className="text-2xl font-semibold">Confirm your new email</h1>
+    <div className="mx-auto max-w-sm">
+      <h1 className="text-3xl font-bold">Confirm your new email</h1>
       <div className="mt-4" role="status">
         {!token ? (
           <p>This link is incomplete. Open the link from the email again.</p>
@@ -47,6 +47,6 @@ function ConfirmEmailChange() {
           <p>Confirming your new email…</p>
         )}
       </div>
-    </>
+    </div>
   )
 }

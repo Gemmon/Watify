@@ -23,7 +23,7 @@ function SearchPage() {
   const params = Route.useSearch()
   return (
     <>
-      <h1 className="text-2xl font-semibold">Search</h1>
+      <h1 className="text-3xl font-bold">Search</h1>
       {/* A new search remounts the form so its fields follow the address. */}
       <SearchForm key={JSON.stringify(params)} params={params} />
       <Results params={params} />
@@ -76,7 +76,7 @@ function SearchForm({ params }: { params: SearchParams }) {
           }}
         />
       </div>
-      <fieldset className="space-y-3 rounded-md border border-border p-3">
+      <fieldset className="space-y-3 rounded-2xl border border-border p-4">
         <legend className="px-1 text-sm font-medium">Filters</legend>
         <SelectField
           label="Genre"

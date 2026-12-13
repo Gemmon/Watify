@@ -43,7 +43,7 @@ function Library() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Library</h1>
+      <h1 className="text-3xl font-bold">Library</h1>
       <p className="mt-2">
         <Link to="/likes" className="text-primary underline underline-offset-4">
           Liked tracks
@@ -64,9 +64,12 @@ function Library() {
         ) : playlists.data.length === 0 ? (
           <p className="mt-2">No playlists yet.</p>
         ) : (
-          <ul aria-label="Your playlists" className="mt-2 divide-y divide-border">
+          <ul
+            aria-label="Your playlists"
+            className="mt-2 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
+          >
             {playlists.data.map((playlist) => (
-              <li key={playlist.id} className="py-2">
+              <li key={playlist.id} className="px-4 py-3">
                 <Link
                   to="/playlists/$playlistId"
                   params={{ playlistId: playlist.id }}

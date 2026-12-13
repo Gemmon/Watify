@@ -22,7 +22,7 @@ function Settings() {
   const me = useMe()
   return (
     <>
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <h1 className="text-3xl font-bold">Settings</h1>
       {me.isPending ? (
         <p className="mt-4" role="status">
           Loading…

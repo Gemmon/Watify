@@ -43,7 +43,7 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className="m-auto w-full max-w-md rounded-md border border-border bg-background p-5 text-foreground backdrop:bg-black/50"
+      className="m-auto w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl text-foreground backdrop:bg-black/50"
     >
       <h2 id={titleId} className="text-lg font-semibold">
         {title}

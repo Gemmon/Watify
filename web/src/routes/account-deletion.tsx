@@ -39,9 +39,9 @@ function AccountDeletion() {
   })
   return (
     <>
-      <h1 className="text-2xl font-semibold">Delete your Watify account</h1>
+      <h1 className="text-3xl font-bold">Delete your Watify account</h1>
       {deleted && (
-        <p role="status" className="mt-4 rounded-md border border-border px-3 py-2">
+        <p role="status" className="mt-4 rounded-xl border border-border bg-surface px-3 py-2">
           Your account was deleted. Its data is being removed.
         </p>
       )}

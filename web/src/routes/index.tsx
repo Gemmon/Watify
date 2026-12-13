@@ -27,7 +27,7 @@ function Home() {
   const signedIn = useSignedIn()
   return (
     <>
-      <h1 className="text-2xl font-semibold">Watify</h1>
+      <h1 className="text-3xl font-bold">Watify</h1>
       <p className="mt-2">Share and listen to music.</p>
       <p className="mt-2 text-sm">
         <Link to="/search" className="text-primary underline underline-offset-4">
@@ -174,7 +174,7 @@ function OnboardingPicker() {
     <form
       onSubmit={submit}
       aria-label="Pick your genres"
-      className="mt-6 rounded-md border border-border p-4"
+      className="mt-6 rounded-2xl border border-border bg-surface p-5"
     >
       <fieldset>
         <legend className="font-semibold">What do you like to listen to?</legend>

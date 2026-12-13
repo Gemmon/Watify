@@ -1,50 +1,111 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/figtree';
 
+/* `dark` is a class on <html>, set from the theme choice (lib/theme.ts, public/theme-init.js). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * The look taken over from WatSound (D-065): violet-tinted neutrals and one amber accent.
+ * Amber has two tokens. `primary` is amber as text, lines and focus rings; `action` is the
+ * bright amber behind dark text on buttons. `action` is never a text colour: on the light
+ * background its contrast is only 1.7:1. `input` edges form fields, `border` only divides.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --muted: #f3f4f6;
-  --muted-foreground: #525252;
-  --border: #a3a3a3;
-  --primary: #4338ca;
-  --primary-foreground: #ffffff;
+  --background: #f6f5fb;
+  --surface: #ffffff;
+  --foreground: #1d1b33;
+  --muted: #ecebf4;
+  --muted-foreground: #565176;
+  --border: #dbd8e8;
+  --input: #857fa5;
+  --primary: #9c5402;
+  --action: #ffae1f;
+  --action-hover: #ffc24d;
+  --action-foreground: #131224;
   --danger: #b91c1c;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #f5f5f5;
-    --muted: #262626;
-    --muted-foreground: #b5b5b5;
-    --border: #737373;
-    --primary: #818cf8;
-    --primary-foreground: #0a0a0a;
-    --danger: #f87171;
-  }
+:root.dark {
+  --background: #131224;
+  --surface: #1a182e;
+  --foreground: #ecebf4;
+  --muted: #2a2744;
+  --muted-foreground: #a5a0be;
+  --border: #2a2744;
+  --input: #7d77a0;
+  --primary: #ffc24d;
+  --danger: #f87171;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-foreground: var(--action-foreground);
   --color-danger: var(--danger);
-  --font-sans: system-ui, sans-serif;
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Figtree Variable', ui-sans-serif, sans-serif;
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
 }
 
-body {
-  margin: 0;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, sans-serif;
+@layer base {
+  html {
+    background: var(--background);
+  }
+
+  body {
+    margin: 0;
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Bars that move next to the track that is playing (components/icons.tsx). */
+@keyframes playing-bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.playing-bars > span {
+  transform-origin: bottom;
+  animation: playing-bar 900ms ease-in-out infinite;
+}
+.playing-bars > span:nth-child(2) {
+  animation-delay: -300ms;
+}
+.playing-bars > span:nth-child(3) {
+  animation-delay: -600ms;
 }
 
 /* plan.md § 11: respect prefers-reduced-motion. */
@@ -56,5 +117,12 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playing-bars > span {
+    animation: none;
+    transform: scaleY(0.7);
   }
 }
