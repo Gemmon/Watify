@@ -174,7 +174,7 @@ function OnboardingPicker() {
     <form
       onSubmit={submit}
       aria-label="Pick your genres"
-      className="mt-6 rounded-md border border-border p-4"
+      className="mt-6 rounded-2xl border border-border bg-surface p-5"
     >
       <fieldset>
         <legend className="font-semibold">What do you like to listen to?</legend>

@@ -16,6 +16,7 @@ import { TermsPrompt } from './TermsPrompt'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
+import { Select } from './ui/select'
 
 export function LikeButton({ trackId }: { trackId: string }) {
   const queryClient = useQueryClient()
@@ -150,14 +151,13 @@ export function AddToPlaylist({ trackId }: { trackId: string }) {
     <form onSubmit={submit} className="space-y-2" aria-label="Add to a playlist">
       <div>
         <Label htmlFor={selectId}>Playlist</Label>
-        <select
+        <Select
           id={selectId}
           value={selected}
           onChange={(event) => {
             setChosen(event.target.value)
             add.reset()
           }}
-          className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
         >
           {own.map((playlist) => (
             <option key={playlist.id} value={playlist.id}>
@@ -165,7 +165,7 @@ export function AddToPlaylist({ trackId }: { trackId: string }) {
             </option>
           ))}
           <option value={NEW_PLAYLIST}>New playlist…</option>
-        </select>
+        </Select>
       </div>
       {creating && (
         <div>

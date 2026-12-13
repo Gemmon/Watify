@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { getTrack, listSimilarTracks } from '../api/generated'
 import { Comments } from '../components/Comments'
+import { Cover } from '../components/Cover'
 import { AnalysisNote } from '../components/analysis-note'
 import { AddToPlaylist, FollowButton, LikeButton } from '../components/TrackActions'
 import { TrackList } from '../components/TrackList'
@@ -51,8 +52,17 @@ function TrackPage() {
   const playable = data.status === 'published' || data.status === 'ready'
   return (
     <>
-      <h1 className="text-2xl font-semibold">{data.title}</h1>
-      <Uploader userId={data.owner_id} />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
+        <Cover
+          trackId={data.id}
+          url={data.media?.cover_512_url}
+          className="size-40 shrink-0 rounded-2xl sm:size-48"
+        />
+        <div className="min-w-0">
+          <h1 className="text-3xl font-bold break-words">{data.title}</h1>
+          <Uploader userId={data.owner_id} />
+        </div>
+      </div>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {data.duration_ms !== null && (
           <>

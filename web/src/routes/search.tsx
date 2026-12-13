@@ -76,7 +76,7 @@ function SearchForm({ params }: { params: SearchParams }) {
           }}
         />
       </div>
-      <fieldset className="space-y-3 rounded-md border border-border p-3">
+      <fieldset className="space-y-3 rounded-2xl border border-border p-4">
         <legend className="px-1 text-sm font-medium">Filters</legend>
         <SelectField
           label="Genre"

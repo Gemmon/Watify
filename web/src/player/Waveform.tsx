@@ -47,8 +47,8 @@ export function Waveform({ trackId, durationMs, currentMs, playing }: Props) {
       const bars = Math.floor(width / (BAR_WIDTH + BAR_GAP))
       if (heights.current.length !== bars) heights.current = barHeights(peaks.data ?? null, bars)
       const style = getComputedStyle(canvas)
-      const played = style.getPropertyValue('--primary').trim() || '#4338ca'
-      const rest = style.getPropertyValue('--muted-foreground').trim() || '#525252'
+      const played = style.getPropertyValue('--primary').trim() || '#9c5402'
+      const rest = style.getPropertyValue('--muted-foreground').trim() || '#565176'
       const playedBars = durationMs > 0 ? (positionMs / durationMs) * bars : 0
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
       context.clearRect(0, 0, width, HEIGHT)

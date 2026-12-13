@@ -18,6 +18,7 @@ import { ReportDialog } from '../safety/ReportDialog'
 import { FormError } from './form'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
+import { Textarea } from './ui/textarea'
 
 const PAGE_SIZE = 20
 /** Mirrors the API limit (`MAX_BODY_LENGTH`). */
@@ -181,7 +182,7 @@ function CommentForm({
   return (
     <form onSubmit={submit} className="mt-3 space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <textarea
+      <Textarea
         id={id}
         value={body}
         maxLength={MAX_LENGTH}
@@ -190,10 +191,9 @@ function CommentForm({
         onChange={(event) => {
           setBody(event.target.value)
         }}
-        className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
       />
       {needsTerms ? (
-        <div role="alert" className="rounded-md border border-danger px-3 py-2 text-sm">
+        <div role="alert" className="rounded-xl border border-danger px-3 py-2 text-sm">
           <p className="text-danger">Accept the current terms of use before posting.</p>
           <Button
             type="button"
@@ -340,7 +340,7 @@ function DeletePanel({
   })
   return (
     <div
-      className="mt-2 space-y-2 rounded-md border border-border p-3 text-sm"
+      className="mt-2 space-y-2 rounded-2xl border border-border bg-surface p-4 text-sm"
       role="group"
       aria-label="Confirm delete"
     >

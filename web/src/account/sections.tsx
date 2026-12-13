@@ -12,6 +12,7 @@ import {
 import { Field, FormError, PasswordRules } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Label } from '../components/ui/label'
+import { Textarea } from '../components/ui/textarea'
 import { ME_KEY } from '../lib/me'
 import { passwordIsValid } from '../lib/password'
 import { problemMessage } from '../lib/problem'
@@ -132,7 +133,7 @@ export function ProfileSection({ me }: { me: Me }) {
         />
         <div>
           <Label htmlFor={bioId}>Bio</Label>
-          <textarea
+          <Textarea
             id={bioId}
             value={bio}
             maxLength={500}
@@ -140,7 +141,6 @@ export function ProfileSection({ me }: { me: Me }) {
             onChange={(event) => {
               setBio(event.target.value)
             }}
-            className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
           />
         </div>
         <div>

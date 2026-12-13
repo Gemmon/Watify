@@ -2,9 +2,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Track } from '../api/generated'
+import { initialPlayerState, usePlayer } from '../player/store'
 import { TrackList } from './TrackList'
 
-const player = vi.hoisted(() => ({ playQueue: vi.fn() }))
+const player = vi.hoisted(() => ({ playQueue: vi.fn(), togglePlay: vi.fn() }))
 vi.mock('../player/controller', () => player)
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
@@ -35,6 +36,8 @@ const TRACKS = [track('a', 'Alpha', 124), track('b', 'Beta'), track('c', 'Gamma'
 describe('TrackList', () => {
   beforeEach(() => {
     player.playQueue.mockReset()
+    player.togglePlay.mockReset()
+    usePlayer.setState(initialPlayerState)
   })
 
   it('is a named list with genre and BPM next to each title', () => {
@@ -77,5 +80,33 @@ describe('TrackList', () => {
     screen.getByRole('button', { name: 'Play Alpha' }).focus()
     await userEvent.keyboard('{ArrowDown}')
     expect(screen.getByRole('button', { name: 'Play Alpha' })).toHaveFocus()
+  })
+
+  it('pauses the row that is playing from this list', async () => {
+    usePlayer.setState({
+      tracks: TRACKS.map(({ id, title }) => ({ id, title })),
+      order: [0, 1, 2],
+      position: 1,
+      source: 'search',
+      playing: true,
+    })
+    render(<TrackList tracks={TRACKS} label="Results" source="search" />)
+    expect(screen.getByRole('link', { name: 'Beta' })).toHaveAttribute('aria-current', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Pause Beta' }))
+    expect(player.togglePlay).toHaveBeenCalledOnce()
+    expect(player.playQueue).not.toHaveBeenCalled()
+  })
+
+  it('starts this list when the same track is playing from another one', async () => {
+    usePlayer.setState({
+      tracks: [{ id: 'b', title: 'Beta' }],
+      order: [0],
+      position: 0,
+      source: 'track',
+      playing: true,
+    })
+    render(<TrackList tracks={TRACKS} label="Results" source="search" />)
+    await userEvent.click(screen.getByRole('button', { name: 'Play Beta' }))
+    expect(player.playQueue).toHaveBeenCalledWith(expect.anything(), 1, 'search')
   })
 })

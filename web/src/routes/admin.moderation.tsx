@@ -7,6 +7,8 @@ import { FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Dialog } from '../components/ui/dialog'
 import { Label } from '../components/ui/label'
+import { Select } from '../components/ui/select'
+import { Textarea } from '../components/ui/textarea'
 import { useMe } from '../lib/me'
 import { problemMessage } from '../lib/problem'
 import { isSignedIn } from '../lib/session'
@@ -65,17 +67,17 @@ function Queue() {
     <>
       <div className="mt-4">
         <Label htmlFor={stateId}>Show</Label>
-        <select
+        <Select
           id={stateId}
           value={state}
           onChange={(event) => {
             setState(event.target.value as 'open' | 'resolved')
           }}
-          className="block rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+          className="w-auto"
         >
           <option value="open">Open reports and held tracks</option>
           <option value="resolved">Resolved reports</option>
-        </select>
+        </Select>
       </div>
       {queue.isPending ? (
         <p className="mt-4" role="status">
@@ -118,7 +120,10 @@ function QueueCard({ item, resolved }: { item: QueueItem; resolved: boolean }) {
   const heading =
     item.kind === 'held_track' ? `Held track: ${label}` : `Report on ${item.target_type}: ${label}`
   return (
-    <article aria-label={heading} className="rounded-md border border-border p-4 text-sm">
+    <article
+      aria-label={heading}
+      className="rounded-2xl border border-border bg-surface p-4 text-sm"
+    >
       <h2 className="text-base font-semibold">{heading}</h2>
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         <dt className="text-muted-foreground">State</dt>
@@ -227,7 +232,7 @@ function ConfirmAction({
       <p>{spec.question}</p>
       <div>
         <Label htmlFor={noteId}>Note for the log (optional)</Label>
-        <textarea
+        <Textarea
           id={noteId}
           value={note}
           maxLength={1000}
@@ -235,7 +240,6 @@ function ConfirmAction({
           onChange={(event) => {
             setNote(event.target.value)
           }}
-          className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
         />
       </div>
       <FormError message={act.isError ? problemMessage(act.error) : null} />

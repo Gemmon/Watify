@@ -42,7 +42,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-064 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-065 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -123,6 +123,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-062](adr/0062-no-duplicate-check.md) | No duplicate or known-recording check on upload (supersedes D-019) |
 | [D-063](adr/0063-contract-checks-in-ci.md) | API contract checks in CI: Schemathesis inside `web-e2e`, oasdiff against main inside `prepare` |
 | [D-064](adr/0064-k6-load-test-workflow.md) | The k6 load test runs in a manual workflow on the API started in the job |
+| [D-065](adr/0065-web-look-from-watsound.md) | The web client takes its look from WatSound |
 
 All decisions are accepted; D-030 is superseded by D-031.
 
