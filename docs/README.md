@@ -33,6 +33,7 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [Legal drafts](legal/terms.md) | Drafts of the [terms of use](legal/terms.md), [privacy policy](legal/privacy.md) and [copyright and takedown policy](legal/copyright.md), pending owner approval (#28); served by `GET /legal/{doc}` (#27, D-038). |
 | [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
 | [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, Play checklist, testing, release flow. |
+| [Android behaviour contract](mobile/android-contract.md) | What the Android app does against the API, as numbered rules; the source for its code and tests (D-068). |
 
 Documents that later issues create (not there yet): `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45).
 
@@ -124,6 +125,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-063](adr/0063-contract-checks-in-ci.md) | API contract checks in CI: Schemathesis inside `web-e2e`, oasdiff against main inside `prepare` |
 | [D-064](adr/0064-k6-load-test-workflow.md) | The k6 load test runs in a manual workflow on the API started in the job |
 | [D-065](adr/0065-web-look-from-watsound.md) | The web client takes its look from WatSound |
+| [D-068](adr/0068-android-from-watsound.md) | The Android app starts from WatSound's, moved to the Watify API; manual DI and hand-written fakes (amends D-025) |
 
 All decisions are accepted; D-030 is superseded by D-031.
 
