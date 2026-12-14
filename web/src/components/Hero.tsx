@@ -3,23 +3,24 @@ import { useId, type ReactNode } from 'react'
 import { useProfile } from '../lib/queries'
 
 /**
- * The panel at the top of a track or a playlist: cover, title, owner and facts over the
+ * The panel at the top of a track, a playlist or a profile: picture, title, a line and facts over the
  * blurred cover. The veil keeps the text contrast (D-065).
  */
 export function Hero({
   title,
-  ownerId,
+  byline,
   cover,
   backdrop,
   facts,
   children,
 }: {
   title: string
-  ownerId: string
+  /** The line under the title. */
+  byline: ReactNode
   cover: ReactNode
   /** The picture to blur behind the panel; decorative. */
   backdrop: ReactNode
-  facts: ReactNode
+  facts?: ReactNode
   children: ReactNode
 }) {
   const titleId = useId()
@@ -42,8 +43,8 @@ export function Hero({
             <h1 id={titleId} className="text-3xl leading-tight font-bold break-words sm:text-4xl">
               {title}
             </h1>
-            <Owner userId={ownerId} />
-            <dl className="mt-4 flex flex-wrap gap-2 text-sm">{facts}</dl>
+            <div className="mt-1 text-sm">{byline}</div>
+            {facts && <dl className="mt-4 flex flex-wrap gap-2 text-sm">{facts}</dl>}
           </div>
         </div>
         {children}
@@ -71,11 +72,12 @@ export function Fact({
   )
 }
 
-function Owner({ userId }: { userId: string }) {
+/** "By <name>", linked to the profile. */
+export function Owner({ userId }: { userId: string }) {
   const profile = useProfile(userId)
   if (!profile.data) return null
   return (
-    <p className="mt-1 text-sm">
+    <p>
       By{' '}
       <Link
         to="/users/$userId"

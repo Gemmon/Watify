@@ -1,8 +1,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { getPlaylist, listPlaylistTracks, removePlaylistTrack } from '../api/generated'
 import { Cover } from '../components/Cover'
-import { Fact, Hero } from '../components/Hero'
+import { EmptyState } from '../components/EmptyState'
+import { Fact, Hero, Owner } from '../components/Hero'
 import { PlayAllButton } from '../components/PlayAllButton'
 import { PlaylistCover } from '../components/PlaylistCover'
 import { TrackList } from '../components/TrackList'
@@ -79,7 +80,7 @@ function PlaylistPage() {
     <>
       <Hero
         title={data.title}
-        ownerId={data.owner_id}
+        byline={<Owner userId={data.owner_id} />}
         cover={
           <PlaylistCover playlistId={data.id} className="w-40 shrink-0 drop-shadow-xl sm:w-52" />
         }
@@ -111,7 +112,15 @@ function PlaylistPage() {
           {problemMessage(entries.error)}
         </p>
       ) : items.length === 0 ? (
-        <p className="mt-4">This playlist is empty.</p>
+        <div className="mt-6">
+          <EmptyState icon="playlistAdd" text="This playlist is empty.">
+            {owned && (
+              <Button asChild variant="outline">
+                <Link to="/browse">Browse music</Link>
+              </Button>
+            )}
+          </EmptyState>
+        </div>
       ) : (
         <div className="mt-6">
           <TrackList

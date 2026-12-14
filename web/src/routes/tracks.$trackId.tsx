@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { getTrack, listSimilarTracks, type Track } from '../api/generated'
 import { Comments } from '../components/Comments'
 import { Cover } from '../components/Cover'
-import { Fact, Hero } from '../components/Hero'
+import { Fact, Hero, Owner } from '../components/Hero'
 import { AnalysisNote } from '../components/analysis-note'
 import { AddToPlaylistButton, FollowButton, LikeButton } from '../components/TrackActions'
 import { TrackList } from '../components/TrackList'
@@ -54,7 +54,7 @@ function TrackPage() {
     <>
       <Hero
         title={data.title}
-        ownerId={data.owner_id}
+        byline={<Owner userId={data.owner_id} />}
         cover={
           <Cover
             trackId={data.id}

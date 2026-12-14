@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useId, useState, type SyntheticEvent } from 'react'
 import { createPlaylist, listMyPlaylists } from '../api/generated'
+import { EmptyState } from '../components/EmptyState'
 import { PlaylistGrid } from '../components/PlaylistGrid'
 import { TermsPrompt } from '../components/TermsPrompt'
 import { IconButton } from '../components/ui/icon-button'
@@ -100,7 +101,7 @@ function Library() {
           <div className="mt-3 space-y-3">
             <PlaylistGrid playlists={playlists.data} label="Your playlists" withLikes />
             {playlists.data.length === 0 && (
-              <p className="text-muted-foreground">No playlists yet. Name your first one above.</p>
+              <EmptyState icon="playlistAdd" text="No playlists yet. Name your first one above." />
             )}
           </div>
         )}
