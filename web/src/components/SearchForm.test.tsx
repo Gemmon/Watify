@@ -105,6 +105,16 @@ describe('SearchForm', () => {
     expect(onSearch).toHaveBeenLastCalledWith({ bpm_min: 80, bpm_max: 100 })
   })
 
+  it('turns the ticking off and on without touching the filters', async () => {
+    const { onSearch, user } = setup()
+    await user.click(toggle())
+    await user.click(screen.getByRole('button', { name: 'Turn tempo ticking off' }))
+    await user.click(screen.getByRole('button', { name: 'Turn tempo ticking on' }))
+    expect(screen.getByRole('button', { name: 'Turn tempo ticking off' })).toBeVisible()
+    expect(anyBpm()).toBeChecked()
+    expect(onSearch).not.toHaveBeenCalled()
+  })
+
   it('sorts at once', async () => {
     const { onSearch, user } = setup({ q: 'night' })
     await user.selectOptions(screen.getByLabelText('Sort by'), 'new')

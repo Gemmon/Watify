@@ -1,6 +1,8 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { BPM_DOMAIN, DEFAULT_TEMPO, tempoLabel } from '../lib/bpm-range'
 import { cn } from '../lib/utils'
+import { setTempoTick, stopTicking, tickAt, useTempoTick } from '../player/tempo-tick'
+import { IconButton } from './ui/icon-button'
 import { Label } from './ui/label'
 import { Select } from './ui/select'
 
@@ -42,6 +44,7 @@ export function SelectField({
 /**
  * One slider that looks around a tempo, and "Any BPM" for no tempo filter (D-067).
  * Moving the slider turns "Any BPM" off; turning that off by hand takes the tempo it rests on.
+ * While the slider moves, it ticks quietly in the chosen tempo.
  */
 export function TempoField({
   tempo,
@@ -56,6 +59,25 @@ export function TempoField({
   const [resting, setResting] = useState(DEFAULT_TEMPO)
   const value = tempo ?? resting
   const label = tempoLabel(tempo)
+  const ticks = useTempoTick((state) => state.on)
+  const held = useRef(false)
+
+  useEffect(() => {
+    // On the window: the pointer may be let go outside the slider.
+    const release = () => {
+      if (!held.current) return
+      held.current = false
+      stopTicking()
+    }
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
+    return () => {
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
+      stopTicking()
+    }
+  }, [])
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -75,20 +97,36 @@ export function TempoField({
           Any BPM
         </label>
       </div>
-      <input
-        id={sliderId}
-        type="range"
-        min={BPM_DOMAIN.min}
-        max={BPM_DOMAIN.max}
-        step={1}
-        value={value}
-        aria-valuetext={label}
-        onChange={(event) => {
-          onChange(Number(event.target.value))
-        }}
-        className={cn('mt-2 w-full accent-primary', tempo === null && 'opacity-60')}
-      />
-      <p className="mt-1 text-sm text-muted-foreground" data-testid="tempo-text">
+      <div className="mt-1 flex items-center gap-2">
+        <input
+          id={sliderId}
+          type="range"
+          min={BPM_DOMAIN.min}
+          max={BPM_DOMAIN.max}
+          step={1}
+          value={value}
+          aria-valuetext={label}
+          onChange={(event) => {
+            const next = Number(event.target.value)
+            onChange(next)
+            tickAt(next, held.current)
+          }}
+          onPointerDown={() => {
+            held.current = true
+          }}
+          onBlur={stopTicking}
+          className={cn('min-w-0 flex-1 accent-primary', tempo === null && 'opacity-60')}
+        />
+        <IconButton
+          icon={ticks ? 'volume' : 'muted'}
+          label={ticks ? 'Turn tempo ticking off' : 'Turn tempo ticking on'}
+          variant="ghost"
+          onClick={() => {
+            setTempoTick(!ticks)
+          }}
+        />
+      </div>
+      <p className="text-sm text-muted-foreground" data-testid="tempo-text">
         {label}
       </p>
     </div>
