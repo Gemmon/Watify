@@ -8,18 +8,23 @@ describe('parseSearch', () => {
         q: 'night drive',
         genre: 'Electronic',
         key: 'A minor',
-        bpm_min: '120',
-        bpm_max: 140,
+        bpm_min: '118',
+        bpm_max: 138,
         sort: 'popular',
       }),
     ).toEqual({
       q: 'night drive',
       genre: 'Electronic',
       key: 'A minor',
-      bpm_min: 120,
-      bpm_max: 140,
+      bpm_min: 118,
+      bpm_max: 138,
       sort: 'popular',
     })
+  })
+
+  it('narrows or widens other BPM limits to 10 around their middle', () => {
+    expect(parseSearch({ bpm_min: 100, bpm_max: 140 })).toEqual({ bpm_min: 110, bpm_max: 130 })
+    expect(parseSearch({ bpm_min: 180 })).toEqual({ bpm_min: 170, bpm_max: 190 })
   })
 
   it('drops what it cannot read', () => {
@@ -34,6 +39,11 @@ it('keeps a numeric query as text', () => {
 })
 
 describe('parseBrowse', () => {
+  it('keeps the limits of a BPM bucket as they are', () => {
+    expect(parseBrowse({ bpm_min: 100, bpm_max: 140 })).toEqual({ bpm_min: 100, bpm_max: 140 })
+    expect(parseBrowse({ bpm_min: 180 })).toEqual({ bpm_min: 180 })
+  })
+
   it('keeps a style only with its genre, and only the browse sorts', () => {
     expect(parseBrowse({ style: 'Techno', sort: 'relevance' })).toEqual({})
     expect(parseBrowse({ genre: 'Electronic', style: 'Techno', sort: 'popular' })).toEqual({

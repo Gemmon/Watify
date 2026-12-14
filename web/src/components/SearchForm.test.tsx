@@ -69,10 +69,10 @@ describe('SearchForm', () => {
   })
 
   it('removes one filter at once and keeps the rest, typed words included', async () => {
-    const { onSearch, user } = setup({ genre: 'Rock', bpm_min: 120, bpm_max: 128, key: 'A minor' })
+    const { onSearch, user } = setup({ genre: 'Rock', bpm_min: 118, bpm_max: 138, key: 'A minor' })
     expect(toggle()).toHaveTextContent('Filters (3)')
     await user.type(screen.getByLabelText('Search words'), 'tram')
-    await user.click(screen.getByRole('button', { name: 'Remove filter: 120 to 128 BPM' }))
+    await user.click(screen.getByRole('button', { name: 'Remove filter: 118 to 138 BPM' }))
     expect(onSearch).toHaveBeenLastCalledWith({ genre: 'Rock', key: 'A minor' })
     expect(screen.getByLabelText('Search words')).toHaveValue('tram')
     expect(toggle()).toHaveFocus()
@@ -103,15 +103,6 @@ describe('SearchForm', () => {
     await user.click(anyBpm())
     await user.click(screen.getByRole('button', { name: 'Show results' }))
     expect(onSearch).toHaveBeenLastCalledWith({ bpm_min: 80, bpm_max: 100 })
-  })
-
-  it('keeps the range of an older link until the slider moves', async () => {
-    const { onSearch, user } = setup({ bpm_min: 100, bpm_max: 140 })
-    await user.click(toggle())
-    expect(slider()).toHaveValue('120')
-    expect(slider()).toHaveAttribute('aria-valuetext', '100 to 140 BPM')
-    await user.click(screen.getByRole('button', { name: 'Show results' }))
-    expect(onSearch).toHaveBeenLastCalledWith({ bpm_min: 100, bpm_max: 140 })
   })
 
   it('sorts at once', async () => {
