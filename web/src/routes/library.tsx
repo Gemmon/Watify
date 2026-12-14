@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link, redirect } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useId, useState, type SyntheticEvent } from 'react'
 import { createPlaylist, listMyPlaylists } from '../api/generated'
+import { PlaylistGrid } from '../components/PlaylistGrid'
 import { TermsPrompt } from '../components/TermsPrompt'
-import { Button } from '../components/ui/button'
+import { IconButton } from '../components/ui/icon-button'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
 import { isTermsProblem } from '../lib/terms'
@@ -44,11 +45,45 @@ function Library() {
   return (
     <>
       <h1 className="text-3xl font-bold">Library</h1>
-      <p className="mt-2">
-        <Link to="/likes" className="text-primary underline underline-offset-4">
-          Liked tracks
-        </Link>
-      </p>
+      <form
+        onSubmit={submit}
+        aria-label="New playlist"
+        className="mt-6 space-y-3 rounded-2xl border border-border bg-surface p-5"
+      >
+        <div>
+          <Label htmlFor={nameId}>New playlist name</Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id={nameId}
+              value={name}
+              maxLength={100}
+              required
+              onChange={(event) => {
+                setName(event.target.value)
+              }}
+            />
+            <IconButton
+              type="submit"
+              variant="primary"
+              icon="plus"
+              label="Create playlist"
+              disabled={create.isPending}
+            />
+          </div>
+        </div>
+        {create.isError &&
+          (isTermsProblem(create.error) ? (
+            <TermsPrompt
+              onAccepted={() => {
+                create.reset()
+              }}
+            />
+          ) : (
+            <p role="alert" className="text-sm text-danger">
+              {problemMessage(create.error)}
+            </p>
+          ))}
+      </form>
       <section aria-labelledby="my-playlists" className="mt-8">
         <h2 id="my-playlists" className="text-xl font-semibold">
           Your playlists
@@ -61,57 +96,14 @@ function Library() {
           <p className="mt-2 text-danger" role="alert">
             {problemMessage(playlists.error)}
           </p>
-        ) : playlists.data.length === 0 ? (
-          <p className="mt-2">No playlists yet.</p>
         ) : (
-          <ul
-            aria-label="Your playlists"
-            className="mt-2 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
-          >
-            {playlists.data.map((playlist) => (
-              <li key={playlist.id} className="px-4 py-3">
-                <Link
-                  to="/playlists/$playlistId"
-                  params={{ playlistId: playlist.id }}
-                  className="underline-offset-4 hover:underline"
-                >
-                  {playlist.title}
-                </Link>{' '}
-                <span className="text-sm text-muted-foreground">
-                  ({playlist.track_count} {playlist.track_count === 1 ? 'track' : 'tracks'}
-                  {playlist.visibility === 'private' ? ', private' : ''})
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-3 space-y-3">
+            <PlaylistGrid playlists={playlists.data} label="Your playlists" withLikes />
+            {playlists.data.length === 0 && (
+              <p className="text-muted-foreground">No playlists yet. Name your first one above.</p>
+            )}
+          </div>
         )}
-        <form onSubmit={submit} aria-label="New playlist" className="mt-4 space-y-2">
-          <Label htmlFor={nameId}>Playlist name</Label>
-          <Input
-            id={nameId}
-            value={name}
-            maxLength={100}
-            required
-            onChange={(event) => {
-              setName(event.target.value)
-            }}
-          />
-          <Button type="submit" disabled={create.isPending}>
-            Create playlist
-          </Button>
-          {create.isError &&
-            (isTermsProblem(create.error) ? (
-              <TermsPrompt
-                onAccepted={() => {
-                  create.reset()
-                }}
-              />
-            ) : (
-              <p role="alert" className="text-sm text-danger">
-                {problemMessage(create.error)}
-              </p>
-            ))}
-        </form>
       </section>
     </>
   )

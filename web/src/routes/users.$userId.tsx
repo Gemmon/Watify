@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { listUserPlaylists, listUserTracks } from '../api/generated'
 import { FollowButton } from '../components/TrackActions'
 import { Avatar } from '../components/Avatar'
+import { PlaylistGrid } from '../components/PlaylistGrid'
 import { TrackList } from '../components/TrackList'
 import { Button } from '../components/ui/button'
 import { useCurrentUserId } from '../lib/current-user'
@@ -138,25 +139,9 @@ function Playlists({ userId }: { userId: string }) {
       ) : playlists.data.length === 0 ? (
         <p className="mt-2">No public playlists.</p>
       ) : (
-        <ul
-          aria-label="Playlists"
-          className="mt-2 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
-        >
-          {playlists.data.map((playlist) => (
-            <li key={playlist.id} className="px-4 py-3">
-              <Link
-                to="/playlists/$playlistId"
-                params={{ playlistId: playlist.id }}
-                className="underline-offset-4 hover:underline"
-              >
-                {playlist.title}
-              </Link>{' '}
-              <span className="text-sm text-muted-foreground">
-                ({playlist.track_count} {playlist.track_count === 1 ? 'track' : 'tracks'})
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-3">
+          <PlaylistGrid playlists={playlists.data} label="Playlists" />
+        </div>
       )}
     </section>
   )

@@ -1,16 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { getTrack, listSimilarTracks, type Track } from '../api/generated'
 import { Comments } from '../components/Comments'
 import { Cover } from '../components/Cover'
+import { Fact, Hero } from '../components/Hero'
 import { AnalysisNote } from '../components/analysis-note'
 import { AddToPlaylistButton, FollowButton, LikeButton } from '../components/TrackActions'
 import { TrackList } from '../components/TrackList'
 import { IconButton } from '../components/ui/icon-button'
 import { useCurrentUserId } from '../lib/current-user'
 import { problemMessage } from '../lib/problem'
-import { useProfile } from '../lib/queries'
 import { useSignedIn } from '../lib/session'
 import { toQueueTrack } from '../lib/tracks'
 import { playQueue, togglePlay } from '../player/controller'
@@ -52,96 +52,48 @@ function TrackPage() {
   const playable = data.status === 'published' || data.status === 'ready'
   return (
     <>
-      {/* The track over its own cover, blurred. The veil keeps the text contrast (D-065). */}
-      <section
-        aria-labelledby="track-title"
-        className="relative isolate overflow-hidden rounded-3xl border border-border bg-surface"
-      >
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 scale-125 opacity-25 blur-3xl saturate-150"
-        >
-          <Cover trackId={data.id} url={data.media?.cover_256_url} className="size-full" />
-        </div>
-        <div className="absolute inset-0 -z-10 bg-linear-to-b from-surface/40 to-surface" />
-        <div className="space-y-6 p-5 sm:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-6">
-            <Cover
-              trackId={data.id}
-              url={data.media?.cover_512_url}
-              className="size-40 shrink-0 rounded-2xl shadow-xl sm:size-52"
-            />
-            <div className="min-w-0 flex-1">
-              <h1
-                id="track-title"
-                className="text-3xl leading-tight font-bold break-words sm:text-4xl"
-              >
-                {data.title}
-              </h1>
-              <Uploader userId={data.owner_id} />
-              <dl className="mt-4 flex flex-wrap gap-2 text-sm">
-                {data.effective.genre && (
-                  <Fact name="Genre" testId="track-genre">
-                    {data.effective.genre}
-                    {data.effective.style ? ` / ${data.effective.style}` : ''}
-                  </Fact>
-                )}
-                {data.effective.bpm != null && (
-                  <Fact name="BPM" testId="track-bpm">
-                    {formatBpm(data.effective.bpm)}
-                  </Fact>
-                )}
-                {data.duration_ms !== null && (
-                  <Fact name="Length">{formatTime(data.duration_ms)}</Fact>
-                )}
-              </dl>
-            </div>
-          </div>
-          {playable && <Playback track={data} />}
-          {playable && data.analysis_status !== 'done' && (
-            <AnalysisNote status={data.analysis_status} analysing={isAnalysing(data)} />
-          )}
-          {data.description && (
-            <p className="break-words whitespace-pre-line">{data.description}</p>
-          )}
-          <Actions
+      <Hero
+        title={data.title}
+        ownerId={data.owner_id}
+        cover={
+          <Cover
             trackId={data.id}
-            ownerId={data.owner_id}
-            published={data.status === 'published'}
+            url={data.media?.cover_512_url}
+            className="size-40 shrink-0 rounded-2xl shadow-xl sm:size-52"
           />
-        </div>
-      </section>
+        }
+        backdrop={<Cover trackId={data.id} url={data.media?.cover_256_url} className="size-full" />}
+        facts={
+          <>
+            {data.effective.genre && (
+              <Fact name="Genre" testId="track-genre">
+                {data.effective.genre}
+                {data.effective.style ? ` / ${data.effective.style}` : ''}
+              </Fact>
+            )}
+            {data.effective.bpm != null && (
+              <Fact name="BPM" testId="track-bpm">
+                {formatBpm(data.effective.bpm)}
+              </Fact>
+            )}
+            {data.duration_ms !== null && <Fact name="Length">{formatTime(data.duration_ms)}</Fact>}
+          </>
+        }
+      >
+        {playable && <Playback track={data} />}
+        {playable && data.analysis_status !== 'done' && (
+          <AnalysisNote status={data.analysis_status} analysing={isAnalysing(data)} />
+        )}
+        {data.description && <p className="break-words whitespace-pre-line">{data.description}</p>}
+        <Actions
+          trackId={data.id}
+          ownerId={data.owner_id}
+          published={data.status === 'published'}
+        />
+      </Hero>
       {data.status === 'published' && <MoreLikeThis trackId={data.id} />}
       <Comments trackId={data.id} ownerId={data.owner_id} />
     </>
-  )
-}
-
-function Fact({ name, testId, children }: { name: string; testId?: string; children: ReactNode }) {
-  return (
-    <div className="flex gap-1.5 rounded-full border border-border bg-surface px-3 py-1">
-      <dt className="text-muted-foreground">{name}</dt>
-      <dd className="font-medium" data-testid={testId}>
-        {children}
-      </dd>
-    </div>
-  )
-}
-
-function Uploader({ userId }: { userId: string }) {
-  const profile = useProfile(userId)
-  if (!profile.data) return null
-  return (
-    <p className="mt-1 text-sm">
-      By{' '}
-      <Link
-        to="/users/$userId"
-        params={{ userId }}
-        className="font-medium underline underline-offset-4"
-      >
-        {profile.data.display_name}
-      </Link>
-    </p>
   )
 }
 
