@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Cover } from '../components/Cover'
 import { Icon } from '../components/icons'
+import { useLights } from '../lib/lights'
 import { cn } from '../lib/utils'
 import {
   attachAudio,
@@ -73,6 +74,8 @@ export function Player() {
   const audioRef = useRef<HTMLAudioElement>(null)
   const state = usePlayer()
   const track = currentTrack(state)
+  // StageLights draws the upper edge when it waves (a setting).
+  const wave = useLights((choice) => choice.wave)
 
   useEffect(() => {
     const element = audioRef.current
@@ -87,7 +90,10 @@ export function Player() {
       data-player-open={track ? '' : undefined}
       className={
         track
-          ? 'border-t border-border bg-surface px-4 py-3 sm:px-8 md:pr-[clamp(2rem,calc((100vw-71rem)/2),12.5rem)]'
+          ? cn(
+              'border-t bg-surface px-4 py-3 sm:px-8 md:pr-[clamp(2rem,calc((100vw-71rem)/2),12.5rem)]',
+              wave ? 'border-transparent' : 'border-border',
+            )
           : undefined
       }
     >

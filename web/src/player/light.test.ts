@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FRONT, lightHeight, type Scene } from './light'
+import { EDGE, edgeHeight, FRONT, lightHeight, type Scene } from './light'
 
 const scene: Scene = { width: 1600, height: 800, margin: 350, playheadX: 700, level: 0.5, time: 0 }
 
@@ -24,7 +24,8 @@ describe('lightHeight', () => {
 
   it('stays within the strip that lies over the page, above the waves and the peak', () => {
     for (let time = 0; time < 60; time += 0.5) {
-      expect(lightHeight(700, { ...scene, level: 1, time })).toBeLessThan(FRONT)
+      const loud = { ...scene, level: 1, time }
+      expect(edgeHeight(700, loud) + lightHeight(700, loud)).toBeLessThan(FRONT)
     }
   })
 
@@ -42,5 +43,23 @@ describe('lightHeight', () => {
 
   it('has no peak without a playhead', () => {
     expect(lightHeight(700, { ...scene, playheadX: null })).toBeLessThan(20)
+  })
+})
+
+describe('edgeHeight', () => {
+  it('bulges under the playhead', () => {
+    expect(edgeHeight(700, scene)).toBeGreaterThan(edgeHeight(700, { ...scene, playheadX: null }))
+  })
+
+  it('stays between the player and the top of its canvas', () => {
+    for (const level of [0, 0.5, 1]) {
+      for (let time = 0; time < 60; time += 0.5) {
+        for (let x = 0; x <= 1600; x += 20) {
+          const height = edgeHeight(x, { ...scene, level, time })
+          expect(height).toBeGreaterThanOrEqual(0)
+          expect(height).toBeLessThan(EDGE)
+        }
+      }
+    }
   })
 })

@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { ACCENT_HUE, useCoverHue } from '../lib/cover-hue'
 import { useLights } from '../lib/lights'
 import { usePrefersReducedMotion } from '../lib/reduced-motion'
+import { useTheme } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { currentTimeMs } from './controller'
-import { FRONT, lightHeight } from './light'
+import { EDGE, edgeHeight, FRONT, lightHeight, type Scene } from './light'
 import { follow, loudnessOf } from './loudness'
 import { usePeaks } from './use-peaks'
 import { currentTrack, shownMs, usePlayer } from './store'
@@ -42,6 +43,30 @@ function glowColumn(hue: number): HTMLCanvasElement | null {
   return canvas
 }
 
+/** The player's own upper edge, in its colours: a fill up to the wave and a line along it. */
+function drawEdge(canvas: HTMLCanvasElement, scene: Scene) {
+  const context = canvas.getContext('2d')
+  if (!context) return
+  const ratio = window.devicePixelRatio || 1
+  const width = Math.round(scene.width * ratio)
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== Math.round(EDGE * ratio)) canvas.height = Math.round(EDGE * ratio)
+  canvas.style.height = `${String(EDGE)}px`
+  canvas.style.top = `${String(scene.height - EDGE)}px`
+  const style = getComputedStyle(canvas)
+  context.setTransform(ratio, 0, 0, ratio, 0, 0)
+  context.clearRect(0, 0, scene.width, EDGE)
+  context.beginPath()
+  for (let x = -4; x <= scene.width + 4; x += 4) context.lineTo(x, EDGE - edgeHeight(x, scene))
+  context.strokeStyle = style.getPropertyValue('--border')
+  context.lineWidth = 2
+  context.stroke()
+  context.lineTo(scene.width + 4, EDGE)
+  context.lineTo(-4, EDGE)
+  context.fillStyle = style.getPropertyValue('--surface')
+  context.fill()
+}
+
 /**
  * A soft light around the page in the hue of the cover (D-065): high at the sides, low
  * along the player, with a peak over the playhead and no outline. It moves with the loudness of the music and
@@ -59,15 +84,19 @@ export function StageLights() {
   const loudness = useMemo(() => loudnessOf(peaks.data ?? null), [peaks.data])
   const back = useRef<HTMLCanvasElement>(null)
   const front = useRef<HTMLCanvasElement>(null)
+  const edge = useRef<HTMLCanvasElement>(null)
   const motion = useRef({ level: 0.4, time: 0 })
+  const dark = useTheme((state) => state.dark)
   const lights = useLights((state) => state.lights)
-  const on = lights !== 'off'
+  const wave = useLights((state) => state.wave)
+  const lit = lights !== 'off'
+  const on = lit || wave
   const moving = on && playing && !reducedMotion
 
   const draw = useCallback(
     (ms: number) => {
       const player = document.querySelector('[data-player-open]')
-      const box = back.current?.getBoundingClientRect()
+      const box = (back.current ?? edge.current)?.getBoundingClientRect()
       if (!player || !box) return
       const bar = player.querySelector('[role="slider"]')?.getBoundingClientRect()
       const content = document.querySelector('#main > div')?.getBoundingClientRect()
@@ -80,6 +109,8 @@ export function StageLights() {
           bar && durationMs > 0 ? bar.left - box.left + (ms / durationMs) * bar.width : null,
         ...motion.current,
       }
+      if (edge.current) drawEdge(edge.current, scene)
+      if (!back.current) return
       const glow = glowColumn(hue ?? ACCENT_HUE)
       if (!glow) return
 
@@ -97,9 +128,11 @@ export function StageLights() {
         if (canvas.height !== height) canvas.height = height
         context.clearRect(0, 0, width, height)
         for (let x = 0; x < width; x += STEP) {
+          // The light stands on the player's edge, also when it waves.
+          const base = bottom - (edge.current ? edgeHeight(x + STEP / 2, scene) : 0)
           const rise = lightHeight(x + STEP / 2, scene)
-          if (isFront || rise > FRONT) {
-            context.drawImage(glow, x, bottom - rise - top, STEP, rise)
+          if (isFront || bottom - base + rise > FRONT) {
+            context.drawImage(glow, x, base - rise - top, STEP, rise)
           }
         }
       }
@@ -140,16 +173,22 @@ export function StageLights() {
     return () => {
       sizes.disconnect()
     }
-  }, [on, moving, trackId, positionMs, draw])
+    // `dark`: the edge reads its colours from CSS while it is drawn.
+  }, [on, lit, wave, moving, trackId, positionMs, draw, dark])
 
-  if (!track || lights === 'off') return null
+  if (!track || !on) return null
   const layer =
     'pointer-events-none fixed top-0 left-0 w-full transition-opacity duration-700 md:left-60 md:w-[calc(100%-15rem)]'
-  const strength = hue === null ? 'opacity-0' : STRENGTH[lights]
+  const strength = !lit || hue === null ? 'opacity-0' : STRENGTH[lights]
   return (
     <div aria-hidden="true" data-testid="stage-lights">
-      <canvas ref={back} className={cn(layer, '-z-10', strength)} />
-      <canvas ref={front} className={cn(layer, 'z-10', strength)} />
+      {lit && (
+        <>
+          <canvas ref={back} className={cn(layer, '-z-10', strength)} />
+          <canvas ref={front} className={cn(layer, 'z-10', strength)} />
+        </>
+      )}
+      {wave && <canvas ref={edge} data-testid="player-edge" className={cn(layer, 'z-10')} />}
     </div>
   )
 }

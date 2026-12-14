@@ -1,5 +1,8 @@
 /** Up to this height above the player the light lies over the page, higher up behind it. */
-export const FRONT = 76
+export const FRONT = 110
+
+/** The most the player's upper edge rises, in px. */
+export const EDGE = 36
 
 /**
  * The light at each side of the page: how far it reaches in where there is room, in px, and its
@@ -48,4 +51,19 @@ export function lightHeight(x: number, scene: Scene): number {
   const peak =
     playheadX === null ? 0 : (26 + 28 * level) * Math.exp(-(((x - playheadX) / PEAK) ** 2) / 2)
   return side(x, LEFT) + side(width - x, RIGHT) + waves + peak
+}
+
+/** Half the width of the bulge of the player's edge under the playhead, in px. */
+const BULGE = 44
+
+/**
+ * How far the player's upper edge rises above its box, in px: slow waves and a bulge under the
+ * playhead, in the same motion as the light that stands on it. Never below the box.
+ */
+export function edgeHeight(x: number, { playheadX, level, time }: Scene): number {
+  const waves =
+    5 + 5 * level + (3 + 5 * level) * Math.sin(x / 120 - time * 1.3) * Math.sin(x / 67 + time * 0.8)
+  const bulge =
+    playheadX === null ? 0 : (5 + 11 * level) * Math.exp(-(((x - playheadX) / BULGE) ** 2) / 2)
+  return waves + bulge
 }

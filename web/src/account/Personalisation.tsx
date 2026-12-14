@@ -1,5 +1,5 @@
 import { Segmented } from '../components/ui/segmented'
-import { setLights, useLights } from '../lib/lights'
+import { setLights, setWave, useLights } from '../lib/lights'
 import { setTheme, useTheme } from '../lib/theme'
 import { Section } from './sections'
 
@@ -16,10 +16,16 @@ const LIGHT_OPTIONS = [
   { value: 'high', label: 'High' },
 ] as const
 
+const WAVE_OPTIONS = [
+  { value: 'off', label: 'Off' },
+  { value: 'on', label: 'On' },
+] as const
+
 /** How the app looks in this browser. It needs no account: nothing is sent to the API. */
 export function Personalisation() {
   const theme = useTheme((state) => state.theme)
   const lights = useLights((state) => state.lights)
+  const wave = useLights((state) => state.wave)
   return (
     <Section title="Personalisation">
       <Segmented legend="Theme" options={THEME_OPTIONS} value={theme} onChange={setTheme} />
@@ -29,6 +35,15 @@ export function Personalisation() {
         options={LIGHT_OPTIONS}
         value={lights}
         onChange={setLights}
+      />
+      <Segmented
+        legend="Waving player"
+        hint="The upper edge of the player moves with the music."
+        options={WAVE_OPTIONS}
+        value={wave ? 'on' : 'off'}
+        onChange={(value) => {
+          setWave(value === 'on')
+        }}
       />
       <p className="text-sm text-muted-foreground">Saved in this browser only.</p>
     </Section>
