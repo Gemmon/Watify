@@ -85,7 +85,11 @@ export function Player() {
     <section
       aria-label="Player"
       data-player-open={track ? '' : undefined}
-      className={track ? 'border-t border-border bg-surface px-4 py-3 sm:px-8' : undefined}
+      className={
+        track
+          ? 'isolate overflow-clip border-t border-border bg-surface px-4 py-3 sm:px-8'
+          : undefined
+      }
     >
       {/* Music only, no captions: the title and the controls carry everything. */}
       <audio ref={audioRef} data-testid="player-audio" />
@@ -114,6 +118,7 @@ export function Player() {
           </div>
           <Waveform
             trackId={track.id}
+            coverUrl={track.coverUrl}
             durationMs={state.durationMs}
             currentMs={shownMs(state)}
             playing={state.playing && state.scrubMs === null}

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { ACCENT_HUE, useCoverHue } from '../lib/cover-hue'
 import { usePrefersReducedMotion } from '../lib/reduced-motion'
 import { useTheme } from '../lib/theme'
 import { cn } from '../lib/utils'
@@ -12,8 +13,13 @@ const BAR_GAP = 1
 const HEIGHT = 40
 const KEY_STEP_MS = 5_000
 
+/** Width and height of the glow, in px. */
+const GLOW = { width: 220, height: 110 }
+
 interface Props {
   trackId: string
+  /** The uploaded cover, whose colour the glow takes; without one the generated cover's. */
+  coverUrl: string | null | undefined
   durationMs: number
   currentMs: number
   playing: boolean
@@ -27,8 +33,17 @@ interface Props {
  * The playhead moves smoothly (requestAnimationFrame) while playing, except under
  * prefers-reduced-motion, where it steps once a second.
  */
-export function Waveform({ trackId, durationMs, currentMs, playing, disabled = false }: Props) {
+export function Waveform({
+  trackId,
+  coverUrl,
+  durationMs,
+  currentMs,
+  playing,
+  disabled = false,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const glowRef = useRef<HTMLDivElement>(null)
+  const hue = useCoverHue(trackId, coverUrl)
   const reducedMotion = usePrefersReducedMotion()
   const dark = useTheme((state) => state.dark)
   const peaks = useQuery({
@@ -47,6 +62,10 @@ export function Waveform({ trackId, durationMs, currentMs, playing, disabled = f
       if (!context) return
       const ratio = window.devicePixelRatio || 1
       const width = canvas.clientWidth
+      if (glowRef.current) {
+        const x = durationMs > 0 ? (positionMs / durationMs) * width : 0
+        glowRef.current.style.transform = `translateX(${String(x - GLOW.width / 2)}px)`
+      }
       if (canvas.width !== Math.round(width * ratio)) {
         canvas.width = Math.round(width * ratio)
         canvas.height = Math.round(HEIGHT * ratio)
@@ -91,7 +110,7 @@ export function Waveform({ trackId, durationMs, currentMs, playing, disabled = f
     if (playing && !reducedMotion) return
     draw(stepped)
     // `dark`: the colours are read from CSS while drawing, so a theme change redraws.
-  }, [stepped, playing, reducedMotion, draw, dark])
+  }, [stepped, playing, reducedMotion, draw, dark, disabled])
 
   // The drag belongs to one track: it ends when the track changes or the waveform goes away.
   useEffect(
@@ -181,11 +200,30 @@ export function Waveform({ trackId, durationMs, currentMs, playing, disabled = f
       onLostPointerCapture={cancelDrag}
       onKeyDown={disabled ? undefined : onKeyDown}
       className={cn(
-        'w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        'relative w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         // pan-y: a vertical swipe still scrolls the page, a horizontal one drags.
         !disabled && 'cursor-pointer touch-pan-y select-none',
       )}
     >
+      {/* Light at the playhead in the cover's hue (D-065). Decoration only: it lies behind the
+          text and the bars (the panel around isolates), at one lightness for every cover. */}
+      {!disabled && (
+        <div
+          ref={glowRef}
+          aria-hidden="true"
+          data-testid="waveform-glow"
+          className={cn(
+            'pointer-events-none absolute left-0 -z-10 transition-opacity duration-700',
+            // The strongest that leaves the bars 3:1 in every hue (NFR-032).
+            hue === null ? 'opacity-0' : 'opacity-60 dark:opacity-35',
+          )}
+          style={{
+            ...GLOW,
+            top: (HEIGHT - GLOW.height) / 2,
+            background: `radial-gradient(closest-side, oklch(0.75 0.16 ${String(Math.round(hue ?? ACCENT_HUE))}), transparent)`,
+          }}
+        />
+      )}
       <canvas ref={canvasRef} aria-hidden="true" className="block h-10 w-full" />
     </div>
   )
