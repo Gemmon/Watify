@@ -1,0 +1,12 @@
+# Extra settings for the tests of the Android app against a real backend. They make and close
+# accounts, so they run on a Compose project of their own, next to the everyday `watify` one:
+#
+#   API_PORT=8001 S3_PORT=8334 POSTGRES_PORT=5433 docker compose -p watify-android-it \
+#     -f compose.yaml -f compose.override.yaml -f android/compose.it.yaml up --wait api worker
+#
+# See "Tests against a real backend" in android/README.md.
+services:
+  api:
+    environment:
+      # One machine registers every test account.
+      REGISTER_PER_IP_PER_HOUR: "1000"

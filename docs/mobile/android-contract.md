@@ -40,6 +40,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - T3. Like and unlike change the heart at once and put it back if the request fails.
 - T4. A cover uses `cover_256_url` in lists and `cover_512_url` on the track screen. Its cache key is the track id and the variant, never the URL. Without one, the cover generated from the id is shown.
 - T5. The app has no ratings, no like or comment counts, and no editing or deleting of a track: the API has none of them.
+- T6. A track can be played before its analysis ends. While `analysis_status` is `pending` on a `ready` or `published` track, the track screen says so and reads the track again until it is `done` or `failed`.
 
 ## P. Playback
 

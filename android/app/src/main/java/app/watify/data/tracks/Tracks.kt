@@ -51,7 +51,11 @@ data class Track(
     val coverSmallUrl: String? = null,
     val coverLargeUrl: String? = null,
     val peaksUrl: String? = null,
-)
+) {
+    /** It can be played, but its genre and tempo are still being worked out (T6). */
+    val isAnalysing: Boolean
+        get() = analysisStatus == AnalysisStatus.Pending && (status == TrackStatus.Ready || status == TrackStatus.Published)
+}
 
 /** A short-lived presigned link to the audio. */
 data class StreamLink(val url: String, val expiresAtMillis: Long)

@@ -141,7 +141,11 @@ class DefaultProfileRepository(
 
     override suspend fun deleteAccount(password: String): ApiResult<Unit> {
         val result = apiCall { api.users.deleteMe(DeleteAccountRequest(password = password)) }
-        if (result is ApiResult.Success) store.clear()
+        if (result is ApiResult.Success) {
+            // The tokens are dead already: without them logout sends nothing and waits until the guest state shows.
+            store.clear()
+            account.logout()
+        }
         return result.map { }
     }
 }

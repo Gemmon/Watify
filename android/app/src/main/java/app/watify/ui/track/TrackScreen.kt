@@ -97,6 +97,7 @@ import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import app.watify.core.settings.ThemeChoice
+import app.watify.data.tracks.AnalysisStatus
 import app.watify.data.tracks.Track
 import app.watify.data.tracks.Visibility
 import app.watify.data.tracks.barHeights
@@ -679,6 +680,9 @@ private fun DetailsCard(track: Track) {
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             track.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            analysisNote(track)?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             track.genre?.let { DetailRow("Genre", it) }
             track.style?.let { DetailRow("Style", it) }
             track.bpm?.let { DetailRow("Tempo", formatBpm(it)) }
@@ -688,6 +692,12 @@ private fun DetailsCard(track: Track) {
             DetailRow("Visibility", visibilityLabel(track.visibility))
         }
     }
+}
+
+private fun analysisNote(track: Track): String? = when {
+    track.isAnalysing -> "Working out the genre and tempo…"
+    track.analysisStatus == AnalysisStatus.Failed -> "The genre and tempo could not be worked out."
+    else -> null
 }
 
 @Composable

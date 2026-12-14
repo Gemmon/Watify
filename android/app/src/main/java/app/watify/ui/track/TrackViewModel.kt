@@ -16,6 +16,7 @@ import app.watify.player.queue.enqueue
 import app.watify.player.queue.playNow
 import app.watify.player.queue.trackFrom
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +72,7 @@ class TrackViewModel(
 
     private var loadJob: Job? = null
     private var reloadJob: Job? = null
+    private var analysisJob: Job? = null
 
     /** The last known session; [sessionKnown] is false before the first onSessionChanged. */
     private var sessionKnown = false
@@ -168,6 +170,7 @@ class TrackViewModel(
                     // Without a link: the engine asks for it at play.
                     _uiState.update { it.copy(isLoading = false, track = result.value) }
                     loadExtras(result.value)
+                    awaitAnalysis()
                 }
                 is ApiResult.Failure -> {
                     val failure = result.failure
@@ -179,6 +182,22 @@ class TrackViewModel(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** Genre and tempo come a few seconds after the track can be played, so it is read again until then (T6). */
+    private fun awaitAnalysis() {
+        if (analysisJob?.isActive == true) return
+        analysisJob = viewModelScope.launch {
+            var wait = FIRST_ANALYSIS_POLL_MS
+            var waited = 0L
+            while (_uiState.value.track?.isAnalysing == true && waited < ANALYSIS_POLL_LIMIT_MS) {
+                delay(wait)
+                waited += wait
+                wait = (wait * 3 / 2).coerceAtMost(LONGEST_ANALYSIS_POLL_MS)
+                val track = (tracks.get(trackId) as? ApiResult.Success)?.value ?: continue
+                if (!track.isAnalysing) _uiState.update { it.copy(track = track) }
             }
         }
     }
@@ -196,5 +215,14 @@ class TrackViewModel(
     }
 
     /** The owner corrected or published the track. */
-    fun onTrackChanged(track: Track) = _uiState.update { it.copy(track = track) }
+    fun onTrackChanged(track: Track) {
+        _uiState.update { it.copy(track = track) }
+        awaitAnalysis()
+    }
+
+    private companion object {
+        const val FIRST_ANALYSIS_POLL_MS = 2_000L
+        const val LONGEST_ANALYSIS_POLL_MS = 10_000L
+        const val ANALYSIS_POLL_LIMIT_MS = 10 * 60 * 1000L
+    }
 }

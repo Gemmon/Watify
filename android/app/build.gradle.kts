@@ -60,6 +60,12 @@ android {
     testOptions {
         // android.util.Log and the like return defaults in JVM tests instead of throwing.
         unitTests.isReturnDefaultValues = true
+        // For the tests against a running API (package app.watify.live, see README).
+        unitTests.all { test ->
+            listOf("watify.live", "watify.live.container").forEach { name ->
+                providers.gradleProperty(name).orNull?.let { test.systemProperty(name, it) }
+            }
+        }
     }
     if (screenshotTests) experimentalProperties["android.experimental.enableScreenshotTest"] = true
 
