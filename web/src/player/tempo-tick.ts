@@ -7,7 +7,7 @@ const KEY = 'watify.bpm-tick'
 /** How long it ticks after a change made without dragging, such as with the arrow keys. */
 const LINGER_MS = 2000
 
-const LOUDNESS = 0.15
+const LOUDNESS = 0.24
 
 function load(): boolean {
   try {
@@ -44,7 +44,7 @@ function click() {
   const tone = audio.createOscillator()
   const gain = audio.createGain()
   tone.type = 'triangle'
-  tone.frequency.setValueAtTime(800, now)
+  tone.frequency.setValueAtTime(450, now)
   tone.frequency.exponentialRampToValueAtTime(320, now + 0.025)
   gain.gain.setValueAtTime(LOUDNESS, now)
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07)
