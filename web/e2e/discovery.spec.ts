@@ -127,12 +127,13 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   // The filters are folded until asked for (D-066), and fold again over the results.
   await expect(page.getByLabel('Tempo', { exact: true })).toBeHidden()
   await page.getByRole('button', { name: 'Filters', exact: true }).click()
-  await page.getByRole('slider', { name: 'Tempo' }).fill('120')
-  await expect(page.getByTestId('tempo-text')).toHaveText('120 BPM ±10')
+  // Not 120, where the slider rests: setting the value it has is no change.
+  await page.getByRole('slider', { name: 'Tempo' }).fill('122')
+  await expect(page.getByTestId('tempo-text')).toHaveText('122 BPM ±10')
   await page.getByRole('button', { name: 'Show results' }).click()
   await expect(page.getByLabel('Tempo', { exact: true })).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Remove filter: 110 to 130 BPM' })).toBeVisible()
-  await expect(page).toHaveURL(/bpm_min=110/)
+  await expect(page.getByRole('button', { name: 'Remove filter: 112 to 132 BPM' })).toBeVisible()
+  await expect(page).toHaveURL(/bpm_min=112/)
   await expect(results.getByRole('link', { name: slow })).toHaveCount(0)
   await expect(results.getByRole('link', { name: alpha })).toBeVisible()
   await expect(results.getByRole('link', { name: beta })).toBeVisible()
