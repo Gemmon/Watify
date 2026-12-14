@@ -111,7 +111,7 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   // The listener signs up; the login left the refresh cookie in the page's context.
   await signUp(page.request, logFile, 'listener', `Listener ${stamp}`)
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Watify' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Search' }).click()
   await expect(page.getByRole('heading', { name: 'Search', exact: true })).toBeVisible()
 

@@ -36,11 +36,11 @@ test('register, verify through the emailed link, log in through the /api proxy',
   )
   await page.getByRole('button', { name: 'Log in' }).click()
   expect((await loginResponse).status()).toBe(200)
-  await expect(page.getByText('You are signed in.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'For you' })).toBeVisible()
 
   // Silent refresh on load: the in-memory token is gone after a reload, the cookie restores it.
   await page.reload()
-  await expect(page.getByText('You are signed in.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'For you' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Log out' }).click()
   await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()

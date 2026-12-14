@@ -163,7 +163,7 @@ test('the player keeps playing across pages, moves through the queue and sends l
   time = await expectPlayingPast(audio, time)
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
-  await expect(page.getByRole('heading', { name: 'Watify' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
   time = await expectPlayingPast(audio, time)
 
   await page
