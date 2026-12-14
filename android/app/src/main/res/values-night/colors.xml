@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tło okna przy starcie w trybie ciemnym systemu: ink-950 jak tło motywu ciemnego (bez białego mignięcia). -->
+    <color name="window_background">#FF131224</color>
+</resources>
