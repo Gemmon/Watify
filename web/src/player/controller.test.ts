@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { client } from '../api/generated/client.gen'
-import { attachAudio, next, playQueue, previous, stopPlayback } from './controller'
+import { attachAudio, next, playQueue, previous, scrub, seek, stopPlayback } from './controller'
 import { queueEnd, queueStart } from './listens'
-import { currentTrack, usePlayer } from './store'
+import { currentTrack, shownMs, usePlayer } from './store'
 
 vi.mock('./listens', () => ({
   queueStart: vi.fn(),
@@ -77,6 +77,26 @@ describe('player controller', () => {
   afterEach(async () => {
     await stopPlayback()
     detach()
+  })
+
+  it('shows a drag without moving the audio, and the new place at once after the seek', async () => {
+    playQueue(tracks, 0, 'playlist')
+    await vi.waitFor(() => {
+      expect(usePlayer.getState().playing).toBe(true)
+    })
+    audio.tick(3)
+    scrub(20_000)
+    expect(audio.currentTime).toBe(3)
+    expect(shownMs(usePlayer.getState())).toBe(20_000)
+    audio.tick(4) // playback goes on under the drag
+    expect(shownMs(usePlayer.getState())).toBe(20_000)
+    seek(20_000)
+    expect(audio.currentTime).toBe(20)
+    expect(usePlayer.getState()).toMatchObject({ currentMs: 20_000, scrubMs: null })
+
+    scrub(30_000)
+    next() // another track: the drag is over
+    expect(usePlayer.getState().scrubMs).toBeNull()
   })
 
   it('plays the stream URL and sends start, then end with the time listened on skip', async () => {

@@ -25,6 +25,8 @@ export interface PlayerState {
   playing: boolean
   loading: boolean
   currentMs: number
+  /** Where a drag on the waveform points; null when nobody drags. Playback goes on meanwhile. */
+  scrubMs: number | null
   durationMs: number
   error: string | null
 }
@@ -41,6 +43,7 @@ export const initialPlayerState: PlayerState = {
   playing: false,
   loading: false,
   currentMs: 0,
+  scrubMs: null,
   durationMs: 0,
   error: null,
 }
@@ -51,6 +54,11 @@ export const usePlayer = create<PlayerState>()(() => ({ ...initialPlayerState })
 export function currentTrack(state: Pick<PlayerState, 'tracks' | 'order' | 'position'>) {
   const index = state.order[state.position]
   return index === undefined ? null : (state.tracks[index] ?? null)
+}
+
+/** The position to show: the drag while there is one, else playback. */
+export function shownMs(state: Pick<PlayerState, 'currentMs' | 'scrubMs'>): number {
+  return state.scrubMs ?? state.currentMs
 }
 
 /** 0..n-1 in order. */

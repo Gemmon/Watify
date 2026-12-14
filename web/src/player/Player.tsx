@@ -15,7 +15,7 @@ import {
   toggleShuffle,
 } from './controller'
 import { formatTime } from './format'
-import { currentTrack, nextPosition, usePlayer } from './store'
+import { currentTrack, nextPosition, shownMs, usePlayer } from './store'
 import { Waveform } from './Waveform'
 
 const REPEAT_LABEL = { off: 'Repeat: off', all: 'Repeat: all', one: 'Repeat: one' } as const
@@ -109,14 +109,14 @@ export function Player() {
               </Link>
             </p>
             <p className="shrink-0 tabular-nums text-muted-foreground" aria-hidden="true">
-              {formatTime(state.currentMs)} / {formatTime(state.durationMs)}
+              {formatTime(shownMs(state))} / {formatTime(state.durationMs)}
             </p>
           </div>
           <Waveform
             trackId={track.id}
             durationMs={state.durationMs}
-            currentMs={state.currentMs}
-            playing={state.playing}
+            currentMs={shownMs(state)}
+            playing={state.playing && state.scrubMs === null}
           />
           <div className="flex flex-wrap items-center gap-1">
             <button
