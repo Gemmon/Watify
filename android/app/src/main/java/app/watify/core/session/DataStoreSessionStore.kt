@@ -6,49 +6,74 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.IOException
+import kotlinx.serialization.json.Json
 
-/** Plik DataStore z zaszyfrowanym tokenem. */
+/** The DataStore file with the encrypted session. */
 val Context.sessionDataStore: DataStore<Preferences> by preferencesDataStore(name = "session")
 
-/** [SessionStore] na DataStore; zapisuje wyłącznie `cipher.encrypt(token)` pod `session_token`. */
+/** [SessionStore] on DataStore; the file only ever holds `cipher.encrypt(json)`. */
 class DataStoreSessionStore(
     private val dataStore: DataStore<Preferences>,
     private val cipher: TokenCipher,
 ) : SessionStore {
-    private val _token = MutableStateFlow<String?>(null)
-    override val token: StateFlow<String?> = _token.asStateFlow()
+    private val _session = MutableStateFlow<StoredSession?>(null)
+    override val session: StateFlow<StoredSession?> = _session.asStateFlow()
 
-    // Serializuje zmiany: pamięć i plik są zgodne, clearIfCurrent jest atomowe.
+    // Serialises changes: memory and file agree, and the conditional changes are atomic.
     private val mutex = Mutex()
 
-    override suspend fun load(): String? = mutex.withLock {
+    override suspend fun load(): StoredSession? = mutex.withLock {
         val stored = try {
             dataStore.data.first()[KEY]
         } catch (_: IOException) {
-            // Chwilowo nieczytelny plik — nie kasujemy, zostaje stan w pamięci.
-            return@withLock _token.value
+            // Unreadable for the moment: keep the file and what is in memory.
+            return@withLock _session.value
         }
-        val plain = stored?.let(cipher::decrypt)
-        if (stored != null && plain == null) {
-            // Nie da się odszyfrować (np. utracony klucz) — usuwamy bezużyteczny wpis.
-            removeStored()
-        }
-        _token.value = plain
-        plain
+        val read = stored?.let(cipher::decrypt)?.let(::decode)
+        if (stored != null && read == null) removeStored()
+        _session.value = read
+        read
     }
 
-    override suspend fun save(token: String) {
+    override suspend fun save(session: StoredSession) {
         mutex.withLock {
-            val encrypted = cipher.encrypt(token)
-            dataStore.edit { it[KEY] = encrypted }
-            _token.value = token
+            write(session)
+            _session.value = session
+        }
+    }
+
+    override suspend fun replaceTokens(oldRefresh: String, tokens: Tokens): Boolean = mutex.withLock {
+        val current = _session.value
+        if (current?.tokens?.refresh != oldRefresh) return@withLock false
+        val next = current.copy(tokens = tokens)
+        try {
+            write(next)
+        } catch (_: IOException) {
+            // The old refresh token is already used up, so the new pair must live on in memory.
+        }
+        _session.value = next
+        true
+    }
+
+    override suspend fun updateUser(user: User) {
+        mutex.withLock {
+            val current = _session.value ?: return@withLock
+            if (current.user != null && current.user.id != user.id) return@withLock
+            if (current.user == user) return@withLock
+            val next = current.copy(user = user)
+            try {
+                write(next)
+            } catch (_: IOException) {
+                // Read again from `GET /me` at the next start.
+            }
+            _session.value = next
         }
     }
 
@@ -56,15 +81,26 @@ class DataStoreSessionStore(
         mutex.withLock { clearLocked() }
     }
 
-    override suspend fun clearIfCurrent(token: String): Boolean = mutex.withLock {
-        if (_token.value != token) return@withLock false
+    override suspend fun clearIfCurrent(refresh: String): Boolean = mutex.withLock {
+        if (_session.value?.tokens?.refresh != refresh) return@withLock false
         clearLocked()
         true
     }
 
+    private suspend fun write(session: StoredSession) {
+        val encrypted = cipher.encrypt(Json.encodeToString(StoredSession.serializer(), session))
+        dataStore.edit { it[KEY] = encrypted }
+    }
+
+    private fun decode(json: String): StoredSession? = try {
+        Json.decodeFromString(StoredSession.serializer(), json)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
     private suspend fun clearLocked() {
-        // Najpierw pamięć — kolejne żądania od razu idą bez tokenu.
-        _token.value = null
+        // Memory first: the next request already goes out without a token.
+        _session.value = null
         removeStored()
     }
 
@@ -72,11 +108,11 @@ class DataStoreSessionStore(
         try {
             dataStore.edit { it.remove(KEY) }
         } catch (_: IOException) {
-            // Sesja w pamięci i tak jest wyczyszczona.
+            // The session in memory is gone either way.
         }
     }
 
     private companion object {
-        val KEY = stringPreferencesKey("session_token")
+        val KEY = stringPreferencesKey("session")
     }
 }

@@ -1,0 +1,448 @@
+package app.watify.ui.tracks
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import app.watify.core.settings.ThemeChoice
+import app.watify.data.tracks.Track
+import app.watify.data.tracks.Visibility
+import app.watify.player.queue.enqueue
+import app.watify.ui.common.ErrorMessage
+import app.watify.ui.common.PagedState
+import app.watify.ui.common.RETRY
+import app.watify.ui.common.SecondaryButton
+import app.watify.ui.common.TrackCover
+import app.watify.ui.common.VisibilityBadge
+import app.watify.ui.common.WatIcons
+import app.watify.ui.common.formatDate
+import app.watify.ui.common.formatDuration
+import app.watify.ui.player.ENQUEUED_MESSAGE
+import app.watify.ui.player.LocalPlayerMessages
+import app.watify.ui.player.PlayerViewModel
+import app.watify.ui.theme.Ink950
+import app.watify.ui.theme.TABULAR_NUMS
+import app.watify.ui.theme.WatifyTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+
+/** Id of the signed-in user; null for a guest. */
+val LocalUserId = staticCompositionLocalOf<String?> { null }
+
+/** Opens the report dialog for a track; null without one (previews). */
+val LocalTrackReport = staticCompositionLocalOf<((Track) -> Unit)?> { null }
+
+/** How many rows before the end the next page starts loading. */
+private const val LOAD_MORE_THRESHOLD = 5
+
+private val CoverSize = 48.dp
+
+/** The list is one rounded card: its first row rounds the top corners, its last the bottom ones. */
+internal fun trackListShape(isFirst: Boolean, isLast: Boolean): Shape {
+    val r = 16.dp
+    return RoundedCornerShape(
+        topStart = if (isFirst) r else 0.dp,
+        topEnd = if (isFirst) r else 0.dp,
+        bottomStart = if (isLast) r else 0.dp,
+        bottomEnd = if (isLast) r else 0.dp,
+    )
+}
+
+/** What a tap on a row does, for TalkBack. */
+internal fun rowTapLabel(isCurrent: Boolean): String = if (isCurrent) "Open the player" else "Play"
+
+/** An entry of a row's menu; the enabled ones are accessibility actions of the row too. */
+internal data class RowMenuItem(
+    val label: String,
+    val icon: ImageVector,
+    val enabled: Boolean = true,
+    val dividerBefore: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+/**
+ * The menu of a track in a list. An action without a handler is left out: adding to a playlist for
+ * guests, the creator on their own profile, reporting an own track.
+ */
+@Composable
+internal fun trackMenuItems(
+    track: Track,
+    onOpenTrack: (String) -> Unit,
+    onEnqueue: ((Track) -> Unit)?,
+    onAddToPlaylist: ((String) -> Unit)?,
+    onOpenProfile: ((String) -> Unit)?,
+    onReport: ((Track) -> Unit)? = LocalTrackReport.current,
+): List<RowMenuItem> {
+    val showMessage = LocalPlayerMessages.current
+    val ownId = LocalUserId.current
+    return buildList {
+        add(RowMenuItem("Open track", Icons.Default.Info) { onOpenTrack(track.id) })
+        if (onEnqueue != null) {
+            add(
+                RowMenuItem("Add to queue", WatIcons.QueueAdd) {
+                    onEnqueue(track)
+                    showMessage(ENQUEUED_MESSAGE)
+                },
+            )
+        }
+        if (onAddToPlaylist != null) {
+            add(RowMenuItem("Add to playlist", WatIcons.Playlists) { onAddToPlaylist(track.id) })
+        }
+        if (onOpenProfile != null && track.ownerId.isNotEmpty()) {
+            add(RowMenuItem("Creator’s profile", Icons.Default.Person) { onOpenProfile(track.ownerId) })
+        }
+        if (onReport != null && track.ownerId != ownId) {
+            add(RowMenuItem("Report", Icons.Default.Warning) { onReport(track) })
+        }
+    }
+}
+
+/** The enabled menu entries as accessibility actions. */
+internal fun Modifier.rowCustomActions(items: List<RowMenuItem>): Modifier {
+    val actions = items.filter { it.enabled }.map { item ->
+        CustomAccessibilityAction(item.label) {
+            item.onClick()
+            true
+        }
+    }
+    return if (actions.isEmpty()) this else semantics { customActions = actions }
+}
+
+/** The "⋮" button with its menu; nothing without [items]. */
+@Composable
+internal fun RowMoreMenu(title: String, items: List<RowMenuItem>, modifier: Modifier = Modifier) {
+    if (items.isEmpty()) return
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                Icons.Default.MoreVert,
+                contentDescription = "More: $title",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            items.forEach { item ->
+                if (item.dividerBefore) HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text(item.label) },
+                    leadingIcon = { Icon(item.icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    enabled = item.enabled,
+                    onClick = {
+                        expanded = false
+                        item.onClick()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One row of a track list: cover, title, creator, date and length. The creator's name is a target of
+ * its own when [onAuthorClick] is given. [isFirst] and [isLast] round the corners of the group, and
+ * [isCurrent] marks the track that is in the player.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TrackListItem(
+    track: Track,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onClickLabel: String? = null,
+    onAuthorClick: ((String) -> Unit)? = null,
+    isCurrent: Boolean = false,
+    menuItems: List<RowMenuItem> = emptyList(),
+    isFirst: Boolean = true,
+    isLast: Boolean = true,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = trackListShape(isFirst, isLast)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surface)
+            .clickable(onClickLabel = onClickLabel, onClick = onClick)
+            .rowCustomActions(menuItems),
+    ) {
+        if (!isFirst) HorizontalDivider(color = colors.outlineVariant)
+        Row(
+            Modifier
+                .heightIn(min = 64.dp)
+                .padding(start = 12.dp, end = if (menuItems.isEmpty()) 12.dp else 0.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RowCover(track, isCurrent)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    track.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isCurrent) colors.tertiary else colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AuthorName(track, onAuthorClick)
+                    Text(
+                        formatDate(track.publishedAtMillis ?: track.createdAtMillis),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                    if (track.visibility == Visibility.Private) VisibilityBadge()
+                }
+            }
+            Text(
+                track.durationSeconds?.let(::formatDuration).orEmpty(),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR_NUMS),
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+            )
+            RowMoreMenu(track.title, menuItems)
+        }
+    }
+}
+
+/** A track in a list: a tap plays the list from here, or opens the player when it already plays. */
+@Composable
+internal fun PlayableTrackRow(
+    items: List<Track>,
+    index: Int,
+    player: PlayerViewModel?,
+    currentId: String?,
+    onOpenTrack: (String) -> Unit,
+    /** null where every row has the same creator. */
+    onOpenProfile: ((String) -> Unit)?,
+    onAddToPlaylist: ((String) -> Unit)?,
+    /** For the listen events (E4). */
+    listenSource: String,
+) {
+    val track = items[index]
+    val isCurrent = currentId == track.id
+    TrackListItem(
+        track,
+        onClick = {
+            if (player != null) player.onRowTap(items, index, listenSource, openPlayer = onOpenTrack) else onOpenTrack(track.id)
+        },
+        onClickLabel = if (player != null) rowTapLabel(isCurrent) else null,
+        onAuthorClick = onOpenProfile,
+        isCurrent = isCurrent,
+        menuItems = trackMenuItems(
+            track,
+            onOpenTrack,
+            onEnqueue = player?.let { p -> { track -> p.enqueue(track, listenSource) } },
+            onAddToPlaylist = onAddToPlaylist,
+            onOpenProfile = onOpenProfile,
+        ),
+        isFirst = index == 0,
+        isLast = index == items.lastIndex,
+    )
+}
+
+/** The cover, with a frame and a play sign on the track that is in the player. */
+@Composable
+internal fun RowCover(track: Track, isCurrent: Boolean) {
+    val shape = MaterialTheme.shapes.small
+    Box(
+        Modifier
+            .size(CoverSize)
+            .clip(shape)
+            .then(if (isCurrent) Modifier.border(2.dp, MaterialTheme.colorScheme.tertiary, shape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        TrackCover(track.id, track.coverSmallUrl, Modifier.matchParentSize())
+        if (isCurrent) {
+            Box(Modifier.matchParentSize().background(Ink950.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                Icon(WatIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+/** The creator's name; empty while it is not known (T1). */
+@Composable
+private fun AuthorName(track: Track, onAuthorClick: ((String) -> Unit)?, modifier: Modifier = Modifier) {
+    val clickable = onAuthorClick != null && track.ownerId.isNotEmpty()
+    val label = "Profile: ${track.authorName}"
+    Text(
+        track.authorName,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Medium,
+        // Web: UserLink text-ink-700 / dark:text-ink-300.
+        color = MaterialTheme.colorScheme.secondary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = if (clickable) {
+            modifier
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClickLabel = label, role = Role.Button) { onAuthorClick?.invoke(track.ownerId) }
+                .semantics { contentDescription = label }
+                .padding(vertical = 4.dp, horizontal = 2.dp)
+        } else {
+            modifier.padding(vertical = 4.dp)
+        },
+    )
+}
+
+/** Loads the next page when the user gets near the end of the list. */
+@Composable
+internal fun LoadMoreEffect(listState: LazyListState, state: PagedState<*>, onLoadMore: () -> Unit) {
+    val current by rememberUpdatedState(state)
+    val loadMore by rememberUpdatedState(onLoadMore)
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            // With the number of items, so the check runs again after a page was added.
+            (lastVisible >= info.totalItemsCount - 1 - LOAD_MORE_THRESHOLD) to info.totalItemsCount
+        }
+            .distinctUntilChanged()
+            .collect { (nearEnd, _) ->
+                // After a failure only the button tries again.
+                if (nearEnd && current.loadMoreError == null) loadMore()
+            }
+    }
+}
+
+/** The end of a list: loading the next page, or why that failed. */
+@Composable
+internal fun ListFooter(state: PagedState<*>, onRetry: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        when {
+            state.isLoadingMore -> CircularProgressIndicator()
+            state.loadMoreError != null -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ErrorMessage(state.loadMoreError)
+                SecondaryButton(onClick = onRetry) { Text(RETRY) }
+            }
+        }
+    }
+}
+
+/** Shows [flash] once. The snackbar lives in the scope of the screen, so clearing the key does not stop it. */
+@Composable
+internal fun FlashSnackbarEffect(host: SnackbarHostState, flash: String?, onFlashShown: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val shown by rememberUpdatedState(onFlashShown)
+    LaunchedEffect(flash) {
+        if (flash != null) {
+            scope.launch { host.showSnackbar(flash) }
+            shown()
+        }
+    }
+}
+
+// --- Previews ---
+
+private val previewTracks = listOf(
+    Track(
+        id = "00000000-0000-0000-0000-000000000000", title = "Night studio", authorName = "Ala Kowalska",
+        durationSeconds = 214.0, createdAtMillis = 1_764_000_000_000, ownerId = "u1",
+    ),
+    Track(
+        id = "3f2a9c4e-7b1d-4e8a-9c3f-1a2b3c4d5e6f", title = "VU lamps, a rehearsal with a very long title",
+        authorName = "Jan", durationSeconds = 3725.0, createdAtMillis = 1_763_900_000_000, ownerId = "u2",
+        visibility = Visibility.Private,
+    ),
+    Track(
+        id = "d8e1f0a2-5c6b-4f7e-8a9d-0b1c2d3e4f50", title = "Tape noise", authorName = "Zażółć Gęślą",
+        durationSeconds = 59.0, createdAtMillis = 1_763_800_000_000, ownerId = "u3",
+    ),
+    Track(id = "r1", title = "Demo", durationSeconds = null, createdAtMillis = 1_763_700_000_000, ownerId = "u4"),
+)
+
+@Composable
+internal fun TrackListPreviewContent(currentIndex: Int? = null) {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.padding(16.dp)) {
+            previewTracks.forEachIndexed { i, track ->
+                val isCurrent = i == currentIndex
+                TrackListItem(
+                    track,
+                    onClick = {},
+                    onClickLabel = rowTapLabel(isCurrent),
+                    onAuthorClick = {},
+                    isCurrent = isCurrent,
+                    menuItems = trackMenuItems(track, {}, onEnqueue = {}, onAddToPlaylist = {}, onOpenProfile = {}),
+                    isFirst = i == 0,
+                    isLast = i == previewTracks.lastIndex,
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "List, light", widthDp = 360)
+@Composable
+private fun TrackListLightPreview() {
+    WatifyTheme(ThemeChoice.Light) { TrackListPreviewContent(currentIndex = 1) }
+}
+
+@Preview(name = "List, dark", widthDp = 360)
+@Composable
+private fun TrackListDarkPreview() {
+    WatifyTheme(ThemeChoice.Dark) { TrackListPreviewContent(currentIndex = 1) }
+}

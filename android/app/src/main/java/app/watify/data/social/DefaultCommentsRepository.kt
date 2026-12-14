@@ -1,53 +1,58 @@
 package app.watify.data.social
 
+import androidx.compose.foundation.lazy.items
 import app.watify.api.apis.CommentsApi
-import app.watify.api.models.CommentIn
-import app.watify.api.models.CommentOut
-import app.watify.core.ApiFailure
+import app.watify.api.models.Comment as ApiComment
+import app.watify.api.models.CommentEdit
+import app.watify.api.models.CommentThread
+import app.watify.api.models.NewComment
 import app.watify.core.ApiResult
 import app.watify.core.map
 import app.watify.core.network.apiCall
-import java.util.UUID
+import app.watify.data.NOT_FOUND
+import app.watify.data.Page
+import app.watify.data.parseUuid
+import app.watify.data.withUuid
 
-/** RP16–RP19 w docs/mobile-spec.md. */
 class DefaultCommentsRepository(private val api: CommentsApi) : CommentsRepository {
-    override suspend fun list(recordingId: String, limit: Int, offset: Int): ApiResult<CommentPage> {
-        val uuid = parseUuid(recordingId) ?: return NOT_FOUND
-        return apiCall {
-            api.listCommentsRecordingsRecordingIdCommentsGet(uuid, limit = limit, offset = offset)
-        }.map { page ->
-            CommentPage(items = page.items.map { it.toDomain() }, total = page.total, offset = page.offset)
+    override suspend fun list(trackId: String, limit: Int, cursor: String?): ApiResult<Page<Comment>> =
+        withUuid(trackId) { uuid ->
+            apiCall { api.listComments(uuid, cursor = cursor, limit = limit) }
+                .map { page -> Page(page.items.map { it.toDomain() }, page.nextCursor) }
         }
+
+    override suspend fun add(trackId: String, content: String, parentId: String?): ApiResult<Comment> =
+        withUuid(trackId) { uuid ->
+            val parent = parentId?.let { parseUuid(it) ?: return NOT_FOUND }
+            apiCall { api.createComment(uuid, NewComment(body = content, parentId = parent)) }.map { it.toDomain() }
+        }
+
+    override suspend fun edit(commentId: String, content: String): ApiResult<Comment> = withUuid(commentId) { uuid ->
+        apiCall { api.editComment(uuid, CommentEdit(body = content)) }.map { it.toDomain() }
     }
 
-    override suspend fun add(recordingId: String, content: String): ApiResult<Comment> {
-        val uuid = parseUuid(recordingId) ?: return NOT_FOUND
-        return apiCall { api.addCommentRecordingsRecordingIdCommentsPost(uuid, CommentIn(content = content)) }
-            .map { it.toDomain() }
-    }
-
-    override suspend fun delete(commentId: String): ApiResult<Unit> {
-        val uuid = parseUuid(commentId) ?: return NOT_FOUND
-        // Sukces = 204 bez treści; apiCall zwraca wtedy Success(Unit).
-        return apiCall { api.deleteCommentCommentsCommentIdDelete(uuid) }
-    }
-
-    private fun CommentOut.toDomain() = Comment(
-        id = id.toString(),
-        recordingId = recordingId.toString(),
-        authorId = author.id.toString(),
-        authorName = author.displayName,
-        content = content,
-        createdAtMillis = createdAt.toInstant().toEpochMilli(),
-    )
-
-    private companion object {
-        // Nie-UUID backend odrzuciłby kodem 422 — dla użytkownika to brak zasobu (RP19, jak RP3).
-        val NOT_FOUND = ApiResult.Failure(ApiFailure.Http(404, null))
-
-        // Ścisły wzorzec jak w DefaultRecordingsRepository (UUID.fromString jest zbyt pobłażliwe).
-        val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-
-        fun parseUuid(id: String): UUID? = if (UUID_REGEX.matches(id)) UUID.fromString(id) else null
-    }
+    override suspend fun delete(commentId: String): ApiResult<Unit> =
+        withUuid(commentId) { uuid -> apiCall { api.deleteComment(uuid) } }
 }
+
+private fun ApiComment.toDomain() = Comment(
+    id = id.toString(),
+    trackId = trackId.toString(),
+    authorId = authorId.toString(),
+    authorName = authorDisplayName,
+    content = body,
+    createdAtMillis = createdAt.toInstant().toEpochMilli(),
+    isEdited = editedAt != null,
+    parentId = parentId?.toString(),
+)
+
+private fun CommentThread.toDomain() = Comment(
+    id = id.toString(),
+    trackId = trackId.toString(),
+    authorId = authorId.toString(),
+    authorName = authorDisplayName,
+    content = body,
+    createdAtMillis = createdAt.toInstant().toEpochMilli(),
+    isEdited = editedAt != null,
+    replies = replies.map { it.toDomain() },
+)

@@ -1,42 +1,52 @@
 package app.watify.data.users
 
-import app.watify.api.apis.UsersApi
-import app.watify.core.ApiFailure
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.remember
+import app.watify.api.models.BrowseSort
 import app.watify.core.ApiResult
 import app.watify.core.map
+import app.watify.core.network.WatifyApi
 import app.watify.core.network.apiCall
-import app.watify.data.recordings.RecordingPage
-import app.watify.data.recordings.toDomain
-import java.util.UUID
+import app.watify.data.Page
+import app.watify.data.tracks.Track
+import app.watify.data.tracks.TrackSort
+import app.watify.data.tracks.mapAsync
+import app.watify.data.tracks.named
+import app.watify.data.withUuid
 
-/** RP27–RP30 w docs/mobile-spec.md. */
-class DefaultUsersRepository(private val api: UsersApi) : UsersRepository {
-    override suspend fun profile(userId: String): ApiResult<UserProfile> {
-        val uuid = parseUuid(userId) ?: return NOT_FOUND
-        return apiCall { api.getUserProfileUsersUserIdGet(uuid) }.map {
-            UserProfile(
-                id = it.id.toString(),
-                displayName = it.displayName,
-                createdAtMillis = it.createdAt.toInstant().toEpochMilli(),
-                recordingCount = it.recordingCount,
-            )
+class DefaultUsersRepository(
+    private val api: WatifyApi,
+    private val names: CachedUserNames,
+) : UsersRepository {
+    override suspend fun profile(userId: String): ApiResult<UserProfile> = withUuid(userId) { uuid ->
+        apiCall { api.follows.getUser(uuid) }.map {
+            names.remember(it.id.toString(), it.displayName)
+            UserProfile(it.id.toString(), it.displayName, it.followers, it.following, it.followedByMe)
         }
     }
 
-    override suspend fun recordings(userId: String, limit: Int, offset: Int): ApiResult<RecordingPage> {
-        val uuid = parseUuid(userId) ?: return NOT_FOUND
-        return apiCall {
-            api.listUserRecordingsUsersUserIdRecordingsGet(uuid, limit = limit, offset = offset)
-        }.map { it.toDomain() }
+    override suspend fun tracks(userId: String, sort: TrackSort, limit: Int, cursor: String?): ApiResult<Page<Track>> =
+        withUuid(userId) { uuid ->
+            val order = if (sort == TrackSort.New) BrowseSort.NEW else BrowseSort.POPULAR
+            apiCall { api.browse.listUserTracks(uuid, sort = order, cursor = cursor, limit = limit) }
+                .mapAsync { Page(names.named(it.items), it.nextCursor) }
+        }
+
+    override suspend fun setFollowed(userId: String, followed: Boolean): ApiResult<Unit> = withUuid(userId) { uuid ->
+        apiCall { if (followed) api.follows.followUser(uuid) else api.follows.unfollowUser(uuid) }
     }
 
-    private companion object {
-        // Nie-UUID: backend odpowiedziałby 422 — dla użytkownika to brak profilu (RP30).
-        val NOT_FOUND = ApiResult.Failure(ApiFailure.Http(404, null))
-
-        // Ten sam ścisły wzorzec co w pozostałych repozytoriach (UUID.fromString jest zbyt pobłażliwe).
-        val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-
-        fun parseUuid(id: String): UUID? = if (UUID_REGEX.matches(id)) UUID.fromString(id) else null
+    override suspend fun follows(
+        userId: String,
+        list: FollowList,
+        limit: Int,
+        cursor: String?,
+    ): ApiResult<Page<ListedUser>> = withUuid(userId) { uuid ->
+        apiCall {
+            when (list) {
+                FollowList.Followers -> api.follows.listFollowers(uuid, cursor = cursor, limit = limit)
+                FollowList.Following -> api.follows.listFollowing(uuid, cursor = cursor, limit = limit)
+            }
+        }.map { page -> Page(page.items.map { ListedUser(it.id.toString(), it.displayName) }, page.nextCursor) }
     }
 }

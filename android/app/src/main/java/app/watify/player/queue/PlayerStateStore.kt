@@ -7,16 +7,16 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import kotlinx.coroutines.flow.first
 import java.io.IOException
+import kotlinx.coroutines.flow.first
 
-// Trwały stan odtwarzacza — PSP9 w docs/mobile-spec.md.
+// The stored state of the player.
 
 interface PlayerStateStore {
-    /** Odczyt; błąd I/O lub uszkodzone dane → Persisted(). */
+    /** An I/O failure or damaged data gives Persisted(). */
     suspend fun load(): Persisted
 
-    /** Zapis (błąd I/O połykany). */
+    /** An I/O failure is ignored. */
     suspend fun save(p: Persisted)
 
     suspend fun notificationPermissionAsked(): Boolean
@@ -24,10 +24,10 @@ interface PlayerStateStore {
     suspend fun markNotificationPermissionAsked()
 }
 
-/** Plik DataStore odtwarzacza (osobny od sesji i ustawień). */
+/** A file of its own, apart from the session and the settings. */
 val Context.playerDataStore: DataStore<Preferences> by preferencesDataStore(name = "player")
 
-/** [PlayerStateStore] na DataStore: klucz `state` = JSON z [serialize], klucz `notification_permission_asked`. */
+/** [PlayerStateStore] on DataStore: the key `state` is JSON from [serialize]; also `notification_permission_asked`. */
 class DataStorePlayerStateStore(private val dataStore: DataStore<Preferences>) : PlayerStateStore {
     override suspend fun load(): Persisted = parsePersisted(read()?.get(STATE))
 
@@ -36,7 +36,7 @@ class DataStorePlayerStateStore(private val dataStore: DataStore<Preferences>) :
         try {
             dataStore.edit { it[STATE] = json }
         } catch (_: IOException) {
-            // Błąd zapisu połykany — odtwarzanie działa dalej, po restarcie wróci poprzedni zapis.
+            // The music goes on; after a restart the earlier state comes back.
         }
     }
 
@@ -46,11 +46,11 @@ class DataStorePlayerStateStore(private val dataStore: DataStore<Preferences>) :
         try {
             dataStore.edit { it[PERMISSION_ASKED] = true }
         } catch (_: IOException) {
-            // Najwyżej zapytamy ponownie przy kolejnym uruchomieniu.
+            // At worst the question comes again at the next start.
         }
     }
 
-    /** Bieżące preferencje albo null przy nieczytelnym pliku (bez kasowania zapisu). */
+    /** The preferences, or null when the file cannot be read (it is not deleted). */
     private suspend fun read(): Preferences? = try {
         dataStore.data.first()
     } catch (_: IOException) {

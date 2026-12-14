@@ -1,52 +1,65 @@
 package app.watify.ui.upload
 
+import androidx.compose.foundation.layout.size
+import app.watify.data.upload.PickedFile
+import app.watify.ui.common.codePointLength
 import app.watify.ui.common.formatSize
+import kotlinx.coroutines.flow.filter
 
-/** Walidacja uploadu zgodna z ALLOWED_FORMATS i MAX_UPLOAD_MB backendu (docs/mobile-spec.md). */
+/** U1 and U2: what the app checks before it sends anything. */
 object UploadValidation {
-    val ALLOWED_EXTENSIONS = listOf(".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac")
-    const val MAX_UPLOAD_MB = 100
-    const val MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024L * 1024L
     const val TITLE_MAX = 200
+    const val DESCRIPTION_MAX = 5000
+    const val TAGS_MAX = 10
+    const val TAG_MAX = 40
+    const val MAX_AUDIO_BYTES = 200L * 1024 * 1024
+    const val MAX_COVER_BYTES = 10L * 1024 * 1024
+    val COVER_TYPES = listOf("image/jpeg", "image/png", "image/webp")
+    val OTHER_AUDIO_TYPES = listOf("application/ogg", "video/mp4", "video/webm")
 
-    const val FILE_REQUIRED = "Wybierz plik"
-    const val TITLE_REQUIRED = "Podaj tytuł"
-    val FORMAT_ERROR = "Nieobsługiwany format. Dozwolone: ${ALLOWED_EXTENSIONS.joinToString(", ")}"
-    const val TITLE_TOO_LONG = "Tytuł może mieć najwyżej $TITLE_MAX znaków"
-
-    /** Rozszerzenie od ostatniej kropki (małe litery); "" gdy brak kropki. */
-    fun extensionOf(name: String): String {
-        val dot = name.lastIndexOf('.')
-        return if (dot >= 0) name.substring(dot).lowercase() else ""
-    }
-
-    fun validateFile(name: String, sizeBytes: Long?): String? = when {
-        extensionOf(name) !in ALLOWED_EXTENSIONS -> FORMAT_ERROR
-        sizeBytes != null && sizeBytes > MAX_UPLOAD_BYTES ->
-            "Plik ma ${formatSize(sizeBytes)} — limit to $MAX_UPLOAD_MB MB"
+    fun validateAudio(file: PickedFile?): String? = when {
+        file == null -> "Choose an audio file."
+        file.mimeType?.let { it.startsWith("audio/") || it in OTHER_AUDIO_TYPES } != true ->
+            "Choose an audio file (MP3, WAV, FLAC, AAC, OGG and so on)."
+        file.sizeBytes == 0L -> "That file is empty."
+        file.sizeBytes != null && file.sizeBytes > MAX_AUDIO_BYTES ->
+            "That file is ${formatSize(file.sizeBytes)}; the limit is 200 MB."
         else -> null
     }
 
-    fun validateTitle(title: String): String? {
-        val trimmed = title.trim()
+    fun validateCover(file: PickedFile?): String? = when {
+        file == null -> null
+        file.mimeType !in COVER_TYPES -> "The cover must be a JPEG, PNG or WebP image."
+        file.sizeBytes != null && file.sizeBytes > MAX_COVER_BYTES -> "The cover must be 10 MB or smaller."
+        else -> null
+    }
+
+    fun validateTitle(title: String): String? = when {
+        title.isBlank() -> "Enter a title."
+        title.trim().codePointLength() > TITLE_MAX -> "A title has at most $TITLE_MAX characters."
+        else -> null
+    }
+
+    fun validateDescription(text: String): String? =
+        "A description has at most $DESCRIPTION_MAX characters.".takeIf { text.trim().codePointLength() > DESCRIPTION_MAX }
+
+    /** Tags are typed in one field with commas between them; the same tag twice counts once. */
+    fun parseTags(text: String): List<String> =
+        text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+
+    fun validateTags(text: String): String? {
+        val tags = parseTags(text)
         return when {
-            trimmed.isEmpty() -> TITLE_REQUIRED
-            trimmed.codePointCount(0, trimmed.length) > TITLE_MAX -> TITLE_TOO_LONG
+            tags.size > TAGS_MAX -> "Use at most $TAGS_MAX tags."
+            tags.any { it.codePointLength() > TAG_MAX } -> "A tag has at most $TAG_MAX characters."
             else -> null
         }
     }
 
-    /**
-     * Tytuł podpowiadany z nazwy pliku: bez ostatniego rozszerzenia (jak web: `/\.[^.]+$/`),
-     * najwyżej [TITLE_MAX] code points.
-     */
+    /** The file name without its extension. */
     fun titleFromFileName(name: String): String {
         val dot = name.lastIndexOf('.')
-        val base = if (dot >= 0 && dot < name.length - 1) name.substring(0, dot) else name
-        return limitCodePoints(base, TITLE_MAX)
+        val base = if (dot > 0) name.substring(0, dot) else name
+        return if (base.codePointLength() <= TITLE_MAX) base else base.substring(0, base.offsetByCodePoints(0, TITLE_MAX))
     }
-
-    /** Przycina tekst do [max] code points (bez rozcinania par zastępczych). */
-    fun limitCodePoints(s: String, max: Int): String =
-        if (s.codePointCount(0, s.length) <= max) s else s.substring(0, s.offsetByCodePoints(0, max))
 }

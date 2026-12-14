@@ -1,0 +1,236 @@
+package app.watify.ui.browse
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import app.watify.core.ApiResult
+import app.watify.core.error.ErrorTranslator
+import app.watify.data.tracks.BpmRange
+import app.watify.data.tracks.GenreInfo
+import app.watify.data.tracks.Track
+import app.watify.data.tracks.TrackFilters
+import app.watify.data.tracks.TrackSort
+import app.watify.data.tracks.TracksRepository
+import app.watify.player.queue.ListenSource
+import app.watify.ui.common.PagedState
+import app.watify.ui.common.Pager
+import app.watify.ui.menu.BackAndMenuButtons
+import app.watify.ui.player.currentTrackId
+import app.watify.ui.tracks.LoadMoreEffect
+import app.watify.ui.tracks.RowActions
+import app.watify.ui.tracks.trackItems
+import app.watify.ui.tracks.withoutBlocked
+import kotlin.math.max
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class BrowseUiState(
+    val genres: List<GenreInfo> = emptyList(),
+    val ranges: List<BpmRange> = emptyList(),
+    val filters: TrackFilters = TrackFilters(),
+    val sort: TrackSort = TrackSort.New,
+    val tracks: PagedState<Track> = PagedState(isLoading = true),
+) {
+    val styles: List<String> get() = genres.firstOrNull { it.name == filters.genre }?.styles.orEmpty()
+}
+
+/** All published tracks, narrowed by genre, style and tempo. */
+class BrowseViewModel(
+    private val tracks: TracksRepository,
+    private val translator: ErrorTranslator,
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(BrowseUiState())
+    val uiState: StateFlow<BrowseUiState> = _uiState.asStateFlow()
+
+    private val pager = Pager(
+        viewModelScope, translator, key = Track::id,
+        onChange = { list -> _uiState.update { it.copy(tracks = list) } },
+    ) { cursor ->
+        val s = _uiState.value
+        tracks.list(s.sort, s.filters, cursor = cursor)
+    }
+
+    private var rangesJob: Job? = null
+
+    init {
+        loadGenres()
+        loadRanges()
+        pager.start()
+    }
+
+    /** Another genre drops the style, as it belongs to its genre; the tempo stays. */
+    fun selectGenre(genre: String?) = select { it.copy(genre = genre, style = null) }
+    fun selectStyle(style: String?) = select { it.copy(style = style) }
+    fun selectRange(range: BpmRange?) = select { it.copy(bpmMin = range?.min, bpmMax = range?.max) }
+
+    fun selectSort(sort: TrackSort) {
+        if (sort == _uiState.value.sort) return
+        _uiState.update { it.copy(sort = sort) }
+        restart()
+    }
+
+    fun refresh() {
+        loadGenres()
+        loadRanges()
+        pager.refresh()
+    }
+
+    fun retry() {
+        loadGenres()
+        loadRanges()
+        pager.retry()
+    }
+
+    fun loadMore() = pager.loadMore()
+
+    private fun select(change: (TrackFilters) -> TrackFilters) {
+        val before = _uiState.value.filters
+        val filters = change(before)
+        if (filters == before) return
+        _uiState.update { it.copy(filters = filters) }
+        if (filters.genre != before.genre) loadRanges()
+        restart()
+    }
+
+    private fun restart() {
+        pager.reset()
+        pager.start()
+    }
+
+    /** Without them only the chips are missing, so a failure stays silent; a refresh asks again. */
+    private fun loadGenres() {
+        viewModelScope.launch {
+            (tracks.genres() as? ApiResult.Success)?.let { r -> _uiState.update { it.copy(genres = r.value) } }
+        }
+    }
+
+    private fun loadRanges() {
+        rangesJob?.cancel()
+        rangesJob = viewModelScope.launch {
+            (tracks.bpmRanges(_uiState.value.filters.genre) as? ApiResult.Success)
+                ?.let { r -> _uiState.update { it.copy(ranges = r.value) } }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions, onBack: () -> Unit) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val list = withoutBlocked(state.tracks)
+    val currentId = currentTrackId(actions.player)
+    val listState = rememberLazyListState()
+    LoadMoreEffect(listState, list, onLoadMore = viewModel::loadMore)
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Browse") }, navigationIcon = { BackAndMenuButtons(onBack) }) },
+    ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = list.isRefreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+                item(key = "filters") {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        val filters = state.filters
+                        ChipRow("Genre", "All genres", filters.genre == null, { viewModel.selectGenre(null) }) {
+                            items(state.genres, key = { it.name }) { genre ->
+                                FilterChip(
+                                    selected = genre.name == filters.genre,
+                                    onClick = { viewModel.selectGenre(genre.name) },
+                                    label = { Text("${genre.name} (${genre.trackCount})") },
+                                )
+                            }
+                        }
+                        if (state.styles.isNotEmpty()) {
+                            ChipRow("Style", "All styles", filters.style == null, { viewModel.selectStyle(null) }) {
+                                items(state.styles, key = { it }) { style ->
+                                    FilterChip(
+                                        selected = style == filters.style,
+                                        onClick = { viewModel.selectStyle(style) },
+                                        label = { Text(style) },
+                                    )
+                                }
+                            }
+                        }
+                        val anyTempo = filters.bpmMin == null && filters.bpmMax == null
+                        ChipRow("Tempo", "Any tempo", anyTempo, { viewModel.selectRange(null) }) {
+                            items(state.ranges, key = { it.label }) { range ->
+                                FilterChip(
+                                    selected = !anyTempo && range.min == filters.bpmMin && range.max == filters.bpmMax,
+                                    onClick = { viewModel.selectRange(range) },
+                                    label = { Text("${range.label} (${range.trackCount})") },
+                                )
+                            }
+                        }
+                        ChipRow("Order", "Newest", state.sort == TrackSort.New, { viewModel.selectSort(TrackSort.New) }) {
+                            item {
+                                FilterChip(
+                                    selected = state.sort == TrackSort.Popular,
+                                    onClick = { viewModel.selectSort(TrackSort.Popular) },
+                                    label = { Text("Most played") },
+                                )
+                            }
+                        }
+                    }
+                }
+                trackItems(
+                    list, currentId, actions,
+                    emptyText = "No tracks here yet.",
+                    listenSource = ListenSource.SEARCH,
+                    onRetry = viewModel::retry,
+                    onLoadMore = viewModel::loadMore,
+                    horizontalPadding = 16.dp,
+                )
+            }
+        }
+    }
+}
+
+/** One scrolling row of choices, the first of which is "no limit". */
+@Composable
+private fun ChipRow(
+    title: String,
+    anyLabel: String,
+    isAny: Boolean,
+    onAny: () -> Unit,
+    chips: LazyListScope.() -> Unit,
+) {
+    Text(
+        title,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
+    )
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { FilterChip(selected = isAny, onClick = onAny, label = { Text(anyLabel) }) }
+        chips()
+    }
+}

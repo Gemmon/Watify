@@ -1,104 +1,148 @@
 package app.watify.data.account
 
-import app.watify.api.apis.AuthApi
-import app.watify.api.models.AuthOut
-import app.watify.api.models.LoginIn
-import app.watify.api.models.RegisterIn
-import app.watify.api.models.UserMe
+import androidx.compose.ui.semantics.Role
+import app.watify.api.models.AcceptTermsRequest
+import app.watify.api.models.ForgotPasswordRequest
+import app.watify.api.models.LoginRequest
+import app.watify.api.models.Me
+import app.watify.api.models.RefreshRequest
+import app.watify.api.models.RegisterRequest
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
+import app.watify.core.map
+import app.watify.core.network.TokenRefresher
+import app.watify.core.network.WatifyApi
 import app.watify.core.network.apiCall
 import app.watify.core.session.SessionStore
+import app.watify.core.session.StoredSession
+import app.watify.core.session.Tokens
+import app.watify.core.session.User
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
-import retrofit2.Response
-import java.io.IOException
 
-/** SE1–SE14 w docs/mobile-spec.md. */
 class DefaultAccountRepository(
-    private val api: AuthApi,
-    private val sessionStore: SessionStore,
-    private val scope: CoroutineScope,
+    private val api: WatifyApi,
+    private val store: SessionStore,
+    private val refresher: TokenRefresher,
+    scope: CoroutineScope,
 ) : AccountRepository {
-    private val _session = MutableStateFlow<SessionState>(SessionState.Loading)
-    override val session: StateFlow<SessionState> = _session.asStateFlow()
+    private val restored = MutableStateFlow(false)
 
-    init {
-        // Token zniknął (401 w interceptorze, clear() z zewnątrz) przy zalogowaniu → gość (SE12–SE13).
-        // Obserwujemy parę (token, sesja), nie sam token: StateFlow scala wartości, więc szybkie
-        // null → t1 → null (logowanie, potem clear()) wyglądałoby dla kolektora tokenu jak brak zmiany.
-        scope.launch {
-            combine(sessionStore.token, _session) { token, state -> token == null && state is SessionState.LoggedIn }
-                .collect { lostToken ->
-                    if (lostToken) {
-                        _session.update {
-                            if (it is SessionState.LoggedIn && sessionStore.token.value == null) SessionState.Guest else it
-                        }
-                    }
-                }
-        }
+    /** Follows the store, so a session ended by a refused refresh shows up here at once (S6). */
+    override val session: StateFlow<SessionState> =
+        combine(restored, store.session) { ready, stored -> stateOf(ready, stored) }
+            .stateIn(scope, SharingStarted.Eagerly, SessionState.Loading)
+
+    private fun stateOf(ready: Boolean, stored: StoredSession?): SessionState = when {
+        !ready -> SessionState.Loading
+        // A pair without a user is a sign-in that has not finished yet (S10).
+        stored?.user == null -> SessionState.Guest
+        else -> SessionState.LoggedIn(stored.user)
+    }
+
+    /** Waits until [session] shows what is stored: the next screen decides by it (M2, U7). */
+    private suspend fun awaitSession() {
+        session.first { it == stateOf(restored.value, store.session.value) }
     }
 
     override suspend fun restore() {
-        val token = sessionStore.load()
-        if (token == null) {
-            _session.value = SessionState.Guest
+        val stored = store.load()
+        if (stored != null && stored.user == null) {
+            // The app closed between storing the pair and reading the user: finish that now.
+            refreshUser()
+            restored.value = true
             return
         }
-        when (val result = apiCall { api.meAuthMeGet() }) {
-            is ApiResult.Success -> _session.value =
-                // Token mógł zostać unieważniony w trakcie (inne żądanie z 401).
-                if (sessionStore.token.value == token) SessionState.LoggedIn(result.value.toUser()) else SessionState.Guest
-            is ApiResult.Failure -> {
-                // 401 — token nieważny (interceptor już go czyści; tu dla pewności). Inne błędy — token zostaje.
-                if ((result.failure as? ApiFailure.Http)?.status == 401) sessionStore.clearIfCurrent(token)
-                _session.value = SessionState.Guest
-            }
-        }
+        restored.value = true
+        if (stored != null) refreshUser()
     }
 
-    override suspend fun login(email: String, password: String): ApiResult<User> =
-        authenticate { api.loginAuthLoginPost(LoginIn(email = email, password = password)) }
-
-    override suspend fun register(email: String, password: String, displayName: String): ApiResult<User> =
-        authenticate {
-            api.registerAuthRegisterPost(RegisterIn(email = email, password = password, displayName = displayName))
+    override suspend fun login(email: String, password: String): ApiResult<User> {
+        val tokens = when (
+            val result = apiCall { api.auth.login(LoginRequest(email = email, password = password)) }
+        ) {
+            is ApiResult.Failure -> return result
+            is ApiResult.Success -> {
+                val refresh = result.value.refreshToken
+                    ?: return ApiResult.Failure(ApiFailure.Unexpected("login without a refresh token"))
+                Tokens(access = result.value.accessToken, refresh = refresh)
+            }
         }
+        try {
+            store.save(StoredSession(tokens))
+        } catch (e: IOException) {
+            return ApiResult.Failure(ApiFailure.Unexpected(e.message))
+        }
+        val user = refreshUser()
+        if (user is ApiResult.Failure) withContext(NonCancellable) { store.clear() }
+        awaitSession()
+        return user
+    }
+
+    override suspend fun currentTermsVersion(): ApiResult<String> =
+        apiCall { api.auth.currentTerms() }.map { it.version }
+
+    override suspend fun register(
+        email: String,
+        password: String,
+        displayName: String,
+        termsVersion: String,
+    ): ApiResult<Unit> = apiCall {
+        api.auth.register(
+            RegisterRequest(
+                displayName = displayName,
+                email = email,
+                password = password,
+                termsVersion = termsVersion,
+            ),
+        )
+    }.map { }
+
+    override suspend fun forgotPassword(email: String): ApiResult<Unit> =
+        apiCall { api.auth.forgotPassword(ForgotPasswordRequest(email = email)) }.map { }
+
+    override suspend fun acceptTerms(version: String): ApiResult<Unit> {
+        val result = apiCall { api.legal.acceptTerms(AcceptTermsRequest(termsVersion = version)) }
+        if (result is ApiResult.Success) {
+            store.session.value?.user?.let { store.updateUser(it.copy(termsAccepted = true)) }
+            awaitSession()
+        }
+        return result
+    }
+
+    override suspend fun refreshUser(): ApiResult<User> {
+        val result = apiCall { api.users.getMe() }.map { it.toUser() }
+        if (result is ApiResult.Success) store.updateUser(result.value)
+        return result
+    }
 
     override suspend fun logout() {
         try {
-            // Wynik ignorowany: lokalnie wylogowujemy zawsze (także bez sieci / przy 401 / 500).
-            if (sessionStore.token.value != null) apiCall { api.logoutAuthLogoutPost() }
-        } finally {
-            withContext(NonCancellable) { sessionStore.clear() }
-            _session.value = SessionState.Guest
-        }
-    }
-
-    /** Wspólna ścieżka logowania i rejestracji: zapis tokenu i przejście w [SessionState.LoggedIn]. */
-    private suspend fun authenticate(block: suspend () -> Response<AuthOut>): ApiResult<User> =
-        when (val result = apiCall(block)) {
-            is ApiResult.Success -> {
-                val user = result.value.user.toUser()
-                try {
-                    sessionStore.save(result.value.token)
-                } catch (e: IOException) {
-                    // Nie udało się zapisać sesji — nie udajemy zalogowania.
-                    return ApiResult.Failure(ApiFailure.Unexpected(e.message))
+            // Waits for a running refresh: the server must revoke the pair it knows as current.
+            refresher.withoutRefresh {
+                store.session.value?.let { current ->
+                    apiCall { api.auth.logout(RefreshRequest(refreshToken = current.tokens.refresh)) }
                 }
-                _session.value = SessionState.LoggedIn(user)
-                ApiResult.Success(user)
             }
-            is ApiResult.Failure -> result
+        } finally {
+            withContext(NonCancellable) { store.clear() }
         }
+        awaitSession()
+    }
 }
 
-/** SE14: `is_admin` przenoszone 1:1. */
-private fun UserMe.toUser() = User(id = id.toString(), email = email, displayName = displayName, isAdmin = isAdmin)
+private fun Me.toUser() = User(
+    id = id.toString(),
+    email = email,
+    displayName = displayName,
+    isAdmin = role == Me.Role.ADMIN,
+    termsAccepted = termsAccepted,
+)

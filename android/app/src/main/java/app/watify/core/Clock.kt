@@ -1,6 +1,6 @@
 package app.watify.core
 
-/** Źródło czasu (ms od epoki). W testach sterowany ręcznie. */
+/** The time in ms since the epoch; tests move it by hand. */
 fun interface Clock {
     fun nowMillis(): Long
 }

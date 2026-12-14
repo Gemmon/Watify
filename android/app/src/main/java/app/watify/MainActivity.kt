@@ -19,12 +19,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val container = (application as WatifyApp).container
         setContent {
-            // Wybór motywu w zakresie aktywności; szuflada (WatifyNavHost) go zmienia.
+            // In the scope of the activity: the drawer changes it.
             val themeViewModel: ThemeViewModel = viewModel(
                 factory = viewModelFactory { initializer { ThemeViewModel(container.settingsStore) } },
             )
             val theme by themeViewModel.theme.collectAsStateWithLifecycle()
-            // Do wczytania wyboru (milisekundy) nic nie rysujemy — bez mignięcia złego motywu.
+            // Nothing is drawn until the choice is read (milliseconds), so the wrong theme never flashes.
             theme?.let { choice ->
                 WatifyTheme(choice) {
                     WatifyNavHost(container, themeViewModel)
@@ -35,13 +35,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // SV5: połączenie z serwisem odtwarzacza — mini-odtwarzacz od razu widzi przywrócony stan.
+        // The player bar shows the restored state at once.
         (application as WatifyApp).container.musicPlayer.connect()
     }
 
     override fun onStop() {
         super.onStop()
-        // Przy obrocie połączenie zostaje; poza tym serwis żyje sam tylko wtedy, gdy gra.
+        // A rotation keeps the connection; without it the service lives on only while it plays.
         if (!isChangingConfigurations) (application as WatifyApp).container.musicPlayer.disconnect()
     }
 }

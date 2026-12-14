@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+: token sesji (DataStore, klucz w Keystore) nie trafia do kopii ani na nowe urządzenie. -->
+<!-- Android 12 and later: the session (its key is in the Keystore) goes to no backup and no new device. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/" />

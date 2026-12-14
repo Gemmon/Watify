@@ -15,20 +15,21 @@ import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
- * U6 — prośba o `POST_NOTIFICATIONS` (Android 13+) przy pierwszym Play z dowolnego miejsca: gdy `isActive` po
- * raz pierwszy staje się `true`, brak zgody i `!notificationPermissionAsked()`. Jednorazowo (flaga w [store]);
- * odmowa nie blokuje grania. Przy starcie aplikacji nie pytamy (przywrócony stan jest wstrzymany).
+ * Asks for `POST_NOTIFICATIONS` (Android 13 and later) at the first play, once ever (a flag in [store]).
+ * A refusal does not stop the music. Nothing is asked at the start of the app, when the restored state
+ * is paused.
  */
 @Composable
 fun NotificationPermissionEffect(player: PlayerViewModel, store: PlayerStateStore) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { /* odmowa nie blokuje */ }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { /* a refusal changes nothing */ }
     LaunchedEffect(player, store) {
-        // Czekamy na przejście w „chcę grać” (Play w UI). Granie trwające już przy wejściu do aplikacji (serwis
-        // grał w tle) pomijamy — to nie jest Play w tej sesji UI.
+        // Waits for a play on a screen. Music that already played when the app was opened (in the service)
+        // does not count.
         player.state.map { it.isActive }.distinctUntilChanged().dropWhile { it }.filter { it }.first()
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED

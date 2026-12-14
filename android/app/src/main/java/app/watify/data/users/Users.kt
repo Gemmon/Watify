@@ -1,21 +1,33 @@
 package app.watify.data.users
 
 import app.watify.core.ApiResult
-import app.watify.data.recordings.RecordingPage
+import app.watify.data.Page
+import app.watify.data.tracks.Track
+import app.watify.data.tracks.TrackSort
 
-/** Profil twórcy (`GET /users/{id}`) — bez e-maila. */
+/** A public profile. The API has no bio, avatar or track count for other people. */
 data class UserProfile(
     val id: String,
     val displayName: String,
-    val createdAtMillis: Long,
-    /** Liczba nagrań publicznych (także gdy pyta właściciel). */
-    val recordingCount: Int,
+    val followers: Int,
+    val following: Int,
+    val followedByMe: Boolean,
 )
 
-interface UsersRepository {
-    /** GET /users/{id}. */
-    suspend fun profile(userId: String): ApiResult<UserProfile>
+/** One row of followers, following or blocked users. */
+data class ListedUser(val id: String, val displayName: String)
 
-    /** GET /users/{id}/recordings — właściciel ze swoim tokenem dostaje też `unlisted`. */
-    suspend fun recordings(userId: String, limit: Int, offset: Int): ApiResult<RecordingPage>
+enum class FollowList { Followers, Following }
+
+interface UsersRepository {
+    suspend fun profile(userId: String): ApiResult<UserProfile>
+    suspend fun tracks(
+        userId: String,
+        sort: TrackSort = TrackSort.New,
+        limit: Int = 20,
+        cursor: String? = null,
+    ): ApiResult<Page<Track>>
+
+    suspend fun setFollowed(userId: String, followed: Boolean): ApiResult<Unit>
+    suspend fun follows(userId: String, list: FollowList, limit: Int = 20, cursor: String? = null): ApiResult<Page<ListedUser>>
 }

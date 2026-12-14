@@ -1,49 +1,65 @@
 package app.watify.ui.navigation
 
+import app.watify.data.legal.LegalDoc
+import app.watify.data.users.FollowList
 import kotlinx.serialization.Serializable
 
-/** Dokąd wrócić po zalogowaniu/rejestracji. */
+/** Where to go after logging in. */
 @Serializable
 enum class ReturnTarget { Back, Upload }
 
 @Serializable
-data object RecordingsRoute
+data object HomeRoute
 
 @Serializable
-data class RecordingRoute(val id: String)
+data object SearchRoute
+
+@Serializable
+data object BrowseRoute
+
+/** The user's own playlists. */
+@Serializable
+data object LibraryRoute
+
+@Serializable
+data object LikesRoute
+
+@Serializable
+data class ProfileRoute(val userId: String)
+
+@Serializable
+data class FollowsRoute(val userId: String, val list: FollowList)
+
+@Serializable
+data object BlockedRoute
+
+@Serializable
+data class TrackRoute(val id: String)
+
+/** [addTracks] opens the "Add tracks" panel, right after creating the playlist. */
+@Serializable
+data class PlaylistRoute(val id: String, val addTracks: Boolean = false)
+
+@Serializable
+data object NewPlaylistRoute
 
 @Serializable
 data object UploadRoute
 
-/** „Najwyżej oceniane”. */
 @Serializable
-data object TopRecordingsRoute
+data object SettingsRoute
+
+@Serializable
+data class LegalRoute(val doc: LegalDoc)
 
 @Serializable
 data class LoginRoute(val returnTo: ReturnTarget = ReturnTarget.Back)
 
 @Serializable
-data class RegisterRoute(val returnTo: ReturnTarget = ReturnTarget.Back)
+data object RegisterRoute
 
-/** Wyszukiwarka (etap 5). */
 @Serializable
-data object SearchRoute
+data object ForgotPasswordRoute
 
-/** Profil twórcy (etap 5). */
-@Serializable
-data class ProfileRoute(val userId: String)
-
-/** „Moje playlisty” (playlisty, menu i motyw). */
-@Serializable
-data object PlaylistsRoute
-
-/** Formularz „Nowa playlista”. */
-@Serializable
-data object NewPlaylistRoute
-
-/** Ekran playlisty; [addRecordings] — panel „Dodaj nagrania” od razu otwarty (prosto po utworzeniu). */
-@Serializable
-data class PlaylistRoute(val id: String, val addRecordings: Boolean = false)
-
-/** Klucz `SavedStateHandle` wpisu docelowego: komunikat jednorazowy (Snackbar) po usunięciu nagrania. */
+/** Key in the `SavedStateHandle` of a screen for a message it shows once. */
 const val FLASH_KEY = "flash"

@@ -6,9 +6,12 @@ import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.SessionState
-import app.watify.data.recordings.Visibility
+import app.watify.data.tracks.TracksRepository
+import app.watify.data.tracks.Visibility
 import app.watify.data.upload.PickedFile
-import app.watify.data.upload.UploadRepository
+import app.watify.data.upload.UploadForm
+import app.watify.data.upload.UploadJob
+import app.watify.data.upload.UploadsRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,29 +23,38 @@ import kotlinx.coroutines.launch
 
 data class UploadUiState(
     val title: String = "",
-    val file: PickedFile? = null,
-    val fileError: String? = null,
-    val titleError: String? = null,
-    /** Błąd z API. */
-    val error: String? = null,
-    val isSending: Boolean = false,
-    /** display_name zalogowanego. */
-    val authorName: String? = null,
-    /** Etap 5 (UV). */
+    val audio: PickedFile? = null,
+    val cover: PickedFile? = null,
+    val description: String = "",
+    val tags: String = "",
     val visibility: Visibility = Visibility.Public,
+    val titleError: String? = null,
+    val audioError: String? = null,
+    val coverError: String? = null,
+    val descriptionError: String? = null,
+    val tagsError: String? = null,
+    val uploads: List<UploadJob> = emptyList(),
+    /** Uploads whose track is being published. */
+    val publishing: Set<String> = emptySet(),
+    /** Why publishing an upload failed, by its id. */
+    val publishErrors: Map<String, String> = emptyMap(),
 ) {
-    val canSubmit: Boolean
-        get() = !isSending && file != null && fileError == null && title.isNotBlank()
+    internal val hasErrors: Boolean
+        get() = listOf(titleError, audioError, coverError, descriptionError, tagsError).any { it != null }
 }
 
 sealed interface UploadEffect {
     data object RequireLogin : UploadEffect
-    data class Uploaded(val recordingId: String) : UploadEffect
+
+    /** Accept the terms, then call [UploadViewModel.submit] again, or retry [jobId]. */
+    data class RequireTerms(val jobId: String?) : UploadEffect
+    data class Published(val trackId: String) : UploadEffect
 }
 
-/** Wgrywanie — UP w docs/mobile-spec.md. */
+/** The upload form and the uploads made on this device: rules U in docs/mobile/android-contract.md. */
 class UploadViewModel(
-    private val upload: UploadRepository,
+    private val repository: UploadsRepository,
+    private val tracks: TracksRepository,
     private val account: AccountRepository,
     private val translator: ErrorTranslator,
 ) : ViewModel() {
@@ -53,66 +65,99 @@ class UploadViewModel(
     val effects: Flow<UploadEffect> = _effects.receiveAsFlow()
 
     init {
-        // StateFlow nie powtarza równych wartości, więc każde Guest to nowe przejście (UP1, UP3).
         viewModelScope.launch {
-            account.session.collect { session ->
-                when (session) {
-                    SessionState.Loading -> Unit
-                    SessionState.Guest -> _effects.send(UploadEffect.RequireLogin)
-                    is SessionState.LoggedIn -> _uiState.update { it.copy(authorName = session.user.displayName) }
-                }
-            }
+            account.session.collect { if (it is SessionState.Guest) _effects.trySend(UploadEffect.RequireLogin) }
+        }
+        viewModelScope.launch {
+            repository.uploads.collect { uploads -> _uiState.update { it.copy(uploads = uploads) } }
         }
     }
 
-    fun onTitleChange(title: String) {
-        _uiState.update { it.copy(title = title, titleError = null, error = null) }
+    fun onTitleChange(v: String) = _uiState.update { it.copy(title = v, titleError = null) }
+    fun onDescriptionChange(v: String) = _uiState.update { it.copy(description = v, descriptionError = null) }
+    fun onTagsChange(v: String) = _uiState.update { it.copy(tags = v, tagsError = null) }
+    fun onVisibilityChange(v: Visibility) = _uiState.update { it.copy(visibility = v) }
+
+    /** null: the picked file cannot be read. The title is suggested only while it is empty. */
+    fun onAudioPicked(file: PickedFile?) = _uiState.update {
+        if (file == null) return@update it.copy(audioError = UNREADABLE)
+        it.copy(
+            audio = file,
+            audioError = UploadValidation.validateAudio(file),
+            title = it.title.ifBlank { UploadValidation.titleFromFileName(file.name) },
+            titleError = null,
+        )
     }
 
-    fun onVisibilityChange(v: Visibility) {
-        if (_uiState.value.isSending) return // UV5
-        _uiState.update { it.copy(visibility = v, error = null) } // UV2
+    fun onCoverPicked(file: PickedFile?) = _uiState.update {
+        if (file == null) it.copy(coverError = UNREADABLE)
+        else it.copy(cover = file, coverError = UploadValidation.validateCover(file))
     }
 
-    fun onFileSelected(file: PickedFile?) {
-        if (file == null) return // UP18: anulowany wybór
-        _uiState.update {
-            it.copy(
-                file = file,
-                fileError = UploadValidation.validateFile(file.name, file.sizeBytes),
-                error = null,
-                // UP8: podpowiedź tytułu tylko, gdy użytkownik go jeszcze nie wpisał.
-                title = if (it.title.isBlank()) UploadValidation.titleFromFileName(file.name) else it.title,
-            )
-        }
-    }
+    fun onCoverRemoved() = _uiState.update { it.copy(cover = null, coverError = null) }
 
     fun submit() {
-        val state = _uiState.value
-        if (state.isSending) return // UP15
-        val file = state.file
-        val fileError = if (file == null) {
-            UploadValidation.FILE_REQUIRED
-        } else {
-            UploadValidation.validateFile(file.name, file.sizeBytes)
-        }
-        val titleError = UploadValidation.validateTitle(state.title)
-        if (file == null || fileError != null || titleError != null) {
-            _uiState.update { it.copy(fileError = fileError, titleError = titleError) }
+        val user = (account.session.value as? SessionState.LoggedIn)?.user ?: return
+        val s = _uiState.value
+        val checked = s.copy(
+            titleError = UploadValidation.validateTitle(s.title),
+            audioError = UploadValidation.validateAudio(s.audio),
+            coverError = UploadValidation.validateCover(s.cover),
+            descriptionError = UploadValidation.validateDescription(s.description),
+            tagsError = UploadValidation.validateTags(s.tags),
+        )
+        _uiState.value = checked
+        val audio = s.audio
+        if (checked.hasErrors || audio == null) return
+        if (!user.termsAccepted) {
+            _effects.trySend(UploadEffect.RequireTerms(jobId = null))
             return
         }
-        val title = state.title.trim()
-        _uiState.update { it.copy(isSending = true, error = null, titleError = null) }
+        val form = UploadForm(
+            title = s.title.trim(),
+            audio = audio,
+            cover = s.cover,
+            description = s.description.trim().ifEmpty { null },
+            tags = UploadValidation.parseTags(s.tags),
+            visibility = s.visibility,
+        )
+        // Empty at once, so a second tap does not send the same file again.
+        _uiState.update { UploadUiState(uploads = it.uploads, publishing = it.publishing, publishErrors = it.publishErrors) }
+        viewModelScope.launch { repository.start(form) }
+    }
+
+    fun onAcceptTerms(jobId: String) {
+        _effects.trySend(UploadEffect.RequireTerms(jobId))
+    }
+
+    fun retry(jobId: String) {
+        viewModelScope.launch { repository.retry(jobId) }
+    }
+
+    fun dismiss(jobId: String) {
+        viewModelScope.launch { repository.dismiss(jobId) }
+    }
+
+    /** U9. */
+    fun publish(job: UploadJob) {
+        val trackId = job.trackId ?: return
+        if (job.id in _uiState.value.publishing) return
+        _uiState.update { it.copy(publishing = it.publishing + job.id, publishErrors = it.publishErrors - job.id) }
         viewModelScope.launch {
-            when (val result = upload.upload(title, file, state.visibility)) {
+            when (val result = tracks.publish(trackId)) {
                 is ApiResult.Success -> {
-                    _uiState.update { it.copy(isSending = false) }
-                    _effects.send(UploadEffect.Uploaded(result.value.id))
+                    repository.onPublished(trackId)
+                    _effects.trySend(UploadEffect.Published(trackId))
                 }
                 is ApiResult.Failure -> _uiState.update {
-                    it.copy(isSending = false, error = translator.translate(result.failure))
+                    it.copy(publishErrors = it.publishErrors + (job.id to translator.translate(result.failure)))
                 }
             }
+            _uiState.update { it.copy(publishing = it.publishing - job.id) }
         }
+    }
+
+    companion object {
+        const val UNREADABLE = "The file cannot be read. Pick another one."
     }
 }

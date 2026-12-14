@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
 import androidx.annotation.OptIn
+import androidx.compose.foundation.lazy.items
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -12,8 +13,6 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -36,9 +35,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Jedyny odtwarzacz aplikacji (SV1–SV6 w docs/mobile-spec.md). ExoPlayer i [PlaybackEngine] żyją od
- * `onCreate` do `onDestroy`; UI łączy się przez [MediaControllerMusicPlayer]. Powiadomienie i tryb
- * foreground prowadzi Media3 (DefaultMediaNotificationProvider) na podstawie stanu [EnginePlayer].
+ * The only player of the app. ExoPlayer and [PlaybackEngine] live from `onCreate` to `onDestroy`; the
+ * screens connect through [MediaControllerMusicPlayer]. Media3 runs the notification and the
+ * foreground mode from the state of [EnginePlayer].
  */
 @OptIn(UnstableApi::class)
 class WatifyPlaybackService : MediaSessionService() {
@@ -54,19 +53,17 @@ class WatifyPlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        // Media3 domyślnie trzyma serwis na pierwszym planie jeszcze ~10 min po pauzie (powiadomienie nie do
-        // odsunięcia). Po pauzie schodzimy z pierwszego planu od razu — powiadomienie zostaje, ale da się je odsunąć.
+        // By default Media3 keeps the service in the foreground for about 10 minutes after a pause, with a
+        // notification that cannot be swiped away. This one leaves at once and the notification can go.
         setForegroundServiceTimeoutMs(0)
-        // Mała ikona powiadomienia: znak Watify (fale), jak ikona aplikacji i favicon webu.
+        // The small icon of the notification: the mark of Watify.
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) },
         )
         val container = (application as WatifyApp).container
 
-        // Zwykły HTTP: link do S3 jest podpisany, więc bez nagłówka Authorization; brak CacheDataSource.
-        val httpFactory = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
         val exo = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, httpFactory)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(container.audioCache.dataSourceFactory))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 /* handleAudioFocus = */ true,
@@ -77,13 +74,14 @@ class WatifyPlaybackService : MediaSessionService() {
         val low = ExoLowLevelPlayer(exo)
         val engine = PlaybackEngine(
             low = low,
-            recordings = container.recordingsRepository,
+            tracks = container.tracksRepository,
             store = container.playerStateStore,
             translator = container.errorTranslator,
             clock = container.clock,
             scope = scope,
+            listens = container.listenTracker,
         )
-        // Zamknięcie powiadomienia / stop z zewnątrz w pauzie → koniec serwisu (powiadomienie znika).
+        // Closing the notification, or a stop from outside while paused, ends the service.
         val sessionPlayer = EnginePlayer(engine, exo, onStop = { mainHandler.post { stopIfIdle() } })
         val openApp = PendingIntent.getActivity(
             this,
@@ -100,7 +98,7 @@ class WatifyPlaybackService : MediaSessionService() {
         this.engine = engine
         this.sessionPlayer = sessionPlayer
 
-        // SV2: stan silnika dla UI i dla sesji (powiadomienie, ekran blokady).
+        // The state of the engine for the screens and for the session.
         scope.launch {
             engine.state.collect {
                 container.playerStateHolder.publish(it)
@@ -112,9 +110,9 @@ class WatifyPlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
-    /** SV3: zamknięcie zadania — gra dalej, gdy gra; inaczej zapis i koniec (powiadomienie znika). */
+    /** The app was swiped away. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Zamknięcie aplikacji (usunięcie z ostatnich zadań) zawsze kończy odtwarzanie — także gdy gra (29.11).
+        // That always ends the playback, also while it plays.
         val engine = engine ?: return
         engine.pause()
         persistBlocking(engine)
@@ -122,8 +120,8 @@ class WatifyPlaybackService : MediaSessionService() {
     }
 
     /**
-     * W pauzie: zapis stanu i zakończenie serwisu. `pauseAllPlayersAndStopSelf` (zamiast samego `stopSelf`) zwalnia też
-     * kontroler powiadomienia Media3, który inaczej trzyma serwis przy życiu.
+     * While paused: stores the state and ends the service. `pauseAllPlayersAndStopSelf`, unlike `stopSelf`,
+     * also frees the notification controller of Media3, which would keep the service alive.
      */
     private fun stopIfIdle() {
         val engine = engine ?: return
@@ -135,7 +133,7 @@ class WatifyPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         engine?.let { engine ->
             persistBlocking(engine)
-            // UI (po ponownym połączeniu) dostanie stan z restore(); do tego czasu — wstrzymany, bez linku.
+            // Until restore() after the next connection the screens see it paused and without a link.
             val last = engine.state.value
             (application as WatifyApp).container.playerStateHolder.publish(
                 last.copy(
@@ -158,12 +156,12 @@ class WatifyPlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
-    /** Krótki, blokujący zapis (DataStore pisze na własnym wątku, więc główny wątek tylko czeka). */
+    /** A short blocking write; DataStore writes on its own thread, so the main one only waits. */
     private fun persistBlocking(engine: PlaybackEngine) {
         runBlocking { withTimeoutOrNull(PERSIST_TIMEOUT_MS) { engine.persistNow() } }
     }
 
-    /** SV4: własne komendy tylko dla kontrolerów z tego pakietu; reszta dostaje standardowe komendy odtwarzacza. */
+    /** Custom commands only for controllers from this package; others get the standard ones. */
     private inner class SessionCallback(private val engine: PlaybackEngine) : MediaSession.Callback {
         override fun onConnect(
             session: MediaSession,
@@ -203,15 +201,15 @@ class WatifyPlaybackService : MediaSessionService() {
 }
 
 /**
- * SV1: odtwarzacz widziany przez sesję (powiadomienie, ekran blokady, słuchawki). Stan pochodzi z silnika:
- * cała kolejka jako playlista, bieżący utwór, Play/Pauza = chęć grania. Komendy idą do silnika, bo
- * ExoPlayer ma tylko jeden (bieżący) element. Pozycja na żywo z ExoPlayera, gdy ma wczytany link.
+ * The player as the session sees it (notification, lock screen, headphones). Its state comes from the
+ * engine: the whole queue as a playlist, the current track, and play or pause as the wish to play.
+ * Commands go to the engine, as ExoPlayer only has the current item. The position is ExoPlayer's once a link is loaded.
  */
 @OptIn(UnstableApi::class)
 private class EnginePlayer(
     private val engine: PlaybackEngine,
     private val exo: ExoPlayer,
-    /** Stop z zewnątrz (np. odsunięcie powiadomienia) — po pauzie serwis się kończy. */
+    /** A stop from outside, for example swiping the notification away; after a pause it ends the service. */
     private val onStop: () -> Unit,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
@@ -231,7 +229,7 @@ private class EnginePlayer(
                 Player.COMMAND_RELEASE,
             )
         if (current == null) {
-            // Bez bieżącego: Play (np. z słuchawek) startuje kolejkę od początku (EN10).
+            // Without a current track, play (for example from headphones) starts the queue from its beginning.
             return State.Builder()
                 .setAvailableCommands(commands.build())
                 .setPlayWhenReady(ui.isActive, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
@@ -275,7 +273,7 @@ private class EnginePlayer(
             .build()
     }
 
-    /** Z ExoPlayera, gdy ma wczytany bieżący utwór; inaczej pozycja silnika (restore, przed Play). */
+    /** From ExoPlayer when it has the current track loaded, else from the engine (restored, before play). */
     private fun livePositionMs(): Long {
         val ui = engine.state.value
         return if (exo.mediaItemCount > 0 && ui.status != PlaybackStatus.Ended) {
@@ -286,7 +284,7 @@ private class EnginePlayer(
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        // Także bez wczytanego linku (po restore): silnik pobiera link.
+        // Also without a loaded link (after a restore): the engine asks for one.
         if (playWhenReady) engine.play() else engine.pause()
         return Futures.immediateVoidFuture()
     }
@@ -316,7 +314,7 @@ private class EnginePlayer(
                         engine.jumpTo(mediaItemIndex)
                     }
                 }
-            // Pozostałe komendy przewijania nie są udostępniane.
+            // Other seek commands are not offered.
             else -> Unit
         }
         return Futures.immediateVoidFuture()

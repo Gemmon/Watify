@@ -1,16 +1,19 @@
 package app.watify
 
 import android.app.Application
-import kotlinx.coroutines.launch
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 
-class WatifyApp : Application() {
+class WatifyApp : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        // Odtworzenie sesji z zapisanego tokenu (GET /auth/me).
-        container.appScope.launch { container.accountRepository.restore() }
+        container.start()
     }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader = container.createImageLoader(context)
 }

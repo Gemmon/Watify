@@ -1,10 +1,13 @@
 package app.watify.player
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Close
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.core.Clock
 import app.watify.core.error.ErrorTranslator
-import app.watify.data.recordings.RecordingsRepository
+import app.watify.data.playlists.Playlist
+import app.watify.data.tracks.TracksRepository
 import app.watify.player.queue.EMPTY_QUEUE
 import app.watify.player.queue.Persisted
 import app.watify.player.queue.PlayerStateStore
@@ -12,68 +15,71 @@ import app.watify.player.queue.QueueSource
 import app.watify.player.queue.QueueState
 import app.watify.player.queue.QueueTrack
 import app.watify.player.queue.afterEnded
-import app.watify.player.queue.enqueueAll
-import app.watify.player.queue.enqueueManual
-import app.watify.player.queue.moveItem
-import app.watify.player.queue.shouldRestart
-import app.watify.player.queue.skipCurrent
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import app.watify.player.queue.clearManual as queueClearManual
 import app.watify.player.queue.current as queueCurrent
+import app.watify.player.queue.enqueueAll
+import app.watify.player.queue.enqueueManual
 import app.watify.player.queue.jumpSkipping as queueJumpSkipping
+import app.watify.player.queue.moveItem
 import app.watify.player.queue.next as queueNext
 import app.watify.player.queue.playList as queuePlayList
 import app.watify.player.queue.playNow as queuePlayNow
 import app.watify.player.queue.prev as queuePrev
 import app.watify.player.queue.removeAt as queueRemoveAt
+import app.watify.player.queue.shouldRestart
+import app.watify.player.queue.skipCurrent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import okio.source
 
 /**
- * Logika odtwarzacza w serwisie — EN w docs/mobile-spec.md (odpowiednik webowego PlayerProvider).
- * Bez zależności od Androida; wszystkie wywołania (także z [low]) na jednym wątku (w serwisie: główny).
+ * The logic of the player, in the service: rules P in docs/mobile/android-contract.md. Knows nothing of
+ * Android; every call, also from [low], comes on one thread (in the service the main one).
  */
 class PlaybackEngine(
     private val low: LowLevelPlayer,
-    private val recordings: RecordingsRepository,
+    private val tracks: TracksRepository,
     private val store: PlayerStateStore,
     private val translator: ErrorTranslator,
     private val clock: Clock,
     private val scope: CoroutineScope,
+    private val listens: ListenTracker? = null,
 ) : MusicPlayer {
     private val _state = MutableStateFlow(PlayerUiState())
     override val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
     private var queue: QueueState = EMPTY_QUEUE
-    /** Kolejność wstawiania zachowana (zapis jako lista). */
+    /** Keeps the order of adding, as it is stored as a list. */
     private var manual: Set<String> = emptySet()
     private var source: QueueSource? = null
     private var notice: String? = null
 
-    /** Pozycja pokazywana w stanie (odświeżana co 500 ms w trakcie grania, od razu przy przewinięciu). */
+    /** The position in the state: updated every 500 ms while playing, and at once by a seek. */
     private var positionMs: Long = 0
-    /** Pozycja startowa bieżącego, gdy link nie jest wczytany (restore, przewinięcie przed Play, odświeżenie linku). */
+    /** Where the current track starts when its link is not loaded (restored, sought before play, a new link). */
     private var pendingPositionMs: Long = 0
 
-    /** `uid` utworu, którego link jest wczytany w [low] (null — brak). */
+    /** `uid` of the track whose link [low] has loaded; null for none. */
     private var loadedUid: String? = null
-    /** Numer bieżącego żądania o link — odpowiedzi na starsze są ignorowane (EN38). */
+    /** Number of the current request for a link: answers to older ones are ignored. */
     private var requestSeq = 0
     private var linkPending = false
-    /** Użytkownik chce, żeby grało (decyduje, czy Następne/Poprzednie/usunięcie wznawiają odtwarzanie). */
+    /** The user wants music, so next, previous and removing go on playing. */
     private var wantPlay = false
-    /** Koniec ostatniego utworu kolejki (EN21). */
+    /** The end of the last track of the queue. */
     private var ended = false
-    /** Ostatnie odświeżenie linku po błędzie (EN36–EN37). */
+    /** The last time a new link was asked for after an error. */
     private var refreshedUid: String? = null
     private var refreshedAt = 0L
 
     private var released = false
-    /** Komenda przyszła przed końcem [restore] — wtedy zapisany stan nie nadpisuje nowszego. */
+    /** A command came before [restore] ended, so the stored state must not replace the newer one. */
     private var touched = false
 
     private var tickJob: Job? = null
@@ -89,9 +95,9 @@ class PlaybackEngine(
         low.setListener(listener)
     }
 
-    // --- Cykl życia ---------------------------------------------------------------------------
+    // --- Life cycle ---
 
-    /** EN1–EN2: wczytuje stan z [store], wstrzymany, bez linku. */
+    /** Reads the state from [store], paused and without a link. */
     suspend fun restore() {
         val p = store.load()
         if (released || touched) return
@@ -104,15 +110,17 @@ class PlaybackEngine(
         publish()
     }
 
-    /** Natychmiastowy zapis (pauza, onDestroy serwisu). */
+    /** Writes at once (a pause, onDestroy of the service). */
     suspend fun persistNow() {
         if (!released) refreshPosition()
         store.save(snapshot())
     }
 
-    /** EN47: odłącza od [low], kończy pętle i oczekujące żądania. */
+    /** Detaches from [low] and ends the loops and waiting requests. */
     fun release() {
         if (released) return
+        refreshPosition()
+        listens?.end(ListenEnd.Close, positionMs)
         released = true
         requestSeq++
         low.setListener(null)
@@ -133,27 +141,27 @@ class PlaybackEngine(
         if (!begin()) return
         val cur = queueCurrent(queue)
         if (cur != null && cur.id == track.id) {
-            // EN7: to samo nagranie — tylko wznowienie, gdy nie gra.
+            // The same track only goes on if it was not playing.
             if (!buildState().isActive) play()
             return
         }
         if (queue.items.isEmpty()) source = null
         manual = manual + track.uid
         if (cur != null && buildState().status != PlaybackStatus.Ended) {
-            // EN6' (29.11): przerwany bieżący to pominięcie — znika z kolejki, nowy utwór wchodzi na jego miejsce.
+            // Interrupting the current track skips it: it leaves the queue and the new one takes its place.
             manual = manual - cur.uid
             val items = queue.items.toMutableList()
             items[queue.index] = track
             switchTo(QueueState(items, queue.index), autoplay = true)
             return
         }
-        // Bez bieżącego albo po naturalnym końcu (Ended) — jak dotąd: bieżący zostaje w historii.
+        // Without a current track, or after it ended by itself, that one stays in the history.
         switchTo(queuePlayNow(queue, track), autoplay = true)
     }
 
     override fun enqueue(track: QueueTrack) {
         if (!begin()) return
-        // Q21: miejsce wyznacza zbiór sprzed dopisania tego utworu.
+        // The place depends on what had been added before this track.
         queue = enqueueManual(queue, track, manual)
         manual = manual + track.uid
         changed()
@@ -164,11 +172,11 @@ class PlaybackEngine(
         if (index !in queue.items.indices) return
         val cur = queueCurrent(queue)
         if (queue.items[index].uid == cur?.uid) {
-            // EN52: ten sam indeks — wznowienie.
+            // The same index only goes on playing.
             play()
             return
         }
-        // EN22': skok w przód pomija bieżący — znika z kolejki i z `manual`.
+        // A jump ahead skips the current track: it leaves the queue and `manual`.
         if (cur != null && index > queue.index) manual = manual - cur.uid
         switchTo(queueJumpSkipping(queue, index), autoplay = true)
     }
@@ -177,12 +185,12 @@ class PlaybackEngine(
         if (!begin()) return
         val cur = queueCurrent(queue)
         if (cur == null) {
-            // EN15a: bez bieżącego — start od pierwszego, nic nie jest usuwane.
+            // Without a current track it starts from the first one and removes nothing.
             val following = queueNext(queue) ?: return
             switchTo(following, autoplay = wantsPlayback())
             return
         }
-        // EN14'–EN16': pominięty bieżący znika z kolejki i z `manual`; na ostatnim — nic.
+        // The skipped track leaves the queue and `manual`; at the last one nothing happens.
         val following = skipCurrent(queue) ?: return
         manual = manual - cur.uid
         switchTo(following, autoplay = wantsPlayback())
@@ -225,7 +233,7 @@ class PlaybackEngine(
 
     override fun clearManual() {
         if (!begin()) return
-        // EN28': historia i bieżący zostają razem ze znaczkiem „Dodane”.
+        // The history and the current track stay, with their "Added" mark.
         queue = queueClearManual(queue, manual)
         val remaining = queue.items.mapTo(HashSet()) { it.uid }
         manual = manual.filterTo(LinkedHashSet()) { it in remaining }
@@ -234,7 +242,7 @@ class PlaybackEngine(
 
     override fun playlistItemsAdded(playlistId: String, tracks: List<QueueTrack>) {
         if (!begin()) return
-        // EN29–EN30: tylko dla grającej playlisty; odtwarzanie się nie zmienia.
+        // Only for the playlist that plays; the playback does not change.
         if (source != QueueSource.Playlist(playlistId) || tracks.isEmpty()) return
         queue = enqueueAll(queue, tracks)
         changed()
@@ -244,7 +252,7 @@ class PlaybackEngine(
         if (!begin()) return
         val track = queueCurrent(queue)
         if (track == null) {
-            // EN10: kolejka bez bieżącego — start od pierwszego.
+            // A queue without a current track starts from the first one.
             val first = queueNext(queue)
             if (first != null) switchTo(first, autoplay = true)
             return
@@ -253,7 +261,7 @@ class PlaybackEngine(
         if (loadedUid == track.uid) {
             wantPlay = true
             if (ended) {
-                // EN21: po końcu kolejki — od początku bieżącego (link nadal ważny).
+                // After the end of the queue: from the start of the current track, whose link still works.
                 ended = false
                 positionMs = 0
                 low.seekTo(0)
@@ -283,7 +291,7 @@ class PlaybackEngine(
         if (loadedUid == track.uid) {
             low.seekTo(target)
         } else {
-            // EN40: link niewczytany — pozycja startowa przy Play.
+            // Without a loaded link this is where play will start.
             pendingPositionMs = target
         }
         this.positionMs = target
@@ -297,9 +305,9 @@ class PlaybackEngine(
         publish()
     }
 
-    // --- Wewnętrzne ----------------------------------------------------------------------------
+    // --- Inside ---
 
-    /** false po [release]; inaczej oznacza, że stan zmienia się po restore. */
+    /** false after [release]; otherwise notes that the state changed since the restore. */
     private fun begin(): Boolean {
         if (released) return false
         touched = true
@@ -308,8 +316,11 @@ class PlaybackEngine(
 
     private fun wantsPlayback(): Boolean = wantPlay || buildState().isActive
 
-    /** Zmiana bieżącego: gra dalej, jeśli grało, inaczej tylko przełącza (link pobierany leniwie). */
+    /** Another current track: goes on playing if it played, else only switches (the link waits for play). */
     private fun switchTo(state: QueueState, autoplay: Boolean) {
+        // A natural end has already closed the listen, then this does nothing.
+        refreshPosition()
+        listens?.end(if (queueCurrent(state) == null) ListenEnd.Stop else ListenEnd.Skip, positionMs)
         queue = state
         ended = false
         pendingPositionMs = 0
@@ -326,27 +337,27 @@ class PlaybackEngine(
         changed()
     }
 
-    /** „Wczytaj i graj”: pobiera podpisany link i startuje od [pendingPositionMs]. */
+    /** Asks for a link and plays from [pendingPositionMs]. */
     private fun loadAndPlay(track: QueueTrack) {
         val seq = ++requestSeq
         wantPlay = true
         linkPending = true
         ended = false
         if (loadedUid != null && loadedUid != track.uid) {
-            // Poprzedni utwór milknie od razu, nie dopiero po odpowiedzi.
+            // The earlier track goes silent at once, not after the answer.
             loadedUid = null
             low.unload()
         }
         positionMs = pendingPositionMs
         publish()
         scope.launch {
-            val result = recordings.streamLink(track.id)
+            val result = tracks.streamLink(track.id)
             if (released || seq != requestSeq) return@launch
             linkPending = false
             when (result) {
                 is ApiResult.Success -> {
                     loadedUid = track.uid
-                    low.load(result.value.url, pendingPositionMs, playWhenReady = true)
+                    low.load(track.id, result.value.url, pendingPositionMs, playWhenReady = true)
                     publish()
                 }
                 is ApiResult.Failure -> {
@@ -361,8 +372,8 @@ class PlaybackEngine(
         }
     }
 
-    /** EN31'–EN33': nagranie usunięte lub prywatne — znika z kolejki; każda porażka skraca kolejkę,
-     *  więc przechodzenie dalej kończy się samo. */
+    /** A track that is gone or private leaves the queue. Every failure makes the queue shorter, so going
+     * on ends by itself. */
     private fun skipUnavailable() {
         val before = queue
         val failed = queueCurrent(before) ?: return
@@ -371,17 +382,17 @@ class PlaybackEngine(
         val hasFollowing = before.index < before.items.size - 1
         when {
             after.items.isEmpty() -> {
-                // EN32': nic nie zostało — Idle.
+                // Nothing is left.
                 notice = NOTHING_AVAILABLE
                 switchTo(after, autoplay = false)
             }
             hasFollowing -> {
-                // EN31': na miejscu usuniętego jest następny.
+                // The next track sits at the place of the removed one.
                 notice = SKIPPED
                 switchTo(after, autoplay = true)
             }
             else -> {
-                // EN33': był ostatni — zatrzymanie na poprzednim (z historii), bez pobierania linku.
+                // It was the last: stops at the one before, from the history, without asking for a link.
                 notice = SKIPPED
                 wantPlay = false
                 switchTo(after, autoplay = false)
@@ -389,7 +400,7 @@ class PlaybackEngine(
         }
     }
 
-    /** Zatrzymanie: pauza, anulowanie żądania o link, opcjonalny komunikat. */
+    /** Pauses, drops the request for a link and shows [message] if there is one. */
     private fun stop(message: String? = null, persist: Boolean = true) {
         refreshPosition()
         wantPlay = false
@@ -401,7 +412,7 @@ class PlaybackEngine(
         if (persist) scheduleSave()
     }
 
-    /** Usuwa link z [low] (bez odtwarzania). */
+    /** Drops the link from [low], which stops the sound. */
     private fun unloadLink() {
         requestSeq++
         linkPending = false
@@ -414,11 +425,11 @@ class PlaybackEngine(
         val track = queueCurrent(queue)
         if (track != null && loadedUid == track.uid) {
             if (low.isPlaying) {
-                // EN35: udany start.
+                // It started.
                 wantPlay = true
                 ended = false
             } else if (!low.isBuffering && wantPlay && !linkPending) {
-                // Pauza z zewnątrz (słuchawki, utrata fokusu audio) też kończy chęć grania.
+                // A pause from outside (headphones, lost audio focus) ends the wish to play too.
                 wantPlay = false
                 refreshPosition()
                 scheduleSave()
@@ -431,12 +442,14 @@ class PlaybackEngine(
         if (released) return
         val track = queueCurrent(queue) ?: return
         if (loadedUid != track.uid) return
+        refreshPosition()
+        listens?.end(ListenEnd.Complete, positionMs)
         val following = afterEnded(queue)
         if (following != null) {
             switchTo(following, autoplay = true)
             return
         }
-        // EN21: koniec kolejki — zatrzymanie na ostatnim utworze, pozycja na końcu.
+        // The end of the queue: stops at the last track, at its end.
         stop(persist = false)
         ended = true
         positionMs = currentDurationMs() ?: positionMs
@@ -450,9 +463,9 @@ class PlaybackEngine(
         if (loadedUid != track.uid) return
         val position = low.positionMs().coerceAtLeast(0)
         val now = clock.nowMillis()
-        // Druga porażka tego samego utworu w ciągu 10 s — bez kolejnego odświeżania (EN37).
+        // The second failure of the same track within 10 s: no new link this time (P3).
         val recentlyRefreshed = refreshedUid == track.uid && now - refreshedAt < REFRESH_INTERVAL_MS
-        // Link do ponownego pobrania przy następnym Play, od miejsca błędu.
+        // The next play asks for a new link and starts where the error was.
         loadedUid = null
         pendingPositionMs = position
         positionMs = position
@@ -460,13 +473,13 @@ class PlaybackEngine(
             stop(message = PLAYBACK_FAILED)
             return
         }
-        // EN36: prawdopodobnie wygasł link — nowy i wznowienie od tego samego miejsca.
+        // The link has probably expired: a new one, from the same position.
         refreshedUid = track.uid
         refreshedAt = now
         if (wantPlay) loadAndPlay(track) else publish()
     }
 
-    /** Pozycja z [low], gdy link bieżącego jest wczytany. */
+    /** The position from [low] when it has the current track loaded. */
     private fun refreshPosition() {
         val track = queueCurrent(queue) ?: return
         if (loadedUid == track.uid && !ended) positionMs = low.positionMs().coerceAtLeast(0)
@@ -484,9 +497,9 @@ class PlaybackEngine(
         val status = when {
             track == null -> PlaybackStatus.Idle
             ended -> PlaybackStatus.Ended
-            // wantPlay: po pause() nie pokazujemy Playing, zanim odtwarzacz zgłosi zmianę.
+            // With wantPlay: after pause() it is not Playing, even before the player says so.
             loaded && wantPlay && low.isPlaying -> PlaybackStatus.Playing
-            // EN46; także tuż po load(), zanim odtwarzacz zgłosi stan.
+            // Also right after load(), before the player reports anything.
             loaded && wantPlay -> PlaybackStatus.Buffering
             else -> PlaybackStatus.Paused
         }
@@ -504,11 +517,18 @@ class PlaybackEngine(
 
     private fun publish() {
         if (released) return
-        _state.value = buildState()
+        val next = buildState()
+        _state.value = next
+        val track = next.current
+        if (track != null && next.status == PlaybackStatus.Playing) {
+            listens?.playing(track, positionMs)
+        } else {
+            listens?.paused()
+        }
         syncTicker()
     }
 
-    /** Zmiana kolejki, `manual` lub `source` (EN43). */
+    /** After a change of the queue, `manual` or `source`. */
     private fun changed() {
         publish()
         scheduleSave()
@@ -522,7 +542,7 @@ class PlaybackEngine(
         manual = manual.toList(),
     )
 
-    /** Zapisy w kolejności wywołań; każdy z migawką z chwili wywołania. */
+    /** Writes in the order of the calls, each with the state at that moment. */
     private fun scheduleSave() {
         val p = snapshot()
         val previous = saveJob
@@ -532,7 +552,7 @@ class PlaybackEngine(
         }
     }
 
-    /** EN41–EN42: pozycja co 500 ms, zapis co ~5 s — tylko w trakcie grania. */
+    /** The position every 500 ms and a write about every 5 s, only while playing. */
     private fun syncTicker() {
         val track = queueCurrent(queue)
         val running = !released && track != null && loadedUid == track.uid && wantPlay && low.isPlaying
@@ -554,11 +574,11 @@ class PlaybackEngine(
     }
 
     companion object {
-        const val SKIPPED = "Pominięto niedostępne nagranie"
-        const val NOTHING_AVAILABLE = "Żadne nagranie z kolejki nie jest dostępne"
-        const val PLAYBACK_FAILED = "Nie udało się odtworzyć nagrania"
+        const val SKIPPED = "Skipped a track that is not available"
+        const val NOTHING_AVAILABLE = "No track in the queue is available"
+        const val PLAYBACK_FAILED = "The track could not be played"
 
-        private val UNAVAILABLE = setOf(403, 404, 422)
+        private val UNAVAILABLE = setOf(403, 404, 409, 422)
         private const val REFRESH_INTERVAL_MS = 10_000L
         private const val TICK_MS = 500L
         private const val SAVE_EVERY_TICKS = 10

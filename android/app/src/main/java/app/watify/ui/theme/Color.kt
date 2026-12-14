@@ -2,9 +2,9 @@ package app.watify.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Paleta Watify 1:1 z frontend/src/index.css (@theme).
-// ink — neutralne z nutą fioletu (granat nocnego studia); accent — „sodium”, bursztyn lampek VU.
-// Odcienie 700 (jasny motyw) i 300 (ciemny) to kolory tekstu akcentu — kontrast ≥ 4,5:1.
+// The palette of the app.
+// ink: neutral with a little violet, a studio at night; accent: "sodium", the amber of VU lamps.
+// 700 (light theme) and 300 (dark) are the accent as text: contrast at least 4.5:1.
 
 val Ink50 = Color(0xFFF6F5FB)
 val Ink100 = Color(0xFFECEBF4)
@@ -30,7 +30,7 @@ val Accent800 = Color(0xFF864709)
 val Accent900 = Color(0xFF6E3A0C)
 val Accent950 = Color(0xFF3F1D02)
 
-// Czerwienie Tailwinda (ErrorBox w webie: red-50/800, dark: red-950/200; tekst błędu red-700 / dark:red-300).
+// Reds for errors.
 internal val Red50 = Color(0xFFFEF2F2)
 internal val Red200 = Color(0xFFFECACA)
 internal val Red300 = Color(0xFFFCA5A5)

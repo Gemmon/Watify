@@ -35,7 +35,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 
 ## T. Tracks
 
-- T1. The creator's name comes from `GET /users/{id}`, cached in memory per user and asked for once even when many rows need it at the same time. Until it is known the row shows no name; a failure is not cached.
+- T1. The creator's name comes from `GET /users/{id}`, cached in memory per user and asked for once even when many rows need it at the same time. A page of tracks is shown together with its names. A name that cannot be read stays empty, never fails the list, and is asked for again next time.
 - T2. Liked state comes from reading all pages of `GET /me/likes` once per session (100 per page, at most 20 pages). Guests have no liked state.
 - T3. Like and unlike change the heart at once and put it back if the request fails.
 - T4. A cover uses `cover_256_url` in lists and `cover_512_url` on the track screen. Its cache key is the track id and the variant, never the URL. Without one, the cover generated from the id is shown.

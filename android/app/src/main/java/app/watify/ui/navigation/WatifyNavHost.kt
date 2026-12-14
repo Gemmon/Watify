@@ -1,57 +1,6 @@
 package app.watify.ui.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.NavDestination
-import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
-import app.watify.AppContainer
-import app.watify.data.account.SessionState
-import app.watify.ui.account.AccountViewModel
-import app.watify.ui.account.LoginScreen
-import app.watify.ui.account.LoginViewModel
-import app.watify.ui.account.RegisterScreen
-import app.watify.ui.account.RegisterViewModel
-import app.watify.ui.common.deletedPlaylistMessage
-import app.watify.ui.common.deletedRecordingMessage
-import app.watify.ui.menu.AppMenu
-import app.watify.ui.menu.LocalOpenMenu
-import app.watify.ui.menu.MenuDestination
-import app.watify.ui.playlists.AddRecordingsEffect
-import app.watify.ui.playlists.AddRecordingsViewModel
-import app.watify.ui.playlists.MyPlaylistsScreen
-import app.watify.ui.playlists.MyPlaylistsViewModel
-import app.watify.ui.playlists.NewPlaylistScreen
-import app.watify.ui.playlists.NewPlaylistViewModel
-import app.watify.ui.playlists.PlaylistEffect
-import app.watify.ui.playlists.PlaylistScreen
-import app.watify.ui.playlists.PlaylistViewModel
-import app.watify.ui.profile.ProfilePlaylistsViewModel
-import app.watify.ui.recording.AddToPlaylistSheet
-import app.watify.ui.recording.FollowState
-import app.watify.ui.recording.addToPlaylistMenuAction
-import app.watify.ui.recording.followStart
-import app.watify.ui.recording.followUpdate
-import app.watify.ui.recording.manageMenuActions
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -59,43 +8,37 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.runtime.saveable.Saver
-import app.watify.ui.recording.AddToPlaylistViewModel
-import app.watify.ui.theme.ThemeViewModel
-import app.watify.ui.profile.ProfileScreen
-import app.watify.ui.profile.ProfileViewModel
-import app.watify.ui.rating.RatingSection
-import app.watify.ui.rating.RatingViewModel
-import app.watify.ui.recording.RecordingManageEffect
-import app.watify.ui.recording.RecordingManageSection
-import app.watify.ui.recording.RecordingManageViewModel
-import app.watify.ui.recording.RecordingScreen
-import app.watify.ui.recording.RecordingViewModel
-import app.watify.ui.recordings.RecordingsScreen
-import app.watify.ui.recordings.RecordingsViewModel
-import app.watify.ui.search.SearchScreen
-import app.watify.ui.search.SearchViewModel
-import app.watify.ui.social.CommentsSection
-import app.watify.ui.social.CommentsViewModel
-import app.watify.ui.social.LikeButton
-import app.watify.ui.social.LikeViewModel
-import app.watify.ui.top.TopRecordingsScreen
-import app.watify.ui.top.TopRecordingsViewModel
-import app.watify.ui.upload.UploadScreen
-import app.watify.ui.upload.UploadViewModel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,51 +46,139 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import app.watify.AppContainer
+import app.watify.core.session.User
+import app.watify.data.account.SessionState
+import app.watify.data.legal.LegalDoc
+import app.watify.data.playlists.Playlist
+import app.watify.data.safety.ReportTarget
+import app.watify.data.social.Comment
+import app.watify.data.tracks.Track
+import app.watify.data.tracks.TrackStatus
+import app.watify.data.users.FollowList
+import app.watify.player.queue.ListenSource
+import app.watify.ui.account.AccountViewModel
+import app.watify.ui.account.ForgotPasswordScreen
+import app.watify.ui.account.ForgotPasswordViewModel
+import app.watify.ui.account.LoginScreen
+import app.watify.ui.account.LoginViewModel
+import app.watify.ui.account.RegisterScreen
+import app.watify.ui.account.RegisterViewModel
+import app.watify.ui.account.TermsDialog
+import app.watify.ui.account.TermsViewModel
+import app.watify.ui.browse.BrowseScreen
+import app.watify.ui.browse.BrowseViewModel
+import app.watify.ui.common.OwnListViewModel
 import app.watify.ui.common.WatIcons
+import app.watify.ui.home.HomeScreen
+import app.watify.ui.home.HomeViewModel
+import app.watify.ui.legal.LegalScreen
+import app.watify.ui.legal.LegalViewModel
+import app.watify.ui.menu.AppMenu
+import app.watify.ui.menu.LocalOpenMenu
+import app.watify.ui.menu.MenuDestination
 import app.watify.ui.menu.MenuEntry
 import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.player.MiniPlayer
 import app.watify.ui.player.NotificationPermissionEffect
 import app.watify.ui.player.PlayerViewModel
 import app.watify.ui.player.QueueSheet
+import app.watify.ui.playlists.AddTracksViewModel
+import app.watify.ui.playlists.MyPlaylistsScreen
+import app.watify.ui.playlists.NewPlaylistScreen
+import app.watify.ui.playlists.NewPlaylistViewModel
+import app.watify.ui.playlists.PlaylistEffect
+import app.watify.ui.playlists.PlaylistScreen
+import app.watify.ui.playlists.PlaylistViewModel
+import app.watify.ui.profile.ProfileEffect
+import app.watify.ui.profile.ProfileScreen
+import app.watify.ui.profile.ProfileViewModel
+import app.watify.ui.safety.ReportDialog
+import app.watify.ui.safety.ReportSubject
+import app.watify.ui.safety.ReportViewModel
+import app.watify.ui.search.SearchScreen
+import app.watify.ui.search.SearchViewModel
+import app.watify.ui.settings.SettingsScreen
+import app.watify.ui.settings.SettingsViewModel
+import app.watify.ui.social.CommentsSection
+import app.watify.ui.social.CommentsViewModel
+import app.watify.ui.social.LikeButton
+import app.watify.ui.social.LikeViewModel
+import app.watify.ui.theme.ThemeViewModel
+import app.watify.ui.track.AddToPlaylistSheet
+import app.watify.ui.track.AddToPlaylistViewModel
+import app.watify.ui.track.FollowState
+import app.watify.ui.track.PlayerMenuAction
+import app.watify.ui.track.TrackOwnerSection
+import app.watify.ui.track.TrackOwnerViewModel
+import app.watify.ui.track.TrackScreen
+import app.watify.ui.track.TrackViewModel
+import app.watify.ui.track.followStart
+import app.watify.ui.track.followUpdate
+import app.watify.ui.tracks.LikesScreen
+import app.watify.ui.tracks.LocalBlockedUsers
+import app.watify.ui.tracks.LocalTrackReport
+import app.watify.ui.tracks.LocalUserId
+import app.watify.ui.tracks.RowActions
+import app.watify.ui.upload.UploadScreen
+import app.watify.ui.upload.UploadViewModel
+import app.watify.ui.users.UserListScreen
+import app.watify.ui.users.UserListViewModel
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
+/** The whole app: the drawer, the screens, and the player under them. */
 @Composable
 fun WatifyNavHost(
     container: AppContainer,
     themeViewModel: ThemeViewModel,
     navController: NavHostController = rememberNavController(),
 ) {
-    // Stan sesji wspólny dla całej aplikacji (zakres aktywności).
-    val scopeHolder = rememberCoroutineScope()
-    val accountViewModel: AccountViewModel = viewModel(
-        factory = viewModelFactory { initializer { AccountViewModel(container.accountRepository) } },
-    )
+    val scope = rememberCoroutineScope()
+    val accountViewModel = vm { AccountViewModel(container.accountRepository, container::beforeLogout) }
     val session by accountViewModel.session.collectAsStateWithLifecycle()
     val isLoggingOut by accountViewModel.isLoggingOut.collectAsStateWithLifecycle()
     val theme by themeViewModel.theme.collectAsStateWithLifecycle()
+    val blocked by container.safetyRepository.justBlocked.collectAsStateWithLifecycle()
+    val user = (session as? SessionState.LoggedIn)?.user
 
-    // Etap 6: jeden PlayerViewModel na Activity — mini-odtwarzacz, kolejka, Play na listach i playliście.
-    val playerVm: PlayerViewModel = viewModel(
-        factory = viewModelFactory { initializer { PlayerViewModel(container.musicPlayer) } },
-    )
+    val playerVm = vm { PlayerViewModel(container.musicPlayer) }
     val playerState by playerVm.state.collectAsStateWithLifecycle()
     var queueOpen by rememberSaveable { mutableStateOf(false) }
-    // Etap 7: „⋮ → Dodaj do playlisty” na listach — arkusz dla wskazanego nagrania (tylko zalogowany).
     var addToPlaylistFor by rememberSaveable { mutableStateOf<String?>(null) }
-    val onAddToPlaylist: ((String) -> Unit)? =
-        if (session is SessionState.LoggedIn) { id -> addToPlaylistFor = id } else null
+    var report by rememberSaveable(stateSaver = ReportSaver) { mutableStateOf<OpenReport?>(null) }
+    var reportCount by rememberSaveable { mutableIntStateOf(0) }
+    var afterTerms by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    val onAddToPlaylist: ((String) -> Unit)? = if (user != null) { id -> addToPlaylistFor = id } else null
+    val onReport: ((ReportTarget, String) -> Unit)? = if (user == null) null else { target, id ->
+        reportCount++
+        report = OpenReport(ReportSubject(target, id), reportCount)
+    }
+
     val playerSnackbar = remember { SnackbarHostState() }
-    val showPlayerMessage: (String) -> Unit = remember(playerSnackbar, scopeHolder) {
+    val showPlayerMessage: (String) -> Unit = remember(playerSnackbar, scope) {
         { message ->
-            scopeHolder.launch {
+            scope.launch {
                 playerSnackbar.currentSnackbarData?.dismiss()
                 playerSnackbar.showSnackbar(message)
             }
         }
     }
-    // U1: komunikat odtwarzacza (np. pominięte nagranie) → Snackbar, potem dismissNotice.
     LaunchedEffect(playerState.notice) {
         playerState.notice?.let { notice ->
             playerVm.dismissNotice()
@@ -156,15 +187,11 @@ fun WatifyNavHost(
     }
     NotificationPermissionEffect(playerVm, container.playerStateStore)
 
-    // Szuflada nawigacji z lewej na każdym ekranie: ☰ w górnym pasku (LocalOpenMenu) albo gest.
     val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = scopeHolder
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentMenu = backStackEntry?.let { menuDestinationOf(it, session) }
-    // Menu tylko na głównych oknach; w szczegółach i formularzach — sama strzałka wstecz, bez gestu.
     val menuEnabled = backStackEntry?.destination?.let(::isMainScreen) ?: true
-    // Systemowe „wstecz” przy otwartej szufladzie najpierw ją zamyka.
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = menuEnabled || drawerState.isOpen,
@@ -173,17 +200,16 @@ fun WatifyNavHost(
                 session = session,
                 isLoggingOut = isLoggingOut,
                 theme = theme,
-                current = currentMenu,
+                current = backStackEntry?.let { menuDestinationOf(it, user?.id) },
                 onNavigate = { destination ->
                     scope.launch { drawerState.close() }
-                    navController.navigateFromMenu(destination, session)
+                    navController.navigateFromMenu(destination, user?.id)
                 },
                 onLogout = accountViewModel::logout,
                 onSelectTheme = themeViewModel::select,
-                // U2: „Kolejka” — arkusz, nie ekran (licznik pozycji w kolejce).
                 extraMainEntries = listOf(
                     MenuEntry(
-                        "Kolejka",
+                        "Queue",
                         WatIcons.Queue,
                         selected = false,
                         onClick = {
@@ -191,497 +217,510 @@ fun WatifyNavHost(
                             queueOpen = true
                         },
                         badge = playerState.queue.items.size,
-                        badgeLabel = "w kolejce",
+                        badgeLabel = "in the queue",
                     ),
                 ),
             )
         },
     ) {
-    CompositionLocalProvider(
-        LocalOpenMenu provides { scope.launch { drawerState.open() } },
-        LocalPlayerMessages provides showPlayerMessage,
-    ) {
-    // U1: mini-odtwarzacz raz, pod NavHost, na wszystkich ekranach. Gdy jest widoczny, dolne wstawki (pasek
-    // nawigacji, klawiatura) do jego wysokości są „zużyte” — Scaffoldy ekranów nie dodają drugiego odstępu.
-    // Etap 7: na pełnoekranowym odtwarzaczu mini-odtwarzacz jest ukryty.
-    val onPlayerScreen = backStackEntry?.destination?.hasRoute<RecordingRoute>() == true
-    val showMiniPlayer = playerState.queue.items.isNotEmpty() && !onPlayerScreen
-    val density = LocalDensity.current
-    var miniPlayerHeight by remember { mutableStateOf(0.dp) }
-    Column(Modifier.fillMaxSize()) {
-    Box(
-        Modifier
-            .weight(1f)
-            .fillMaxWidth()
-            .then(if (showMiniPlayer) Modifier.consumeWindowInsets(PaddingValues(bottom = miniPlayerHeight)) else Modifier),
-    ) {
-    NavHost(
-        navController = navController,
-        startDestination = RecordingsRoute,
-        // Pod wjeżdżającym / zjeżdżającym odtwarzaczem ekran zostaje widoczny (bez przenikania); inne przejścia
-        // jak domyślne w NavHost.
-        exitTransition = {
-            if (targetState.destination.hasRoute<RecordingRoute>()) ExitTransition.KeepUntilTransitionsFinished
-            else fadeOut(tween(DEFAULT_FADE_MS))
-        },
-        popEnterTransition = {
-            if (initialState.destination.hasRoute<RecordingRoute>()) EnterTransition.None
-            else fadeIn(tween(DEFAULT_FADE_MS))
-        },
-    ) {
-        composable<RecordingsRoute> { entry ->
-            val vm: RecordingsViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer { RecordingsViewModel(container.recordingsRepository, container.errorTranslator) }
-                },
-            )
-            RecordingsScreen(
-                viewModel = vm,
-                onOpenRecording = { id -> navController.navigate(RecordingRoute(id)) },
-                onUpload = { navController.navigate(UploadRoute) },
-                onOpenSearch = { navController.navigate(SearchRoute) },
-                onOpenProfile = { userId -> navController.navigate(ProfileRoute(userId)) },
-                flash = flashOf(entry, onFlash = vm::refresh),
-                onFlashShown = { entry.savedStateHandle[FLASH_KEY] = null },
-                player = playerVm,
-                onAddToPlaylist = onAddToPlaylist,
-            )
-        }
-        composable<PlaylistsRoute> { entry ->
-            val vm: MyPlaylistsViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        MyPlaylistsViewModel(container.playlistsRepository, container.accountRepository, container.errorTranslator)
-                    }
-                },
-            )
-            MyPlaylistsScreen(
-                viewModel = vm,
-                onOpenPlaylist = { id -> navController.navigate(PlaylistRoute(id)) },
-                onNewPlaylist = { navController.navigate(NewPlaylistRoute) },
-                onLogin = { navController.navigate(LoginRoute(ReturnTarget.Back)) },
-                onBack = { navController.popBackStack() },
-                flash = flashOf(entry, onFlash = vm::refresh),
-                onFlashShown = { entry.savedStateHandle[FLASH_KEY] = null },
-            )
-        }
-        composable<NewPlaylistRoute> {
-            val vm: NewPlaylistViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        NewPlaylistViewModel(container.playlistsRepository, container.accountRepository, container.errorTranslator)
-                    }
-                },
-            )
-            NewPlaylistScreen(
-                viewModel = vm,
-                onCreated = { id ->
-                    navController.navigate(PlaylistRoute(id, addRecordings = true)) {
-                        popUpTo<NewPlaylistRoute> { inclusive = true }
-                    }
-                },
-                onRequireLogin = {
-                    navController.navigate(LoginRoute(ReturnTarget.Back)) {
-                        popUpTo<NewPlaylistRoute> { inclusive = true }
-                    }
-                },
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable<PlaylistRoute> { entry ->
-            val route = entry.toRoute<PlaylistRoute>()
-            val vm: PlaylistViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        PlaylistViewModel(
-                            playlistId = route.id,
-                            playlists = container.playlistsRepository,
-                            account = container.accountRepository,
-                            translator = container.errorTranslator,
-                            startAdding = route.addRecordings,
-                        )
-                    }
-                },
-            )
-            val addVm: AddRecordingsViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        AddRecordingsViewModel(
-                            playlistId = route.id,
-                            recordings = container.recordingsRepository,
-                            playlists = container.playlistsRepository,
-                            translator = container.errorTranslator,
-                        )
-                    }
-                },
-            )
-            // Panel zna bieżącą zawartość (co już jest, czy pełna); dodany wpis trafia do playlisty.
-            val playlistState by vm.uiState.collectAsStateWithLifecycle()
-            LaunchedEffect(playlistState.playlist) { playlistState.playlist?.let(addVm::onPlaylist) }
-            LaunchedEffect(vm, addVm) {
-                launch {
-                    addVm.effects.collect { effect ->
-                        when (effect) {
-                            is AddRecordingsEffect.Added -> {
-                                vm.onRecordingAdded(effect.entry)
-                                // U5: kolejka grana z tej playlisty dostaje wpis na koniec.
-                                playerVm.onPlaylistItemAdded(route.id, effect.entry)
-                            }
-                        }
-                    }
+        CompositionLocalProvider(
+            LocalOpenMenu provides { scope.launch { drawerState.open() } },
+            LocalPlayerMessages provides showPlayerMessage,
+            LocalUserId provides user?.id,
+            LocalBlockedUsers provides blocked,
+            LocalTrackReport provides onReport?.let { open -> { track: Track -> open(ReportTarget.Track, track.id) } },
+        ) {
+            // The player bar sits once under all screens. While it shows, the insets below it are consumed,
+            // so the Scaffolds above do not add the same space again. The player screen hides it.
+            val onPlayerScreen = backStackEntry?.destination?.hasRoute<TrackRoute>() == true
+            val showMiniPlayer = playerState.queue.items.isNotEmpty() && !onPlayerScreen
+            val density = LocalDensity.current
+            var miniPlayerHeight by remember { mutableStateOf(0.dp) }
+            Column(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .then(
+                            if (showMiniPlayer) Modifier.consumeWindowInsets(PaddingValues(bottom = miniPlayerHeight))
+                            else Modifier,
+                        ),
+                ) {
+                    Screens(
+                        container = container,
+                        navController = navController,
+                        session = session,
+                        playerVm = playerVm,
+                        onAddToPlaylist = onAddToPlaylist,
+                        onReport = onReport,
+                        onRequireTerms = { then -> afterTerms = then },
+                        onOpenQueue = { queueOpen = true },
+                    )
+                    SnackbarHost(
+                        playerSnackbar,
+                        Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars),
+                    )
                 }
-                vm.effects.collect { effect ->
-                    when (effect) {
-                        is PlaylistEffect.Deleted -> navController.afterPlaylistDeleted(effect)
-                    }
+                if (showMiniPlayer) {
+                    MiniPlayer(
+                        state = playerState,
+                        onPlayPause = playerVm::togglePlayPause,
+                        onNext = playerVm::next,
+                        onOpenQueue = { queueOpen = true },
+                        onOpenTrack = { id -> navController.navigate(TrackRoute(id)) { launchSingleTop = true } },
+                        modifier = Modifier.onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
+                    )
                 }
             }
-            PlaylistScreen(
-                viewModel = vm,
-                addRecordingsViewModel = addVm,
-                onOpenRecording = { id -> navController.navigate(RecordingRoute(id)) },
-                onOpenProfile = { userId -> navController.navigate(ProfileRoute(userId)) },
-                onBack = { navController.popBackStack() },
-                player = playerVm,
-                onAddToPlaylist = onAddToPlaylist,
-            )
         }
-        composable<SearchRoute> {
-            val vm: SearchViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer { SearchViewModel(container.recordingsRepository, container.errorTranslator) }
-                },
-            )
-            SearchScreen(
-                viewModel = vm,
-                onOpenRecording = { id -> navController.navigate(RecordingRoute(id)) },
-                onOpenProfile = { userId -> navController.navigate(ProfileRoute(userId)) },
-                onBack = { navController.popBackStack() },
-                player = playerVm,
-                onAddToPlaylist = onAddToPlaylist,
-            )
-        }
-        composable<ProfileRoute> { entry ->
-            val route = entry.toRoute<ProfileRoute>()
-            val vm: ProfileViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        ProfileViewModel(route.userId, container.usersRepository, container.accountRepository, container.errorTranslator)
-                    }
-                },
-            )
-            val playlistsVm: ProfilePlaylistsViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        ProfilePlaylistsViewModel(
-                            route.userId, container.playlistsRepository, container.accountRepository, container.errorTranslator,
-                        )
-                    }
-                },
-            )
-            ProfileScreen(
-                viewModel = vm,
-                onOpenRecording = { id -> navController.navigate(RecordingRoute(id)) },
-                onBack = { navController.popBackStack() },
-                flash = flashOf(entry, onFlash = { vm.refresh(); playlistsVm.refresh() }),
-                onFlashShown = { entry.savedStateHandle[FLASH_KEY] = null },
-                playlistsViewModel = playlistsVm,
-                onOpenPlaylist = { id -> navController.navigate(PlaylistRoute(id)) },
-                onCreatePlaylist = { navController.navigate(NewPlaylistRoute) },
-                player = playerVm,
-                onAddToPlaylist = onAddToPlaylist,
-            )
-        }
-        composable<TopRecordingsRoute> {
-            val vm: TopRecordingsViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer { TopRecordingsViewModel(container.ratingsRepository, container.errorTranslator) }
-                },
-            )
-            TopRecordingsScreen(
-                viewModel = vm,
-                onOpenRecording = { id -> navController.navigate(RecordingRoute(id)) },
-                onBack = { navController.popBackStack() },
-                onOpenProfile = { userId -> navController.navigate(ProfileRoute(userId)) },
-                player = playerVm,
-                onAddToPlaylist = onAddToPlaylist,
-            )
-        }
-        composable<RecordingRoute>(
-            // Etap 7: pełnoekranowy odtwarzacz wjeżdża od dołu i zjeżdża w dół przy minimalizacji.
-            enterTransition = { slideInVertically(tween(PLAYER_SLIDE_MS)) { it } },
-            popExitTransition = { slideOutVertically(tween(PLAYER_SLIDE_MS)) { it } },
-        ) { entry ->
-            val route = entry.toRoute<RecordingRoute>()
-            // NF: ekran śledzi bieżący utwór kolejki — shownId zmienia się po Następne / Poprzednie / końcu utworu.
-            val currentId = playerState.current?.id
-            var follow by rememberSaveable(stateSaver = FollowStateSaver) {
-                mutableStateOf(followStart(route.id, currentId))
-            }
-            LaunchedEffect(currentId) { follow = followUpdate(follow, currentId) }
-            val shownId = follow.shownId
+    }
 
-            // Wszystkie VM ekranu z kluczem po pokazywanym id — zmiana shownId podmienia całą zawartość.
-            val vm: RecordingViewModel = viewModel(
-                key = "rec-$shownId",
-                factory = viewModelFactory {
-                    initializer {
-                        RecordingViewModel(
-                            recordingId = shownId,
-                            recordings = container.recordingsRepository,
-                            player = container.musicPlayer,
-                            translator = container.errorTranslator,
-                        )
-                    }
-                },
-            )
-            val ratingVm: RatingViewModel = viewModel(
-                key = "rating-$shownId",
-                factory = viewModelFactory {
-                    initializer {
-                        RatingViewModel(shownId, container.ratingsRepository, container.accountRepository, container.errorTranslator)
-                    }
-                },
-            )
-            val likeVm: LikeViewModel = viewModel(
-                key = "like-$shownId",
-                factory = viewModelFactory {
-                    initializer {
-                        LikeViewModel(shownId, container.likesRepository, container.accountRepository, container.errorTranslator)
-                    }
-                },
-            )
-            val commentsVm: CommentsViewModel = viewModel(
-                key = "comments-$shownId",
-                factory = viewModelFactory {
-                    initializer {
-                        CommentsViewModel(shownId, container.commentsRepository, container.accountRepository, container.errorTranslator)
-                    }
-                },
-            )
-            val manageVm: RecordingManageViewModel = viewModel(
-                key = "manage-$shownId",
-                factory = viewModelFactory {
-                    initializer {
-                        RecordingManageViewModel(shownId, container.recordingsRepository, container.accountRepository, container.errorTranslator)
-                    }
-                },
-            )
-            val addToPlaylistVm: AddToPlaylistViewModel = viewModel(
-                key = "add-to-playlist-$shownId",
-                factory = viewModelFactory {
-                    initializer {
-                        AddToPlaylistViewModel(
-                            shownId,
-                            container.playlistsRepository,
-                            container.accountRepository,
-                            container.errorTranslator,
-                            onAdded = playerVm::onPlaylistItemAdded,
-                        )
-                    }
-                },
-            )
-            // Etap 5: po edycji świeże szczegóły; po usunięciu — profil właściciela albo lista (administrator).
-            LaunchedEffect(manageVm, vm) {
-                manageVm.effects.collect { effect ->
-                    when (effect) {
-                        is RecordingManageEffect.Updated -> vm.reload()
-                        is RecordingManageEffect.Deleted -> navController.afterRecordingDeleted(effect)
-                    }
-                }
-            }
-
-            // RL5–RL7: zmiana sesji (np. powrót z logowania) przeładowuje szczegóły — własna ocena, polubienie.
-            LaunchedEffect(vm, session) {
-                if (session !is SessionState.Loading) {
-                    vm.onSessionChanged((session as? SessionState.LoggedIn)?.user?.id)
-                }
-            }
-
-            // Akcja gościa → logowanie; Done(Back) wraca na to samo nagranie.
-            val requireLogin by rememberUpdatedState { navController.navigate(LoginRoute(ReturnTarget.Back)) }
-            LaunchedEffect(ratingVm, likeVm, commentsVm) {
-                merge(ratingVm.effects, likeVm.effects, commentsVm.effects).collect { requireLogin() }
-            }
-
-            // Wczytane nagranie → VM zależne od jego danych (uprawnienia, średnia, licznik polubień).
-            val recordingState by vm.uiState.collectAsStateWithLifecycle()
-            val recording = recordingState.recording
-            LaunchedEffect(recording, manageVm, ratingVm, likeVm) {
-                if (recording != null) {
-                    manageVm.onRecording(recording)
-                    ratingVm.onRecording(recording)
-                    likeVm.onRecording(recording)
-                }
-            }
-
-            val openProfile = { userId: String -> navController.navigate(ProfileRoute(userId)) }
-            RecordingScreen(
-                viewModel = vm,
-                // Podwójne dotknięcie / gest + chevron nie zdejmują ekranu spod odtwarzacza.
-                onMinimize = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
-                onOpenProfile = openProfile,
-                onOpenQueue = { queueOpen = true },
-                menuActions = listOfNotNull(addToPlaylistMenuAction(addToPlaylistVm)) + manageMenuActions(manageVm),
-                like = { LikeButton(likeVm) },
-                manage = {
-                    RecordingManageSection(manageVm)
-                    AddToPlaylistSheet(addToPlaylistVm)
-                },
-                social = {
-                    RatingSection(ratingVm)
-                    CommentsSection(commentsVm, onOpenProfile = openProfile)
-                },
-            )
-        }
-        composable<UploadRoute> {
-            val vm: UploadViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        UploadViewModel(container.uploadRepository, container.accountRepository, container.errorTranslator)
-                    }
-                },
-            )
-            UploadScreen(
-                viewModel = vm,
-                files = container.files,
-                onRequireLogin = {
-                    navController.navigate(LoginRoute(ReturnTarget.Upload)) {
-                        popUpTo<UploadRoute> { inclusive = true }
-                    }
-                },
-                onUploaded = { id ->
-                    navController.navigate(RecordingRoute(id)) {
-                        popUpTo<UploadRoute> { inclusive = true }
-                    }
-                },
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable<LoginRoute> { entry ->
-            val route = entry.toRoute<LoginRoute>()
-            val vm: LoginViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer { LoginViewModel(container.accountRepository, container.errorTranslator, route.returnTo) }
-                },
-            )
-            LoginScreen(
-                viewModel = vm,
-                onDone = { target -> navController.finishAuth(target) },
-                onRegister = { navController.navigate(RegisterRoute(route.returnTo)) },
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable<RegisterRoute> { entry ->
-            val route = entry.toRoute<RegisterRoute>()
-            val vm: RegisterViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        RegisterViewModel(container.accountRepository, container.errorTranslator, route.returnTo)
-                    }
-                },
-            )
-            RegisterScreen(
-                viewModel = vm,
-                onDone = { target -> navController.finishAuth(target) },
-                onLogin = {
-                    // Wejście z ekranu logowania — wracamy do niego zamiast dokładać kolejny.
-                    if (navController.previousBackStackEntry?.destination?.hasRoute<LoginRoute>() == true) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate(LoginRoute(route.returnTo)) {
-                            popUpTo<RegisterRoute> { inclusive = true }
-                        }
-                    }
-                },
-                onBack = { navController.popBackStack() },
-            )
-        }
-    }
-    // Bez mini-odtwarzacza (np. na pełnoekranowym) Snackbar nad paskiem nawigacji systemu.
-    SnackbarHost(playerSnackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars))
-    }
-    if (showMiniPlayer) {
-        MiniPlayer(
-            state = playerState,
-            onPlayPause = playerVm::togglePlayPause,
-            onNext = playerVm::next,
-            onOpenQueue = { queueOpen = true },
-            onOpenRecording = { id -> navController.navigate(RecordingRoute(id)) { launchSingleTop = true } },
-            modifier = Modifier.onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
-        )
-    }
-    }
-    }
-    }
     addToPlaylistFor?.let { id ->
         ListAddToPlaylistSheet(container, id, playerVm, onClosed = { addToPlaylistFor = null })
     }
-    if (queueOpen) {
-        QueueSheet(
-            player = playerVm,
-            onDismiss = { queueOpen = false },
+    report?.let { open ->
+        val reportVm = vm("report-${open.number}") {
+            ReportViewModel(open.subject, container.safetyRepository, container.errorTranslator)
+        }
+        ReportDialog(open.subject, reportVm, onClose = { report = null })
+    }
+    afterTerms?.let { then ->
+        TermsDialog(
+            viewModel = vm { TermsViewModel(container.accountRepository, container.errorTranslator) },
+            onAccepted = {
+                afterTerms = null
+                then()
+            },
+            onOpenLegal = { doc ->
+                afterTerms = null
+                navController.navigate(LegalRoute(doc))
+            },
+            onDismiss = { afterTerms = null },
         )
+    }
+    if (queueOpen) QueueSheet(player = playerVm, onDismiss = { queueOpen = false })
+}
+
+@Composable
+private fun Screens(
+    container: AppContainer,
+    navController: NavHostController,
+    session: SessionState,
+    playerVm: PlayerViewModel,
+    onAddToPlaylist: ((String) -> Unit)?,
+    onReport: ((ReportTarget, String) -> Unit)?,
+    onRequireTerms: (then: () -> Unit) -> Unit,
+    onOpenQueue: () -> Unit,
+) {
+    val translator = container.errorTranslator
+    val openTrack: (String) -> Unit = { id -> navController.navigate(TrackRoute(id)) }
+    val openProfile: (String) -> Unit = { id -> navController.navigate(ProfileRoute(id)) }
+    val openPlaylist: (String) -> Unit = { id -> navController.navigate(PlaylistRoute(id)) }
+    val openLogin: () -> Unit = { navController.navigate(LoginRoute()) }
+    val openLegal: (LegalDoc) -> Unit = { doc -> navController.navigate(LegalRoute(doc)) }
+    val back: () -> Unit = { navController.popBackStack() }
+    val actions = RowActions(playerVm, openTrack, openProfile, onAddToPlaylist)
+
+    NavHost(
+        navController = navController,
+        startDestination = HomeRoute,
+        // The screen stays visible under the player that slides in or out; the rest fades as by default.
+        exitTransition = {
+            if (targetState.destination.hasRoute<TrackRoute>()) ExitTransition.KeepUntilTransitionsFinished
+            else fadeOut(tween(FADE_MS))
+        },
+        popEnterTransition = {
+            if (initialState.destination.hasRoute<TrackRoute>()) EnterTransition.None else fadeIn(tween(FADE_MS))
+        },
+    ) {
+        composable<HomeRoute> {
+            HomeScreen(
+                viewModel = vm {
+                    HomeViewModel(container.homeRepository, container.tracksRepository, container.accountRepository, translator)
+                },
+                actions = actions,
+                onSearch = { navController.navigate(SearchRoute) },
+                onBrowse = { navController.navigate(BrowseRoute) },
+                onLogin = openLogin,
+                onRegister = { navController.navigate(RegisterRoute) },
+            )
+        }
+        composable<SearchRoute> {
+            SearchScreen(vm { SearchViewModel(container.tracksRepository, translator) }, actions, back)
+        }
+        composable<BrowseRoute> {
+            BrowseScreen(vm { BrowseViewModel(container.tracksRepository, translator) }, actions, back)
+        }
+        composable<LibraryRoute> { entry ->
+            val listVm = vm {
+                OwnListViewModel(container.accountRepository, translator, Playlist::id) { cursor ->
+                    container.playlistsRepository.mine(cursor = cursor)
+                }
+            }
+            MyPlaylistsScreen(
+                viewModel = listVm,
+                onOpenPlaylist = openPlaylist,
+                onNewPlaylist = { navController.navigate(NewPlaylistRoute) },
+                onLogin = openLogin,
+                onBack = back,
+                flash = flashOf(entry, onFlash = listVm::refresh),
+                onFlashShown = { entry.savedStateHandle[FLASH_KEY] = null },
+            )
+        }
+        composable<LikesRoute> {
+            val listVm = vm {
+                OwnListViewModel(container.accountRepository, translator, Track::id) { cursor ->
+                    container.likesRepository.list(cursor = cursor)
+                }
+            }
+            LikesScreen(listVm, actions, onLogin = openLogin, onBack = back)
+        }
+        composable<ProfileRoute> { entry ->
+            val userId = entry.toRoute<ProfileRoute>().userId
+            val profileVm = vm {
+                ProfileViewModel(
+                    userId, container.usersRepository, container.playlistsRepository, container.safetyRepository,
+                    container.accountRepository, translator,
+                )
+            }
+            val requireLogin by rememberUpdatedState(openLogin)
+            LaunchedEffect(profileVm) {
+                profileVm.effects.collect { effect ->
+                    when (effect) {
+                        ProfileEffect.RequireLogin -> requireLogin()
+                        ProfileEffect.Blocked -> navController.popBackStack()
+                    }
+                }
+            }
+            ProfileScreen(
+                viewModel = profileVm,
+                actions = actions,
+                onOpenPlaylist = openPlaylist,
+                onOpenFollows = { list -> navController.navigate(FollowsRoute(userId, list)) },
+                onReport = onReport?.let { open -> { open(ReportTarget.User, userId) } },
+                onBack = back,
+            )
+        }
+        composable<FollowsRoute> { entry ->
+            val route = entry.toRoute<FollowsRoute>()
+            val isFollowers = route.list == FollowList.Followers
+            UserListScreen(
+                title = if (isFollowers) "Followers" else "Following",
+                emptyText = if (isFollowers) "Nobody follows this profile yet." else "This profile follows nobody yet.",
+                viewModel = vm {
+                    UserListViewModel(translator) { cursor ->
+                        container.usersRepository.follows(route.userId, route.list, cursor = cursor)
+                    }
+                },
+                onOpenProfile = openProfile,
+                onBack = back,
+            )
+        }
+        composable<BlockedRoute> {
+            SignedInOnly(session, back)
+            UserListScreen(
+                title = "Blocked people",
+                emptyText = "You have not blocked anyone.",
+                viewModel = vm {
+                    UserListViewModel(translator, unblock = container.safetyRepository::unblock) { cursor ->
+                        container.safetyRepository.blocked(cursor = cursor)
+                    }
+                },
+                onOpenProfile = openProfile,
+                onBack = back,
+                canUnblock = true,
+            )
+        }
+        composable<NewPlaylistRoute> {
+            val newVm = vm { NewPlaylistViewModel(container.playlistsRepository, container.accountRepository, translator) }
+            NewPlaylistScreen(
+                viewModel = newVm,
+                onCreated = { id ->
+                    navController.navigate(PlaylistRoute(id, addTracks = true)) {
+                        popUpTo<NewPlaylistRoute> { inclusive = true }
+                    }
+                },
+                onRequireLogin = { navController.navigate(LoginRoute()) { popUpTo<NewPlaylistRoute> { inclusive = true } } },
+                onRequireTerms = { onRequireTerms(newVm::submit) },
+                onBack = back,
+            )
+        }
+        composable<PlaylistRoute> { entry ->
+            PlaylistDestination(
+                container, navController, entry.toRoute<PlaylistRoute>(), playerVm,
+                actions, onReport?.let { open -> { id: String -> open(ReportTarget.Playlist, id) } },
+            )
+        }
+        composable<TrackRoute>(
+            enterTransition = { slideInVertically(tween(PLAYER_SLIDE_MS)) { it } },
+            popExitTransition = { slideOutVertically(tween(PLAYER_SLIDE_MS)) { it } },
+        ) { entry ->
+            TrackDestination(container, navController, entry, session, playerVm, onReport, onOpenQueue)
+        }
+        composable<UploadRoute> {
+            UploadScreen(
+                viewModel = vm {
+                    UploadViewModel(container.uploadsRepository, container.tracksRepository, container.accountRepository, translator)
+                },
+                files = container.files,
+                onRequireLogin = {
+                    navController.navigate(LoginRoute(ReturnTarget.Upload)) { popUpTo<UploadRoute> { inclusive = true } }
+                },
+                onRequireTerms = onRequireTerms,
+                onOpenTrack = openTrack,
+                onBack = back,
+            )
+        }
+        composable<SettingsRoute> {
+            SignedInOnly(session, back)
+            SettingsScreen(
+                viewModel = vm { SettingsViewModel(container.profileRepository, translator) },
+                files = container.files,
+                onOpenBlocked = { navController.navigate(BlockedRoute) },
+                onOpenLegal = openLegal,
+                onForgotPassword = { navController.navigate(ForgotPasswordRoute) },
+                onBack = back,
+            )
+        }
+        composable<LegalRoute> { entry ->
+            val doc = entry.toRoute<LegalRoute>().doc
+            LegalScreen(doc.title, vm { LegalViewModel(doc, container.legalRepository, translator) }, back)
+        }
+        composable<LoginRoute> { entry ->
+            val returnTo = entry.toRoute<LoginRoute>().returnTo
+            LoginScreen(
+                viewModel = vm { LoginViewModel(container.accountRepository, translator, returnTo) },
+                onDone = { target ->
+                    navController.popBackStack<LoginRoute>(inclusive = true)
+                    if (target == ReturnTarget.Upload) navController.navigate(UploadRoute)
+                },
+                onRegister = { navController.navigate(RegisterRoute) },
+                onForgotPassword = { navController.navigate(ForgotPasswordRoute) },
+                onBack = back,
+            )
+        }
+        composable<RegisterRoute> {
+            RegisterScreen(
+                viewModel = vm { RegisterViewModel(container.accountRepository, translator) },
+                onLogin = {
+                    // Back to the login screen it was opened from, which knows where to return to.
+                    if (navController.previousBackStackEntry?.destination?.hasRoute<LoginRoute>() == true) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate(LoginRoute()) { popUpTo<RegisterRoute> { inclusive = true } }
+                    }
+                },
+                onOpenLegal = openLegal,
+                onBack = back,
+            )
+        }
+        composable<ForgotPasswordRoute> {
+            ForgotPasswordScreen(vm { ForgotPasswordViewModel(container.accountRepository, translator) }, back)
+        }
     }
 }
 
-/** Arkusz „Dodaj do playlisty” otwierany z menu wiersza listy (etap 7); zamknięcie → [onClosed]. */
+/** A view model of the current screen (or of the activity outside of one), made once by [create]. */
 @Composable
-private fun ListAddToPlaylistSheet(
+private inline fun <reified VM : ViewModel> vm(key: String? = null, crossinline create: () -> VM): VM =
+    viewModel(key = key, factory = viewModelFactory { initializer { create() } })
+
+/** Leaves a screen of the signed-in user once the session is over. */
+@Composable
+private fun SignedInOnly(session: SessionState, onLeave: () -> Unit) {
+    val leave by rememberUpdatedState(onLeave)
+    LaunchedEffect(session) { if (session is SessionState.Guest) leave() }
+}
+
+@Composable
+private fun PlaylistDestination(
     container: AppContainer,
-    recordingId: String,
+    navController: NavHostController,
+    route: PlaylistRoute,
     playerVm: PlayerViewModel,
-    onClosed: () -> Unit,
+    actions: RowActions,
+    onReport: ((playlistId: String) -> Unit)?,
 ) {
-    val vm: AddToPlaylistViewModel = viewModel(
-        key = "list-add-to-playlist-$recordingId",
-        factory = viewModelFactory {
-            initializer {
-                AddToPlaylistViewModel(
-                    recordingId,
-                    container.playlistsRepository,
-                    container.accountRepository,
-                    container.errorTranslator,
-                    onAdded = playerVm::onPlaylistItemAdded,
+    val translator = container.errorTranslator
+    val playlistVm = vm {
+        PlaylistViewModel(
+            route.id, container.playlistsRepository, container.userNames, container.accountRepository, translator,
+            startAdding = route.addTracks,
+        )
+    }
+    val addVm = vm { AddTracksViewModel(route.id, container.tracksRepository, container.playlistsRepository, translator) }
+    val state by playlistVm.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(state.entries, state.playlist?.trackCount) {
+        addVm.onPlaylist(state.entries.mapTo(HashSet()) { it.track.id }, state.playlist?.trackCount ?: 0)
+    }
+    LaunchedEffect(playlistVm, addVm) {
+        launch {
+            addVm.added.collect { track ->
+                playlistVm.onTrackAdded()
+                playerVm.onPlaylistItemAdded(route.id, track)
+            }
+        }
+        playlistVm.effects.collect { effect ->
+            when (effect) {
+                is PlaylistEffect.Deleted -> navController.afterPlaylistDeleted(effect.title)
+            }
+        }
+    }
+    PlaylistScreen(
+        viewModel = playlistVm,
+        addTracksViewModel = addVm,
+        onOpenTrack = actions.onOpenTrack,
+        onOpenProfile = actions.onOpenProfile,
+        onBack = { navController.popBackStack() },
+        player = playerVm,
+        onAddToPlaylist = actions.onAddToPlaylist,
+        onReport = onReport?.let { open -> { open(route.id) } },
+    )
+}
+
+@Composable
+private fun TrackDestination(
+    container: AppContainer,
+    navController: NavHostController,
+    entry: NavBackStackEntry,
+    session: SessionState,
+    playerVm: PlayerViewModel,
+    onReport: ((ReportTarget, String) -> Unit)?,
+    onOpenQueue: () -> Unit,
+) {
+    val translator = container.errorTranslator
+    val routeId = entry.toRoute<TrackRoute>().id
+    val playerState by playerVm.state.collectAsStateWithLifecycle()
+    val currentId = playerState.current?.id
+    var follow by rememberSaveable(stateSaver = FollowStateSaver) { mutableStateOf(followStart(routeId, currentId)) }
+    LaunchedEffect(currentId) { follow = followUpdate(follow, currentId) }
+    val shownId = follow.shownId
+    val userId = (session as? SessionState.LoggedIn)?.user?.id
+
+    // Every view model is keyed by the track, so another track replaces the whole content.
+    val trackVm = vm("track-$shownId") {
+        TrackViewModel(
+            trackId = shownId,
+            tracks = container.tracksRepository,
+            player = container.musicPlayer,
+            peaks = container.peaksRepository,
+            translator = translator,
+        )
+    }
+    val likeVm = vm("like-$shownId") {
+        LikeViewModel(shownId, container.likesRepository, container.accountRepository, translator)
+    }
+    val commentsVm = vm("comments-$shownId") {
+        CommentsViewModel(
+            shownId, container.commentsRepository, container.accountRepository, container.safetyRepository, translator,
+        )
+    }
+    val addVm = vm("add-$shownId") {
+        AddToPlaylistViewModel(
+            shownId, container.playlistsRepository, container.tracksRepository, container.accountRepository, translator,
+            onAdded = playerVm::onPlaylistItemAdded,
+        )
+    }
+    val ownerVm = vm("owner-$shownId") {
+        TrackOwnerViewModel(container.tracksRepository, translator) { changed ->
+            trackVm.onTrackChanged(changed)
+            if (changed.status == TrackStatus.Published) {
+                container.appScope.launch { container.uploadsRepository.onPublished(changed.id) }
+            }
+        }
+    }
+    LaunchedEffect(trackVm, session) { if (session !is SessionState.Loading) trackVm.onSessionChanged(userId) }
+    LaunchedEffect(likeVm, commentsVm) {
+        merge(likeVm.effects, commentsVm.effects).collect { navController.navigate(LoginRoute()) }
+    }
+    val track = trackVm.uiState.collectAsStateWithLifecycle().value.track
+    LaunchedEffect(track, ownerVm, commentsVm) {
+        if (track != null) {
+            ownerVm.onTrack(track)
+            commentsVm.onTrackOwner(track.ownerId)
+        }
+    }
+
+    val openProfile = { id: String -> navController.navigate(ProfileRoute(id)) }
+    TrackScreen(
+        viewModel = trackVm,
+        // A double tap, or the gesture with the button, must not close the screen below too.
+        onMinimize = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+        onOpenProfile = openProfile,
+        onOpenQueue = onOpenQueue,
+        menuActions = listOfNotNull(
+            PlayerMenuAction("Add to playlist", WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
+            onReport?.takeIf { track != null && track.ownerId != userId }?.let { open ->
+                PlayerMenuAction("Report", Icons.Default.Warning) { open(ReportTarget.Track, shownId) }
+            },
+        ),
+        like = { LikeButton(likeVm) },
+        manage = { shown ->
+            if (shown.ownerId == userId) TrackOwnerSection(ownerVm)
+            AddToPlaylistSheet(addVm)
+        },
+        social = { shown ->
+            if (shown.status == TrackStatus.Published) {
+                CommentsSection(
+                    commentsVm,
+                    onOpenProfile = openProfile,
+                    onReport = { comment -> onReport?.invoke(ReportTarget.Comment, comment.id) },
                 )
             }
         },
+        onPlaySimilar = { similar, index ->
+            playerVm.playFromList(similar, index, ListenSource.SIMILAR)
+            similar.getOrNull(index)?.let { follow = FollowState(it.id, following = true) }
+        },
     )
-    val state by vm.uiState.collectAsStateWithLifecycle()
-    var opened by rememberSaveable(recordingId) { mutableStateOf(false) }
-    LaunchedEffect(vm) {
-        vm.open()
+}
+
+/** "Add to playlist" from the menu of a row in a list. */
+@Composable
+private fun ListAddToPlaylistSheet(
+    container: AppContainer,
+    trackId: String,
+    playerVm: PlayerViewModel,
+    onClosed: () -> Unit,
+) {
+    val sheetVm = vm("list-add-$trackId") {
+        AddToPlaylistViewModel(
+            trackId, container.playlistsRepository, container.tracksRepository, container.accountRepository,
+            container.errorTranslator, onAdded = playerVm::onPlaylistItemAdded,
+        )
+    }
+    val state by sheetVm.uiState.collectAsStateWithLifecycle()
+    var opened by rememberSaveable(trackId) { mutableStateOf(false) }
+    LaunchedEffect(sheetVm) {
+        sheetVm.open()
         opened = true
     }
-    // Arkusz zamknięty (przeciągnięcie, „Gotowe”) albo niedostępny (np. wylogowanie) → zwalniamy stan.
     LaunchedEffect(opened, state.isOpen, state.isAvailable) {
         if (opened && (!state.isOpen || !state.isAvailable)) onClosed()
     }
-    AddToPlaylistSheet(vm)
+    AddToPlaylistSheet(sheetVm)
 }
 
-/** Czas przejścia domyślnego w NavHost (fadeIn / fadeOut). */
-private const val DEFAULT_FADE_MS = 700
-
-/** Wjazd / zjazd pełnoekranowego odtwarzacza. */
+private const val FADE_MS = 700
 private const val PLAYER_SLIDE_MS = 300
 
-/** NF: stan śledzenia w `rememberSaveable` (przeżywa obrót i odtworzenie procesu). */
 private val FollowStateSaver = Saver<FollowState, List<Any>>(
     save = { listOf(it.shownId, it.following) },
     restore = { FollowState(it[0] as String, it[1] as Boolean) },
 )
 
-/** Po zalogowaniu/rejestracji: zdejmuje ekrany kont (logowanie i ewentualnie rejestrację) i przechodzi do celu. */
-private fun NavHostController.finishAuth(target: ReturnTarget) {
-    if (!popBackStack<LoginRoute>(inclusive = true)) popBackStack<RegisterRoute>(inclusive = true)
-    if (target == ReturnTarget.Upload) navigate(UploadRoute)
-}
+/** [number] tells one opening of the dialog from the next, also for the same thing. */
+private data class OpenReport(val subject: ReportSubject, val number: Int)
 
-/**
- * Komunikat jednorazowy wpisu ([FLASH_KEY]) — ustawia go [afterRecordingDeleted]. Pojawienie się
- * komunikatu odświeża dane ekranu ([onFlash]); ekran czyści klucz po pokazaniu Snackbara.
- */
+private val ReportSaver = Saver<OpenReport?, List<Any>>(
+    save = { open -> open?.let { listOf(it.subject.target.name, it.subject.id, it.number) } ?: emptyList() },
+    restore = { saved ->
+        if (saved.isEmpty()) null
+        else OpenReport(ReportSubject(ReportTarget.valueOf(saved[0] as String), saved[1] as String), saved[2] as Int)
+    },
+)
+
+/** The message left for [entry] under [FLASH_KEY]; its arrival also refreshes the screen. */
 @Composable
 private fun flashOf(entry: NavBackStackEntry, onFlash: () -> Unit): String? {
     val flash by entry.savedStateHandle.getStateFlow<String?>(FLASH_KEY, null).collectAsState()
@@ -690,82 +729,54 @@ private fun flashOf(entry: NavBackStackEntry, onFlash: () -> Unit): String? {
     return flash
 }
 
-/**
- * Po usunięciu nagrania (tabela nawigacji etapu 5): właściciel wraca do swojego profilu (jeśli jest
- * na stosie) albo profil zastępuje ekran nagrania; administrator wraca do listy najnowszych.
- */
-private fun NavHostController.afterRecordingDeleted(effect: RecordingManageEffect.Deleted) {
-    val message = deletedRecordingMessage(effect.title)
-    if (effect.byOwner) {
-        val profile = ProfileRoute(effect.ownerId)
-        if (!popBackStack(profile, inclusive = false)) {
-            navigate(profile) { popUpTo<RecordingRoute> { inclusive = true } }
-        }
-    } else {
-        popBackStack<RecordingsRoute>(inclusive = false)
-    }
-    currentBackStackEntry?.savedStateHandle?.set(FLASH_KEY, message)
-}
-
-/**
- * Pozycja szuflady → nawigacja. Ekran startowy (Najnowsze) zostaje na dole stosu: wybrany ekran
- * kładzie się na nim (bez duplikatów), więc „wstecz” zawsze wraca do listy najnowszych.
- */
-private fun NavHostController.navigateFromMenu(destination: MenuDestination, session: SessionState) {
+/** Home stays at the bottom of the stack, so "back" from any entry of the menu leads there. */
+private fun NavHostController.navigateFromMenu(destination: MenuDestination, userId: String?) {
     val route: Any = when (destination) {
-        MenuDestination.Recordings -> {
-            popBackStack<RecordingsRoute>(inclusive = false)
+        MenuDestination.Home -> {
+            popBackStack<HomeRoute>(inclusive = false)
             return
         }
-        MenuDestination.Top -> TopRecordingsRoute
+        MenuDestination.Search -> SearchRoute
+        MenuDestination.Browse -> BrowseRoute
         MenuDestination.Upload -> UploadRoute
-        MenuDestination.MyPlaylists -> PlaylistsRoute
+        MenuDestination.Library -> LibraryRoute
+        MenuDestination.Likes -> LikesRoute
         MenuDestination.NewPlaylist -> NewPlaylistRoute
-        MenuDestination.MyProfile -> (session as? SessionState.LoggedIn)?.let { ProfileRoute(it.user.id) } ?: return
-        MenuDestination.Login -> LoginRoute(ReturnTarget.Back)
-        MenuDestination.Register -> RegisterRoute(ReturnTarget.Back)
+        MenuDestination.MyProfile -> ProfileRoute(userId ?: return)
+        MenuDestination.Settings -> SettingsRoute
+        MenuDestination.Login -> LoginRoute()
+        MenuDestination.Register -> RegisterRoute
     }
     navigate(route) {
-        popUpTo<RecordingsRoute> { inclusive = false }
+        popUpTo<HomeRoute> { inclusive = false }
         launchSingleTop = true
     }
 }
 
-/**
- * Po usunięciu playlisty: właściciel wraca do „Moich playlist” (jeśli są na stosie, inaczej
- * zastępują ekran playlisty); administrator — do listy najnowszych. Snackbar „Usunięto playlistę „…”.”.
- */
-private fun NavHostController.afterPlaylistDeleted(effect: PlaylistEffect.Deleted) {
-    val message = deletedPlaylistMessage(effect.name)
-    if (effect.byOwner) {
-        if (!popBackStack<PlaylistsRoute>(inclusive = false)) {
-            navigate(PlaylistsRoute) { popUpTo<PlaylistRoute> { inclusive = true } }
-        }
-    } else {
-        popBackStack<RecordingsRoute>(inclusive = false)
+/** Back to the library, where a message says which playlist is gone. */
+private fun NavHostController.afterPlaylistDeleted(title: String) {
+    if (!popBackStack<LibraryRoute>(inclusive = false)) {
+        navigate(LibraryRoute) { popUpTo<PlaylistRoute> { inclusive = true } }
     }
-    currentBackStackEntry?.savedStateHandle?.set(FLASH_KEY, message)
+    currentBackStackEntry?.savedStateHandle?.set(FLASH_KEY, "Deleted the playlist “$title”.")
 }
 
-/** Pozycja szuflady odpowiadająca bieżącemu ekranowi (zaznaczenie w menu); null — ekran spoza menu. */
-private fun menuDestinationOf(entry: NavBackStackEntry, session: SessionState): MenuDestination? {
+/** The entry of the menu to mark for the current screen. */
+private fun menuDestinationOf(entry: NavBackStackEntry, userId: String?): MenuDestination? {
     val d = entry.destination
     return when {
-        d.hasRoute<RecordingsRoute>() -> MenuDestination.Recordings
-        d.hasRoute<TopRecordingsRoute>() -> MenuDestination.Top
-        d.hasRoute<UploadRoute>() -> MenuDestination.Upload
-        d.hasRoute<PlaylistsRoute>() -> MenuDestination.MyPlaylists
-        d.hasRoute<NewPlaylistRoute>() -> MenuDestination.NewPlaylist
-        d.hasRoute<LoginRoute>() -> MenuDestination.Login
-        d.hasRoute<RegisterRoute>() -> MenuDestination.Register
+        d.hasRoute<HomeRoute>() -> MenuDestination.Home
+        d.hasRoute<SearchRoute>() -> MenuDestination.Search
+        d.hasRoute<BrowseRoute>() -> MenuDestination.Browse
+        d.hasRoute<LibraryRoute>() -> MenuDestination.Library
+        d.hasRoute<LikesRoute>() -> MenuDestination.Likes
         d.hasRoute<ProfileRoute>() ->
-            MenuDestination.MyProfile.takeIf { entry.toRoute<ProfileRoute>().userId == (session as? SessionState.LoggedIn)?.user?.id }
+            MenuDestination.MyProfile.takeIf { entry.toRoute<ProfileRoute>().userId == userId }
         else -> null
     }
 }
 
-/** Główne okna z menu (☰ i gest): listy i profil. Szczegóły i formularze menu nie mają. */
-private fun isMainScreen(destination: NavDestination): Boolean =
-    destination.hasRoute<RecordingsRoute>() || destination.hasRoute<TopRecordingsRoute>() ||
-        destination.hasRoute<PlaylistsRoute>() || destination.hasRoute<SearchRoute>() ||
-        destination.hasRoute<ProfileRoute>()
+/** M1: only these have the menu and its gesture. */
+private fun isMainScreen(d: NavDestination): Boolean =
+    d.hasRoute<HomeRoute>() || d.hasRoute<SearchRoute>() || d.hasRoute<BrowseRoute>() ||
+        d.hasRoute<LibraryRoute>() || d.hasRoute<LikesRoute>() || d.hasRoute<ProfileRoute>()

@@ -3,14 +3,15 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Odtwarzanie w tle: serwis foreground z powiadomieniem multimedialnym (Media3). -->
+    <!-- Playback in the background: a foreground service with a media notification (Media3). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Uploads that go on when the app is left (WorkManager). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- Kopia zapasowa wyłączona: token sesji jest szyfrowany kluczem z Keystore, który nie
-         przechodzi na inne urządzenie. -->
+    <!-- No backup: the session is encrypted with a Keystore key that does not move to another device. -->
     <application
         android:name=".WatifyApp"
         android:allowBackup="false"
@@ -39,12 +40,17 @@
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
             tools:ignore="ExportedService">
-            <!-- Eksport wymagany przez Media3 (powiadomienie, ekran blokady, słuchawki BT);
-                 własne komendy sesji tylko dla kontrolerów z tego pakietu (onConnect). -->
+            <!-- Media3 needs it exported (notification, lock screen, headphones). The app's own session
+                 commands are only for controllers from this package (onConnect). -->
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
     </application>
 
 </manifest>

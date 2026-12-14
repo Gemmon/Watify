@@ -11,9 +11,9 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * SV5: komendy do serwisu przez MediaController (własne komendy sesji, [PlayerSessionCommands]);
- * stan z [holder]. Komendy wysłane przed połączeniem są buforowane i wysyłane po nim w tej samej
- * kolejności. Wywołania na wątku głównym.
+ * Sends commands to the service through a MediaController ([PlayerSessionCommands]) and reads the state
+ * from [holder]. Commands given before the connection wait and are sent after it in the same order.
+ * Main thread only.
  */
 class MediaControllerMusicPlayer(
     context: Context,
@@ -26,7 +26,7 @@ class MediaControllerMusicPlayer(
     private var controller: MediaController? = null
     private val pending = ArrayDeque<PlayerCommand>()
 
-    /** Łączy z serwisem (MainActivity.onStart); bezpieczne przy wielokrotnym wywołaniu. */
+    /** Connects to the service (MainActivity.onStart); calling it again is fine. */
     fun connect() {
         if (future != null) return
         val token = SessionToken(appContext, ComponentName(appContext, WatifyPlaybackService::class.java))
@@ -43,7 +43,7 @@ class MediaControllerMusicPlayer(
                 if (future !== request) return@addListener
                 val connected = runCatching { request.get() }.getOrNull()
                 if (connected == null) {
-                    // Serwis niedostępny — kolejna komenda lub connect() spróbuje ponownie.
+                    // The service is not there; the next command or connect() tries again.
                     future = null
                     return@addListener
                 }
@@ -55,8 +55,8 @@ class MediaControllerMusicPlayer(
     }
 
     /**
-     * Rozłącza (MainActivity.onStop poza zmianą konfiguracji). Bez połączenia z UI serwis żyje tylko,
-     * gdy gra (foreground), więc zamknięcie zadania w pauzie może go zatrzymać razem z powiadomieniem.
+     * Disconnects (MainActivity.onStop, except for a rotation). Without a screen the service lives only while
+     * it plays, so swiping the app away during a pause may end it together with the notification.
      */
     fun disconnect() {
         val request = future ?: return

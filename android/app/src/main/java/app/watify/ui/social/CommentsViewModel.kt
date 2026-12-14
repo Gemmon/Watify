@@ -1,143 +1,131 @@
 package app.watify.ui.social
 
+import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
+import app.watify.core.session.User
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.SessionState
+import app.watify.data.safety.SafetyRepository
 import app.watify.data.social.Comment
 import app.watify.data.social.CommentsRepository
+import app.watify.ui.common.FieldCheck
+import app.watify.ui.common.PagedState
+import app.watify.ui.common.Pager
 import app.watify.ui.common.SocialEffect
+import app.watify.ui.common.canDeleteComment
+import app.watify.ui.common.canEditComment
+import app.watify.ui.common.checkComment
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class CommentError(val commentId: String, val message: String)
+/** Writing under a track: a new thread, a reply in a thread, or a change of an own comment. */
+sealed interface CommentTarget {
+    data object NewThread : CommentTarget
 
-data class CommentsUiState(
-    /** Od najnowszych. */
-    val items: List<Comment> = emptyList(),
-    val total: Int = 0,
-    /** Pierwsze ładowanie / retry(). */
-    val isLoading: Boolean = false,
-    /** Błąd pierwszego ładowania / retry(). */
-    val error: String? = null,
-    val isLoadingMore: Boolean = false,
-    val loadMoreError: String? = null,
-    val draft: String = "",
-    /** Walidacja lokalna treści. */
-    val draftError: String? = null,
-    /** Błąd z API przy dodawaniu. */
-    val sendError: String? = null,
-    val isSending: Boolean = false,
-    /** Id zalogowanego; null = gość / Loading. */
-    val currentUserId: String? = null,
-    /** Komentarz czekający na potwierdzenie usunięcia. */
-    val confirmDeleteId: String? = null,
-    /** Trwa usuwanie tego komentarza. */
-    val deletingId: String? = null,
-    val deleteError: CommentError? = null,
-    /** Etap 5: LoggedIn(user) → user.isAdmin (CA). */
-    val currentUserIsAdmin: Boolean = false,
-) {
-    val canLoadMore: Boolean get() = !isLoading && error == null && items.size < total
-
-    fun isOwn(comment: Comment): Boolean = currentUserId != null && comment.authorId == currentUserId
-
-    /** Własny albo — dla administratora — dowolny (CA1–CA2). */
-    fun canDelete(comment: Comment): Boolean = isOwn(comment) || (currentUserId != null && currentUserIsAdmin)
+    /** [threadId] is always a first-level comment (C1). */
+    data class Reply(val threadId: String, val toName: String) : CommentTarget
+    data class Edit(val commentId: String) : CommentTarget
 }
 
-/** Komentarze nagrania — CM w docs/mobile-spec.md. */
+data class CommentDraft(
+    val target: CommentTarget = CommentTarget.NewThread,
+    val text: String = "",
+    val error: String? = null,
+    val isSending: Boolean = false,
+)
+
+data class CommentsUiState(
+    val threads: PagedState<Comment> = PagedState(isLoading = true),
+    val viewer: User? = null,
+    val trackOwnerId: String? = null,
+    val draft: CommentDraft = CommentDraft(),
+    val confirmDeleteId: String? = null,
+    val deletingId: String? = null,
+    /** Failure of deleting, with the comment it belongs to. */
+    val deleteError: Pair<String, String>? = null,
+) {
+    fun canEdit(comment: Comment): Boolean = canEditComment(viewer, comment)
+    fun canDelete(comment: Comment): Boolean = canDeleteComment(viewer, comment, trackOwnerId)
+    fun canReport(comment: Comment): Boolean = viewer != null && viewer.id != comment.authorId
+}
+
+/** The comments of one track: rules C in docs/mobile/android-contract.md. */
 class CommentsViewModel(
-    private val recordingId: String,
+    private val trackId: String,
     private val comments: CommentsRepository,
     private val account: AccountRepository,
+    private val safety: SafetyRepository,
     private val translator: ErrorTranslator,
-    private val pageSize: Int = 20,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(
-        CommentsUiState(
-            currentUserId = userIdOf(account.session.value),
-            currentUserIsAdmin = (account.session.value as? SessionState.LoggedIn)?.user?.isAdmin == true,
-        ),
-    )
+    private val _uiState = MutableStateFlow(CommentsUiState())
     val uiState: StateFlow<CommentsUiState> = _uiState.asStateFlow()
 
     private val _effects = Channel<SocialEffect>(Channel.BUFFERED)
     val effects: Flow<SocialEffect> = _effects.receiveAsFlow()
 
+    private val pager = Pager(
+        viewModelScope, translator, key = Comment::id,
+        onChange = { list -> _uiState.update { it.copy(threads = list) } },
+    ) { cursor -> comments.list(trackId, cursor = cursor) }
+
+    private var sessionKnown = false
+
     init {
-        // CM18, CA1–CA2: currentUserId i currentUserIsAdmin śledzą sesję; szkic zostaje. Po zmianie użytkownika potwierdzenie
-        // usunięcia (dotyczące komentarza poprzedniego) traci sens.
+        pager.start()
         viewModelScope.launch {
             account.session.collect { session ->
-                val userId = userIdOf(session)
-                val isAdmin = (session as? SessionState.LoggedIn)?.user?.isAdmin == true
+                if (session is SessionState.Loading) return@collect
+                val viewer = (session as? SessionState.LoggedIn)?.user
+                val changed = sessionKnown && viewer?.id != _uiState.value.viewer?.id
+                sessionKnown = true
                 _uiState.update {
-                    when {
-                        it.currentUserId != userId ->
-                            it.copy(currentUserId = userId, currentUserIsAdmin = isAdmin, confirmDeleteId = null)
-                        it.currentUserIsAdmin != isAdmin -> {
-                            // CA5: po utracie uprawnień potwierdzenie cudzego komentarza znika.
-                            val next = it.copy(currentUserIsAdmin = isAdmin)
-                            val pending = next.items.firstOrNull { c -> c.id == next.confirmDeleteId }
-                            if (pending != null && !next.canDelete(pending)) next.copy(confirmDeleteId = null) else next
-                        }
-                        else -> it
-                    }
+                    it.copy(viewer = viewer, confirmDeleteId = it.confirmDeleteId.takeIf { !changed })
                 }
+                // Who is blocked depends on the viewer.
+                if (changed) pager.refresh()
             }
         }
-        loadFirstPage()
+        viewModelScope.launch { safety.justBlocked.collect { blocked -> pager.edit { it.without(blocked) } } }
     }
 
-    fun retry() {
-        val s = _uiState.value
-        // CM5: ponowienie po błędzie pierwszego ładowania.
-        if (s.isLoading || s.error == null) return
-        loadFirstPage()
+    /** The owner of the track may delete every comment under it (C2). */
+    fun onTrackOwner(ownerId: String) = _uiState.update { it.copy(trackOwnerId = ownerId) }
+
+    fun retry() = pager.retry()
+    fun loadMore() = pager.loadMore()
+
+    // --- Writing ---
+
+    fun onDraftChange(text: String) = editDraft { it.copy(text = text, error = null) }
+
+    fun startReply(comment: Comment) {
+        if (_uiState.value.draft.isSending) return
+        // A reply to a reply goes to its thread.
+        editDraft { CommentDraft(CommentTarget.Reply(comment.parentId ?: comment.id, comment.authorName)) }
     }
 
-    fun loadMore() {
-        val s = _uiState.value
-        // CM7
-        if (!s.canLoadMore || s.isLoadingMore) return
-        // CM8: kolejna próba czyści błąd i woła ten sam offset (= liczba elementów na ekranie).
-        val offset = s.items.size
-        _uiState.update { it.copy(isLoadingMore = true, loadMoreError = null) }
-        viewModelScope.launch {
-            when (val result = comments.list(recordingId, pageSize, offset)) {
-                is ApiResult.Success -> _uiState.update { state ->
-                    // CM9: pomijamy elementy już obecne.
-                    val known = state.items.mapTo(HashSet()) { it.id }
-                    state.copy(
-                        items = state.items + result.value.items.filter { known.add(it.id) },
-                        total = result.value.total,
-                        isLoadingMore = false,
-                    )
-                }
-                is ApiResult.Failure -> _uiState.update {
-                    it.copy(isLoadingMore = false, loadMoreError = translator.translate(result.failure))
-                }
-            }
-        }
+    fun startEdit(comment: Comment) {
+        if (_uiState.value.draft.isSending || !_uiState.value.canEdit(comment)) return
+        editDraft { CommentDraft(CommentTarget.Edit(comment.id), comment.content) }
     }
 
-    fun onDraftChange(text: String) {
-        _uiState.update { it.copy(draft = text, draftError = null, sendError = null) }
+    /** Back to writing a new comment. */
+    fun cancelDraft() {
+        if (!_uiState.value.draft.isSending) editDraft { CommentDraft() }
     }
 
     fun submit() {
-        // Najpierw sesja: przycisk „Zaloguj się, aby skomentować” woła submit() także wtedy,
-        // gdy lista się nie wczytała (CM11–CM12).
         when (account.session.value) {
             SessionState.Loading -> return
             SessionState.Guest -> {
@@ -146,100 +134,84 @@ class CommentsViewModel(
             }
             is SessionState.LoggedIn -> Unit
         }
-        val s = _uiState.value
-        if (s.isSending || s.isLoading || s.error != null) return // CM17
-        val content = s.draft.trim()
-        val draftError = when {
-            content.isEmpty() -> EMPTY_ERROR
-            content.codePointCount(0, content.length) > MAX_LENGTH -> TOO_LONG_ERROR
-            else -> null
+        val draft = _uiState.value.draft
+        if (draft.isSending) return
+        val text = when (val check = checkComment(draft.text)) {
+            is FieldCheck.Invalid -> {
+                editDraft { it.copy(error = check.message) }
+                return
+            }
+            is FieldCheck.Ok -> check.value
         }
-        if (draftError != null) {
-            _uiState.update { it.copy(draftError = draftError) }
-            return
-        }
-        _uiState.update { it.copy(isSending = true, sendError = null, draftError = null) }
+        editDraft { it.copy(isSending = true, error = null) }
         viewModelScope.launch {
-            when (val result = comments.add(recordingId, content)) {
-                is ApiResult.Success -> _uiState.update { state ->
-                    val added = result.value
-                    state.copy(
-                        items = listOf(added) + state.items.filter { it.id != added.id },
-                        total = state.total + 1,
-                        draft = "",
-                        isSending = false,
-                    )
+            val result = when (val target = draft.target) {
+                CommentTarget.NewThread -> comments.add(trackId, text)
+                is CommentTarget.Reply -> comments.add(trackId, text, target.threadId)
+                is CommentTarget.Edit -> comments.edit(target.commentId, text)
+            }
+            when (result) {
+                is ApiResult.Success -> {
+                    pager.edit { it.with(draft.target, result.value) }
+                    editDraft { CommentDraft() }
                 }
-                is ApiResult.Failure -> _uiState.update {
-                    it.copy(isSending = false, sendError = translator.translate(result.failure))
+                is ApiResult.Failure -> editDraft {
+                    it.copy(isSending = false, error = translator.translate(result.failure))
                 }
             }
         }
     }
 
-    fun requestDelete(commentId: String) {
+    private fun editDraft(change: (CommentDraft) -> CommentDraft) =
+        _uiState.update { it.copy(draft = change(it.draft)) }
+
+    // --- Deleting ---
+
+    fun requestDelete(comment: Comment) {
         val s = _uiState.value
-        if (s.deletingId != null) return // CM25
-        val comment = s.items.firstOrNull { it.id == commentId } ?: return // CM20
-        if (!s.canDelete(comment)) return // CA1–CA3
-        _uiState.update { it.copy(confirmDeleteId = commentId, deleteError = null) } // CM19
+        if (s.deletingId != null || !s.canDelete(comment)) return
+        _uiState.update { it.copy(confirmDeleteId = comment.id, deleteError = null) }
     }
 
-    fun cancelDelete() {
-        _uiState.update { it.copy(confirmDeleteId = null) } // CM21
-    }
+    fun cancelDelete() = _uiState.update { it.copy(confirmDeleteId = null) }
 
     fun confirmDelete() {
-        val s = _uiState.value
-        val id = s.confirmDeleteId ?: return // CM25
-        if (s.deletingId != null) return
+        val id = _uiState.value.confirmDeleteId ?: return
         _uiState.update { it.copy(confirmDeleteId = null, deletingId = id, deleteError = null) }
         viewModelScope.launch {
-            val result = comments.delete(id)
-            val gone = result is ApiResult.Success ||
-                (result is ApiResult.Failure && (result.failure as? ApiFailure.Http)?.status == 404) // CM23
-            if (gone) {
-                _uiState.update { state ->
-                    val present = state.items.any { it.id == id }
-                    state.copy(
-                        items = state.items.filter { it.id != id },
-                        total = if (present) (state.total - 1).coerceAtLeast(0) else state.total,
-                        deletingId = null,
-                    )
-                }
-            } else {
-                val failure = (result as ApiResult.Failure).failure
-                _uiState.update {
-                    it.copy(deletingId = null, deleteError = CommentError(id, translator.translate(failure))) // CM24
-                }
+            val failure = (comments.delete(id) as? ApiResult.Failure)?.failure
+            val isGone = failure == null || (failure as? ApiFailure.Http)?.status == 404
+            if (isGone) pager.edit { it.without(id) }
+            _uiState.update {
+                it.copy(
+                    deletingId = null,
+                    deleteError = if (isGone) null else failure?.let { f -> id to translator.translate(f) },
+                )
             }
         }
-    }
-
-    /** Pierwsza strona (CM1–CM5). */
-    private fun loadFirstPage() {
-        _uiState.update { it.copy(isLoading = true, error = null, loadMoreError = null) }
-        viewModelScope.launch {
-            when (val result = comments.list(recordingId, pageSize, 0)) {
-                is ApiResult.Success -> _uiState.update {
-                    it.copy(
-                        items = result.value.items.distinctBy { c -> c.id },
-                        total = result.value.total,
-                        isLoading = false,
-                    )
-                }
-                is ApiResult.Failure -> _uiState.update {
-                    it.copy(isLoading = false, error = translator.translate(result.failure))
-                }
-            }
-        }
-    }
-
-    companion object {
-        const val MAX_LENGTH = 1000
-        const val EMPTY_ERROR = "Komentarz nie może być pusty"
-        const val TOO_LONG_ERROR = "Komentarz może mieć najwyżej $MAX_LENGTH znaków"
-
-        private fun userIdOf(session: SessionState): String? = (session as? SessionState.LoggedIn)?.user?.id
     }
 }
+
+private fun List<Comment>.with(target: CommentTarget, comment: Comment): List<Comment> = when (target) {
+    CommentTarget.NewThread -> listOf(comment) + this
+    is CommentTarget.Reply -> map {
+        if (it.id == target.threadId) it.copy(replies = it.replies + comment) else it
+    }
+    is CommentTarget.Edit -> map { thread ->
+        // The answer carries no replies, so the loaded ones stay.
+        if (thread.id == comment.id) {
+            comment.copy(replies = thread.replies)
+        } else {
+            thread.copy(replies = thread.replies.map { if (it.id == comment.id) comment else it })
+        }
+    }
+}
+
+/** Deleting a first-level comment takes its replies with it. */
+private fun List<Comment>.without(id: String): List<Comment> =
+    filter { it.id != id }.map { thread -> thread.copy(replies = thread.replies.filter { it.id != id }) }
+
+private fun List<Comment>.without(authors: Set<String>): List<Comment> =
+    if (authors.isEmpty()) this
+    else filter { it.authorId !in authors }
+        .map { thread -> thread.copy(replies = thread.replies.filter { it.authorId !in authors }) }

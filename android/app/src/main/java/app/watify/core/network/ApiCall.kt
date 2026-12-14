@@ -2,11 +2,11 @@ package app.watify.core.network
 
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import retrofit2.Response
-import java.io.IOException
 
-/** Wykonuje wywołanie Retrofit i zamienia wynik na [ApiResult] (nie rzuca poza [CancellationException]). */
+/** Makes a Retrofit call and returns it as an [ApiResult]; throws nothing but [CancellationException]. */
 suspend fun <T> apiCall(block: suspend () -> Response<T>): ApiResult<T> {
     val response = try {
         block()
@@ -15,7 +15,7 @@ suspend fun <T> apiCall(block: suspend () -> Response<T>): ApiResult<T> {
     } catch (_: IOException) {
         return ApiResult.Failure(ApiFailure.Network)
     } catch (e: Exception) {
-        // Np. SerializationException przy niepoprawnym JSON w odpowiedzi 2xx.
+        // For example a SerializationException for broken JSON in a 2xx answer.
         return ApiResult.Failure(ApiFailure.Unexpected(e.message))
     }
     if (!response.isSuccessful) {
@@ -30,7 +30,7 @@ suspend fun <T> apiCall(block: suspend () -> Response<T>): ApiResult<T> {
     @Suppress("UNCHECKED_CAST")
     return when {
         body != null -> ApiResult.Success(body)
-        // 204 / pusta treść dla Response<Unit>.
+        // 204 or an empty body for Response<Unit>.
         else -> ApiResult.Success(Unit as T)
     }
 }

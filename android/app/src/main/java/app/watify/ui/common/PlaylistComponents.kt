@@ -1,6 +1,7 @@
 package app.watify.ui.common
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,21 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.watify.data.playlists.PlaylistSummary
-import app.watify.data.recordings.Visibility
+import app.watify.data.playlists.Playlist
+import app.watify.data.tracks.Visibility
 
-/** Znaczek „Niepubliczna” przy playliście `unlisted`. */
+/** One playlist in a list: its title, the number of tracks and a badge. The card is one target. */
 @Composable
-fun PlaylistBadge(modifier: Modifier = Modifier) {
-    VisibilityBadge(modifier, text = PLAYLIST_UNLISTED_BADGE)
-}
-
-/**
- * Element listy playlist (Moje playlisty, profil): nazwa (akcent jak link w webie), liczba nagrań po prawej,
- * znaczek „Niepubliczna”. Cała karta jest jednym celem dotyku.
- */
-@Composable
-fun PlaylistListItem(playlist: PlaylistSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PlaylistListItem(playlist: Playlist, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.surface,
@@ -43,7 +35,7 @@ fun PlaylistListItem(playlist: PlaylistSummary, onClick: () -> Unit, modifier: M
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                playlist.name,
+                playlist.title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.tertiary,
@@ -51,9 +43,13 @@ fun PlaylistListItem(playlist: PlaylistSummary, onClick: () -> Unit, modifier: M
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (playlist.visibility == Visibility.Unlisted) PlaylistBadge()
+            if (playlist.isRemoved) {
+                VisibilityBadge(text = "Removed")
+            } else if (playlist.visibility == Visibility.Private) {
+                VisibilityBadge()
+            }
             Text(
-                playlistCountLabel(playlist.itemCount),
+                tracksLabel(playlist.trackCount),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

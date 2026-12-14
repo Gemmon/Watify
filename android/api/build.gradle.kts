@@ -1,9 +1,9 @@
-// Klient API generowany z ../backend/openapi.json (OpenAPI Generator, `kotlin` / `jvm-retrofit2` /
-// kotlinx.serialization). Wygenerowany kod jest commitowany w api/src/main/kotlin — regeneracja:
+// The API client, generated from ../backend/openapi.json (OpenAPI Generator, `kotlin` / `jvm-retrofit2` /
+// kotlinx.serialization). The result is committed in api/src/main/kotlin. To generate it again:
 //
 //     ./gradlew :api:generateApiClient
 //
-// CI uruchamia to samo zadanie i sprawdza `git diff` — nieaktualny klient przerywa build.
+// CI runs the same task and checks `git diff`: an outdated client breaks the build.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
@@ -42,7 +42,7 @@ val openApiGenerateRaw = tasks.register<GenerateTask>("openApiGenerateRaw") {
     packageName.set("app.watify.api")
     apiPackage.set("app.watify.api.apis")
     modelPackage.set("app.watify.api.models")
-    // Stałe opcje = powtarzalny wynik (bez znaczników czasu, bez docs/testów).
+    // Fixed options give a repeatable result: no timestamps, docs or tests.
     configOptions.set(
         mapOf(
             "serializationLibrary" to "kotlinx_serialization",
@@ -54,8 +54,8 @@ val openApiGenerateRaw = tasks.register<GenerateTask>("openApiGenerateRaw") {
             "hideGenerationTimestamp" to "true",
         ),
     )
-    // Liczby JSON jako Double: domyślny BigDecimal jest serializowany jako napis ("4.5"), a backend
-    // przyjmuje ocenę tylko jako liczbę JSON (napis → 422 float_type, docs/community-spec.md).
+    // JSON numbers as Double: the default BigDecimal is written as a string ("4.5"), which the
+    // API refuses.
     typeMappings.set(mapOf("number" to "kotlin.Double"))
     generateApiDocumentation.set(false)
     generateModelDocumentation.set(false)

@@ -1,69 +1,43 @@
 package app.watify.data.playlists
 
 import app.watify.core.ApiResult
-import app.watify.data.recordings.Recording
-import app.watify.data.recordings.Visibility
+import app.watify.data.Page
+import app.watify.data.tracks.Track
+import app.watify.data.tracks.Visibility
 
-// Playlisty — sekcja „Playlisty, menu i motyw” w docs/mobile-spec.md (API: docs/playlists-spec.md).
-
-/** Playlista bez wpisów (`PlaylistSummary` z API). */
-data class PlaylistSummary(
-    val id: String,
-    val name: String,
-    /** null = brak opisu. */
-    val description: String?,
-    val visibility: Visibility,
-    /** `owner.id`. */
-    val ownerId: String,
-    /** `owner.display_name`. */
-    val ownerName: String,
-    val createdAtMillis: Long,
-    /** Liczba wpisów (także po usuniętych nagraniach). */
-    val itemCount: Int,
-    /** Id wpisu z nagraniem z parametru `contains`; null = nagrania nie ma w playliście (albo bez `contains`). */
-    val containsItemId: String? = null,
-)
-
-/** Wpis playlisty (`PlaylistItemOut`). [recording] == null — nagranie usunięto („Nagranie zostało usunięte”). */
-data class PlaylistEntry(val id: String, val recording: Recording?)
-
-/** Playlista z wpisami w kolejności playlisty (`PlaylistOut`). */
+/** Rules Y in docs/mobile/android-contract.md. */
 data class Playlist(
     val id: String,
-    val name: String,
-    val description: String?,
+    val title: String,
     val visibility: Visibility,
     val ownerId: String,
-    val ownerName: String,
-    val createdAtMillis: Long,
-    val itemCount: Int,
-    val items: List<PlaylistEntry>,
+    /** Stored entries, including tracks this viewer may not see. */
+    val trackCount: Int,
+    /** Taken down by a moderator: the owner still sees it and cannot change it (Y5). */
+    val isRemoved: Boolean = false,
+    val createdAtMillis: Long = 0,
+    val updatedAtMillis: Long = 0,
 )
 
-data class PlaylistPage(val items: List<PlaylistSummary>, val total: Int, val offset: Int)
+/** [position] is the API's address of this entry. It can skip numbers, so it is not a list index (Y1). */
+data class PlaylistEntry(val position: Int, val track: Track)
 
 interface PlaylistsRepository {
-    /** GET /users/{userId}/playlists?limit=&offset=[&contains=] — właściciel ze swoim tokenem dostaje też `unlisted`. */
-    suspend fun listForUser(userId: String, limit: Int, offset: Int, contains: String? = null): ApiResult<PlaylistPage>
-
-    /** GET /playlists/{id}. */
+    suspend fun mine(limit: Int = 20, cursor: String? = null): ApiResult<Page<Playlist>>
+    suspend fun ofUser(userId: String, limit: Int = 20, cursor: String? = null): ApiResult<Page<Playlist>>
     suspend fun get(id: String): ApiResult<Playlist>
 
-    /** POST /playlists — [name] i [description] wysyłane bez zmian (sprawdzone wcześniej); null = bez opisu. */
-    suspend fun create(name: String, description: String?, visibility: Visibility): ApiResult<PlaylistSummary>
+    /** Every entry the viewer may see, in order. A playlist holds at most 500 tracks. */
+    suspend fun entries(id: String): ApiResult<List<PlaylistEntry>>
 
-    /** PATCH /playlists/{id}; null = pole bez zmiany; [description] `""` usuwa opis. */
-    suspend fun update(id: String, name: String?, description: String?, visibility: Visibility?): ApiResult<PlaylistSummary>
+    suspend fun create(title: String, visibility: Visibility): ApiResult<Playlist>
 
-    /** DELETE /playlists/{id}; sukces = 204. */
+    /** null leaves the field as it is. */
+    suspend fun update(id: String, title: String? = null, visibility: Visibility? = null): ApiResult<Playlist>
     suspend fun delete(id: String): ApiResult<Unit>
 
-    /** POST /playlists/{playlistId}/items z `{"recording_id": recordingId}`; 201 → wpis. */
-    suspend fun addItem(playlistId: String, recordingId: String): ApiResult<PlaylistEntry>
-
-    /** DELETE /playlists/{playlistId}/items/{itemId}; sukces = 204. */
-    suspend fun removeItem(playlistId: String, itemId: String): ApiResult<Unit>
-
-    /** PUT /playlists/{playlistId}/order z `{"item_ids": [...]}` (pełna lista id wpisów). */
-    suspend fun reorder(playlistId: String, itemIds: List<String>): ApiResult<Playlist>
+    /** Adds at the end and answers the position. */
+    suspend fun addTrack(id: String, trackId: String): ApiResult<Int>
+    suspend fun removeAt(id: String, position: Int): ApiResult<Unit>
+    suspend fun move(id: String, from: Int, to: Int): ApiResult<Unit>
 }

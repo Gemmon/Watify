@@ -1,21 +1,24 @@
 package app.watify.ui.player
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.watify.data.playlists.Playlist
 import app.watify.data.playlists.PlaylistEntry
-import app.watify.data.recordings.Recording
+import app.watify.data.tracks.Track
 import app.watify.player.MusicPlayer
 import app.watify.player.PlayerUiState
+import app.watify.player.queue.ListenSource
 import app.watify.player.queue.QueueSource
 import app.watify.player.queue.QueueTrack
+import app.watify.player.queue.playList
 import app.watify.player.queue.trackFrom
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-
-// PV, LQ, PQ, AQ1–AQ2 w docs/mobile-spec.md (etap 6).
 
 data class QueueRow(val index: Int, val track: QueueTrack, val isManual: Boolean)
 
@@ -23,11 +26,10 @@ data class QueueSections(
     val current: QueueRow?,
     val upcoming: List<QueueRow>,
     val played: List<QueueRow>,
-    /** PV1': ręcznie dodane wśród nadchodzących (bieżący i historia się nie liczą). */
+    /** Added by the user and still to come. */
     val manualCount: Int,
 )
 
-/** PV1'–PV4. */
 fun queueSections(state: PlayerUiState): QueueSections {
     val index = state.queue.index
     val rows = state.queue.items.mapIndexed { i, t -> QueueRow(i, t, t.uid in state.manual) }
@@ -38,14 +40,14 @@ fun queueSections(state: PlayerUiState): QueueSections {
     return QueueSections(current, upcoming, played, manualCount)
 }
 
-/** RT1: co robi dotknięcie wiersza utworu. */
+/** What a tap on the row of a track does. */
 enum class RowTap { Play, OpenPlayer }
 
-/** RT1: bieżący utwór → otwarcie odtwarzacza; każdy inny (także bez bieżącego) → odtworzenie. */
+/** The current track opens the player; any other one plays. */
 fun rowTap(currentId: String?, tappedId: String): RowTap =
     if (currentId == tappedId) RowTap.OpenPlayer else RowTap.Play
 
-/** Jeden na Activity: mini-odtwarzacz, arkusz kolejki, Play na listach i playliście. */
+/** One per activity: the player bar, the queue, and playing from lists and playlists. */
 class PlayerViewModel(private val player: MusicPlayer) : ViewModel() {
     val state: StateFlow<PlayerUiState> = player.state
 
@@ -53,50 +55,47 @@ class PlayerViewModel(private val player: MusicPlayer) : ViewModel() {
         .map(::queueSections)
         .stateIn(viewModelScope, SharingStarted.Eagerly, queueSections(player.state.value))
 
-    /** LQ1–LQ2: wszystkie wczytane elementy listy, start od [index]. */
-    fun playFromList(items: List<Recording>, index: Int) {
+    /** Plays the loaded part of a list from [index]. [listenSource] goes into the listen events. */
+    fun playFromList(items: List<Track>, index: Int, listenSource: String) {
         if (index !in items.indices) return
-        player.playList(items.map { trackFrom(it) }, index, null)
+        player.playList(items.map { trackFrom(it, listenSource = listenSource) }, index, null)
     }
 
-    /** LQ3. */
-    fun enqueue(recording: Recording) {
-        player.enqueue(trackFrom(recording))
+    fun enqueue(track: Track, listenSource: String) {
+        player.enqueue(trackFrom(track, listenSource = listenSource))
     }
 
-    /** PQ1–PQ3. [entryIndex] = indeks w `playlist.items`; null = od pierwszego wpisu z nagraniem. */
-    fun playPlaylist(playlist: Playlist, entryIndex: Int? = null) {
-        val available = playlist.items.withIndex().mapNotNull { (i, e) -> e.recording?.let { i to it } }
-        if (available.isEmpty()) return
-        val start = if (entryIndex == null) {
-            0
-        } else {
-            available.indexOfFirst { it.first == entryIndex }.takeIf { it >= 0 } ?: return
-        }
-        player.playList(available.map { trackFrom(it.second) }, start, QueueSource.Playlist(playlist.id))
+    /** Plays a playlist; [startIndex] counts in [entries], not in positions of the API. */
+    fun playPlaylist(playlistId: String, entries: List<PlaylistEntry>, startIndex: Int = 0) {
+        if (startIndex !in entries.indices) return
+        player.playList(entries.map { playlistTrack(it.track) }, startIndex, QueueSource.Playlist(playlistId))
     }
 
-    /** AQ1–AQ2. */
-    fun onPlaylistItemAdded(playlistId: String, entry: PlaylistEntry) {
-        val recording = entry.recording ?: return
-        player.playlistItemsAdded(playlistId, listOf(trackFrom(recording)))
+    /** A queue played from this playlist gets the new track at its end. */
+    fun onPlaylistItemAdded(playlistId: String, track: Track) {
+        player.playlistItemsAdded(playlistId, listOf(playlistTrack(track)))
     }
 
-    /** RT2–RT4: dotknięcie wiersza listy. */
-    fun onRowTap(items: List<Recording>, index: Int, openPlayer: (String) -> Unit) {
-        val recording = items.getOrNull(index) ?: return // RT4
-        when (rowTap(player.state.value.current?.id, recording.id)) {
-            RowTap.OpenPlayer -> openPlayer(recording.id) // RT3
-            RowTap.Play -> playFromList(items, index) // RT2
+    private fun playlistTrack(track: Track) = trackFrom(track, listenSource = ListenSource.PLAYLIST)
+
+    fun onRowTap(items: List<Track>, index: Int, listenSource: String, openPlayer: (String) -> Unit) {
+        val track = items.getOrNull(index) ?: return
+        when (rowTap(player.state.value.current?.id, track.id)) {
+            RowTap.OpenPlayer -> openPlayer(track.id)
+            RowTap.Play -> playFromList(items, index, listenSource)
         }
     }
 
-    /** RT5–RT7: dotknięcie wpisu playlisty ([entryIndex] w `playlist.items`). */
-    fun onPlaylistEntryTap(playlist: Playlist, entryIndex: Int, openPlayer: (String) -> Unit) {
-        val recording = playlist.items.getOrNull(entryIndex)?.recording ?: return // RT7
-        when (rowTap(player.state.value.current?.id, recording.id)) {
-            RowTap.OpenPlayer -> openPlayer(recording.id) // RT6
-            RowTap.Play -> playPlaylist(playlist, entryIndex) // RT5
+    fun onPlaylistEntryTap(
+        playlistId: String,
+        entries: List<PlaylistEntry>,
+        index: Int,
+        openPlayer: (String) -> Unit,
+    ) {
+        val track = entries.getOrNull(index)?.track ?: return
+        when (rowTap(player.state.value.current?.id, track.id)) {
+            RowTap.OpenPlayer -> openPlayer(track.id)
+            RowTap.Play -> playPlaylist(playlistId, entries, index)
         }
     }
 
@@ -105,28 +104,28 @@ class PlayerViewModel(private val player: MusicPlayer) : ViewModel() {
     fun previous() = player.previous()
     fun seekTo(positionMs: Long) = player.seekTo(positionMs)
     fun jumpTo(index: Int) = player.jumpTo(index)
-    /** PV7q: tylko nadchodzące (bez bieżącego i historii). */
+    /** Only upcoming tracks, not the current one or the history. */
     fun removeAt(index: Int) {
         val q = player.state.value.queue
         if (index <= currentIndex() || index >= q.items.size) return
         player.removeAt(index)
     }
 
-    /** PV5': tylko w obrębie nadchodzących — nie przekracza bieżącego. */
+    /** Only among the upcoming tracks, never past the current one. */
     fun moveUp(index: Int) {
         val q = player.state.value.queue
         if (index - 1 <= currentIndex() || index >= q.items.size) return
         player.move(index, index - 1)
     }
 
-    /** PV5a: tylko w obrębie nadchodzących; ostatni — nic. */
+    /** Only among the upcoming tracks; does nothing for the last one. */
     fun moveDown(index: Int) {
         val q = player.state.value.queue
         if (index <= currentIndex() || index >= q.items.size - 1) return
         player.move(index, index + 1)
     }
 
-    /** Indeks bieżącego (-1, gdy brak albo poza zakresem). */
+    /** The current index; -1 when there is none or it is out of range. */
     private fun currentIndex(): Int {
         val q = player.state.value.queue
         return if (q.index in q.items.indices) q.index else -1

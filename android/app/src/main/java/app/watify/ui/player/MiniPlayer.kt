@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -28,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -45,7 +48,7 @@ import app.watify.player.PlaybackStatus
 import app.watify.player.PlayerUiState
 import app.watify.player.queue.QueueState
 import app.watify.player.queue.QueueTrack
-import app.watify.ui.common.Cover
+import app.watify.ui.common.QueueCover
 import app.watify.ui.common.WatIcons
 import app.watify.ui.common.formatDuration
 import app.watify.ui.theme.Accent400
@@ -55,10 +58,8 @@ import app.watify.ui.theme.WatifyTheme
 import app.watify.ui.theme.isDark
 
 /**
- * U1 — mini-odtwarzacz przy dolnej krawędzi (jak `MiniPlayerBar` w webie): cienki pasek postępu, okładka,
- * tytuł i twórca (dotknięcie paska → pełnoekranowy odtwarzacz), „Kolejka”, Play/Pauza, Następne. Rysowany raz, w korzeniu `WatifyNavHost`,
- * tylko przy niepustej kolejce. Tło sięga pod pasek nawigacji systemu; treść jest nad nim
- * (`WindowInsets.navigationBars`).
+ * The bar with the current track under every screen except the player, while the queue has tracks. Its
+ * background goes under the navigation bar of the system, its content stays above it.
  */
 @Composable
 fun MiniPlayer(
@@ -66,23 +67,22 @@ fun MiniPlayer(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onOpenQueue: () -> Unit,
-    onOpenRecording: (String) -> Unit,
+    onOpenTrack: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Bez bieżącego (index = -1) pokazujemy utwór, od którego zacznie Play (EN10).
+    // Without a current track it shows the one that Play would start with.
     val track = state.current ?: state.queue.items.firstOrNull() ?: return
     val colors = MaterialTheme.colorScheme
     Surface(
         color = colors.surface,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { paneTitle = "Teraz gra" },
+            .semantics { paneTitle = "Now playing" },
     ) {
-        // Etap 7: dotknięcie dowolnego miejsca poza przyciskami otwiera pełnoekranowy odtwarzacz; dla TalkBack
-        // cały pasek to jeden węzeł z akcją „Otwórz odtwarzacz” (przyciski zostają osobnymi celami).
+        // A tap anywhere but the buttons opens the player; for TalkBack the bar is one node with that action.
         Column(
             Modifier
-                .clickable(onClickLabel = "Otwórz odtwarzacz", role = Role.Button) { onOpenRecording(track.id) }
+                .clickable(onClickLabel = "Open the player", role = Role.Button) { onOpenTrack(track.id) }
                 .windowInsetsPadding(WindowInsets.navigationBars),
         ) {
             HorizontalDivider(color = colors.outlineVariant)
@@ -99,7 +99,7 @@ fun MiniPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Cover(track.id, Modifier.size(40.dp).clip(MaterialTheme.shapes.small))
+                    QueueCover(track.id, Modifier.size(40.dp).clip(MaterialTheme.shapes.small))
                     Column(
                         Modifier
                             .weight(1f)
@@ -123,18 +123,18 @@ fun MiniPlayer(
                     }
                 }
                 IconButton(onClick = onOpenQueue) {
-                    Icon(WatIcons.Queue, contentDescription = "Kolejka", tint = colors.onSurfaceVariant)
+                    Icon(WatIcons.Queue, contentDescription = "Queue", tint = colors.onSurfaceVariant)
                 }
                 SmallPlayPauseButton(state, onPlayPause)
                 IconButton(onClick = onNext, enabled = state.hasNext) {
-                    Icon(WatIcons.Next, contentDescription = "Następne", modifier = Modifier.size(20.dp))
+                    Icon(WatIcons.Next, contentDescription = "Next", modifier = Modifier.size(20.dp))
                 }
             }
         }
     }
 }
 
-/** Okrągły Play/Pauza 40 dp (cel dotyku 48 dp): bg-accent-400, ikona ink-950; Pauza ⇔ `isActive`. */
+/** Play or pause: 40 dp to see, 48 dp to touch. */
 @Composable
 internal fun SmallPlayPauseButton(state: PlayerUiState, onClick: () -> Unit) {
     val loading = state.isPreparing || state.status == PlaybackStatus.Buffering
@@ -144,8 +144,8 @@ internal fun SmallPlayPauseButton(state: PlayerUiState, onClick: () -> Unit) {
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent400, contentColor = Ink950),
             shape = CircleShape,
             modifier = Modifier.semantics {
-                contentDescription = if (state.isActive) "Pauza" else "Odtwórz"
-                if (loading) stateDescription = "Wczytywanie"
+                contentDescription = if (state.isActive) "Pause" else "Play"
+                if (loading) stateDescription = "Loading"
             },
         ) {
             Icon(if (state.isActive) WatIcons.Pause else WatIcons.Play, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -161,7 +161,7 @@ internal fun SmallPlayPauseButton(state: PlayerUiState, onClick: () -> Unit) {
     }
 }
 
-/** Cienki, nieinteraktywny pasek postępu (jak w webie: dekoracja, czas czyta ekran nagrania). */
+/** A thin line, not for seeking: the player screen has the real one. */
 @Composable
 private fun Progress(state: PlayerUiState, track: QueueTrack) {
     val scheme = MaterialTheme.colorScheme
@@ -174,19 +174,19 @@ private fun Progress(state: PlayerUiState, track: QueueTrack) {
             .height(2.dp)
             .background(trackColor)
             .clearAndSetSemantics {
-                stateDescription = "${formatDuration(state.positionMs / 1000.0)} z ${formatDuration(total / 1000.0)}"
+                stateDescription = "${formatDuration(state.positionMs / 1000.0)} of ${formatDuration(total / 1000.0)}"
             },
     ) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(scheme.primary))
     }
 }
 
-// --- Podgląd ---
+// --- Previews ---
 
 internal val previewQueue = listOf(
-    QueueTrack("q1", "00000000-0000-0000-0000-000000000000", "Nocne studio", "u1", "Ala Kowalska", 214.0),
-    QueueTrack("q2", "3f2a9c4e-7b1d-4e8a-9c3f-1a2b3c4d5e6f", "Lampy VU — próba z bardzo długim tytułem", "u2", "Jan", 3725.0),
-    QueueTrack("q3", "d8e1f0a2-5c6b-4f7e-8a9d-0b1c2d3e4f50", "Szum taśmy", "u3", "Zażółć Gęślą", 59.0),
+    QueueTrack("q1", "00000000-0000-0000-0000-000000000000", "Night studio", "u1", "Ala Kowalska", 214.0),
+    QueueTrack("q2", "3f2a9c4e-7b1d-4e8a-9c3f-1a2b3c4d5e6f", "VU lamps, a rehearsal with a very long title", "u2", "Jan", 3725.0),
+    QueueTrack("q3", "d8e1f0a2-5c6b-4f7e-8a9d-0b1c2d3e4f50", "Tape noise", "u3", "Zażółć Gęślą", 59.0),
     QueueTrack("q4", "r1", "Demo", "u4", "Ola", 128.0),
 )
 
@@ -203,18 +203,18 @@ internal fun MiniPlayerPreviewContent(state: PlayerUiState = previewPlayerState)
     Surface(color = MaterialTheme.colorScheme.background) {
         Column {
             Box(Modifier.fillMaxWidth().height(48.dp))
-            MiniPlayer(state, onPlayPause = {}, onNext = {}, onOpenQueue = {}, onOpenRecording = {})
+            MiniPlayer(state, onPlayPause = {}, onNext = {}, onOpenQueue = {}, onOpenTrack = {})
         }
     }
 }
 
-@Preview(name = "Mini-odtwarzacz — jasny", widthDp = 360)
+@Preview(name = "Mini player, light", widthDp = 360)
 @Composable
 private fun MiniPlayerLightPreview() {
     WatifyTheme(ThemeChoice.Light) { MiniPlayerPreviewContent() }
 }
 
-@Preview(name = "Mini-odtwarzacz — ciemny", widthDp = 360)
+@Preview(name = "Mini player, dark", widthDp = 360)
 @Composable
 private fun MiniPlayerDarkPreview() {
     WatifyTheme(ThemeChoice.Dark) { MiniPlayerPreviewContent(previewPlayerState.copy(status = PlaybackStatus.Paused)) }

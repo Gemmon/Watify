@@ -1,20 +1,18 @@
 package app.watify.ui.player
 
-import app.watify.data.recordings.Recording
+import app.watify.data.tracks.Track
 import app.watify.player.PlaybackStatus
 import app.watify.player.PlayerUiState
 import app.watify.player.queue.QueueSource
 import app.watify.player.queue.QueueState
 import app.watify.player.queue.QueueTrack
-import app.watify.ui.testing.E_DELETED
 import app.watify.ui.testing.FakeMusicPlayer
 import app.watify.ui.testing.FakeMusicPlayer.Call
 import app.watify.ui.testing.MainDispatcherRule
 import app.watify.ui.testing.collectAll
-import app.watify.ui.testing.entry
-import app.watify.ui.testing.pl
 import app.watify.ui.testing.qt
 import app.watify.ui.testing.rec
+import app.watify.player.queue.ListenSource
 import app.watify.data.playlists.PlaylistEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -43,7 +41,7 @@ class PlayerViewModelTest {
     private fun vm() = PlayerViewModel(player)
 
     /** Wspólne pola utworu z nagrania (bez uid). */
-    private fun QueueTrack.fromRecording(r: Recording) {
+    private fun QueueTrack.fromTrack(r: Track) {
         assertEquals(r.id, id)
         assertEquals(r.title, title)
         assertEquals(r.ownerId, ownerId)
@@ -130,22 +128,22 @@ class PlayerViewModelTest {
     @Test
     fun `LQ1 playFromList gra wszystkie wczytane elementy od indeksu`() = runTest {
         val items = listOf(rec("r1"), rec("r2", title = "Drugi"), rec("r3", ownerId = "o3"))
-        vm().playFromList(items, 2)
+        vm().playFromList(items, 2, "browse")
         advanceUntilIdle()
         val call = player.calls.single() as Call.PlayList
         assertEquals(2, call.start)
         assertNull(call.source)
         assertEquals(items.size, call.tracks.size)
-        call.tracks.zip(items).forEach { (t, r) -> t.fromRecording(r) }
+        call.tracks.zip(items).forEach { (t, r) -> t.fromTrack(r) }
         assertEquals(items.size, call.tracks.map { it.uid }.toSet().size)
     }
 
     @Test
     fun `LQ2 pusta lista albo indeks poza zakresem nic nie robi`() = runTest {
         val vm = vm()
-        vm.playFromList(emptyList(), 0)
-        vm.playFromList(listOf(rec("r1"), rec("r2")), 2)
-        vm.playFromList(listOf(rec("r1"), rec("r2")), -1)
+        vm.playFromList(emptyList(), 0, "browse")
+        vm.playFromList(listOf(rec("r1"), rec("r2")), 2, "browse")
+        vm.playFromList(listOf(rec("r1"), rec("r2")), -1, "browse")
         advanceUntilIdle()
         assertTrue(player.calls.isEmpty())
     }
@@ -153,76 +151,52 @@ class PlayerViewModelTest {
     @Test
     fun `LQ3 enqueue przekazuje utwor z nagrania`() = runTest {
         val r = rec("r5", title = "Piąty")
-        vm().enqueue(r)
+        vm().enqueue(r, "browse")
         advanceUntilIdle()
         val call = player.calls.single() as Call.Enqueue
-        call.track.fromRecording(r)
+        call.track.fromTrack(r)
     }
 
-    // --- PQ1–PQ3 ---
+    // --- Playlists: positions may skip numbers, the start index counts in the entries (Y1) ---
 
-    private val playlist = pl("u1", items = listOf(entry(1), E_DELETED, entry(2)), id = "p7")
+    private val entries = listOf(PlaylistEntry(0, rec("r1")), PlaylistEntry(4, rec("r2")))
 
     @Test
-    fun `PQ1 playPlaylist od pierwszego wpisu z nagraniem, pomija usuniete`() = runTest {
-        vm().playPlaylist(playlist)
+    fun `playPlaylist starts with the first entry`() = runTest {
+        vm().playPlaylist("p7", entries)
         advanceUntilIdle()
         val call = player.calls.single() as Call.PlayList
         assertEquals(listOf("r1", "r2"), call.tracks.map { it.id })
         assertEquals(0, call.start)
         assertEquals(QueueSource.Playlist("p7"), call.source)
-        call.tracks[0].fromRecording(entry(1).recording!!)
+        assertEquals(setOf(ListenSource.PLAYLIST), call.tracks.map { it.listenSource }.toSet())
+        call.tracks[0].fromTrack(entries[0].track)
     }
 
     @Test
-    fun `PQ1 playPlaylist gdy pierwszy wpis usuniety`() = runTest {
-        val p = pl("u1", items = listOf(E_DELETED, entry(1), entry(2)), id = "p7")
-        vm().playPlaylist(p)
+    fun `playPlaylist starts with the chosen entry`() = runTest {
+        vm().playPlaylist("p7", entries, 1)
         advanceUntilIdle()
-        val call = player.calls.single() as Call.PlayList
-        assertEquals(listOf("r1", "r2"), call.tracks.map { it.id })
-        assertEquals(0, call.start)
+        assertEquals(1, (player.calls.single() as Call.PlayList).start)
     }
 
     @Test
-    fun `PQ2 playPlaylist od wskazanego wpisu`() = runTest {
-        vm().playPlaylist(playlist, 2)
-        advanceUntilIdle()
-        val call = player.calls.single() as Call.PlayList
-        assertEquals(listOf("r1", "r2"), call.tracks.map { it.id })
-        assertEquals(1, call.start)
-        assertEquals(QueueSource.Playlist("p7"), call.source)
-    }
-
-    @Test
-    fun `PQ3 wpis usuniety albo playlista bez nagran nic nie robi`() = runTest {
+    fun `playPlaylist does nothing for a position that is no index`() = runTest {
         val vm = vm()
-        vm.playPlaylist(playlist, 1)
-        vm.playPlaylist(pl("u1", items = listOf(E_DELETED, E_DELETED)))
-        vm.playPlaylist(pl("u1", items = listOf(E_DELETED)), 0)
-        vm.playPlaylist(pl("u1", items = emptyList()))
+        vm.playPlaylist("p7", entries, 4)
+        vm.playPlaylist("p7", emptyList())
         advanceUntilIdle()
         assertTrue(player.calls.isEmpty())
     }
 
-    // --- AQ1–AQ2 ---
-
     @Test
-    fun `AQ1 onPlaylistItemAdded przekazuje utwor`() = runTest {
-        val e = PlaylistEntry("i9", rec("r9", title = "Nowe"))
-        vm().onPlaylistItemAdded("p7", e)
+    fun `onPlaylistItemAdded hands over the track`() = runTest {
+        val track = rec("r9", title = "New")
+        vm().onPlaylistItemAdded("p7", track)
         advanceUntilIdle()
         val call = player.calls.single() as Call.PlaylistItemsAdded
         assertEquals("p7", call.playlistId)
-        assertEquals(1, call.tracks.size)
-        call.tracks[0].fromRecording(e.recording!!)
-    }
-
-    @Test
-    fun `AQ2 onPlaylistItemAdded bez nagrania nic nie robi`() = runTest {
-        vm().onPlaylistItemAdded("p7", PlaylistEntry("i9", null))
-        advanceUntilIdle()
-        assertTrue(player.calls.isEmpty())
+        call.tracks.single().fromTrack(track)
     }
 
     // --- PV5', PV5a, PV7 (29.11): przyciski kolejki tylko przy nadchodzących ---
@@ -411,19 +385,19 @@ class PlayerViewModelTest {
     @Test
     fun `RT2 onRowTap gdy wiersz nie jest biezacy gra liste od indeksu`() = runTest {
         player.state.value = currentIs("1")
-        vm().onRowTap(rows, 2, open)
+        vm().onRowTap(rows, 2, "browse", open)
         advanceUntilIdle()
         val call = player.calls.single() as Call.PlayList
         assertEquals(2, call.start)
         assertNull(call.source)
         assertEquals(rows.size, call.tracks.size)
-        call.tracks.zip(rows).forEach { (t, r) -> t.fromRecording(r) }
+        call.tracks.zip(rows).forEach { (t, r) -> t.fromTrack(r) }
         assertTrue(opened.isEmpty())
     }
 
     @Test
     fun `RT2 onRowTap bez biezacego gra liste od indeksu`() = runTest {
-        vm().onRowTap(rows, 0, open)
+        vm().onRowTap(rows, 0, "browse", open)
         advanceUntilIdle()
         val call = player.calls.single() as Call.PlayList
         assertEquals(0, call.start)
@@ -436,8 +410,8 @@ class PlayerViewModelTest {
     fun `RT2 onRowTap daje to samo co playFromList`() = runTest {
         player.state.value = currentIs("9")
         val vm = vm()
-        vm.onRowTap(rows, 1, open)
-        vm.playFromList(rows, 1)
+        vm.onRowTap(rows, 1, "browse", open)
+        vm.playFromList(rows, 1, "browse")
         advanceUntilIdle()
         val (tap, direct) = player.calls.map { it as Call.PlayList }
         assertEquals(direct.start, tap.start)
@@ -450,7 +424,7 @@ class PlayerViewModelTest {
     @Test
     fun `RT3 onRowTap na biezacym otwiera odtwarzacz bez wywolan playera`() = runTest {
         player.state.value = currentIs("2")
-        vm().onRowTap(rows, 1, open)
+        vm().onRowTap(rows, 1, "browse", open)
         advanceUntilIdle()
         assertEquals(listOf("r2"), opened)
         assertTrue(player.calls.isEmpty())
@@ -460,7 +434,7 @@ class PlayerViewModelTest {
     fun `RT3 onRowTap na biezacym takze gdy jest wstrzymany`() = runTest {
         // Interpretacja: RT3 zależy tylko od state.current.id, nie od statusu odtwarzania.
         player.state.value = currentIs("2").copy(status = PlaybackStatus.Paused)
-        vm().onRowTap(rows, 1, open)
+        vm().onRowTap(rows, 1, "browse", open)
         advanceUntilIdle()
         assertEquals(listOf("r2"), opened)
         assertTrue(player.calls.isEmpty())
@@ -470,70 +444,41 @@ class PlayerViewModelTest {
     fun `RT4 onRowTap z indeksem poza zakresem nic nie robi`() = runTest {
         player.state.value = currentIs("1")
         val vm = vm()
-        vm.onRowTap(rows, 3, open)
-        vm.onRowTap(rows, -1, open)
-        vm.onRowTap(emptyList(), 0, open)
+        vm.onRowTap(rows, 3, "browse", open)
+        vm.onRowTap(rows, -1, "browse", open)
+        vm.onRowTap(emptyList(), 0, "browse", open)
         advanceUntilIdle()
         assertTrue(player.calls.isEmpty())
         assertTrue(opened.isEmpty())
     }
 
-    private val tapPlaylist = pl("u1", items = listOf(entry(1), E_DELETED, entry(2)), id = "p7")
-
     @Test
-    fun `RT5 onPlaylistEntryTap gdy nie biezace gra playliste od wpisu`() = runTest {
+    fun `onPlaylistEntryTap plays the playlist from that entry`() = runTest {
         player.state.value = currentIs("1")
-        vm().onPlaylistEntryTap(tapPlaylist, 2, open)
+        vm().onPlaylistEntryTap("p7", entries, 1, open)
         advanceUntilIdle()
         val call = player.calls.single() as Call.PlayList
         assertEquals(listOf("r1", "r2"), call.tracks.map { it.id })
         assertEquals(1, call.start)
         assertEquals(QueueSource.Playlist("p7"), call.source)
-        call.tracks[1].fromRecording(entry(2).recording!!)
         assertTrue(opened.isEmpty())
     }
 
     @Test
-    fun `RT5 onPlaylistEntryTap daje to samo co playPlaylist`() = runTest {
-        val vm = vm()
-        vm.onPlaylistEntryTap(tapPlaylist, 0, open)
-        vm.playPlaylist(tapPlaylist, 0)
-        advanceUntilIdle()
-        val (tap, direct) = player.calls.map { it as Call.PlayList }
-        assertEquals(direct.start, tap.start)
-        assertEquals(direct.source, tap.source)
-        assertEquals(direct.tracks.map { it.copy(uid = "") }, tap.tracks.map { it.copy(uid = "") })
-        assertTrue(opened.isEmpty())
-    }
-
-    @Test
-    fun `RT6 onPlaylistEntryTap na biezacym otwiera odtwarzacz bez wywolan playera`() = runTest {
-        player.state.value = currentIs("2").copy(source = QueueSource.Playlist("p7"))
-        vm().onPlaylistEntryTap(tapPlaylist, 2, open)
-        advanceUntilIdle()
-        assertEquals(listOf("r2"), opened)
-        assertTrue(player.calls.isEmpty())
-    }
-
-    @Test
-    fun `RT6 biezacy z innego zrodla tez otwiera odtwarzacz`() = runTest {
-        // Interpretacja: „bieżące” = to samo id nagrania, niezależnie od źródła kolejki
-        // (spec porównuje tylko id, jak RT1); kolejka nie jest przełączana na tę playlistę.
-        player.state.value = currentIs("1").copy(source = QueueSource.Playlist("inna"))
-        vm().onPlaylistEntryTap(tapPlaylist, 0, open)
+    fun `onPlaylistEntryTap on the current track opens the player, whatever it is played from`() = runTest {
+        player.state.value = currentIs("1").copy(source = QueueSource.Playlist("other"))
+        vm().onPlaylistEntryTap("p7", entries, 0, open)
         advanceUntilIdle()
         assertEquals(listOf("r1"), opened)
         assertTrue(player.calls.isEmpty())
     }
 
     @Test
-    fun `RT7 wpis usuniety albo indeks poza zakresem nic nie robi`() = runTest {
-        player.state.value = currentIs("1")
+    fun `onPlaylistEntryTap does nothing outside of the entries`() = runTest {
         val vm = vm()
-        vm.onPlaylistEntryTap(tapPlaylist, 1, open)
-        vm.onPlaylistEntryTap(tapPlaylist, 3, open)
-        vm.onPlaylistEntryTap(tapPlaylist, -1, open)
-        vm.onPlaylistEntryTap(pl("u1", items = emptyList()), 0, open)
+        vm.onPlaylistEntryTap("p7", entries, 2, open)
+        vm.onPlaylistEntryTap("p7", entries, -1, open)
+        vm.onPlaylistEntryTap("p7", emptyList(), 0, open)
         advanceUntilIdle()
         assertTrue(player.calls.isEmpty())
         assertTrue(opened.isEmpty())

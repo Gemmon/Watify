@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tylko build debug: HTTP bez TLS do lokalnego backendu i RustFS (network_security_config). -->
+<!-- Debug builds only: plain HTTP to the local backend and storage (network_security_config). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application android:networkSecurityConfig="@xml/network_security_config" />

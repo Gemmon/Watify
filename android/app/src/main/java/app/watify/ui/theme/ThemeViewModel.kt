@@ -7,16 +7,16 @@ import app.watify.core.settings.ThemeChoice
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** Wybór motywu (zakres aktywności) — TV w docs/mobile-spec.md. */
+/** The choice of the theme, in the scope of the activity. */
 class ThemeViewModel(private val settings: SettingsStore) : ViewModel() {
-    /** null — przed wczytaniem zapisanego wyboru (MainActivity nie rysuje wtedy treści). TV1, TV3: lustro magazynu. */
+    /** null before the stored choice is read; MainActivity draws nothing until then. */
     val theme: StateFlow<ThemeChoice?> = settings.theme
 
     init {
-        viewModelScope.launch { settings.load() } // TV1
+        viewModelScope.launch { settings.load() }
     }
 
-    /** TV2: magazyn ustawia wybór w pamięci od razu, potem zapisuje. */
+    /** The store sets the choice in memory at once, then writes it. */
     fun select(choice: ThemeChoice) {
         viewModelScope.launch { settings.setTheme(choice) }
     }

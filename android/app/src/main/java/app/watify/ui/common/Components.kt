@@ -1,6 +1,7 @@
 package app.watify.ui.common
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,9 +24,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Pełnoekranowy wskaźnik ładowania. */
+/** A loading indicator in the middle of the given space. */
 @Composable
 fun LoadingBox(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -31,7 +36,7 @@ fun LoadingBox(modifier: Modifier = Modifier) {
     }
 }
 
-/** Komunikat błędu (ErrorBox w webie: czerwone tło i ramka). */
+/** An error in a red frame. */
 @Composable
 fun ErrorMessage(text: String, modifier: Modifier = Modifier) {
     Surface(
@@ -45,7 +50,7 @@ fun ErrorMessage(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Pełnoekranowy błąd z przyciskiem ponowienia. */
+/** An error with a button to try again, in the middle of the given space. */
 @Composable
 fun ErrorScreen(text: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
@@ -54,13 +59,11 @@ fun ErrorScreen(text: String, onRetry: () -> Unit, modifier: Modifier = Modifier
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ErrorMessage(text)
-        SecondaryButton(onClick = onRetry) { Text("Spróbuj ponownie") }
+        SecondaryButton(onClick = onRetry) { Text(RETRY) }
     }
 }
 
-/**
- * Karta jak `Card` w webie: rounded-2xl, bg-white / dark:bg-ink-900, cienka ramka (ring-ink-200/70 / dark:ring-white/5).
- */
+/** The card of the design system: rounded, with a thin frame. */
 @Composable
 fun WatCard(
     modifier: Modifier = Modifier,
@@ -77,10 +80,7 @@ fun WatCard(
     }
 }
 
-/**
- * Przycisk drugorzędny (`secondaryButtonClass` w webie): obrys ink-200 / white/15, tekst w kolorze treści
- * (nie akcentu — bursztyn na białym nie ma kontrastu 4,5:1 dla zwykłego tekstu).
- */
+/** Outlined, with text in the content colour: the accent on white has too little contrast. */
 @Composable
 fun SecondaryButton(
     onClick: () -> Unit,
@@ -103,7 +103,7 @@ fun SecondaryButton(
     )
 }
 
-/** Przycisk tekstowy w kolorze tekstu akcentu (accent-700 / dark:accent-300, kontrast ≥ 4,5:1). */
+/** A text button in the accent text colour (contrast of at least 4.5:1). */
 @Composable
 fun LinkButton(
     onClick: () -> Unit,
@@ -113,4 +113,50 @@ fun LinkButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     TextButton(onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, content = content)
+}
+
+/** Asks before something that cannot be undone; the confirming button is red. */
+@Composable
+fun ConfirmDialog(
+    title: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    text: String? = null,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = text?.let { { Text(it) } },
+        confirmButton = {
+            LinkButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text(confirmLabel) }
+        },
+        dismissButton = { LinkButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** A sentence in the middle with at most one thing to do (an empty list, a guest). */
+@Composable
+fun CenteredMessage(
+    text: String,
+    modifier: Modifier = Modifier,
+    buttonLabel: String? = null,
+    onClick: () -> Unit = {},
+) {
+    Column(
+        modifier.padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        if (buttonLabel != null) Button(onClick = onClick) { Text(buttonLabel) }
+    }
 }

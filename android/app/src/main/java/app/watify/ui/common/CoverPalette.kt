@@ -5,24 +5,24 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// Paleta i geometria okładki — CV w docs/mobile-spec.md (port frontend/src/components/Cover.tsx).
+// Colours and geometry of the generated cover.
 
 data class Oklch(val l: Double, val c: Double, val h: Double)
 
 data class CoverPalette(val hue: Int, val base: Oklch, val band: Oklch, val core: Oklch)
 
-/** Układ w viewBox 0..100. */
+/** The layout in a 0..100 view box. */
 data class CoverGeometry(val cx: Int, val cy: Int, val rings: Int)
 
 private const val FNV_OFFSET = 2166136261u
 private const val FNV_PRIME = 16777619u
 
-/** FNV-1a po jednostkach UTF-16, mnożenie 32-bit jak `Math.imul`. */
+/** FNV-1a over UTF-16 units. */
 fun coverHash(seed: String): UInt {
     var h = FNV_OFFSET
     for (ch in seed) {
         h = h xor ch.code.toUInt()
-        h *= FNV_PRIME // UInt przepełnia się modulo 2^32 — tak samo jak Math.imul (bity są te same).
+        h *= FNV_PRIME // UInt overflows modulo 2^32, which is what the hash needs.
     }
     return h
 }
@@ -30,7 +30,7 @@ fun coverHash(seed: String): UInt {
 fun coverPalette(seed: String): CoverPalette {
     val h = coverHash(seed)
     val hue = (h % 360u).toInt()
-    // Druga barwa przesunięta o 30–110° — pary harmonijne, ale nie monochromatyczne.
+    // The second hue is 30 to 110 degrees away: harmonious, but not the same colour twice.
     val hue2 = (hue + 30 + ((h shr 9) % 80u).toInt()) % 360
     return CoverPalette(
         hue = hue,
@@ -42,7 +42,7 @@ fun coverPalette(seed: String): CoverPalette {
 
 fun coverGeometry(seed: String): CoverGeometry {
     val h = coverHash(seed)
-    // Środek fal w jednej z ćwiartek, liczba pierścieni 5–8.
+    // The centre of the waves sits in one of the quarters, with 5 to 8 rings.
     return CoverGeometry(
         cx = 18 + ((h shr 3) % 64u).toInt(),
         cy = 18 + ((h shr 11) % 64u).toInt(),
@@ -50,7 +50,7 @@ fun coverGeometry(seed: String): CoverGeometry {
     )
 }
 
-/** OKLCH → sRGB 0xRRGGBB, kanały obcinane do [0, 1]. */
+/** OKLCH to sRGB 0xRRGGBB, with the channels cut to [0, 1]. */
 fun oklchToSrgb(color: Oklch): Int {
     // OKLCH → OKLab.
     val hRad = Math.toRadians(color.h)
@@ -68,7 +68,7 @@ fun oklchToSrgb(color: Oklch): Int {
 
 private fun Double.cube() = this * this * this
 
-/** Liniowy kanał → 0..255 (krzywa sRGB, obcięcie do [0, 1], zaokrąglenie). */
+/** A linear channel to 0..255: the sRGB curve, cut to [0, 1], rounded. */
 private fun channel(linear: Double): Int {
     val encoded = if (linear <= 0.0031308) 12.92 * linear else 1.055 * linear.pow(1 / 2.4) - 0.055
     return (encoded.coerceIn(0.0, 1.0) * 255).roundToInt()

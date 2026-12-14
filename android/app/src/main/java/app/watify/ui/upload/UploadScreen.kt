@@ -1,28 +1,23 @@
 package app.watify.ui.upload
 
-import app.watify.ui.common.SecondaryButton
-import app.watify.ui.menu.BackButton
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -31,75 +26,66 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.data.upload.ContentResolverFiles
+import app.watify.data.upload.PickedFile
+import app.watify.data.upload.UploadJob
+import app.watify.data.upload.UploadStage
+import app.watify.ui.common.Cover
 import app.watify.ui.common.ErrorMessage
+import app.watify.ui.common.LinkButton
+import app.watify.ui.common.RETRY
+import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.VisibilityChooser
+import app.watify.ui.common.WatCard
+import app.watify.ui.common.codePointLength
 import app.watify.ui.common.formatSize
+import app.watify.ui.menu.BackButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Typy dla systemowego selektora; walidacja i tak po rozszerzeniu (UploadValidation). */
-private val PICKER_MIME_TYPES = arrayOf(
-    "audio/*",
-    "application/ogg",
-    "application/x-ogg",
-    "application/flac",
-    "application/x-flac",
-)
+private val AUDIO_TYPES = (listOf("audio/*") + UploadValidation.OTHER_AUDIO_TYPES).toTypedArray()
 
-/** Formularz wgrywania; efekty z [UploadViewModel.effects] przekazuje do callbacków. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UploadScreen(
     viewModel: UploadViewModel,
     files: ContentResolverFiles,
     onRequireLogin: () -> Unit,
-    onUploaded: (recordingId: String) -> Unit,
+    /** Shows the terms; the action runs once they are accepted. */
+    onRequireTerms: (then: () -> Unit) -> Unit,
+    onOpenTrack: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val currentOnRequireLogin by rememberUpdatedState(onRequireLogin)
-    val currentOnUploaded by rememberUpdatedState(onUploaded)
-    val scope = rememberCoroutineScope()
-
+    val requireLogin by rememberUpdatedState(onRequireLogin)
+    val requireTerms by rememberUpdatedState(onRequireTerms)
+    val openTrack by rememberUpdatedState(onOpenTrack)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                UploadEffect.RequireLogin -> currentOnRequireLogin()
-                is UploadEffect.Uploaded -> currentOnUploaded(effect.recordingId)
+                UploadEffect.RequireLogin -> requireLogin()
+                is UploadEffect.RequireTerms -> requireTerms {
+                    if (effect.jobId == null) viewModel.submit() else viewModel.retry(effect.jobId)
+                }
+                is UploadEffect.Published -> openTrack(effect.trackId)
             }
         }
     }
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult // anulowano — stan bez zmian
-        scope.launch {
-            // Zapytanie do ContentResolver poza wątkiem UI.
-            val picked = withContext(Dispatchers.IO) { files.describe(uri) }
-            viewModel.onFileSelected(picked)
-        }
-    }
-
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Dodaj nagranie") },
-                navigationIcon = { BackButton(onBack) },
-            )
-        },
+        topBar = { TopAppBar(title = { Text("Upload") }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
         Column(
             Modifier
@@ -107,101 +93,163 @@ fun UploadScreen(
                 .padding(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            FileField(
-                state = state,
-                onPick = { picker.launch(PICKER_MIME_TYPES) },
-            )
-
-            OutlinedTextField(
-                value = state.title,
-                onValueChange = { viewModel.onTitleChange(UploadValidation.limitCodePoints(it, UploadValidation.TITLE_MAX)) },
-                label = { Text("Tytuł") },
-                singleLine = true,
-                enabled = !state.isSending,
-                isError = state.titleError != null,
-                supportingText = {
-                    Text(
-                        state.titleError
-                            ?: "${state.title.codePointCount(0, state.title.length)}/${UploadValidation.TITLE_MAX}",
-                    )
-                },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Done,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            VisibilityChooser(
-                selected = state.visibility,
-                onSelect = viewModel::onVisibilityChange,
-                enabled = !state.isSending,
-            )
-
-            state.authorName?.let { name ->
-                Text(
-                    buildAnnotatedString {
-                        append("Nagranie zostanie dodane jako ")
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(name) }
-                        append(".")
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (state.uploads.isNotEmpty()) {
+                Text("Your uploads", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                state.uploads.forEach { job -> key(job.id) { UploadCard(job, state, viewModel, onOpenTrack) } }
+                Text("New track", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             }
-
-            state.error?.let { ErrorMessage(it) }
-
-            Button(
-                onClick = viewModel::submit,
-                enabled = state.canSubmit,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (state.isSending) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = LocalContentColor.current,
-                    )
-                    Text("Wysyłanie…", modifier = Modifier.padding(start = 12.dp))
-                } else {
-                    Text("Wyślij")
-                }
-            }
+            Form(state, viewModel, files)
         }
     }
 }
 
+/** A launcher that describes the picked file off the main thread and keeps the right to read it. */
 @Composable
-private fun FileField(state: UploadUiState, onPick: () -> Unit) {
+private fun rememberFilePicker(files: ContentResolverFiles, onPicked: (PickedFile?) -> Unit): (Array<String>) -> Unit {
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            onPicked(
+                withContext(Dispatchers.IO) {
+                    files.keepAccess(uri)
+                    files.describe(uri)
+                },
+            )
+        }
+    }
+    return launcher::launch
+}
+
+@Composable
+private fun Form(state: UploadUiState, viewModel: UploadViewModel, files: ContentResolverFiles) {
+    val pickAudio = rememberFilePicker(files, viewModel::onAudioPicked)
+    val pickCover = rememberFilePicker(files, viewModel::onCoverPicked)
+    FileField("Audio file", "Up to 200 MB and 20 minutes", state.audio, state.audioError, "Choose audio") {
+        pickAudio(AUDIO_TYPES)
+    }
+    OutlinedTextField(
+        value = state.title,
+        onValueChange = viewModel::onTitleChange,
+        label = { Text("Title") },
+        singleLine = true,
+        isError = state.titleError != null,
+        supportingText = { Text(state.titleError ?: "${state.title.codePointLength()}/${UploadValidation.TITLE_MAX}") },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    FileField("Cover (optional)", "JPEG, PNG or WebP, up to 10 MB", state.cover, state.coverError, "Choose cover") {
+        pickCover(UploadValidation.COVER_TYPES.toTypedArray())
+    }
+    if (state.cover != null) LinkButton(onClick = viewModel::onCoverRemoved) { Text("Remove cover") }
+    OutlinedTextField(
+        value = state.description,
+        onValueChange = viewModel::onDescriptionChange,
+        label = { Text("Description (optional)") },
+        minLines = 3,
+        isError = state.descriptionError != null,
+        supportingText = state.descriptionError?.let { { Text(it) } },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        value = state.tags,
+        onValueChange = viewModel::onTagsChange,
+        label = { Text("Tags (optional)") },
+        singleLine = true,
+        isError = state.tagsError != null,
+        supportingText = { Text(state.tagsError ?: "Separate them with commas, at most ${UploadValidation.TAGS_MAX}") },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    VisibilityChooser(
+        selected = state.visibility,
+        onSelect = viewModel::onVisibilityChange,
+        privateHint = "Only you can see and play a private track.",
+    )
+    Button(onClick = viewModel::submit, modifier = Modifier.fillMaxWidth()) { Text("Upload") }
+}
+
+@Composable
+private fun FileField(
+    label: String,
+    hint: String,
+    file: PickedFile?,
+    error: String?,
+    action: String,
+    onPick: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Plik audio", style = MaterialTheme.typography.titleSmall)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SecondaryButton(onClick = onPick, enabled = !state.isSending) { Text("Wybierz plik") }
-            state.file?.let { file ->
-                Column(Modifier.weight(1f)) {
-                    Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                    file.sizeBytes?.let {
-                        Text(
-                            formatSize(it),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SecondaryButton(onClick = onPick) { Text(action) }
+            if (file != null) {
+                Text(
+                    listOfNotNull(file.name, file.sizeBytes?.let(::formatSize)).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        error?.let { ErrorMessage(it) }
+    }
+}
+
+internal fun stageLabel(job: UploadJob): String = when (job.stage) {
+    UploadStage.Waiting -> "Waiting to start"
+    UploadStage.Sending -> "Uploading, ${job.percent}%"
+    UploadStage.Processing -> "Processing"
+    UploadStage.Ready -> "Ready to publish"
+    UploadStage.Failed -> "Not uploaded"
+    UploadStage.NeedsTerms -> "Waiting for you to accept the terms"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UploadCard(
+    job: UploadJob,
+    state: UploadUiState,
+    viewModel: UploadViewModel,
+    onOpenTrack: (String) -> Unit,
+) {
+    val isPublishing = job.id in state.publishing
+    WatCard {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(job.form.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(stageLabel(job), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            when (job.stage) {
+                UploadStage.Sending -> LinearProgressIndicator(progress = { job.percent / 100f }, Modifier.fillMaxWidth())
+                UploadStage.Processing -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                else -> Unit
+            }
+            if (job.stage == UploadStage.Failed) job.message?.let { ErrorMessage(it) }
+            state.publishErrors[job.id]?.let { ErrorMessage(it) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (job.stage) {
+                    UploadStage.Ready -> {
+                        Button(onClick = { viewModel.publish(job) }, enabled = !isPublishing) {
+                            Text(if (isPublishing) "Publishing…" else "Publish")
+                        }
+                        job.trackId?.let { id -> SecondaryButton(onClick = { onOpenTrack(id) }) { Text("Open track") } }
                     }
+                    UploadStage.Failed -> SecondaryButton(onClick = { viewModel.retry(job.id) }) { Text(RETRY) }
+                    UploadStage.NeedsTerms -> Button(onClick = { viewModel.onAcceptTerms(job.id) }) { Text("Read the terms") }
+                    else -> Unit
+                }
+                LinkButton(onClick = { viewModel.dismiss(job.id) }, enabled = !isPublishing) {
+                    Text(
+                        when (job.stage) {
+                            UploadStage.Ready, UploadStage.Failed -> "Remove from this list"
+                            else -> "Cancel upload"
+                        },
+                    )
                 }
             }
         }
-        Text(
-            "${UploadValidation.ALLOWED_EXTENSIONS.joinToString(", ")} · do ${UploadValidation.MAX_UPLOAD_MB} MB",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        state.fileError?.let { ErrorMessage(it) }
     }
 }

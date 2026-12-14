@@ -1,37 +1,43 @@
 package app.watify.data.social
 
 import app.watify.core.ApiResult
-
-/** Stan polubienia po operacji (`LikeOut`). */
-data class LikeState(val likedByMe: Boolean, val likeCount: Int)
+import app.watify.data.Page
+import app.watify.data.tracks.Track
+import kotlinx.coroutines.flow.StateFlow
 
 data class Comment(
     val id: String,
-    val recordingId: String,
-    /** `author.id`. */
+    val trackId: String,
     val authorId: String,
-    /** `author.display_name`. */
     val authorName: String,
     val content: String,
     val createdAtMillis: Long,
+    val isEdited: Boolean = false,
+    /** The first-level comment this one answers; null on the first level. */
+    val parentId: String? = null,
+    /** Oldest first; always empty on a reply (C1). */
+    val replies: List<Comment> = emptyList(),
 )
 
-data class CommentPage(val items: List<Comment>, val total: Int, val offset: Int)
-
 interface LikesRepository {
-    /** PUT /recordings/{id}/like. */
-    suspend fun like(recordingId: String): ApiResult<LikeState>
+    /** Ids of the tracks the signed-in user likes; null while unknown and for guests (T2). */
+    val likedIds: StateFlow<Set<String>?>
 
-    /** DELETE /recordings/{id}/like. */
-    suspend fun unlike(recordingId: String): ApiResult<LikeState>
+    /** Reads the liked ids once per session; calling it again after success does nothing. */
+    suspend fun ensureLoaded(): ApiResult<Unit>
+
+    /** Likes or unlikes, and keeps [likedIds] in step: at once, and back again on failure (T3). */
+    suspend fun setLiked(trackId: String, liked: Boolean): ApiResult<Unit>
+
+    /** `GET /me/likes`, newest like first. */
+    suspend fun list(limit: Int = 20, cursor: String? = null): ApiResult<Page<Track>>
 }
 
 interface CommentsRepository {
-    suspend fun list(recordingId: String, limit: Int, offset: Int): ApiResult<CommentPage>
+    suspend fun list(trackId: String, limit: Int = 20, cursor: String? = null): ApiResult<Page<Comment>>
 
-    /** POST /recordings/{id}/comments z `{"content": content}` (treść bez zmian). */
-    suspend fun add(recordingId: String, content: String): ApiResult<Comment>
-
-    /** DELETE /comments/{id}; sukces = 204. */
+    /** [parentId] is a first-level comment, or null for a new thread. */
+    suspend fun add(trackId: String, content: String, parentId: String? = null): ApiResult<Comment>
+    suspend fun edit(commentId: String, content: String): ApiResult<Comment>
     suspend fun delete(commentId: String): ApiResult<Unit>
 }

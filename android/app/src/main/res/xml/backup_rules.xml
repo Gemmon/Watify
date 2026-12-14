@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android < 12. Kopia jest wyłączona (allowBackup=false); dodatkowo wykluczamy token sesji. -->
+<!-- Before Android 12. Backup is off (allowBackup=false); the session is excluded as well. -->
 <full-backup-content>
     <exclude domain="file" path="datastore/" />
 </full-backup-content>

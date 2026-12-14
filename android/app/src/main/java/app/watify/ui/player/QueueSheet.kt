@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -46,18 +48,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.core.settings.ThemeChoice
 import app.watify.player.PlaybackStatus
 import app.watify.player.PlayerUiState
-import app.watify.ui.common.Cover
+import app.watify.player.queue.clearManual
+import app.watify.player.queue.removeAt
+import app.watify.ui.common.QueueCover
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatIcons
 import app.watify.ui.common.formatDuration
+import app.watify.ui.common.tracksLabel
 import app.watify.ui.theme.Ink950
 import app.watify.ui.theme.TABULAR_NUMS
 import app.watify.ui.theme.WatifyTheme
 
-/**
- * U2 — arkusz kolejki (jak `QueuePanel` w webie): „Teraz gra”, „Następne w kolejce”, „Odtworzone”; przy pozycji
- * odtwórz (skok), W górę / W dół, Usuń; „Wyczyść kolejkę (n)” przy ręcznie dodanych.
- */
+/** The queue: what plays now, what comes next and what has played, with jumping, moving and removing. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueSheet(
@@ -85,7 +87,7 @@ fun QueueSheet(
     }
 }
 
-/** Bezstanowa treść arkusza (też do podglądu). */
+/** The sheet without its state, also for previews. */
 @Composable
 internal fun QueueSheetContent(
     sections: QueueSections,
@@ -108,14 +110,14 @@ internal fun QueueSheetContent(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Kolejka",
+                    "Queue",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { heading() },
                 )
                 if (total > 0) {
                     Text(
-                        queueCountLabel(total),
+                        tracksLabel(total),
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_NUMS),
                         color = colors.onSurfaceVariant,
                     )
@@ -126,17 +128,17 @@ internal fun QueueSheetContent(
                     onClick = onClearManual,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
                     modifier = Modifier.semantics {
-                        contentDescription = "Wyczyść kolejkę (${sections.manualCount}) — usuwa ręcznie dodane, które jeszcze nie grały"
+                        contentDescription = "Clear the queue (${sections.manualCount}): removes what you added and has not played yet"
                     },
-                ) { Text("Wyczyść kolejkę (${sections.manualCount})") }
+                ) { Text("Clear queue (${sections.manualCount})") }
             }
             IconButton(onClick = onClose) {
-                Icon(Icons.Filled.Close, contentDescription = "Zamknij kolejkę")
+                Icon(Icons.Filled.Close, contentDescription = "Close the queue")
             }
         }
         if (total == 0) {
             Text(
-                "Kolejka jest pusta. Wybierz coś do posłuchania na liście nagrań.",
+                "The queue is empty. Pick something to listen to from any list.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
@@ -146,7 +148,7 @@ internal fun QueueSheetContent(
             val lastUpcoming = sections.upcoming.lastOrNull()?.index
             val row: @Composable (QueueRow) -> Unit = { r ->
                 val isCurrent = r.index == sections.current?.index
-                // PV5'/PV5a/PV7: przyciski tylko przy nadchodzących; bieżący i historia bez nich.
+                // Only upcoming tracks can be moved or removed.
                 val upcoming = sections.upcoming.any { it.index == r.index }
                 QueueRowItem(
                     row = r,
@@ -162,18 +164,18 @@ internal fun QueueSheetContent(
                 )
             }
             LazyColumn(contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
-                sections.current?.let { current -> section("Teraz gra", listOf(current), row) }
+                sections.current?.let { current -> section("Now playing", listOf(current), row) }
                 if (sections.upcoming.isNotEmpty()) {
-                    section("Następne w kolejce", sections.upcoming, row)
+                    section("Next in the queue", sections.upcoming, row)
                 } else {
                     item(key = "upcoming-empty") {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            SectionTitle("Następne w kolejce")
-                            Text("Nic więcej nie czeka.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                            SectionTitle("Next in the queue")
+                            Text("Nothing else is waiting.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                         }
                     }
                 }
-                if (sections.played.isNotEmpty()) section("Odtworzone", sections.played, row)
+                if (sections.played.isNotEmpty()) section("Played", sections.played, row)
             }
         }
     }
@@ -221,13 +223,13 @@ private fun QueueRowItem(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.size(48.dp).clip(MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-            Cover(track.id, Modifier.matchParentSize())
+            QueueCover(track.id, Modifier.matchParentSize())
             Box(
                 Modifier
                     .matchParentSize()
                     .background(Ink950.copy(alpha = if (isCurrent) 0.45f else 0.25f))
                     .clickable(role = Role.Button, onClick = onPlay)
-                    .semantics { contentDescription = if (isPlaying) "Wstrzymaj ${track.title}" else "Odtwórz ${track.title}" },
+                    .semantics { contentDescription = if (isPlaying) "Pause ${track.title}" else "Play ${track.title}" },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -242,9 +244,8 @@ private fun QueueRowItem(
             Modifier
                 .weight(1f)
                 .clip(MaterialTheme.shapes.small)
-                // Tytuł działa jak okładka: odtwarza tę pozycję (bieżąca — Play/Pauza).
                 .clickable(
-                    onClickLabel = if (isCurrent) (if (isPlaying) "Wstrzymaj" else "Odtwórz") else "Odtwórz",
+                    onClickLabel = if (isCurrent) (if (isPlaying) "Pause" else "Play") else "Play",
                     role = Role.Button,
                     onClick = onPlay,
                 )
@@ -279,29 +280,29 @@ private fun QueueRowItem(
         }
         if (editable) {
             IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "W górę: ${track.title}")
+                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up: ${track.title}")
             }
             IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "W dół: ${track.title}")
+                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down: ${track.title}")
             }
             IconButton(onClick = onRemove) {
-                Icon(Icons.Filled.Close, contentDescription = "Usuń z kolejki: ${track.title}")
+                Icon(Icons.Filled.Close, contentDescription = "Remove from the queue: ${track.title}")
             }
         }
     }
 }
 
-/** Znaczek „Dodane” (ręcznie do kolejki) — TalkBack czyta pełny opis. */
+
 @Composable
 private fun ManualBadge() {
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = "Dodane ręcznie do kolejki" },
+        modifier = Modifier.clearAndSetSemantics { contentDescription = "Added to the queue by you" },
     ) {
         Text(
-            "DODANE",
+            "ADDED",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 6.dp),
@@ -309,15 +310,7 @@ private fun ManualBadge() {
     }
 }
 
-/** „1 pozycja”, „3 pozycje”, „5 pozycji” (jak `queueCountLabel` w webie). */
-internal fun queueCountLabel(n: Int): String {
-    if (n == 1) return "1 pozycja"
-    val last = n % 10
-    val lastTwo = n % 100
-    return if (last in 2..4 && (lastTwo < 12 || lastTwo > 14)) "$n pozycje" else "$n pozycji"
-}
-
-// --- Podgląd ---
+// --- Previews ---
 
 @Composable
 internal fun QueueSheetPreviewContent(state: PlayerUiState = previewPlayerState) {
@@ -332,19 +325,19 @@ internal fun QueueSheetPreviewContent(state: PlayerUiState = previewPlayerState)
     }
 }
 
-@Preview(name = "Kolejka — jasny", widthDp = 360)
+@Preview(name = "Queue, light", widthDp = 360)
 @Composable
 private fun QueueSheetLightPreview() {
     WatifyTheme(ThemeChoice.Light) { QueueSheetPreviewContent() }
 }
 
-@Preview(name = "Kolejka — ciemny", widthDp = 360)
+@Preview(name = "Queue, dark", widthDp = 360)
 @Composable
 private fun QueueSheetDarkPreview() {
     WatifyTheme(ThemeChoice.Dark) { QueueSheetPreviewContent(previewPlayerState.copy(status = PlaybackStatus.Paused)) }
 }
 
-@Preview(name = "Kolejka pusta — jasny", widthDp = 360)
+@Preview(name = "Empty queue, light", widthDp = 360)
 @Composable
 private fun QueueSheetEmptyPreview() {
     WatifyTheme(ThemeChoice.Light) { QueueSheetPreviewContent(PlayerUiState()) }

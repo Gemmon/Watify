@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -18,12 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.watify.data.recordings.Visibility
+import app.watify.data.tracks.Visibility
 
-/** Znaczek „Niepubliczne” przy nagraniu `unlisted` ([text] = „Niepubliczna” dla playlisty). */
+/** Marks a private track or playlist. */
 @Composable
-fun VisibilityBadge(modifier: Modifier = Modifier, text: String = UNLISTED_BADGE) {
-    // Web: rounded-full bg-ink-100 text-ink-700 / dark:bg-white/10 dark:text-ink-200.
+fun VisibilityBadge(modifier: Modifier = Modifier, text: String = PRIVATE_BADGE) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.secondary,
@@ -39,22 +38,18 @@ fun VisibilityBadge(modifier: Modifier = Modifier, text: String = UNLISTED_BADGE
     }
 }
 
-/**
- * Wybór widoczności (radio) z podpowiedzią dla `unlisted` — wgrywanie i edycja nagrania; dla playlist
- * [label] = [playlistVisibilityLabel], [unlistedHint] = [PLAYLIST_UNLISTED_HINT].
- */
+/** Public or private; [privateHint] shows under the choice while private is selected. */
 @Composable
 fun VisibilityChooser(
     selected: Visibility,
     onSelect: (Visibility) -> Unit,
-    enabled: Boolean = true,
+    privateHint: String,
     modifier: Modifier = Modifier,
-    label: (Visibility) -> String = ::visibilityLabel,
-    unlistedHint: String = UNLISTED_HINT,
+    enabled: Boolean = true,
 ) {
     Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Widoczność", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
-        VISIBILITY_OPTIONS.forEach { option ->
+        Text("Visibility", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+        Visibility.entries.forEach { option ->
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -64,17 +59,17 @@ fun VisibilityChooser(
                         role = Role.RadioButton,
                         onClick = { onSelect(option) },
                     )
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Kliknięcie obsługuje cały wiersz (większy cel dotyku, jeden węzeł dla TalkBack).
+                // The whole row handles the tap: a bigger target and one node for TalkBack.
                 RadioButton(selected = option == selected, onClick = null, enabled = enabled)
-                Text(label(option), modifier = Modifier.padding(start = 8.dp))
+                Text(visibilityLabel(option), modifier = Modifier.padding(start = 8.dp))
             }
         }
-        if (selected == Visibility.Unlisted) {
+        if (selected == Visibility.Private) {
             Text(
-                unlistedHint,
+                privateHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

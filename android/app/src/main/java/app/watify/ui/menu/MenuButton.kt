@@ -8,28 +8,29 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.semantics.contentDescription
 
-/** Otwiera szufladę nawigacji (dostarcza WatifyNavHost; poza nim — nic). */
+/** Opens the drawer; provided by WatifyNavHost. */
 val LocalOpenMenu = staticCompositionLocalOf<() -> Unit> { {} }
 
-/** ☰ „Otwórz menu” — w górnym pasku każdego ekranu. */
+/** Only on main screens (M1). */
 @Composable
 fun MenuButton() {
     val openMenu = LocalOpenMenu.current
     IconButton(onClick = openMenu) {
-        Icon(Icons.Filled.Menu, contentDescription = "Otwórz menu")
+        Icon(Icons.Filled.Menu, contentDescription = "Open the menu")
     }
 }
 
-/** Strzałka „Wstecz” — `navigationIcon` szczegółów i formularzy (bez menu). */
+/** For detail and form screens, which have no menu (M1). */
 @Composable
 fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
     }
 }
 
-/** `navigationIcon` głównego okna innego niż start: strzałka „Wstecz”, obok ☰. */
+/** For a main screen other than Home. */
 @Composable
 fun BackAndMenuButtons(onBack: () -> Unit) {
     Row {

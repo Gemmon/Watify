@@ -6,20 +6,20 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.IOException
 
-// Ustawienia aplikacji (motyw) — TH w docs/mobile-spec.md. Zwykły DataStore, bez szyfrowania.
+// Settings of the app (the theme) in a plain DataStore.
 
-/** Wybór motywu; domyślnie [System]. */
+/** The theme; [System] by default. */
 enum class ThemeChoice { Light, Dark, System }
 
-/** Kolejność w menu: Jasny, Ciemny, Systemowy. */
+/** The order in the menu. */
 val THEME_OPTIONS: List<ThemeChoice> = listOf(ThemeChoice.Light, ThemeChoice.Dark, ThemeChoice.System)
 
 /** „Jasny” / „Ciemny” / „Systemowy”. */
@@ -29,7 +29,7 @@ fun themeLabel(choice: ThemeChoice): String = when (choice) {
     ThemeChoice.System -> "Systemowy"
 }
 
-/** Czy stosować ciemny motyw dla [choice] przy preferencji systemu [systemDark]. */
+/** Whether [choice] means dark when the system preference is [systemDark]. */
 fun isDarkTheme(choice: ThemeChoice, systemDark: Boolean): Boolean = when (choice) {
     ThemeChoice.Light -> false
     ThemeChoice.Dark -> true
@@ -37,32 +37,32 @@ fun isDarkTheme(choice: ThemeChoice, systemDark: Boolean): Boolean = when (choic
 }
 
 interface SettingsStore {
-    /** Bieżący wybór; null przed pierwszym [load]. */
+    /** The current choice; null before the first [load]. */
     val theme: StateFlow<ThemeChoice?>
 
-    /** Wczytuje zapisany wybór do [theme] i go zwraca (brak / nieznana wartość / błąd odczytu → System). */
+    /** Reads the stored choice into [theme] and returns it; System when it is missing, unknown or unreadable. */
     suspend fun load(): ThemeChoice
 
-    /** Ustawia [theme] od razu, potem zapisuje (błąd zapisu nie cofa wyboru w pamięci). */
+    /** Sets [theme] at once, then stores it; a failed write does not undo the choice in memory. */
     suspend fun setTheme(choice: ThemeChoice)
 }
 
-/** Plik DataStore ustawień (osobny od sesji). */
+/** A file of its own, apart from the session. */
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-/** [SettingsStore] na DataStore: klucz `theme` = `"light"` / `"dark"`; System = brak klucza. */
+/** [SettingsStore] on DataStore: the key `theme` is `"light"` or `"dark"`; without it: System. */
 class DataStoreSettingsStore(private val dataStore: DataStore<Preferences>) : SettingsStore {
     private val _theme = MutableStateFlow<ThemeChoice?>(null)
     override val theme: StateFlow<ThemeChoice?> = _theme.asStateFlow()
 
-    // Serializuje odczyt i zapisy: pamięć i plik kończą z tym samym (ostatnim) wyborem.
+    // One read or write at a time, so memory and file end up with the same choice.
     private val mutex = Mutex()
 
     override suspend fun load(): ThemeChoice = mutex.withLock {
         val stored = try {
             dataStore.data.first()[KEY]
         } catch (_: IOException) {
-            null // Nieczytelny plik → System (TH3), bez kasowania zapisu.
+            null // An unreadable file means System; it is not deleted.
         }
         val choice = when (stored) {
             LIGHT -> ThemeChoice.Light
@@ -75,7 +75,7 @@ class DataStoreSettingsStore(private val dataStore: DataStore<Preferences>) : Se
 
     override suspend fun setTheme(choice: ThemeChoice) {
         mutex.withLock {
-            // Najpierw pamięć — motyw zmienia się od razu, niezależnie od zapisu.
+            // Memory first: the theme changes at once, whatever happens to the write.
             _theme.value = choice
             try {
                 dataStore.edit { prefs ->
@@ -86,7 +86,7 @@ class DataStoreSettingsStore(private val dataStore: DataStore<Preferences>) : Se
                     }
                 }
             } catch (_: IOException) {
-                // Błąd zapisu nie cofa wyboru w pamięci; po restarcie wróci poprzedni zapis.
+                // After a failed write the earlier choice comes back at the next start.
             }
         }
     }

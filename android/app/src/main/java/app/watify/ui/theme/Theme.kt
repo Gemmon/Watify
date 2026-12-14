@@ -1,5 +1,6 @@
 package app.watify.ui.theme
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -11,18 +12,18 @@ import app.watify.core.settings.ThemeChoice
 import app.watify.core.settings.isDarkTheme
 
 /*
- * Odpowiedniki klas Tailwinda z frontend/ (bez `dark:` → jasny, z `dark:` → ciemny):
- * - tło strony: bg-ink-50 / dark:bg-ink-950 → background;
- * - karty, listy, pasek górny: bg-white / dark:bg-ink-900(/60) → surface, surfaceContainer(Low/Lowest);
- * - wyróżnione tła (hover, przełącznik motywu, pola): bg-ink-100 / dark:bg-white/5–10 ≈ Ink800
+ * How the palette maps to Material (light / dark):
+ * - page background: ink-50 / ink-950 → background;
+ * - cards, lists, top bar: white / ink-900 → surface, surfaceContainer(Low/Lowest);
+ * - raised backgrounds (theme chooser, fields): ink-100 / about Ink800
  *   → surfaceVariant, surfaceContainerHigh(est);
- * - tekst: text-ink-900 / dark:text-ink-50 → onBackground, onSurface; drugorzędny text-ink-500 / dark:text-ink-400
+ * - text: ink-900 / ink-50 → onBackground, onSurface; secondary ink-500 / ink-400
  *   → onSurfaceVariant;
- * - akcent wypełnień (suwak .seek, Play, przyciski): accent-600 / dark:accent-400 → primary, tekst na nim ink-950;
- * - akcent jako tekst (ranking, bieżący utwór, linki): accent-700 / dark:accent-300 → tertiary;
- * - aktywna pozycja menu: bg-ink-900 text-white / dark:bg-white/10 text-white → secondaryContainer;
- * - ramki: ring-ink-200/70 / dark:ring-white/5 → outlineVariant; border-ink-200 / dark:border-white/15 → outline;
- * - błąd: ErrorBox red-50/800 / dark:red-950/200 → errorContainer; tekst błędu red-700 / dark:red-300 → error.
+ * - filled accent (slider, play, buttons): accent-600 / accent-400 → primary, with ink-950 on it;
+ * - accent as text (current track, links): accent-700 / accent-300 → tertiary;
+ * - selected menu entry: ink-900 / white 10%, white text → secondaryContainer;
+ * - frames: ink-200 70% / white 5% → outlineVariant; ink-200 / white 15% → outline;
+ * - error: red-50 and 800 / red-950 and 200 → errorContainer; error text red-700 / red-300 → error.
  */
 private val LightColorScheme = lightColorScheme(
     primary = Accent600,
@@ -102,15 +103,15 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = Ink800,
 )
 
-/** Kolorystyka motywu (także dla podglądów). */
+/** The colours of a theme, also for previews. */
 fun watifyColorScheme(dark: Boolean): ColorScheme = if (dark) DarkColorScheme else LightColorScheme
 
-/** Czy schemat jest ciemny — dla miejsc, gdzie web ma osobne `dark:` spoza ColorScheme (np. logo). */
+/** Whether the scheme is dark, for colours outside of it (for example the logo). */
 val ColorScheme.isDark: Boolean get() = background == Ink950
 
 /**
- * Motyw aplikacji: paleta ink/accent z webu (bez dynamicznych kolorów systemu), kroje Figtree i Bricolage Grotesque.
- * [theme] — wybór użytkownika (Jasny / Ciemny / Systemowy); „Systemowy” śledzi ustawienie systemu.
+ * The theme of the app: the ink and accent palette (no dynamic colours of the system), with Figtree
+ * and Bricolage Grotesque. [theme] is the user's choice; System follows the setting of the device.
  */
 @Composable
 fun WatifyTheme(

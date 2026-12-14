@@ -1,15 +1,15 @@
 package app.watify.player
 
-/** Cienka warstwa nad ExoPlayerem (EN w docs/mobile-spec.md). Wywołania na wątku głównym. */
+/** A thin layer over ExoPlayer, called on the main thread. */
 interface LowLevelPlayer {
     interface Listener {
         /** Zmiana isPlaying / isBuffering / duration. */
         fun onStateChanged()
 
-        /** Koniec bieżącego źródła. */
+        /** The end of the current source. */
         fun onEnded()
 
-        /** Błąd odtwarzania (np. wygasły link). */
+        /** A playback error, for example an expired link. */
         fun onError()
     }
 
@@ -18,15 +18,15 @@ interface LowLevelPlayer {
     val isBuffering: Boolean
     fun positionMs(): Long
 
-    /** null = nieznany. */
+    /** null while unknown. */
     fun durationMs(): Long?
 
-    /** Podmienia źródło, przygotowuje od [startPositionMs]; gra od razu ⇔ [playWhenReady]. */
-    fun load(url: String, startPositionMs: Long, playWhenReady: Boolean)
+    /** Replaces the source; its bytes are cached under [trackId] (P4). */
+    fun load(trackId: String, url: String, startPositionMs: Long, playWhenReady: Boolean)
     fun play()
     fun pause()
     fun seekTo(positionMs: Long)
 
-    /** Zatrzymuje i usuwa źródło. */
+    /** Stops and drops the source. */
     fun unload()
 }

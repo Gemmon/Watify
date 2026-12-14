@@ -6,117 +6,70 @@ import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.SessionState
-import app.watify.data.recordings.Recording
 import app.watify.data.social.LikesRepository
 import app.watify.ui.common.SocialEffect
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class LikeUiState(
-    /** false, gdy sesja ≠ LoggedIn. */
     val liked: Boolean = false,
-    val count: Int = 0,
-    val isPending: Boolean = false,
+    /** False while the liked tracks are not known yet, or a change is on its way. */
+    val isEnabled: Boolean = false,
     val error: String? = null,
 )
 
-/** Polubienie z optymistyczną aktualizacją — LK w docs/mobile-spec.md. */
+/** The heart of one track: T2 and T3 in docs/mobile/android-contract.md. */
 class LikeViewModel(
-    private val recordingId: String,
+    private val trackId: String,
     private val likes: LikesRepository,
     private val account: AccountRepository,
     private val translator: ErrorTranslator,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(LikeUiState())
-    val uiState: StateFlow<LikeUiState> = _uiState.asStateFlow()
+    private data class Change(val isPending: Boolean = false, val error: String? = null)
+
+    private val change = MutableStateFlow(Change())
+
+    val uiState: StateFlow<LikeUiState> = combine(likes.likedIds, account.session, change) { ids, session, change ->
+        val signedIn = session is SessionState.LoggedIn
+        LikeUiState(
+            liked = signedIn && ids != null && trackId in ids,
+            // A guest may tap: it leads to the login screen.
+            isEnabled = !change.isPending && (session is SessionState.Guest || (signedIn && ids != null)),
+            error = change.error,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LikeUiState())
 
     private val _effects = Channel<SocialEffect>(Channel.BUFFERED)
     val effects: Flow<SocialEffect> = _effects.receiveAsFlow()
 
-    /**
-     * Ostatni znany stan z serwera (`likedByMe` jak w nagraniu: null = widok gościa). Z niego
-     * wyliczamy `liked` przy zmianie sesji, bo dla gościa `liked` jest zawsze false (LK2).
-     */
-    private var knownLikedByMe: Boolean? = null
-
     init {
-        // Reagujemy tylko na zmianę „zalogowany / nie”, żeby spóźniona pierwsza emisja nie nadpisała
-        // stanu optymistycznego.
-        var wasLoggedIn = isLoggedIn()
         viewModelScope.launch {
-            account.session.collect { session ->
-                val loggedIn = session is SessionState.LoggedIn
-                if (loggedIn != wasLoggedIn) {
-                    wasLoggedIn = loggedIn
-                    _uiState.update { it.copy(liked = loggedIn && knownLikedByMe == true) }
-                }
-            }
-        }
-    }
-
-    fun onRecording(recording: Recording) {
-        // LK11–LK12: nowe dane zastępują stan; trwające żądanie i tak ustawi go po odpowiedzi.
-        knownLikedByMe = recording.likedByMe
-        _uiState.update {
-            it.copy(liked = isLoggedIn() && recording.likedByMe == true, count = recording.likeCount, error = null)
+            account.session.collectLatest { if (it is SessionState.LoggedIn) likes.ensureLoaded() }
         }
     }
 
     fun toggle() {
-        when (account.session.value) {
-            SessionState.Loading -> return // LK5
-            SessionState.Guest -> {
-                _effects.trySend(SocialEffect.RequireLogin) // LK4
-                return
-            }
-            is SessionState.LoggedIn -> Unit
+        if (account.session.value is SessionState.Guest) {
+            _effects.trySend(SocialEffect.RequireLogin)
+            return
         }
-        val before = _uiState.value
-        if (before.isPending) return // LK10
-        val next = !before.liked
-        // LK6–LK8: od razu nowy stan; licznik nigdy ujemny.
-        _uiState.update {
-            it.copy(
-                liked = next,
-                count = (before.count + if (next) 1 else -1).coerceAtLeast(0),
-                isPending = true,
-                error = null,
-            )
-        }
+        val s = uiState.value
+        if (!s.isEnabled) return
+        change.value = Change(isPending = true)
         viewModelScope.launch {
-            val result = if (next) likes.like(recordingId) else likes.unlike(recordingId)
-            when (result) {
-                is ApiResult.Success -> {
-                    knownLikedByMe = result.value.likedByMe
-                    _uiState.update {
-                        it.copy(
-                            liked = isLoggedIn() && result.value.likedByMe,
-                            count = result.value.likeCount,
-                            isPending = false,
-                        )
-                    }
-                }
-                // LK9: wycofanie do stanu sprzed kliknięcia.
-                is ApiResult.Failure -> {
-                    knownLikedByMe = before.liked
-                    _uiState.update {
-                        it.copy(
-                            liked = isLoggedIn() && before.liked,
-                            count = before.count,
-                            isPending = false,
-                            error = translator.translate(result.failure),
-                        )
-                    }
-                }
-            }
+            val result = likes.setLiked(trackId, !s.liked)
+            change.value = Change(error = (result as? ApiResult.Failure)?.let { translator.translate(it.failure) })
         }
     }
 
-    private fun isLoggedIn(): Boolean = account.session.value is SessionState.LoggedIn
+    fun onErrorShown() = change.update { it.copy(error = null) }
 }

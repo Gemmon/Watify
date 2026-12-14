@@ -1,14 +1,14 @@
 package app.watify.core
 
-/** Powód nieudanego wywołania API. Tłumaczenie na tekst: [app.watify.core.error.ErrorTranslator]. */
+/** Why an API call failed. [app.watify.core.error.ErrorTranslator] turns it into text. */
 sealed interface ApiFailure {
-    /** Odpowiedź HTTP spoza 2xx. [body] — surowa treść odpowiedzi (null, gdy pusta). */
+    /** An HTTP answer other than 2xx; [body] is its raw text, null when empty. */
     data class Http(val status: Int, val body: String?) : ApiFailure
 
-    /** Brak połączenia, timeout, zerwane połączenie (IOException). */
+    /** No connection, a timeout or a connection that broke (IOException). */
     data object Network : ApiFailure
 
-    /** Każdy inny błąd, np. niepoprawny JSON w odpowiedzi 2xx. */
+    /** Anything else, for example broken JSON in a 2xx answer. */
     data class Unexpected(val message: String? = null) : ApiFailure
 }
 

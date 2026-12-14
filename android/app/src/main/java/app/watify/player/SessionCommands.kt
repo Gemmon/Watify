@@ -3,17 +3,23 @@ package app.watify.player
 import android.os.Bundle
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
+import app.watify.data.playlists.Playlist
 import app.watify.player.queue.QueueSource
 import app.watify.player.queue.QueueTrack
+import app.watify.player.queue.clearManual
+import app.watify.player.queue.enqueue
+import app.watify.player.queue.playList
+import app.watify.player.queue.playNow
+import app.watify.player.queue.removeAt
 import app.watify.player.queue.tracksFromJson
 import app.watify.player.queue.tracksToJson
 
 /**
- * SV4: operacje [MusicPlayer] przesyłane z UI do serwisu jako własne [SessionCommand].
+ * The operations of [MusicPlayer], sent from the screens to the service as custom [SessionCommand]s.
  *
- * Wszystkie operacje (także transport: Play/Pauza, Następne, przewijanie) idą tą samą drogą, żeby
- * zachować kolejność komend z UI i semantykę silnika (np. Poprzednie z progiem 3 s). Standardowe
- * komendy odtwarzacza obsługuje sesja dla powiadomienia, ekranu blokady i słuchawek.
+ * All of them go this way, also play, pause, next and seeking, which keeps their order and the meaning
+ * the engine gives them (for example "previous" after 3 s). The standard player commands are for the
+ * notification, the lock screen and headphones.
  */
 sealed interface PlayerCommand {
     data class PlayList(val tracks: List<QueueTrack>, val start: Int, val source: QueueSource?) : PlayerCommand
@@ -32,7 +38,7 @@ sealed interface PlayerCommand {
     data object Next : PlayerCommand
     data object Previous : PlayerCommand
 
-    /** Wykonanie na odtwarzaczu (w serwisie: silnik). */
+    /** Runs the command on a player (in the service: the engine). */
     fun applyTo(player: MusicPlayer) {
         when (this) {
             is PlayList -> player.playList(tracks, start, source)
@@ -87,13 +93,13 @@ object PlayerSessionCommands {
         DISMISS_NOTICE, SEEK_TO, PLAY, PAUSE, TOGGLE_PLAY_PAUSE, NEXT, PREVIOUS,
     )
 
-    /** Komendy przyznawane kontrolerom z własnego pakietu (onConnect serwisu). */
+    /** The commands given to controllers from this package (onConnect of the service). */
     fun addTo(builder: SessionCommands.Builder): SessionCommands.Builder {
         ACTIONS.forEach { builder.add(SessionCommand(it, Bundle.EMPTY)) }
         return builder
     }
 
-    /** Komenda sesji i jej argumenty. */
+    /** The session command and its arguments. */
     fun encode(command: PlayerCommand): Pair<SessionCommand, Bundle> {
         val args = Bundle()
         val action = when (command) {
@@ -144,7 +150,7 @@ object PlayerSessionCommands {
         return SessionCommand(action, Bundle.EMPTY) to args
     }
 
-    /** Odczyt komendy w serwisie; nieznana akcja lub złe argumenty → null. */
+    /** Reads a command in the service; null for an unknown action or bad arguments. */
     fun decode(action: String, args: Bundle): PlayerCommand? {
         fun tracks() = tracksFromJson(args.getString(KEY_TRACKS))
         fun single() = tracks().singleOrNull()

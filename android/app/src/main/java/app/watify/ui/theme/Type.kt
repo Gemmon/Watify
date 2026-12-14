@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.watify.R
 
-/** `--font-sans` z webu — statyczne instancje Figtree (res/font, licencja mobile/licenses/OFL-Figtree.txt). */
+/** Text: static cuts of Figtree (res/font, licence in android/licenses/OFL-Figtree.txt). */
 val Figtree = FontFamily(
     Font(R.font.figtree_regular, FontWeight.Normal),
     Font(R.font.figtree_medium, FontWeight.Medium),
@@ -20,18 +20,18 @@ val Figtree = FontFamily(
     Font(R.font.figtree_bold, FontWeight.Bold),
 )
 
-/** `--font-display` z webu — Bricolage Grotesque (opsz 24, wdth 100; licencja OFL-BricolageGrotesque.txt). */
+/** Headings: Bricolage Grotesque (opsz 24, wdth 100; licence in OFL-BricolageGrotesque.txt). */
 val BricolageGrotesque = FontFamily(
     Font(R.font.bricolage_grotesque_semibold, FontWeight.SemiBold),
     Font(R.font.bricolage_grotesque_bold, FontWeight.Bold),
 )
 
-/** Cyfry o stałej szerokości (`tabular-nums` w webie) — czasy, numery w rankingu. */
+/** Digits of one width, for times and numbers in lists. */
 const val TABULAR_NUMS = "tnum"
 
 private val base = Typography()
 
-// h1–h3 w webie: font-display, letter-spacing -0.015em.
+// Headings are set a little tighter.
 private fun TextStyle.display(weight: FontWeight) =
     copy(fontFamily = BricolageGrotesque, fontWeight = weight, letterSpacing = (-0.015).em)
 
@@ -57,7 +57,7 @@ val Typography = Typography(
     labelSmall = base.labelSmall.sans(FontWeight.Medium),
 )
 
-/** Zaokrąglenia jak w webie: rounded-lg (okładki), rounded-xl (pola, menu), rounded-2xl (karty), rounded-3xl. */
+/** Corners: covers, fields and menus, cards, sheets. */
 val Shapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(8.dp),

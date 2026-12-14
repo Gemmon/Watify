@@ -1,27 +1,29 @@
 package app.watify.ui.search
 
-import app.watify.ui.player.PlayerViewModel
-import app.watify.ui.player.currentRecordingId
-import app.watify.ui.menu.BackAndMenuButtons
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -30,52 +32,58 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.data.tracks.FoundUser
+import app.watify.data.tracks.SearchSort
+import app.watify.player.queue.ListenSource
+import app.watify.ui.common.CenteredMessage
+import app.watify.ui.common.ChoiceField
 import app.watify.ui.common.ErrorMessage
-import app.watify.ui.common.ErrorScreen
-import app.watify.ui.common.LoadingBox
-import app.watify.ui.recordings.ListFooter
-import app.watify.ui.recordings.LoadMoreEffect
-import app.watify.ui.recordings.PlayableRecordingRow
+import app.watify.ui.common.LinkButton
+import app.watify.ui.common.SecondaryButton
+import app.watify.ui.common.WatCard
+import app.watify.ui.menu.BackAndMenuButtons
+import app.watify.ui.player.currentTrackId
+import app.watify.ui.tracks.LoadMoreEffect
+import app.watify.ui.tracks.LocalBlockedUsers
+import app.watify.ui.tracks.RowActions
+import app.watify.ui.tracks.trackItems
+import app.watify.ui.tracks.withoutBlocked
+import kotlinx.coroutines.flow.filter
 
-/** Wyszukiwarka — opis w docs/mobile-spec.md, „Ekrany i sloty” (etap 5). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(
-    viewModel: SearchViewModel,
-    onOpenRecording: (String) -> Unit,
-    onOpenProfile: (String) -> Unit,
-    onBack: () -> Unit,
-    /** Dolny pasek (miejsce na mini-odtwarzacz). */
-    bottomBar: @Composable () -> Unit = {},
-    /** Etap 7 (RT): dotknięcie wiersza gra, wyróżnienie bieżącego, „Dodaj do kolejki” w menu; null — bez odtwarzacza. */
-    player: PlayerViewModel? = null,
-    /** „Dodaj do playlisty” w menu wiersza (arkusz wyboru playlisty); null — gość, bez pozycji. */
-    onAddToPlaylist: ((recordingId: String) -> Unit)? = null,
-) {
+internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val currentId = currentRecordingId(player)
-    val results = state.results
+    val results = withoutBlocked(state.results)
+    val blocked = LocalBlockedUsers.current
+    val currentId = currentTrackId(actions.player)
     val listState = rememberLazyListState()
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    var showFilters by rememberSaveable { mutableStateOf(false) }
 
     LoadMoreEffect(listState, results, onLoadMore = viewModel::loadMore)
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // Only for a new search: coming back from a result must not open the keyboard.
+    LaunchedEffect(Unit) { if (state.submitted == null) focusRequester.requestFocus() }
 
     val submit: () -> Unit = {
         viewModel.submit()
+        showFilters = false
         keyboard?.hide()
     }
 
@@ -85,14 +93,13 @@ fun SearchScreen(
                 navigationIcon = { BackAndMenuButtons(onBack) },
                 title = {
                     TextField(
-                        value = state.query,
-                        onValueChange = viewModel::onQueryChange,
-                        placeholder = { Text("Szukaj nagrań lub twórców") },
+                        value = state.form.query,
+                        onValueChange = { text -> viewModel.onFormChange { it.copy(query = text) } },
+                        placeholder = { Text("Tracks or people") },
                         singleLine = true,
                         isError = state.queryError != null,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { submit() }),
-                        // Web: pole wyszukiwania rounded-full na tle ink-100 / white/5, bez linii pod spodem.
                         shape = CircleShape,
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -102,17 +109,17 @@ fun SearchScreen(
                             unfocusedIndicatorColor = Color.Transparent,
                             errorIndicatorColor = Color.Transparent,
                         ),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .semantics { contentDescription = "Search words" },
                     )
                 },
                 actions = {
-                    IconButton(onClick = submit) {
-                        Icon(Icons.Filled.Search, contentDescription = "Szukaj")
-                    }
+                    IconButton(onClick = submit) { Icon(Icons.Filled.Search, contentDescription = "Search") }
                 },
             )
         },
-        bottomBar = bottomBar,
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = results.isRefreshing,
@@ -124,71 +131,124 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                state.queryError?.let { error ->
-                    item(key = "queryError") {
-                        Text(
-                            error,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
+                item(key = "filters") {
+                    Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.queryError?.let { ErrorMessage(it) }
+                        val count = state.form.filterCount
+                        SecondaryButton(onClick = { showFilters = !showFilters }) {
+                            Text((if (showFilters) "Hide filters" else "Filters") + if (count > 0) " ($count)" else "")
+                        }
+                        if (showFilters) Filters(state, viewModel, submit)
                     }
                 }
-                val query = state.submittedQuery
-                if (query == null) {
+                if (state.submitted == null) {
                     item(key = "hint") {
-                        Text(
-                            "Wpisz tytuł nagrania albo nazwę twórcy.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 16.dp),
-                        )
+                        CenteredMessage("Type a title, a tag or a name, or pick filters.", Modifier.fillParentMaxWidth())
                     }
                     return@LazyColumn
                 }
-                item(key = "header") {
-                    Text(
-                        "Wyniki dla „$query”",
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
-                    )
+                val users = state.users.filter { it.id !in blocked }
+                if (users.isNotEmpty()) {
+                    item(key = "people") { People(users, actions.onOpenProfile) }
                 }
-                when {
-                    results.items.isEmpty() && results.isLoading -> item(key = "loading") {
-                        LoadingBox(Modifier.fillParentMaxWidth().padding(vertical = 32.dp))
-                    }
-                    results.items.isEmpty() && results.error != null -> item(key = "fullError") {
-                        ErrorScreen(results.error, onRetry = viewModel::retry, modifier = Modifier.fillParentMaxWidth())
-                    }
-                    results.items.isEmpty() && results.endReached -> item(key = "empty") {
-                        Box(Modifier.fillParentMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                "Nic nie znaleziono.",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    else -> {
-                        // Błąd odświeżania przy niepustej liście — lista zostaje, komunikat nad nią.
-                        results.error?.let { error ->
-                            item(key = "error") { ErrorMessage(error, Modifier.padding(bottom = 8.dp)) }
-                        }
-                        itemsIndexed(results.items, key = { _, r -> r.id }) { index, _ ->
-                            PlayableRecordingRow(
-                                results.items,
-                                index,
-                                player = player,
-                                currentId = currentId,
-                                onOpenRecording = onOpenRecording,
-                                onOpenProfile = onOpenProfile,
-                                onAddToPlaylist = onAddToPlaylist,
-                            )
-                        }
-                        item(key = "footer") { ListFooter(results, onRetry = viewModel::loadMore) }
-                    }
-                }
+                item(key = "tracks") { Heading("Tracks") }
+                trackItems(
+                    results, currentId, actions,
+                    emptyText = "No tracks match.",
+                    listenSource = ListenSource.SEARCH,
+                    onRetry = viewModel::retry,
+                    onLoadMore = viewModel::loadMore,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun Heading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun People(users: List<FoundUser>, onOpenProfile: (String) -> Unit) {
+    Column {
+        Heading("People")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            users.forEach { user ->
+                SuggestionChip(onClick = { onOpenProfile(user.id) }, label = { Text(user.displayName) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Filters(state: SearchUiState, viewModel: SearchViewModel, onSubmit: () -> Unit) {
+    val form = state.form
+    WatCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ChoiceField(
+                "Genre", form.genre, state.genres,
+                onChange = { genre -> viewModel.onFormChange { it.copy(genre = genre) } },
+                emptyLabel = "Any genre",
+            )
+            Column {
+                val range = bpmRangeLabel(form.filters.bpmMin, form.filters.bpmMax)
+                Text("Tempo: $range", style = MaterialTheme.typography.labelLarge)
+                RangeSlider(
+                    value = form.bpm,
+                    onValueChange = { bpm -> viewModel.onFormChange { it.copy(bpm = bpm) } },
+                    valueRange = BPM_DOMAIN,
+                    modifier = Modifier.semantics { contentDescription = "Tempo range" },
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ChoiceField(
+                    "Key", form.note, NOTES,
+                    onChange = { note ->
+                        viewModel.onFormChange { it.copy(note = note, scale = it.scale.takeIf { note != null }) }
+                    },
+                    modifier = Modifier.weight(1f),
+                    emptyLabel = "Any key",
+                )
+                ChoiceField(
+                    "Scale", form.scale, listOf("major", "minor"),
+                    onChange = { scale -> viewModel.onFormChange { it.copy(scale = scale) } },
+                    enabled = form.note != null,
+                    modifier = Modifier.weight(1f),
+                    emptyLabel = "Either",
+                )
+            }
+            ChoiceField(
+                "Sort by", SORT_LABELS.getValue(form.sort).takeIf { form.sort != SearchSort.Relevance },
+                SORT_LABELS.filterKeys { it != SearchSort.Relevance }.values.toList(),
+                onChange = { label ->
+                    val sort = SORT_LABELS.entries.firstOrNull { it.value == label }?.key ?: SearchSort.Relevance
+                    viewModel.onFormChange { it.copy(sort = sort) }
+                },
+                emptyLabel = SORT_LABELS.getValue(SearchSort.Relevance),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onSubmit) { Text("Search") }
+                LinkButton(onClick = viewModel::clearFilters) { Text("Clear filters") }
+            }
+        }
+    }
+}
+
+private val SORT_LABELS = mapOf(
+    SearchSort.Relevance to "Best match",
+    SearchSort.New to "Newest",
+    SearchSort.Popular to "Most played",
+)
+
+internal fun bpmRangeLabel(min: Double?, max: Double?): String = when {
+    min != null && max != null -> "${min.toInt()} to ${max.toInt()} BPM"
+    min != null -> "${min.toInt()} BPM and up"
+    max != null -> "up to ${max.toInt()} BPM"
+    else -> "any"
 }

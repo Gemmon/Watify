@@ -2,7 +2,7 @@ package app.watify.player
 
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
-import app.watify.data.recordings.StreamLink
+import app.watify.data.tracks.StreamLink
 import app.watify.player.queue.EMPTY_QUEUE
 import app.watify.player.queue.Persisted
 import app.watify.player.queue.QueueSource
@@ -12,7 +12,7 @@ import app.watify.ui.testing.FakeClock
 import app.watify.ui.testing.FakeErrorTranslator
 import app.watify.ui.testing.FakeLowLevelPlayer
 import app.watify.ui.testing.FakePlayerStateStore
-import app.watify.ui.testing.FakeRecordingsRepository
+import app.watify.ui.testing.FakeTracksRepository
 import app.watify.ui.testing.qt
 import app.watify.ui.testing.t
 import kotlinx.coroutines.CompletableDeferred
@@ -39,7 +39,7 @@ import org.junit.Test
 class PlaybackEngineTest {
 
     private val low = FakeLowLevelPlayer()
-    private val repo = FakeRecordingsRepository()
+    private val repo = FakeTracksRepository()
     private val store = FakePlayerStateStore()
     private val clock = FakeClock(now = 1_000_000L)
 
@@ -52,9 +52,9 @@ class PlaybackEngineTest {
 
     private val src = QueueSource.Playlist("p1")
 
-    private val skipped = "Pominięto niedostępne nagranie"
-    private val nothingAvailable = "Żadne nagranie z kolejki nie jest dostępne"
-    private val playbackFailed = "Nie udało się odtworzyć nagrania"
+    private val skipped = "Skipped a track that is not available"
+    private val nothingAvailable = "No track in the queue is available"
+    private val playbackFailed = "The track could not be played"
 
     private fun link(url: String) = ApiResult.Success(StreamLink(url, clock.now + 3_600_000L))
     private fun fail(status: Int) = ApiResult.Failure(ApiFailure.Http(status, null))

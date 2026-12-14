@@ -1,5 +1,7 @@
 package app.watify.player
 
+import androidx.media3.common.util.UnstableApi
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -7,10 +9,11 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 
 /**
- * [LowLevelPlayer] nad ExoPlayerem (jeden element na raz). Wywołania i zdarzenia na wątku głównym.
- * Kolejność zdarzeń ExoPlayera: pojedyncze callbacki (błąd, koniec) przed zbiorczym `onEvents`,
- * więc silnik dostaje [LowLevelPlayer.Listener.onError] / `onEnded` przed `onStateChanged`.
+ * [LowLevelPlayer] over ExoPlayer, one item at a time, on the main thread. ExoPlayer reports an error
+ * or the end before the collected `onEvents`, so the engine gets [LowLevelPlayer.Listener.onError] and
+ * `onEnded` before `onStateChanged`.
  */
+@OptIn(UnstableApi::class)
 class ExoLowLevelPlayer(private val exo: ExoPlayer) : LowLevelPlayer {
     private var listener: LowLevelPlayer.Listener? = null
 
@@ -47,7 +50,7 @@ class ExoLowLevelPlayer(private val exo: ExoPlayer) : LowLevelPlayer {
 
     override val isPlaying: Boolean get() = exo.isPlaying
 
-    /** Buforowanie przy chęci grania (pauza z zewnątrz w trakcie buforowania to nie „buforowanie”). */
+    /** Waiting for data while music is wanted; a pause from outside during that is not buffering. */
     override val isBuffering: Boolean
         get() = exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING
 
@@ -56,14 +59,16 @@ class ExoLowLevelPlayer(private val exo: ExoPlayer) : LowLevelPlayer {
     override fun durationMs(): Long? =
         if (exo.mediaItemCount == 0) null else exo.duration.takeIf { it != C.TIME_UNSET && it >= 0 }
 
-    override fun load(url: String, startPositionMs: Long, playWhenReady: Boolean) {
-        exo.setMediaItem(MediaItem.fromUri(url), startPositionMs.coerceAtLeast(0))
+    override fun load(trackId: String, url: String, startPositionMs: Long, playWhenReady: Boolean) {
+        // The cache key is the track: a presigned URL is different every time (P4).
+        val item = MediaItem.Builder().setUri(url).setCustomCacheKey(trackId).build()
+        exo.setMediaItem(item, startPositionMs.coerceAtLeast(0))
         exo.playWhenReady = playWhenReady
         exo.prepare()
     }
 
     override fun play() {
-        // Po błędzie lub zatrzymaniu — ponowne przygotowanie tego samego źródła.
+        // After an error or a stop the same source is prepared again.
         if (exo.playbackState == Player.STATE_IDLE && exo.mediaItemCount > 0) exo.prepare()
         exo.play()
     }
@@ -73,18 +78,18 @@ class ExoLowLevelPlayer(private val exo: ExoPlayer) : LowLevelPlayer {
     }
 
     override fun seekTo(positionMs: Long) {
-        // Po zakończeniu ExoPlayer ma nadal playWhenReady = true — przewinięcie wznowiłoby odtwarzanie.
+        // At the end ExoPlayer keeps playWhenReady = true, so seeking would start the music again.
         if (exo.playbackState == Player.STATE_ENDED) exo.playWhenReady = false
         exo.seekTo(positionMs.coerceAtLeast(0))
     }
 
     override fun unload() {
-        // stop() przed wyczyszczeniem: pusta lista w stanie READY przeszłaby w ENDED.
+        // stop() comes first: an empty list in the READY state would turn into ENDED.
         exo.stop()
         exo.clearMediaItems()
     }
 
-    /** Odłącza od ExoPlayera (przed jego zwolnieniem). */
+    /** Detaches from ExoPlayer before it is released. */
     fun release() {
         listener = null
         exo.removeListener(exoListener)

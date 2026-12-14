@@ -1,27 +1,55 @@
 package app.watify.core.session
 
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
 
-/** Trwały magazyn tokenu sesji. */
+/** The access and refresh token of one sign-in. The refresh token works once (D-022). */
+@Serializable
+data class Tokens(val access: String, val refresh: String) {
+    /** Tokens never reach a log by accident. */
+    override fun toString(): String = "Tokens(…)"
+}
+
+/** The signed-in user as last read from `GET /me`. */
+@Serializable
+data class User(
+    val id: String,
+    val email: String,
+    val displayName: String,
+    val isAdmin: Boolean = false,
+    val termsAccepted: Boolean = true,
+)
+
+/** [user] is null between storing a new pair and the first `GET /me` (S10). */
+@Serializable
+data class StoredSession(val tokens: Tokens, val user: User? = null)
+
+/** Durable store of the session: S2, S5 and S8 in docs/mobile/android-contract.md. */
 interface SessionStore {
-    /** Bieżący token w pamięci; null = brak. Przed [load] zawsze null. */
-    val token: StateFlow<String?>
+    /** What is in memory now; null means no session. Always null before [load]. */
+    val session: StateFlow<StoredSession?>
 
-    /** Wczytuje zapisany token z trwałego magazynu do [token] i go zwraca. Idempotentne. */
-    suspend fun load(): String?
+    /** Reads the stored session into [session] and returns it. */
+    suspend fun load(): StoredSession?
 
-    suspend fun save(token: String)
+    suspend fun save(session: StoredSession)
+
+    /** Swaps the pair only while [oldRefresh] is still the stored one; the user stays. */
+    suspend fun replaceTokens(oldRefresh: String, tokens: Tokens): Boolean
+
+    /** Stores the user only while that same user (or nobody yet) is signed in. */
+    suspend fun updateUser(user: User)
 
     suspend fun clear()
 
-    /** Atomowo czyści token tylko, gdy bieżący == [token]. Zwraca true, gdy wyczyszczono. */
-    suspend fun clearIfCurrent(token: String): Boolean
+    /** Clears the session only while [refresh] is still the stored refresh token. */
+    suspend fun clearIfCurrent(refresh: String): Boolean
 }
 
-/** Szyfrowanie tokenu przed zapisem. */
+/** Encrypts the session before it is written. */
 interface TokenCipher {
     fun encrypt(plain: String): String
 
-    /** null, gdy nie da się odszyfrować (np. utracony klucz). */
+    /** null when it cannot be decrypted (for example the key is gone). */
     fun decrypt(encoded: String): String?
 }

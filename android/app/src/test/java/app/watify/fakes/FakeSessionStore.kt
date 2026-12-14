@@ -1,79 +1,62 @@
 package app.watify.fakes
 
 import app.watify.core.session.SessionStore
+import app.watify.core.session.StoredSession
+import app.watify.core.session.Tokens
+import app.watify.core.session.User
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * [SessionStore] w pamięci, bezpieczny wątkowo (interceptor działa na wątkach OkHttp).
- *
- * [persisted] — „trwały magazyn”; [token] — stan w pamięci. Zgodnie z kontraktem przed [load]
- * `token` jest null, chyba że [loaded] = true (magazyn już wczytany).
+ * [SessionStore] in memory, safe to use from the threads of OkHttp. [persisted] is what is on disk;
+ * [session] stays null until [load], unless [loaded] is true.
  */
-class FakeSessionStore(persisted: String? = null, loaded: Boolean = true) : SessionStore {
+class FakeSessionStore(persisted: StoredSession? = null, loaded: Boolean = true) : SessionStore {
     private val lock = Any()
-    private val _token = MutableStateFlow(if (loaded) persisted else null)
-    override val token: StateFlow<String?> = _token.asStateFlow()
+    private val _session = MutableStateFlow(if (loaded) persisted else null)
+    override val session: StateFlow<StoredSession?> = _session.asStateFlow()
 
     @Volatile
-    var persisted: String? = persisted
+    var persisted: StoredSession? = persisted
         private set
 
-    @Volatile var loadCalls = 0
-        private set
-    @Volatile var saveCalls = 0
-        private set
-    @Volatile var clearCalls = 0
-        private set
-    @Volatile var clearIfCurrentCalls = 0
-        private set
-    /** Liczba wywołań clearIfCurrent, które faktycznie wyczyściły token. */
-    @Volatile var clearIfCurrentSuccesses = 0
+    @Volatile
+    var loadCalls = 0
         private set
 
-    /** Liczba wszystkich zmian magazynu (save, clear, udane clearIfCurrent). */
-    val mutations: Int get() = saveCalls + clearCalls + clearIfCurrentSuccesses
+    /** Every pair that was stored, in order. */
+    val storedTokens = mutableListOf<Tokens>()
 
-    override suspend fun load(): String? = synchronized(lock) {
+    private fun put(value: StoredSession?) {
+        persisted = value
+        _session.value = value
+        value?.let { if (storedTokens.lastOrNull() != it.tokens) storedTokens += it.tokens }
+    }
+
+    override suspend fun load(): StoredSession? = synchronized(lock) {
         loadCalls++
-        _token.value = persisted
+        _session.value = persisted
         persisted
     }
 
-    override suspend fun save(token: String) {
-        synchronized(lock) {
-            saveCalls++
-            persisted = token
-            _token.value = token
-        }
+    override suspend fun save(session: StoredSession) = synchronized(lock) { put(session) }
+
+    override suspend fun replaceTokens(oldRefresh: String, tokens: Tokens): Boolean = synchronized(lock) {
+        val current = persisted ?: return@synchronized false
+        if (current.tokens.refresh != oldRefresh) return@synchronized false
+        put(current.copy(tokens = tokens))
+        true
     }
 
-    override suspend fun clear() {
-        synchronized(lock) {
-            clearCalls++
-            persisted = null
-            _token.value = null
-        }
+    override suspend fun updateUser(user: User) = synchronized(lock) {
+        val current = persisted
+        if (current != null && (current.user == null || current.user?.id == user.id)) put(current.copy(user = user))
     }
 
-    override suspend fun clearIfCurrent(token: String): Boolean = synchronized(lock) {
-        clearIfCurrentCalls++
-        if (_token.value == token) {
-            clearIfCurrentSuccesses++
-            persisted = null
-            _token.value = null
-            true
-        } else {
-            false
-        }
-    }
+    override suspend fun clear() = synchronized(lock) { put(null) }
 
-    /** Zmiana tokenu „z zewnątrz” (np. z innego wątku w trakcie żądania), bez liczenia wywołań. */
-    fun setFromOutside(token: String?) {
-        synchronized(lock) {
-            persisted = token
-            _token.value = token
-        }
+    override suspend fun clearIfCurrent(refresh: String): Boolean = synchronized(lock) {
+        (persisted?.tokens?.refresh == refresh).also { if (it) put(null) }
     }
 }

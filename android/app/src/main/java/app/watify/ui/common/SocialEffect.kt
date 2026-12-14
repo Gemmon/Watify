@@ -1,7 +1,6 @@
 package app.watify.ui.common
 
-/** Efekty sekcji społecznościowych (ocena, polubienie, komentarze). */
+/** What an action of a guest leads to. */
 sealed interface SocialEffect {
-    /** Gość próbował ocenić, polubić albo skomentować — ekran kieruje do LoginRoute(Back). */
     data object RequireLogin : SocialEffect
 }

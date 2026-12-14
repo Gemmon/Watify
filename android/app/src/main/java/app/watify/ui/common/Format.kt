@@ -5,9 +5,10 @@ import java.math.RoundingMode
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.floor
 
-/** `m:ss` albo `h:mm:ss`; zaokrąglenie do pełnych sekund (połówki w górę). */
+/** `m:ss` or `h:mm:ss`, rounded to whole seconds. */
 fun formatDuration(seconds: Double): String {
     val total = floor(seconds + 0.5).toLong().coerceAtLeast(0)
     val h = total / 3600
@@ -16,16 +17,19 @@ fun formatDuration(seconds: Double): String {
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$s" else "$m:$s"
 }
 
-/** `512 B`, `2 KB`, `120,5 MB` (przecinek dziesiętny). */
+/** `512 B`, `2 KB`, `120.5 MB`. */
 fun formatSize(bytes: Long): String = when {
     bytes < 1024 -> "$bytes B"
     bytes < 1024L * 1024 -> "${BigDecimal(bytes).divide(BigDecimal(1024), 0, RoundingMode.HALF_UP)} KB"
-    else -> BigDecimal(bytes).divide(BigDecimal(1024L * 1024), 1, RoundingMode.HALF_UP)
-        .toPlainString().replace('.', ',') + " MB"
+    else -> BigDecimal(bytes).divide(BigDecimal(1024L * 1024), 1, RoundingMode.HALF_UP).toPlainString() + " MB"
 }
 
-private val dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
+/** `128 BPM`, `92.5 BPM`. */
+fun formatBpm(bpm: Double): String =
+    BigDecimal.valueOf(bpm).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + " BPM"
 
-/** `dd.MM.yyyy, HH:mm` w strefie [zone]. */
+private val dateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+
+/** `14 Dec 2026` in [zone]. */
 fun formatDate(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
     dateFormatter.withZone(zone).format(Instant.ofEpochMilli(epochMillis))

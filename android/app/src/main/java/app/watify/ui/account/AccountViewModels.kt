@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
+import app.watify.core.error.problemType
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.SessionState
 import app.watify.ui.navigation.ReturnTarget
@@ -29,18 +30,6 @@ data class LoginUiState(
     val isSubmitting: Boolean = false,
 )
 
-data class RegisterUiState(
-    val email: String = "",
-    val displayName: String = "",
-    val password: String = "",
-    val emailError: String? = null,
-    val displayNameError: String? = null,
-    val passwordError: String? = null,
-    val error: String? = null,
-    val isSubmitting: Boolean = false,
-)
-
-/** Logowanie — AU w docs/mobile-spec.md. */
 class LoginViewModel(
     private val account: AccountRepository,
     private val translator: ErrorTranslator,
@@ -52,11 +41,10 @@ class LoginViewModel(
     private val _effects = Channel<AuthEffect>(Channel.BUFFERED)
     val effects: Flow<AuthEffect> = _effects.receiveAsFlow()
 
-    // Błędy pól pokazujemy dopiero po pierwszym submit(), potem na żywo.
+    // Field errors show after the first submit, and follow the typing from then on.
     private var submitted = false
 
     fun onEmailChange(v: String) = edit { it.copy(email = v) }
-
     fun onPasswordChange(v: String) = edit { it.copy(password = v) }
 
     fun submit() {
@@ -70,7 +58,6 @@ class LoginViewModel(
         }
         _uiState.value = checked.copy(error = null, isSubmitting = true)
         viewModelScope.launch {
-            // E-mail bez białych znaków na brzegach, hasło bez zmian.
             when (val result = account.login(state.email.trim(), state.password)) {
                 is ApiResult.Success -> {
                     _uiState.update { it.copy(isSubmitting = false) }
@@ -93,30 +80,59 @@ class LoginViewModel(
     )
 }
 
-/** Rejestracja — AU w docs/mobile-spec.md. */
+data class RegisterUiState(
+    val email: String = "",
+    val displayName: String = "",
+    val password: String = "",
+    val acceptedTerms: Boolean = false,
+    /** The version the user accepts; null until it is read. */
+    val termsVersion: String? = null,
+    /** The version could not be read, so nobody can sign up right now. */
+    val termsError: String? = null,
+    val emailError: String? = null,
+    val displayNameError: String? = null,
+    val passwordError: String? = null,
+    val error: String? = null,
+    val isSubmitting: Boolean = false,
+    /** Set when the API took the request: the screen says "Check your email" (S12). */
+    val sentTo: String? = null,
+) {
+    val canSubmit: Boolean get() = !isSubmitting && acceptedTerms && termsVersion != null
+}
+
+/** Sign-up: S12 in docs/mobile/android-contract.md. */
 class RegisterViewModel(
     private val account: AccountRepository,
     private val translator: ErrorTranslator,
-    private val returnTo: ReturnTarget,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 
-    private val _effects = Channel<AuthEffect>(Channel.BUFFERED)
-    val effects: Flow<AuthEffect> = _effects.receiveAsFlow()
-
-    // Błędy pól pokazujemy dopiero po pierwszym submit(), potem na żywo.
     private var submitted = false
 
+    init {
+        loadTerms()
+    }
+
     fun onEmailChange(v: String) = edit { it.copy(email = v) }
-
     fun onDisplayNameChange(v: String) = edit { it.copy(displayName = v) }
-
     fun onPasswordChange(v: String) = edit { it.copy(password = v) }
+    fun onTermsChange(accepted: Boolean) = edit { it.copy(acceptedTerms = accepted) }
+
+    fun loadTerms() {
+        _uiState.update { it.copy(termsError = null) }
+        viewModelScope.launch {
+            when (val result = account.currentTermsVersion()) {
+                is ApiResult.Success -> _uiState.update { it.copy(termsVersion = result.value) }
+                is ApiResult.Failure -> _uiState.update { it.copy(termsError = translator.translate(result.failure)) }
+            }
+        }
+    }
 
     fun submit() {
         val state = _uiState.value
-        if (state.isSubmitting) return
+        val version = state.termsVersion
+        if (!state.canSubmit || version == null) return
         submitted = true
         val checked = state.withFieldErrors()
         if (checked.emailError != null || checked.displayNameError != null || checked.passwordError != null) {
@@ -125,15 +141,21 @@ class RegisterViewModel(
         }
         _uiState.value = checked.copy(error = null, isSubmitting = true)
         viewModelScope.launch {
-            // E-mail i nazwa bez białych znaków na brzegach, hasło bez zmian.
-            val result = account.register(state.email.trim(), state.password, state.displayName.trim())
-            when (result) {
-                is ApiResult.Success -> {
-                    _uiState.update { it.copy(isSubmitting = false) }
-                    _effects.send(AuthEffect.Done(returnTo))
-                }
-                is ApiResult.Failure -> _uiState.update {
-                    it.copy(isSubmitting = false, error = translator.translate(result.failure))
+            val email = state.email.trim()
+            when (val result = account.register(email, state.password, state.displayName.trim(), version)) {
+                is ApiResult.Success -> _uiState.update { it.copy(isSubmitting = false, sentTo = email, password = "") }
+                is ApiResult.Failure -> {
+                    val outdated = result.failure.problemType() == "terms-outdated"
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            error = translator.translate(result.failure),
+                            // The user has to accept the new text, not the one already ticked.
+                            acceptedTerms = it.acceptedTerms && !outdated,
+                            termsVersion = if (outdated) null else it.termsVersion,
+                        )
+                    }
+                    if (outdated) loadTerms()
                 }
             }
         }
@@ -150,8 +172,52 @@ class RegisterViewModel(
     )
 }
 
-/** Stan sesji dla całej aplikacji + wylogowanie (AU16–AU17). */
-class AccountViewModel(private val account: AccountRepository) : ViewModel() {
+data class ForgotPasswordUiState(
+    val email: String = "",
+    val emailError: String? = null,
+    val error: String? = null,
+    val isSubmitting: Boolean = false,
+    val sentTo: String? = null,
+)
+
+/** Asks for a reset link; the link opens the web app. */
+class ForgotPasswordViewModel(
+    private val account: AccountRepository,
+    private val translator: ErrorTranslator,
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(ForgotPasswordUiState())
+    val uiState: StateFlow<ForgotPasswordUiState> = _uiState.asStateFlow()
+
+    fun onEmailChange(v: String) = _uiState.update { it.copy(email = v, emailError = null, error = null) }
+
+    fun submit() {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+        val emailError = AuthValidation.validateEmail(state.email)
+        if (emailError != null) {
+            _uiState.update { it.copy(emailError = emailError) }
+            return
+        }
+        val email = state.email.trim()
+        _uiState.update { it.copy(isSubmitting = true, error = null) }
+        viewModelScope.launch {
+            val result = account.forgotPassword(email)
+            _uiState.update {
+                when (result) {
+                    is ApiResult.Success -> it.copy(isSubmitting = false, sentTo = email)
+                    is ApiResult.Failure -> it.copy(isSubmitting = false, error = translator.translate(result.failure))
+                }
+            }
+        }
+    }
+}
+
+/** The session for the whole app, and logging out. */
+class AccountViewModel(
+    private val account: AccountRepository,
+    /** Runs before the tokens go, for example to send waiting listen events (E7). */
+    private val beforeLogout: suspend () -> Unit = {},
+) : ViewModel() {
     val session: StateFlow<SessionState> = account.session
 
     private val _isLoggingOut = MutableStateFlow(false)
@@ -162,6 +228,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         _isLoggingOut.value = true
         viewModelScope.launch {
             try {
+                beforeLogout()
                 account.logout()
             } finally {
                 _isLoggingOut.value = false

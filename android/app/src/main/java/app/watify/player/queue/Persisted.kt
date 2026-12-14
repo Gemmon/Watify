@@ -1,5 +1,8 @@
 package app.watify.player.queue
 
+import androidx.compose.foundation.layout.size
+import app.watify.data.playlists.Playlist
+import kotlin.math.roundToLong
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -12,14 +15,13 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import kotlin.math.roundToLong
 
-// Zapis stanu odtwarzacza — PSP w docs/mobile-spec.md (format JSON zgodny z webem).
+// The stored state of the player, as JSON.
 
 data class Persisted(
     val queue: QueueState = EMPTY_QUEUE,
     val positionMs: Long = 0,
-    /** Zgodność z webem; mobile nie ma suwaka głośności. */
+    /** Kept for the stored format; the app has no volume slider. */
     val volume: Float = 1f,
     val source: QueueSource? = null,
     val manual: List<String> = emptyList(),
@@ -27,7 +29,7 @@ data class Persisted(
 
 private const val KIND_PLAYLIST = "playlist"
 
-/** Element `items` w formacie webu: `uid`, `id`, `title`, `owner{id, display_name}`, `duration_seconds`. */
+/** An element of `items`: `uid`, `id`, `title`, `owner{id, display_name}`, `duration_seconds`. */
 private fun trackToJson(t: QueueTrack): JsonObject = buildJsonObject {
     put("uid", t.uid)
     put("id", t.id)
@@ -36,11 +38,12 @@ private fun trackToJson(t: QueueTrack): JsonObject = buildJsonObject {
         put("id", t.ownerId)
         put("display_name", t.ownerName)
     }
-    // NaN / nieskończoność nie są poprawnym JSON-em — zapisujemy jak brak długości.
+    // NaN and infinity are not JSON, so they are stored like an unknown length.
     put("duration_seconds", t.durationSeconds?.takeIf { it.isFinite() })
+    put("listen_source", t.listenSource)
 }
 
-/** PSP — zapisuje wyłącznie pola z kontraktu; `source` i `manual` tylko, gdy są. `position` w sekundach. */
+/** Writes only the known fields, `source` and `manual` only when there are any; `position` is in seconds. */
 fun serialize(p: Persisted): String = buildJsonObject {
     putJsonObject("queue") {
         put("items", JsonArray(p.queue.items.map(::trackToJson)))
@@ -58,7 +61,7 @@ fun serialize(p: Persisted): String = buildJsonObject {
     if (p.manual.isNotEmpty()) putJsonArray("manual") { p.manual.forEach { add(JsonPrimitive(it)) } }
 }.toString()
 
-/** JSON albo null, gdy tekst nie jest poprawnym JSON-em (nigdy nie rzuca). */
+/** The JSON, or null when the text is not JSON. Never throws. */
 private fun parseJson(raw: String?): JsonElement? {
     if (raw.isNullOrEmpty()) return null
     return try {
@@ -68,25 +71,25 @@ private fun parseJson(raw: String?): JsonElement? {
     }
 }
 
-/** String JSON-a (nie liczba, nie null, nie boolean) albo null. */
+/** A JSON string (not a number, null or boolean), or null. */
 private fun JsonElement?.stringOrNull(): String? =
     (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-/** Skończona liczba JSON-a (nie string, nie null, nie boolean) albo null. */
+/** A finite JSON number (not a string, null or boolean), or null. */
 private fun JsonElement?.numberOrNull(): Double? {
     val p = this as? JsonPrimitive ?: return null
     if (p.isString || p is JsonNull) return null
     return p.doubleOrNull?.takeIf { it.isFinite() }
 }
 
-/** Liczba całkowita JSON-a mieszcząca się w Int (także zapis `1.0`, jak w JS) albo null. */
+/** A whole JSON number that fits an Int, also written as `1.0`, or null. */
 private fun JsonElement?.intOrNull(): Int? {
     val d = numberOrNull() ?: return null
     if (d % 1.0 != 0.0 || d < Int.MIN_VALUE || d > Int.MAX_VALUE) return null
     return d.toInt()
 }
 
-/** Poprawny utwór albo null. `duration_seconds` brak / null / nie-liczba → null (utwór zostaje). */
+/** A valid track or null. A missing or broken `duration_seconds` becomes null and the track stays. */
 private fun parseTrack(v: JsonElement): QueueTrack? {
     val o = v as? JsonObject ?: return null
     val uid = o["uid"].stringOrNull() ?: return null
@@ -95,21 +98,25 @@ private fun parseTrack(v: JsonElement): QueueTrack? {
     val owner = o["owner"] as? JsonObject ?: return null
     val ownerId = owner["id"].stringOrNull() ?: return null
     val ownerName = owner["display_name"].stringOrNull() ?: return null
-    return QueueTrack(uid, id, title, ownerId, ownerName, o["duration_seconds"].numberOrNull())
+    return QueueTrack(
+        uid, id, title, ownerId, ownerName,
+        durationSeconds = o["duration_seconds"].numberOrNull(),
+        listenSource = o["listen_source"].stringOrNull() ?: ListenSource.TRACK,
+    )
 }
 
-/** PSP6 — poprawne źródło kolejki albo null. */
+/** A valid source of the queue or null. */
 private fun parseSource(v: JsonElement?): QueueSource? {
     val o = v as? JsonObject ?: return null
     if (o["kind"].stringOrNull() != KIND_PLAYLIST) return null
     return QueueSource.Playlist(o["id"].stringOrNull() ?: return null)
 }
 
-/** PSP1–PSP7 — w pełni defensywny odczyt zapisu; nigdy nie rzuca. */
+/** Reads what was stored, whatever is in it. Never throws. */
 fun parsePersisted(raw: String?): Persisted = try {
     parsePersistedUnsafe(raw)
 } catch (_: Exception) {
-    Persisted() // Zabezpieczenie na wypadek nieprzewidzianego kształtu danych.
+    Persisted() // In case the data has a shape nobody thought of.
 }
 
 private fun parsePersistedUnsafe(raw: String?): Persisted {
@@ -118,7 +125,7 @@ private fun parsePersistedUnsafe(raw: String?): Persisted {
     val rawItems = queue["items"] as? JsonArray ?: return Persisted()
     val rawIndex = queue["index"].intOrNull()
 
-    // Odrzucamy złe elementy; index ma wskazywać ten sam utwór, a gdy ten odpadł (lub był poza zakresem) — -1.
+    // Broken tracks are dropped. The index keeps pointing at the same track, or is -1 when that one is gone.
     val items = ArrayList<QueueTrack>(rawItems.size)
     var index = -1
     rawItems.forEachIndexed { k, v ->
@@ -130,7 +137,7 @@ private fun parsePersistedUnsafe(raw: String?): Persisted {
     val position = data["position"].numberOrNull()?.takeIf { it >= 0 } ?: 0.0
     val volume = data["volume"].numberOrNull()?.coerceIn(0.0, 1.0)?.toFloat() ?: 1f
 
-    // PSP7 — tylko uid z odczytanej kolejki, bez duplikatów, w kolejności zapisu.
+    // Only uids from the queue that was read, once each, in the stored order.
     val uids = items.mapTo(HashSet()) { it.uid }
     val manual = (data["manual"] as? JsonArray)
         ?.mapNotNull { it.stringOrNull()?.takeIf { u -> u in uids } }
@@ -146,11 +153,11 @@ private fun parsePersistedUnsafe(raw: String?): Persisted {
     )
 }
 
-/** PSP8 — lista utworów jako JSON (argumenty komend sesji); format elementu jak w `items`. */
+/** Tracks as JSON for the arguments of session commands, each written as in `items`. */
 fun tracksToJson(tracks: List<QueueTrack>): String =
     buildJsonArray { tracks.forEach { add(trackToJson(it)) } }.toString()
 
-/** PSP8 — niepoprawne elementy pomijane; null / zły JSON / nie-tablica → pusta lista. */
+/** Skips broken tracks; null, bad JSON or anything but an array gives an empty list. */
 fun tracksFromJson(raw: String?): List<QueueTrack> = try {
     (parseJson(raw) as? JsonArray)?.mapNotNull(::parseTrack).orEmpty()
 } catch (_: Exception) {

@@ -1,130 +1,71 @@
 package app.watify.ui.common
 
-import app.watify.data.account.User
-import app.watify.data.recordings.Recording
-import app.watify.data.recordings.Visibility
+import app.watify.core.session.User
 import app.watify.data.social.Comment
+import app.watify.data.tracks.Visibility
 
-// Reguły treści etapu 5 — CR w docs/mobile-spec.md (wzór: frontend/src/lib/{search,permissions,visibility}.ts).
+// Limits of the API that the app checks before it sends anything. Lengths are in code points.
 
-const val SEARCH_MIN_LENGTH = 2
-const val SEARCH_MAX_LENGTH = 100
+const val SEARCH_MAX_LENGTH = 200
+const val PLAYLIST_TITLE_MAX = 100
+const val PLAYLIST_MAX_TRACKS = 500
+const val COMMENT_MAX = 2000
+const val REPORT_DETAILS_MAX = 2000
 
-sealed interface SearchQueryCheck {
-    /** [query] po obcięciu; null = pusta fraza (brak filtra). */
-    data class Ok(val query: String?) : SearchQueryCheck
-    data class Invalid(val message: String) : SearchQueryCheck
-}
+const val PRIVATE_BADGE = "Private"
+const val RETRY = "Try again"
 
-/** CR1–CR8. Długość w punktach kodowych, bez wyrażeń regularnych. */
-fun checkSearchQuery(raw: String): SearchQueryCheck {
-    val query = raw.trim()
-    if (query.isEmpty()) return SearchQueryCheck.Ok(null)
-    val length = query.codePointCount(0, query.length)
-    return when {
-        length < SEARCH_MIN_LENGTH -> SearchQueryCheck.Invalid("Wpisz co najmniej $SEARCH_MIN_LENGTH znaki")
-        length > SEARCH_MAX_LENGTH -> SearchQueryCheck.Invalid("Wpisz najwyżej $SEARCH_MAX_LENGTH znaków")
-        else -> SearchQueryCheck.Ok(query)
-    }
-}
-
-/** Tylko właściciel (CR10). */
-fun canEditRecording(viewer: User?, recording: Recording): Boolean =
-    viewer != null && viewer.id == recording.ownerId
-
-/** Właściciel lub administrator (CR11). */
-fun canDeleteRecording(viewer: User?, recording: Recording): Boolean =
-    viewer != null && (viewer.isAdmin || viewer.id == recording.ownerId)
-
-/** Autor lub administrator (CR12). */
-fun canDeleteComment(viewer: User?, comment: Comment): Boolean =
-    viewer != null && (viewer.isAdmin || viewer.id == comment.authorId)
-
-val VISIBILITY_OPTIONS: List<Visibility> = listOf(Visibility.Public, Visibility.Unlisted)
-
-/** CR13. */
-fun visibilityLabel(v: Visibility): String = when (v) {
-    Visibility.Public -> "Publiczne"
-    Visibility.Unlisted -> "Niepubliczne (dostęp przez link)"
-}
-
-const val UNLISTED_BADGE = "Niepubliczne"
-
-const val UNLISTED_HINT =
-    "Nagranie nie pojawi się na listach ani w wyszukiwarce — zobaczy je tylko ten, kto ma link."
-
-/** CR14: „Usunięto nagranie „{title}”.” */
-fun deletedRecordingMessage(title: String): String = "Usunięto nagranie „$title”."
-
-/** CR15: „1 nagranie”, „3 nagrania”, „5 nagrań”. */
-fun recordingsLabel(count: Int): String = "$count ${plural(count, "nagranie", "nagrania", "nagrań")}"
-
-// Playlisty — CR20–CR32 w docs/mobile-spec.md (wzór: frontend/src/lib/{playlists,permissions}.ts).
-
-const val PLAYLIST_NAME_MAX = 100
-const val PLAYLIST_DESCRIPTION_MAX = 500
-const val PLAYLIST_MAX_RECORDINGS = 200
-
-/** Wynik sprawdzenia pola formularza. */
+/** Result of checking one form field. */
 sealed interface FieldCheck<out T> {
-    /** [value] po obcięciu białych znaków. */
+    /** [value] without white space around it. */
     data class Ok<out T>(val value: T) : FieldCheck<T>
     data class Invalid(val message: String) : FieldCheck<Nothing>
 }
 
-/** CR20–CR23. Pusta → „Podaj nazwę playlisty”; > 100 punktów kodowych → „Nazwa może mieć najwyżej 100 znaków”. */
-fun checkPlaylistName(raw: String): FieldCheck<String> {
-    val name = raw.trim()
+fun String.codePointLength(): Int = codePointCount(0, length)
+
+private fun checkText(raw: String, max: Int, empty: String, tooLong: String): FieldCheck<String> {
+    val text = raw.trim()
     return when {
-        name.isEmpty() -> FieldCheck.Invalid("Podaj nazwę playlisty")
-        name.codePointCount(0, name.length) > PLAYLIST_NAME_MAX ->
-            FieldCheck.Invalid("Nazwa może mieć najwyżej $PLAYLIST_NAME_MAX znaków")
-        else -> FieldCheck.Ok(name)
+        text.isEmpty() -> FieldCheck.Invalid(empty)
+        text.codePointLength() > max -> FieldCheck.Invalid(tooLong)
+        else -> FieldCheck.Ok(text)
     }
 }
 
-/** CR24–CR26. Pusty → Ok(null); > 500 punktów kodowych → „Opis może mieć najwyżej 500 znaków”. */
-fun checkPlaylistDescription(raw: String): FieldCheck<String?> {
-    val description = raw.trim()
+/** An empty phrase is fine and means "no phrase". */
+fun checkSearchQuery(raw: String): FieldCheck<String?> {
+    val query = raw.trim()
     return when {
-        description.isEmpty() -> FieldCheck.Ok(null)
-        description.codePointCount(0, description.length) > PLAYLIST_DESCRIPTION_MAX ->
-            FieldCheck.Invalid("Opis może mieć najwyżej $PLAYLIST_DESCRIPTION_MAX znaków")
-        else -> FieldCheck.Ok(description)
+        query.isEmpty() -> FieldCheck.Ok(null)
+        query.codePointLength() > SEARCH_MAX_LENGTH ->
+            FieldCheck.Invalid("Use at most $SEARCH_MAX_LENGTH characters.")
+        else -> FieldCheck.Ok(query)
     }
 }
 
-/** CR27–CR28. Nowa lista z elementem przeniesionym z [from] na [to]; indeks spoza zakresu lub from == to → kopia bez zmian. */
-fun <T> moveItem(items: List<T>, from: Int, to: Int): List<T> {
-    val result = items.toMutableList()
-    if (from !in result.indices || to !in result.indices || from == to) return result
-    result.add(to, result.removeAt(from))
-    return result
+/** Y4. */
+fun checkPlaylistTitle(raw: String): FieldCheck<String> =
+    checkText(raw, PLAYLIST_TITLE_MAX, "Enter a title.", "A title has at most $PLAYLIST_TITLE_MAX characters.")
+
+/** C1. */
+fun checkComment(raw: String): FieldCheck<String> =
+    checkText(raw, COMMENT_MAX, "Write something first.", "A comment has at most $COMMENT_MAX characters.")
+
+/** C2. */
+fun canEditComment(viewer: User?, comment: Comment): Boolean = viewer != null && viewer.id == comment.authorId
+
+/** C2. */
+fun canDeleteComment(viewer: User?, comment: Comment, trackOwnerId: String?): Boolean =
+    viewer != null && (viewer.id == comment.authorId || viewer.id == trackOwnerId)
+
+fun visibilityLabel(v: Visibility): String = when (v) {
+    Visibility.Public -> "Public"
+    Visibility.Private -> "Private"
 }
 
-/** CR29: „0 nagrań”, „1 nagranie”, „2 nagrania”, „5 nagrań”, „22 nagrania”. */
-fun playlistCountLabel(count: Int): String = "$count ${plural(count, "nagranie", "nagrania", "nagrań")}"
+/** "1 track", "5 tracks". */
+fun countLabel(count: Int, one: String, many: String = one + "s"): String =
+    if (count == 1) "1 $one" else "$count $many"
 
-/** CR30: tylko właściciel ([ownerId] playlisty). */
-fun canEditPlaylist(viewer: User?, ownerId: String): Boolean = viewer != null && viewer.id == ownerId
-
-/** CR31: właściciel lub administrator. */
-fun canDeletePlaylist(viewer: User?, ownerId: String): Boolean =
-    viewer != null && (viewer.isAdmin || viewer.id == ownerId)
-
-/** CR32: Public → „Publiczna”, Unlisted → „Niepubliczna (dostęp przez link)”. */
-fun playlistVisibilityLabel(v: Visibility): String = when (v) {
-    Visibility.Public -> "Publiczna"
-    Visibility.Unlisted -> "Niepubliczna (dostęp przez link)"
-}
-
-const val PLAYLIST_UNLISTED_BADGE = "Niepubliczna"
-
-const val PLAYLIST_UNLISTED_HINT =
-    "Playlista będzie dostępna tylko przez link — inni nie zobaczą jej na Twoim profilu."
-
-/** Wpis po usuniętym nagraniu (bez tytułu). */
-const val DELETED_RECORDING_ENTRY = "Nagranie zostało usunięte"
-
-/** CR32: „Usunięto playlistę „{name}”.” */
-fun deletedPlaylistMessage(name: String): String = "Usunięto playlistę „$name”."
+fun tracksLabel(count: Int): String = countLabel(count, "track")

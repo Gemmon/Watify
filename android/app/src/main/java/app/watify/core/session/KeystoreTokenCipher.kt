@@ -3,6 +3,7 @@ package app.watify.core.session
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.compose.foundation.layout.size
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -10,15 +11,15 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * AES/GCM z kluczem AES-256 w Android Keystore (alias [alias], tworzony przy pierwszym szyfrowaniu).
- * Format: Base64(IV ‖ szyfrogram z tagiem GCM).
+ * AES/GCM with an AES-256 key in the Android Keystore under [alias], made at the first encryption.
+ * Format: Base64(IV ‖ ciphertext with the GCM tag).
  */
 class KeystoreTokenCipher(private val alias: String = "watify_session") : TokenCipher {
 
     override fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        // IV losuje Keystore (wymusza losowy IV dla GCM).
+        // The Keystore picks the IV (it insists on a random one for GCM).
         val iv = cipher.iv
         val encrypted = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
         return Base64.encodeToString(iv + encrypted, Base64.NO_WRAP)
@@ -35,7 +36,7 @@ class KeystoreTokenCipher(private val alias: String = "watify_session") : TokenC
             String(cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE), Charsets.UTF_8)
         }
     } catch (_: Exception) {
-        // Uszkodzone dane, zmieniony lub utracony klucz, błąd Keystore.
+        // Damaged data, a changed or lost key, or a Keystore failure.
         null
     }
 

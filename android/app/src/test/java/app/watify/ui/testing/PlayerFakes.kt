@@ -38,7 +38,7 @@ class FakeLowLevelPlayer : LowLevelPlayer {
     override fun positionMs(): Long = position
     override fun durationMs(): Long? = duration
 
-    override fun load(url: String, startPositionMs: Long, playWhenReady: Boolean) {
+    override fun load(trackId: String, url: String, startPositionMs: Long, playWhenReady: Boolean) {
         calls += "load($url,$startPositionMs,$playWhenReady)"
         position = startPositionMs
     }

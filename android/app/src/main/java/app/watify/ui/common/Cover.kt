@@ -1,10 +1,12 @@
 package app.watify.ui.common
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -15,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -22,11 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.watify.ui.theme.WatifyTheme
 import app.watify.core.settings.ThemeChoice
+import app.watify.ui.theme.WatifyTheme
 import kotlin.math.max
 
-/** Gotowe do rysowania barwy i układ okładki (wyliczane raz na seed). */
+/** Colours and layout ready to draw, worked out once per seed. */
 private class CoverSpec(seed: String) {
     private val palette = coverPalette(seed)
     val geometry = coverGeometry(seed)
@@ -38,15 +41,15 @@ private class CoverSpec(seed: String) {
 private fun Oklch.toColor() = Color(0xFF000000.toInt() or oklchToSrgb(this))
 
 /**
- * Okładka nagrania generowana z jego id — koncentryczne „fale dźwięku” (port `Cover.tsx`): to samo id ⇒ ta sama
- * okładka co w webie. Rysunek w viewBox 100×100 skalowany jak `preserveAspectRatio="xMidYMid slice"`.
- * Dekoracja — bez semantyki (TalkBack ją pomija).
+ * A cover made from the id of the track: sound waves around a point. The same id always gives the same
+ * cover. Drawn in a 100 by 100 view box that fills the whole space (what sticks out is cut).
+ * Decoration, so TalkBack skips it.
  */
 @Composable
 fun Cover(seed: String, modifier: Modifier = Modifier) {
     val spec = remember(seed) { CoverSpec(seed) }
     Canvas(modifier.clipToBounds()) {
-        // slice: skala wypełnia całe pole (nadmiar przycięty), rysunek wyśrodkowany.
+        // The scale fills the whole field and the drawing is centred.
         val scale = max(size.width, size.height) / 100f
         val dx = (size.width - 100f * scale) / 2f
         val dy = (size.height - 100f * scale) / 2f
@@ -68,7 +71,7 @@ fun Cover(seed: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Id z tabeli CV w docs/mobile-spec.md — do porównania podglądu z webem. */
+/** Fixed ids, to compare previews. */
 internal val PREVIEW_COVER_SEEDS = listOf(
     "",
     "a",
@@ -106,13 +109,13 @@ internal fun CoverGridPreviewContent() {
     }
 }
 
-@Preview(name = "Okładki — jasny", widthDp = 360)
+@Preview(name = "Covers, light", widthDp = 360)
 @Composable
 private fun CoverGridLightPreview() {
     WatifyTheme(ThemeChoice.Light) { CoverGridPreviewContent() }
 }
 
-@Preview(name = "Okładki — ciemny", widthDp = 360)
+@Preview(name = "Covers, dark", widthDp = 360)
 @Composable
 private fun CoverGridDarkPreview() {
     WatifyTheme(ThemeChoice.Dark) { CoverGridPreviewContent() }
