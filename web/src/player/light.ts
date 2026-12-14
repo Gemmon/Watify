@@ -8,6 +8,8 @@ export const FRONT = 76
  */
 const LEFT = { reach: 270, height: 0.5, phase: 0 }
 const RIGHT = { reach: 200, height: 0.58, phase: 2 }
+/** With less free space than this beside the content, in px, the sides would be thin strips: none. */
+const MIN_MARGIN = 96
 /** Where the top of a side is, as a part of its reach: in from the edge, so it looks round. */
 const CREST = 0.18
 /** Half the width of the peak at the playhead, in px. */
@@ -34,7 +36,8 @@ export interface Scene {
 export function lightHeight(x: number, scene: Scene): number {
   const { width, height, margin, playheadX, level, time } = scene
   const side = (distance: number, { reach: most, height: part, phase }: typeof LEFT) => {
-    const reach = Math.max(1, Math.min(most, margin))
+    if (margin < MIN_MARGIN) return 0
+    const reach = Math.min(most, margin)
     const away = Math.abs(distance / reach - CREST) / (1 - CREST)
     if (away >= 1) return 0
     const sway = 0.04 * Math.sin(time * 0.9 + phase)

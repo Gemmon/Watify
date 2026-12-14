@@ -11,10 +11,15 @@ describe('lightHeight', () => {
     expect(lightHeight(700, scene)).toBeGreaterThan(lightHeight(500, scene) + 20)
   })
 
-  it('keeps its tall sides out of the content on a narrow page', () => {
-    const narrow = { ...scene, width: 375, margin: 16, playheadX: null }
-    expect(lightHeight(0, narrow)).toBeGreaterThan(300)
-    expect(lightHeight(17, narrow)).toBeLessThan(20)
+  it('keeps its tall sides beside the content', () => {
+    const tight = { ...scene, width: 1200, margin: 152, playheadX: null }
+    expect(lightHeight(20, tight)).toBeGreaterThan(300)
+    expect(lightHeight(153, tight)).toBeLessThan(20)
+  })
+
+  it('has no sides where there is little room beside the content', () => {
+    const narrow = { ...scene, width: 1040, margin: 72, playheadX: null }
+    for (const x of [0, 12, 1028, 1040]) expect(lightHeight(x, narrow)).toBeLessThan(20)
   })
 
   it('stays within the strip that lies over the page, above the waves and the peak', () => {
