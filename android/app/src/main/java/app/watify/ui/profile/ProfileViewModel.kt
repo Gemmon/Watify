@@ -90,7 +90,7 @@ class ProfileViewModel(
         playlistsPager.refresh()
     }
 
-    /** Coming back may follow a change made on another screen; entering already reads everything. */
+    /** Coming back to the own profile may follow a change made on another screen, so it is read again. */
     fun onResume() {
         if (wasResumed && _uiState.value.isOwn) refresh()
         wasResumed = true

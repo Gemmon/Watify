@@ -34,10 +34,13 @@ import java.io.IOException
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -172,6 +175,9 @@ class ListenRecorder(
     private var sendJob: Job? = null
     private val writes = Mutex()
 
+    /** Events on their way to the disk; [finish] waits for them. */
+    private val pending = ConcurrentHashMap.newKeySet<Job>()
+
     override fun userId(): String? = currentUser()
 
     override fun start(userId: String, track: QueueTrack, positionMs: Long) = store(userId, track, positionMs, null)
@@ -189,10 +195,13 @@ class ListenRecorder(
             occurredAtMillis = clock.nowMillis(),
             end = end,
         )
-        scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             writes.withLock { store.add(event) }
             sendSoon()
         }
+        pending += job
+        job.invokeOnCompletion { pending -= job }
+        job.start()
     }
 
     /** Also at the start of the app, for events a closed process left behind. */
@@ -208,6 +217,7 @@ class ListenRecorder(
 
     /** Before the tokens go: sends what is there and drops the rest (E7). */
     suspend fun finish() {
+        pending.toList().joinAll()
         currentUser()?.let { user -> writes.withLock { sender.flush(user) } }
         store.clear()
     }

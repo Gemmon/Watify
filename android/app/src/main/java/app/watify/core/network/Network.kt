@@ -19,6 +19,9 @@ import app.watify.core.map
 import app.watify.core.session.SessionStore
 import app.watify.core.session.Tokens
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 
@@ -71,10 +74,17 @@ class Network(baseUrl: String, store: SessionStore, dns: Dns = Dns.SYSTEM) {
             .map { Tokens(access = it.accessToken, refresh = it.refreshToken ?: refresh) }
     }
 
+    private val _termsRequired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Something was refused until the user accepts the current terms. */
+    val termsRequired: SharedFlow<Unit> = _termsRequired.asSharedFlow()
+
     val api: WatifyApi = WatifyApi(
         ApiClient(
             baseUrl = baseUrl,
-            okHttpClientBuilder = plainClient.newBuilder().addInterceptor(AuthInterceptor(store, refresher)),
+            okHttpClientBuilder = plainClient.newBuilder()
+                .addInterceptor(TermsInterceptor { _termsRequired.tryEmit(Unit) })
+                .addInterceptor(AuthInterceptor(store, refresher)),
         ),
     )
 }

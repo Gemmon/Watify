@@ -78,6 +78,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -101,6 +102,7 @@ class AppContainer(context: Context) {
         dns = if (BuildConfig.DEBUG) LocalhostDns else Dns.SYSTEM,
     )
     private val api = network.api
+    val termsRequired: SharedFlow<Unit> = network.termsRequired
 
     val accountRepository: AccountRepository = DefaultAccountRepository(api, sessionStore, network.refresher, appScope)
 

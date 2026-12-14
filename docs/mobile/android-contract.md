@@ -68,7 +68,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - U4. A PUT sends exactly the headers from the answer and a `Content-Length`. It never sends `Authorization`.
 - U5. A retry after the PUT URL expired, or after 410 `upload-url-expired`, starts again with a new draft. A retry before that uses the same draft.
 - U6. No network, 408, 429 without `upload-quota-exceeded`, and 5xx are retried with backoff. Every other 4xx ends the upload with its message.
-- U7. 403 `terms-not-accepted` shows the terms; accepting them (`POST /me/terms`) goes on with the same form.
+- U7. 403 `terms-not-accepted` shows the terms; accepting them (`POST /me/terms`) goes on with the same form. Anything else the API refuses that way (a comment, a change of a playlist) shows the terms too, and the user sends it again.
 - U8. Status is read after 1 s, growing by half each time up to 5 s, for at most 10 minutes. `ready`, `published`, `rejected`, `failed`, `held_for_review` and `removed` are settled.
 - U9. Nothing is published by itself: a `ready` track has a Publish button.
 - U10. Uploads made on this device are remembered until published or dismissed, because the API does not list drafts.

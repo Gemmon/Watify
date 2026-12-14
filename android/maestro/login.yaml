@@ -1,0 +1,29 @@
+# A wrong password is refused with a message; the right one opens the home screen; logging out.
+appId: app.watify
+---
+- launchApp:
+    clearState: true
+    permissions: {notifications: allow}
+- extendedWaitUntil:
+    visible: "Welcome to Watify"
+    timeout: 30000
+- tapOn: "Log in"
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: "Wrong-pass-1"
+- hideKeyboard
+- tapOn:
+    text: "Log in"
+    index: -1
+- extendedWaitUntil:
+    visible: ".*(password|Password).*"
+    timeout: 15000
+- runFlow: common/login.yaml
+- assertNotVisible: "Welcome to Watify"
+- tapOn: "Open the menu"
+- assertVisible: "Library"
+- tapOn: "Log out"
+- extendedWaitUntil:
+    visible: "Welcome to Watify"
+    timeout: 20000

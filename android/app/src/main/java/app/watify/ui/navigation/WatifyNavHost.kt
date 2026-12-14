@@ -284,6 +284,8 @@ fun WatifyNavHost(
         }
         ReportDialog(open.subject, reportVm, onClose = { report = null })
     }
+    // Comments, for example: the user sends it again after accepting.
+    LaunchedEffect(Unit) { container.termsRequired.collect { if (afterTerms == null) afterTerms = {} } }
     afterTerms?.let { then ->
         TermsDialog(
             viewModel = vm { TermsViewModel(container.accountRepository, container.errorTranslator) },

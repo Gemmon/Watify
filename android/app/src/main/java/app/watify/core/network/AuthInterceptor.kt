@@ -43,3 +43,25 @@ class AuthInterceptor(
     private fun Request.withToken(token: String): Request =
         newBuilder().header("Authorization", "Bearer $token").build()
 }
+
+/**
+ * Reports a 403 `terms-not-accepted`, so the app can show the terms whatever was refused (U7). An
+ * upload and a new playlist handle it themselves: they go on by themselves afterwards.
+ */
+class TermsInterceptor(private val onTermsRequired: () -> Unit) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val response = chain.proceed(request)
+        val handledByScreen = request.method == "POST" && request.url.encodedPath.let {
+            it.endsWith("/playlists") || it.endsWith("/tracks") && "/playlists/" !in it
+        }
+        if (response.code == 403 && !handledByScreen && "terms-not-accepted" in response.peekBody(MAX_PROBLEM_BYTES).string()) {
+            onTermsRequired()
+        }
+        return response
+    }
+
+    private companion object {
+        const val MAX_PROBLEM_BYTES = 16L * 1024
+    }
+}
