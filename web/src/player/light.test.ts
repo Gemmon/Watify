@@ -23,6 +23,12 @@ describe('lightHeight', () => {
     }
   })
 
+  it('has round tops at the sides, a little in from the edges', () => {
+    expect(lightHeight(45, scene)).toBeGreaterThan(lightHeight(0, scene))
+    expect(lightHeight(45, scene)).toBeGreaterThan(lightHeight(120, scene))
+    expect(lightHeight(1565, scene)).toBeGreaterThan(lightHeight(1600, scene))
+  })
+
   it('grows with the loudness', () => {
     const loud = { ...scene, level: 1 }
     expect(lightHeight(0, loud)).toBeGreaterThan(lightHeight(0, scene))

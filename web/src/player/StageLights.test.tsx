@@ -13,6 +13,13 @@ function renderLights(reducedMotion: boolean) {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      disconnect = vi.fn()
+    },
+  )
   const frames = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
   render(
     <QueryClientProvider client={new QueryClient()}>

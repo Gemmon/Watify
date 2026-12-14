@@ -8,12 +8,36 @@ import { follow, loudnessOf } from './loudness'
 import { usePeaks } from './use-peaks'
 import { currentTrack, shownMs, usePlayer } from './store'
 
-/** Between two points of the line, in px. */
-const STEP = 4
+/** Width of one column of light, in px. */
+const STEP = 2
+
+let column: { hue: number; canvas: HTMLCanvasElement } | null = null
 
 /**
- * One line of light around the page in the hue of the cover (D-065): high at the sides, low
- * along the player, with a peak over the playhead. It moves with the loudness of the music and
+ * One column of the glow, stretched to every height: full at the player and gone at the top,
+ * so the light has no outline. Kept until the hue changes.
+ */
+function glowColumn(hue: number): HTMLCanvasElement | null {
+  if (column?.hue === hue) return column.canvas
+  const canvas = document.createElement('canvas')
+  canvas.width = 1
+  canvas.height = 256
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  const fade = context.createLinearGradient(0, 0, 0, canvas.height)
+  for (let part = 0; part <= 1; part += 0.125) {
+    const alpha = part ** 1.6
+    fade.addColorStop(part, `oklch(0.75 0.16 ${String(Math.round(hue))} / ${String(alpha)})`)
+  }
+  context.fillStyle = fade
+  context.fillRect(0, 0, 1, canvas.height)
+  column = { hue, canvas }
+  return canvas
+}
+
+/**
+ * A soft light around the page in the hue of the cover (D-065): high at the sides, low
+ * along the player, with a peak over the playhead and no outline. It moves with the loudness of the music and
  * stands still while paused and under prefers-reduced-motion. Decoration only. Two canvases
  * show one shape: the cards would hide the peak, and the tall sides would lie over the text.
  */
@@ -47,16 +71,8 @@ export function StageLights() {
           bar && durationMs > 0 ? bar.left - box.left + (ms / durationMs) * bar.width : null,
         ...motion.current,
       }
-      const edge = new Path2D()
-      for (let x = -STEP; x <= box.width + STEP; x += STEP) {
-        edge.lineTo(x, bottom - lightHeight(x, scene))
-      }
-      const area = new Path2D(edge)
-      area.lineTo(box.width + STEP, bottom)
-      area.lineTo(-STEP, bottom)
-      area.closePath()
-      const colour = (alpha: number) =>
-        `oklch(0.75 0.16 ${String(Math.round(hue ?? ACCENT_HUE))} / ${String(alpha)})`
+      const glow = glowColumn(hue ?? ACCENT_HUE)
+      if (!glow) return
 
       for (const canvas of [back.current, front.current]) {
         const context = canvas?.getContext('2d')
@@ -71,25 +87,12 @@ export function StageLights() {
         if (canvas.width !== width) canvas.width = width
         if (canvas.height !== height) canvas.height = height
         context.clearRect(0, 0, width, height)
-        context.save()
-        context.translate(0, -top)
-        const fill = context.createLinearGradient(0, bottom, 0, bottom * 0.35)
-        fill.addColorStop(0, colour(0.45))
-        fill.addColorStop(1, colour(0.1))
-        context.fillStyle = fill
-        context.fill(area)
-        // Wide and faint to narrow and bright: a glow without the cost of a blur.
-        for (const [line, alpha] of [
-          [22, 0.07],
-          [12, 0.12],
-          [6, 0.2],
-          [2, 0.8],
-        ] as const) {
-          context.lineWidth = line
-          context.strokeStyle = colour(alpha)
-          context.stroke(edge)
+        for (let x = 0; x < width; x += STEP) {
+          const rise = lightHeight(x + STEP / 2, scene)
+          if (isFront || rise > FRONT) {
+            context.drawImage(glow, x, bottom - rise - top, STEP, rise)
+          }
         }
-        context.restore()
       }
     },
     [durationMs, hue],
@@ -113,7 +116,7 @@ export function StageLights() {
     }
   }, [moving, loudness, durationMs, draw])
 
-  // Standing still, it is drawn again only when the playhead or the window changes.
+  // Standing still, it is drawn again only when the playhead or the layout changes.
   const trackId = track?.id
   useEffect(() => {
     if (moving || trackId === undefined) return
@@ -121,16 +124,19 @@ export function StageLights() {
       draw(positionMs)
     }
     redraw()
-    window.addEventListener('resize', redraw)
+    // The measured elements, not the window: they can take their new size after its event.
+    const sizes = new ResizeObserver(redraw)
+    const measured = '#main, [data-player-open], [data-player-open] [role="slider"]'
+    for (const element of document.querySelectorAll(measured)) sizes.observe(element)
     return () => {
-      window.removeEventListener('resize', redraw)
+      sizes.disconnect()
     }
   }, [moving, trackId, positionMs, draw])
 
   if (!track) return null
   const layer =
     'pointer-events-none fixed top-0 left-0 w-full transition-opacity duration-700 md:left-60 md:w-[calc(100%-15rem)]'
-  const strength = hue === null ? 'opacity-0' : 'opacity-70 dark:opacity-60'
+  const strength = hue === null ? 'opacity-0' : 'opacity-50 dark:opacity-35'
   return (
     <div aria-hidden="true" data-testid="stage-lights">
       <canvas ref={back} className={cn(layer, '-z-10', strength)} />
