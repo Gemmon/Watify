@@ -23,6 +23,7 @@
 
 package app.watify.api.models
 
+import app.watify.api.models.Visibility
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -33,33 +34,21 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * @param name
- * @param description
+ * @param title
  * @param visibility
  */
 @Serializable
 
 data class PlaylistCreate (
 
-    @SerialName(value = "name")
-    val name: kotlin.String,
+    @SerialName(value = "title")
+    val title: kotlin.String,
 
-    @SerialName(value = "description")
-    val description: kotlin.String? = null,
-
-    @SerialName(value = "visibility")
-    val visibility: PlaylistCreate.Visibility? = Visibility.PUBLIC
+    @Contextual @SerialName(value = "visibility")
+    val visibility: Visibility? = null
 
 ) {
 
-    /**
-     * Values: PUBLIC,UNLISTED
-     */
-    @Serializable
-    enum class Visibility(val value: kotlin.String) {
-        @SerialName(value = "public") PUBLIC("public"),
-        @SerialName(value = "unlisted") UNLISTED("unlisted");
-    }
 
 }
 

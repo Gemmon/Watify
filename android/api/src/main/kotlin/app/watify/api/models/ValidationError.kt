@@ -33,8 +33,8 @@ import kotlinx.serialization.Contextual
  * @param loc
  * @param msg
  * @param type
- * @param input
  * @param ctx
+ * @param input
  */
 @Serializable
 
@@ -49,11 +49,11 @@ data class ValidationError (
     @SerialName(value = "type")
     val type: kotlin.String,
 
-    @Contextual @SerialName(value = "input")
-    val input: kotlin.Any? = null,
-
     @Contextual @SerialName(value = "ctx")
-    val ctx: kotlin.Any? = null
+    val ctx: kotlin.Any? = null,
+
+    @Contextual @SerialName(value = "input")
+    val input: kotlin.Any? = null
 
 ) {
 

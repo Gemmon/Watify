@@ -23,6 +23,7 @@
 
 package app.watify.api.models
 
+import app.watify.api.models.Visibility
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -33,35 +34,21 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * Zmiana playlisty przez właściciela. Pominięte pole lub `null` — bez zmiany; `description: \"\"` usuwa opis.
- *
- * @param name
- * @param description
+ * @param title
  * @param visibility
  */
 @Serializable
 
 data class PlaylistUpdate (
 
-    @SerialName(value = "name")
-    val name: kotlin.String? = null,
+    @SerialName(value = "title")
+    val title: kotlin.String? = null,
 
-    @SerialName(value = "description")
-    val description: kotlin.String? = null,
-
-    @SerialName(value = "visibility")
-    val visibility: PlaylistUpdate.Visibility? = null
+    @Contextual @SerialName(value = "visibility")
+    val visibility: Visibility? = null
 
 ) {
 
-    /**
-     * Values: PUBLIC,UNLISTED
-     */
-    @Serializable
-    enum class Visibility(val value: kotlin.String) {
-        @SerialName(value = "public") PUBLIC("public"),
-        @SerialName(value = "unlisted") UNLISTED("unlisted");
-    }
 
 }
 

@@ -7,136 +7,189 @@ import okhttp3.RequestBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-import app.watify.api.models.HTTPError
+import app.watify.api.models.AddTrack
+import app.watify.api.models.Added
 import app.watify.api.models.HTTPValidationError
-import app.watify.api.models.PlaylistAddIn
+import app.watify.api.models.PagePlaylist
+import app.watify.api.models.PagePlaylistEntry
+import app.watify.api.models.Playlist
 import app.watify.api.models.PlaylistCreate
-import app.watify.api.models.PlaylistItemOut
-import app.watify.api.models.PlaylistOrderIn
-import app.watify.api.models.PlaylistOut
-import app.watify.api.models.PlaylistSummary
 import app.watify.api.models.PlaylistUpdate
+import app.watify.api.models.Problem
+import app.watify.api.models.Reorder
 
 interface PlaylistsApi {
     /**
-     * POST playlists/{playlist_id}/items
-     * Add Playlist Item
-     * Dodaje nagranie na koniec playlisty — wyłącznie właściciel. (PI1–PI11)
+     * POST playlists/{playlist_id}/tracks
+     * Add a track at the end
+     * The track must be visible to the caller. The same track may be added again. At most 500 tracks (409).
      * Responses:
      *  - 201: Successful Response
-     *  - 401: Not authenticated
-     *  - 403: You can only edit your own playlists
-     *  - 404: Playlist not found / Recording not found
-     *  - 409: Recording already in playlist / Playlist is full
-     *  - 422: Validation Error
+     *  - 401: Unauthorized
+     *  - 403: Forbidden
+     *  - 404: Not Found
+     *  - 409: Conflict
+     *  - 422: Unprocessable Content
      *
      * @param playlistId 
-     * @param playlistAddIn 
-     * @return [PlaylistItemOut]
+     * @param addTrack 
+     * @return [Added]
      */
-    @POST("playlists/{playlist_id}/items")
-    suspend fun addPlaylistItemPlaylistsPlaylistIdItemsPost(@Path("playlist_id") playlistId: java.util.UUID, @Body playlistAddIn: PlaylistAddIn): Response<PlaylistItemOut>
+    @POST("playlists/{playlist_id}/tracks")
+    suspend fun addPlaylistTrack(@Path("playlist_id") playlistId: java.util.UUID, @Body addTrack: AddTrack): Response<Added>
 
     /**
      * POST playlists
-     * Create Playlist
-     * Tworzy playlistę zalogowanego użytkownika. docs/playlists-spec.md (PL1–PL9).
+     * Create a playlist
+     * Public unless &#x60;visibility&#x60; says &#x60;private&#x60;. Needs accepted terms.
      * Responses:
      *  - 201: Successful Response
-     *  - 401: Not authenticated
-     *  - 422: Validation Error
+     *  - 401: Unauthorized
+     *  - 403: Forbidden
+     *  - 422: Unprocessable Content
      *
      * @param playlistCreate 
-     * @return [PlaylistSummary]
+     * @return [Playlist]
      */
     @POST("playlists")
-    suspend fun createPlaylistPlaylistsPost(@Body playlistCreate: PlaylistCreate): Response<PlaylistSummary>
-
-    /**
-     * DELETE playlists/{playlist_id}/items/{item_id}
-     * Delete Playlist Item
-     * Usuwa wpis z playlisty (nagranie zostaje) — wyłącznie właściciel. (PI20–PI24)
-     * Responses:
-     *  - 204: Successful Response
-     *  - 401: Not authenticated
-     *  - 403: You can only edit your own playlists
-     *  - 404: Playlist not found / Playlist item not found
-     *  - 422: Validation Error
-     *
-     * @param playlistId 
-     * @param itemId 
-     * @return [Unit]
-     */
-    @DELETE("playlists/{playlist_id}/items/{item_id}")
-    suspend fun deletePlaylistItemPlaylistsPlaylistIdItemsItemIdDelete(@Path("playlist_id") playlistId: java.util.UUID, @Path("item_id") itemId: java.util.UUID): Response<Unit>
+    suspend fun createPlaylist(@Body playlistCreate: PlaylistCreate): Response<Playlist>
 
     /**
      * DELETE playlists/{playlist_id}
-     * Delete Playlist
-     * Usuwa playlistę i jej wpisy (nagrania zostają) — właściciel lub administrator. (PL30–PL34, PA1)
+     * Delete a playlist
+     * Owner only. A playlist a moderator removed cannot be deleted (403).
      * Responses:
      *  - 204: Successful Response
-     *  - 401: Not authenticated
-     *  - 403: You can only delete your own playlists
-     *  - 404: Playlist not found
+     *  - 401: Unauthorized
+     *  - 403: Forbidden
+     *  - 404: Not Found
      *  - 422: Validation Error
      *
      * @param playlistId 
      * @return [Unit]
      */
     @DELETE("playlists/{playlist_id}")
-    suspend fun deletePlaylistPlaylistsPlaylistIdDelete(@Path("playlist_id") playlistId: java.util.UUID): Response<Unit>
+    suspend fun deletePlaylist(@Path("playlist_id") playlistId: java.util.UUID): Response<Unit>
 
     /**
      * GET playlists/{playlist_id}
-     * Get Playlist
-     * Playlista ze wszystkimi wpisami w kolejności; &#x60;unlisted&#x60; dostępna z linku. docs/playlists-spec.md (PL10–PL16).
+     * Read a playlist
+     * 404 for a private playlist of someone else, a removed one, and when either side blocked the other.
      * Responses:
      *  - 200: Successful Response
-     *  - 404: Playlist not found
+     *  - 404: Not Found
      *  - 422: Validation Error
      *
      * @param playlistId 
-     * @return [PlaylistOut]
+     * @return [Playlist]
      */
     @GET("playlists/{playlist_id}")
-    suspend fun getPlaylistPlaylistsPlaylistIdGet(@Path("playlist_id") playlistId: java.util.UUID): Response<PlaylistOut>
+    suspend fun getPlaylist(@Path("playlist_id") playlistId: java.util.UUID): Response<Playlist>
 
     /**
-     * PUT playlists/{playlist_id}/order
-     * Reorder Playlist
-     * Nowa kolejność — permutacja id wszystkich wpisów. (PI30–PI40)
+     * GET me/playlists
+     * The caller&#39;s playlists, newest first
+     * 
      * Responses:
      *  - 200: Successful Response
-     *  - 401: Not authenticated
-     *  - 403: You can only edit your own playlists
-     *  - 404: Playlist not found
-     *  - 409: Order must list every playlist item exactly once
+     *  - 400: Bad Request
+     *  - 401: Unauthorized
+     *  - 422: Validation Error
+     *
+     * @param cursor &#x60;next_cursor&#x60; from the previous page (optional)
+     * @param limit Items per page (optional, default to 20)
+     * @return [PagePlaylist]
+     */
+    @GET("me/playlists")
+    suspend fun listMyPlaylists(@Query("cursor") cursor: kotlin.String? = null, @Query("limit") limit: kotlin.Int? = 20): Response<PagePlaylist>
+
+    /**
+     * GET playlists/{playlist_id}/tracks
+     * A playlist&#39;s tracks in order
+     * Tracks the caller may not see (unpublished, private, blocked) are left out, so &#x60;position&#x60; can skip numbers.
+     * Responses:
+     *  - 200: Successful Response
+     *  - 400: Bad Request
+     *  - 404: Not Found
      *  - 422: Validation Error
      *
      * @param playlistId 
-     * @param playlistOrderIn 
-     * @return [PlaylistOut]
+     * @param cursor &#x60;next_cursor&#x60; from the previous page (optional)
+     * @param limit Items per page (optional, default to 20)
+     * @return [PagePlaylistEntry]
      */
-    @PUT("playlists/{playlist_id}/order")
-    suspend fun reorderPlaylistPlaylistsPlaylistIdOrderPut(@Path("playlist_id") playlistId: java.util.UUID, @Body playlistOrderIn: PlaylistOrderIn): Response<PlaylistOut>
+    @GET("playlists/{playlist_id}/tracks")
+    suspend fun listPlaylistTracks(@Path("playlist_id") playlistId: java.util.UUID, @Query("cursor") cursor: kotlin.String? = null, @Query("limit") limit: kotlin.Int? = 20): Response<PagePlaylistEntry>
+
+    /**
+     * GET users/{user_id}/playlists
+     * A user&#39;s public playlists, newest first
+     * Empty for a user the caller cannot see (blocked either way, banned).
+     * Responses:
+     *  - 200: Successful Response
+     *  - 400: Bad Request
+     *  - 422: Validation Error
+     *
+     * @param userId 
+     * @param cursor &#x60;next_cursor&#x60; from the previous page (optional)
+     * @param limit Items per page (optional, default to 20)
+     * @return [PagePlaylist]
+     */
+    @GET("users/{user_id}/playlists")
+    suspend fun listUserPlaylists(@Path("user_id") userId: java.util.UUID, @Query("cursor") cursor: kotlin.String? = null, @Query("limit") limit: kotlin.Int? = 20): Response<PagePlaylist>
+
+    /**
+     * DELETE playlists/{playlist_id}/tracks/{position}
+     * Remove the entry at a position
+     * Later entries move up by one, so positions stay contiguous.
+     * Responses:
+     *  - 204: Successful Response
+     *  - 401: Unauthorized
+     *  - 403: Forbidden
+     *  - 404: Not Found
+     *  - 422: Validation Error
+     *
+     * @param playlistId 
+     * @param position 
+     * @return [Unit]
+     */
+    @DELETE("playlists/{playlist_id}/tracks/{position}")
+    suspend fun removePlaylistTrack(@Path("playlist_id") playlistId: java.util.UUID, @Path("position") position: kotlin.Int): Response<Unit>
+
+    /**
+     * POST playlists/{playlist_id}/reorder
+     * Move an entry to another position
+     * One transaction; positions stay contiguous. 422 for a position outside the playlist.
+     * Responses:
+     *  - 204: Successful Response
+     *  - 401: Unauthorized
+     *  - 403: Forbidden
+     *  - 404: Not Found
+     *  - 422: Unprocessable Content
+     *
+     * @param playlistId 
+     * @param reorder 
+     * @return [Unit]
+     */
+    @POST("playlists/{playlist_id}/reorder")
+    suspend fun reorderPlaylist(@Path("playlist_id") playlistId: java.util.UUID, @Body reorder: Reorder): Response<Unit>
 
     /**
      * PATCH playlists/{playlist_id}
-     * Update Playlist
-     * Zmiana nazwy, opisu i/lub widoczności — wyłącznie właściciel. (PL20–PL29)
+     * Rename a playlist or change its visibility
+     * Owner only; 404 for anyone else, 403 once a moderator removed it.
      * Responses:
      *  - 200: Successful Response
-     *  - 401: Not authenticated
-     *  - 403: You can only edit your own playlists
-     *  - 404: Playlist not found
-     *  - 422: Validation Error
+     *  - 401: Unauthorized
+     *  - 403: Forbidden
+     *  - 404: Not Found
+     *  - 422: Unprocessable Content
      *
      * @param playlistId 
      * @param playlistUpdate 
-     * @return [PlaylistSummary]
+     * @return [Playlist]
      */
     @PATCH("playlists/{playlist_id}")
-    suspend fun updatePlaylistPlaylistsPlaylistIdPatch(@Path("playlist_id") playlistId: java.util.UUID, @Body playlistUpdate: PlaylistUpdate): Response<PlaylistSummary>
+    suspend fun updatePlaylist(@Path("playlist_id") playlistId: java.util.UUID, @Body playlistUpdate: PlaylistUpdate): Response<Playlist>
 
 }

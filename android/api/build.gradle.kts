@@ -71,13 +71,17 @@ tasks.register<Sync>("generateApiClient") {
     dependsOn(openApiGenerateRaw)
     from(generatorOut.map { it.dir("src/main/kotlin") })
     into(layout.projectDirectory.dir("src/main/kotlin"))
-    // Pole formularza z enumem zdefiniowanym w miejscu (np. `visibility` w POST /recordings) dostaje
-    // domyślną wartość `Visibility.PUBLIC` bez importu takiego typu — kod się nie kompiluje.
-    // Zamieniamy ją na null: Retrofit pomija część o wartości null, więc obowiązuje domyślna
-    // wartość z backendu.
-    filesMatching("**/apis/*.kt") {
+    // Two fixes of generator output, applied here so nobody edits generated files by hand:
+    // - `Problem` allows extra members, and the generator makes the data class extend HashMap with
+    //   a syntax error. Unknown members are ignored by the serializer, so the parent is dropped.
+    // - `explicitNulls = false`: a null optional field means "not sent". Sent as JSON null it would
+    //   clear the bio, the avatar or a correction (PATCH /me, PUT /tracks/{id}/overrides).
+    filesMatching("**/models/Problem.kt") {
+        filter { line -> line.replace(Regex("""^\) : kotlin\.collections\.HashMap<.*\{$"""), ") {") }
+    }
+    filesMatching("**/infrastructure/Serializer.kt") {
         filter { line ->
-            line.replace(Regex("""(: kotlin\.String\? = )[A-Z]\w*\.[A-Z_]+\b"""), "$1null")
+            line.replace(Regex("""^(\s*)encodeDefaults = true$"""), "$1encodeDefaults = true\n$1explicitNulls = false")
         }
     }
 }

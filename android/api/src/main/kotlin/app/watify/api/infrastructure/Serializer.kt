@@ -56,6 +56,7 @@ object Serializer {
         Json {
             serializersModule = kotlinxSerializationAdapters
             encodeDefaults = true
+            explicitNulls = false
             ignoreUnknownKeys = true
             isLenient = true
 
