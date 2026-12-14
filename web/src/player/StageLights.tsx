@@ -1,84 +1,140 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { useCoverHue } from '../lib/cover-hue'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { ACCENT_HUE, useCoverHue } from '../lib/cover-hue'
 import { usePrefersReducedMotion } from '../lib/reduced-motion'
 import { cn } from '../lib/utils'
 import { currentTimeMs } from './controller'
-import { coneStyle, usePeaks } from './light'
+import { FRONT, lightHeight } from './light'
 import { follow, loudnessOf } from './loudness'
-import { currentTrack, usePlayer } from './store'
+import { usePeaks } from './use-peaks'
+import { currentTrack, shownMs, usePlayer } from './store'
 
-/** Degrees the cones lean towards the page, and how far they swing around that. */
-const LEAN = 9
-const SWING = 5
-const SWING_MS = 7_000
+/** Between two points of the line, in px. */
+const STEP = 4
 
 /**
- * Two cones of light at the sides of the page, in the hue of the cover (D-065). They grow with
- * the loudness of the music and swing slowly; they stand still while paused and under
- * prefers-reduced-motion. Decoration, behind everything: the layout isolates its column.
+ * One line of light around the page in the hue of the cover (D-065): high at the sides, low
+ * along the player, with a peak over the playhead. It moves with the loudness of the music and
+ * stands still while paused and under prefers-reduced-motion. Decoration only. Two canvases
+ * show one shape: the cards would hide the peak, and the tall sides would lie over the text.
  */
 export function StageLights() {
   const track = usePlayer(currentTrack)
   const playing = usePlayer((state) => state.playing)
   const durationMs = usePlayer((state) => state.durationMs)
+  const positionMs = usePlayer(shownMs)
   const reducedMotion = usePrefersReducedMotion()
   const hue = useCoverHue(track?.id ?? '', track?.coverUrl)
   const peaks = usePeaks(track?.id)
   const loudness = useMemo(() => loudnessOf(peaks.data ?? null), [peaks.data])
-  const left = useRef<HTMLDivElement>(null)
-  const right = useRef<HTMLDivElement>(null)
+  const back = useRef<HTMLCanvasElement>(null)
+  const front = useRef<HTMLCanvasElement>(null)
+  const motion = useRef({ level: 0.4, time: 0 })
   const moving = playing && !reducedMotion
-  const shown = track !== null && hue !== null
+
+  const draw = useCallback(
+    (ms: number) => {
+      const player = document.querySelector('[data-player-open]')
+      const box = back.current?.getBoundingClientRect()
+      if (!player || !box) return
+      const bar = player.querySelector('[role="slider"]')?.getBoundingClientRect()
+      const content = document.querySelector('#main > div')?.getBoundingClientRect()
+      const bottom = player.getBoundingClientRect().top
+      const scene = {
+        width: box.width,
+        height: bottom,
+        margin: content ? content.left - box.left : 0,
+        playheadX:
+          bar && durationMs > 0 ? bar.left - box.left + (ms / durationMs) * bar.width : null,
+        ...motion.current,
+      }
+      const edge = new Path2D()
+      for (let x = -STEP; x <= box.width + STEP; x += STEP) {
+        edge.lineTo(x, bottom - lightHeight(x, scene))
+      }
+      const area = new Path2D(edge)
+      area.lineTo(box.width + STEP, bottom)
+      area.lineTo(-STEP, bottom)
+      area.closePath()
+      const colour = (alpha: number) =>
+        `oklch(0.75 0.16 ${String(Math.round(hue ?? ACCENT_HUE))} / ${String(alpha)})`
+
+      for (const canvas of [back.current, front.current]) {
+        const context = canvas?.getContext('2d')
+        if (!canvas || !context) continue
+        // One canvas pixel per CSS pixel: the light is soft, so more would not show.
+        const width = Math.round(box.width)
+        const isFront = canvas === front.current
+        const height = isFront ? FRONT : Math.max(0, Math.round(bottom) - FRONT)
+        const top = isFront ? Math.round(bottom) - FRONT : 0
+        canvas.style.top = `${String(top)}px`
+        canvas.style.height = `${String(height)}px`
+        if (canvas.width !== width) canvas.width = width
+        if (canvas.height !== height) canvas.height = height
+        context.clearRect(0, 0, width, height)
+        context.save()
+        context.translate(0, -top)
+        const fill = context.createLinearGradient(0, bottom, 0, bottom * 0.35)
+        fill.addColorStop(0, colour(0.45))
+        fill.addColorStop(1, colour(0.1))
+        context.fillStyle = fill
+        context.fill(area)
+        // Wide and faint to narrow and bright: a glow without the cost of a blur.
+        for (const [line, alpha] of [
+          [22, 0.07],
+          [12, 0.12],
+          [6, 0.2],
+          [2, 0.8],
+        ] as const) {
+          context.lineWidth = line
+          context.strokeStyle = colour(alpha)
+          context.stroke(edge)
+        }
+        context.restore()
+      }
+    },
+    [durationMs, hue],
+  )
 
   useEffect(() => {
-    function place(level: number, swing: number) {
-      const height = 0.7 + 0.3 * level
-      for (const [cone, side] of [
-        [left.current, 1],
-        [right.current, -1],
-      ] as const) {
-        if (!cone) continue
-        cone.style.opacity = String(0.55 + 0.45 * level)
-        cone.style.transform = `rotate(${String(side * (LEAN + swing))}deg) scaleY(${String(height)})`
-      }
-    }
-    if (!moving) {
-      place(0.3, 0)
-      return
-    }
-    let level = 0.3
+    if (!moving) return
     let last = performance.now()
-    const start = last
     let frame = requestAnimationFrame(function tick(now) {
-      const part = durationMs > 0 ? currentTimeMs() / durationMs : 0
-      level = follow(level, loudness(part), now - last)
+      const ms = usePlayer.getState().scrubMs ?? currentTimeMs()
+      const elapsed = Math.max(0, now - last)
       last = now
-      place(level, SWING * Math.sin(((now - start) / SWING_MS) * 2 * Math.PI))
+      const target = loudness(durationMs > 0 ? ms / durationMs : 0)
+      motion.current.level = follow(motion.current.level, target, elapsed)
+      motion.current.time += elapsed / 1000
+      draw(ms)
       frame = requestAnimationFrame(tick)
     })
     return () => {
       cancelAnimationFrame(frame)
     }
-  }, [moving, loudness, durationMs, shown])
+  }, [moving, loudness, durationMs, draw])
+
+  // Standing still, it is drawn again only when the playhead or the window changes.
+  const trackId = track?.id
+  useEffect(() => {
+    if (moving || trackId === undefined) return
+    const redraw = () => {
+      draw(positionMs)
+    }
+    redraw()
+    window.addEventListener('resize', redraw)
+    return () => {
+      window.removeEventListener('resize', redraw)
+    }
+  }, [moving, trackId, positionMs, draw])
 
   if (!track) return null
-  const cone = cn(
-    'absolute bottom-0 h-[95dvh] w-[34rem] max-w-[120vw] will-change-transform',
-    !moving && 'transition-[opacity,transform] duration-700',
-  )
+  const layer =
+    'pointer-events-none fixed top-0 left-0 w-full transition-opacity duration-700 md:left-60 md:w-[calc(100%-15rem)]'
+  const strength = hue === null ? 'opacity-0' : 'opacity-70 dark:opacity-60'
   return (
-    <div
-      aria-hidden="true"
-      data-testid="stage-lights"
-      className={cn(
-        'pointer-events-none fixed inset-0 -z-10 overflow-hidden transition-opacity duration-700 md:left-60',
-        // In the dark the cones are weaker until the page has free sides: text over them keeps
-        // 4.5:1 in every hue.
-        shown ? 'opacity-50 dark:opacity-20 dark:min-[90rem]:opacity-45' : 'opacity-0',
-      )}
-    >
-      <div ref={left} className={cn(cone, 'left-0 -translate-x-1/2')} style={coneStyle(hue, 15)} />
-      <div ref={right} className={cn(cone, 'right-0 translate-x-1/2')} style={coneStyle(hue, 15)} />
+    <div aria-hidden="true" data-testid="stage-lights">
+      <canvas ref={back} className={cn(layer, '-z-10', strength)} />
+      <canvas ref={front} className={cn(layer, 'z-10', strength)} />
     </div>
   )
 }

@@ -24,14 +24,7 @@ function renderWaveform(disabled = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <Waveform
-        trackId="t1"
-        coverUrl={null}
-        durationMs={60_000}
-        currentMs={15_000}
-        playing
-        disabled={disabled}
-      />
+      <Waveform trackId="t1" durationMs={60_000} currentMs={15_000} playing disabled={disabled} />
     </QueryClientProvider>,
   )
 }
@@ -73,15 +66,6 @@ describe('Waveform', () => {
     fireEvent.pointerUp(slider, { pointerId: 1, clientX: 50 })
     expect(scrub).not.toHaveBeenCalled()
     expect(seek).toHaveBeenCalledTimes(1)
-  })
-
-  it('glows in the hue of the cover, only for the track in the player', () => {
-    stubReducedMotion(false)
-    const { unmount } = renderWaveform()
-    expect(screen.getByTestId('waveform-glow')).toHaveClass('opacity-60')
-    unmount()
-    renderWaveform(true)
-    expect(screen.queryByTestId('waveform-glow')).toBeNull()
   })
 
   describe('drag', () => {

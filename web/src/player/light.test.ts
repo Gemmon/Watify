@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { FRONT, lightHeight, type Scene } from './light'
+
+const scene: Scene = { width: 1600, height: 800, margin: 350, playheadX: 700, level: 0.5, time: 0 }
+
+describe('lightHeight', () => {
+  it('is high at both sides, low along the player and peaks at the playhead', () => {
+    expect(lightHeight(0, scene)).toBeGreaterThan(300)
+    expect(lightHeight(1600, scene)).toBeGreaterThan(300)
+    expect(lightHeight(500, scene)).toBeLessThan(20)
+    expect(lightHeight(700, scene)).toBeGreaterThan(lightHeight(500, scene) + 20)
+  })
+
+  it('keeps its tall sides out of the content on a narrow page', () => {
+    const narrow = { ...scene, width: 375, margin: 16, playheadX: null }
+    expect(lightHeight(0, narrow)).toBeGreaterThan(300)
+    expect(lightHeight(17, narrow)).toBeLessThan(20)
+  })
+
+  it('stays within the strip that lies over the page, above the waves and the peak', () => {
+    for (let time = 0; time < 60; time += 0.5) {
+      expect(lightHeight(700, { ...scene, level: 1, time })).toBeLessThan(FRONT)
+    }
+  })
+
+  it('grows with the loudness', () => {
+    const loud = { ...scene, level: 1 }
+    expect(lightHeight(0, loud)).toBeGreaterThan(lightHeight(0, scene))
+    expect(lightHeight(700, loud)).toBeGreaterThan(lightHeight(700, scene))
+  })
+
+  it('has no peak without a playhead', () => {
+    expect(lightHeight(700, { ...scene, playheadX: null })).toBeLessThan(20)
+  })
+})

@@ -119,7 +119,6 @@ function Playback({ track }: { track: Track }) {
         <div className="min-w-0 flex-1">
           <Waveform
             trackId={track.id}
-            coverUrl={track.media?.cover_512_url}
             durationMs={track.duration_ms}
             currentMs={current ? shownMs(state) : 0}
             playing={playing && state.scrubMs === null}

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StageLights } from './StageLights'
 import { initialPlayerState, usePlayer } from './store'
 
-vi.mock('./peaks', () => ({ loadPeaks: vi.fn(() => Promise.resolve([0.1, 0.9])) }))
+vi.mock('./use-peaks', () => ({ usePeaks: () => ({ data: [0.1, 0.9] }) }))
 vi.mock('./controller', () => ({ currentTimeMs: () => 0 }))
 
 function renderLights(reducedMotion: boolean) {

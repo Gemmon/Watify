@@ -57,7 +57,7 @@ function RootLayout() {
             </div>
           </header>
         )}
-        <main id="main" className="w-full flex-1 px-4 py-8 sm:px-8">
+        <main id="main" className="w-full flex-1 px-4 pt-8 pb-20 sm:px-8">
           <div className="mx-auto max-w-4xl">
             <Outlet />
           </div>

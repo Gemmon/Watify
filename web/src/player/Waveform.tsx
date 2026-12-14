@@ -1,33 +1,19 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  type KeyboardEvent,
-  type PointerEvent,
-} from 'react'
-import { useCoverHue } from '../lib/cover-hue'
+import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { usePrefersReducedMotion } from '../lib/reduced-motion'
 import { useTheme } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { currentTimeMs, scrub, seek } from './controller'
 import { formatTime } from './format'
-import { coneStyle, usePeaks } from './light'
-import { follow, loudnessOf } from './loudness'
 import { barHeights } from './peaks'
+import { usePeaks } from './use-peaks'
 
 const BAR_WIDTH = 2
 const BAR_GAP = 1
 const HEIGHT = 40
 const KEY_STEP_MS = 5_000
 
-/** The cone of light at the playhead, in px: it stands under the bars and opens above them. */
-const GLOW = { width: 260, height: 130, below: 40 }
-
 interface Props {
   trackId: string
-  /** The uploaded cover, whose colour the glow takes; without one the generated cover's. */
-  coverUrl: string | null | undefined
   durationMs: number
   currentMs: number
   playing: boolean
@@ -41,22 +27,11 @@ interface Props {
  * The playhead moves smoothly (requestAnimationFrame) while playing, except under
  * prefers-reduced-motion, where it steps once a second.
  */
-export function Waveform({
-  trackId,
-  coverUrl,
-  durationMs,
-  currentMs,
-  playing,
-  disabled = false,
-}: Props) {
+export function Waveform({ trackId, durationMs, currentMs, playing, disabled = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const glowRef = useRef<HTMLDivElement>(null)
-  const hue = useCoverHue(trackId, coverUrl)
   const reducedMotion = usePrefersReducedMotion()
   const dark = useTheme((state) => state.dark)
   const peaks = usePeaks(trackId)
-  const loudness = useMemo(() => loudnessOf(peaks.data ?? null), [peaks.data])
-  const light = useRef({ level: 0.5, at: 0 })
   const heights = useRef<number[]>([])
   const drag = useRef<{ pointerId: number; ms: number } | null>(null)
 
@@ -68,15 +43,6 @@ export function Waveform({
       if (!context) return
       const ratio = window.devicePixelRatio || 1
       const width = canvas.clientWidth
-      if (glowRef.current) {
-        const part = durationMs > 0 ? positionMs / durationMs : 0
-        const now = performance.now()
-        const { level, at } = light.current
-        // Breathes with the music while it plays; still while paused and under reduced motion.
-        const next = playing && !reducedMotion ? follow(level, loudness(part), now - at) : 0.5
-        light.current = { level: next, at: now }
-        glowRef.current.style.transform = `translateX(${String(part * width - GLOW.width / 2)}px) scale(${String(0.8 + 0.4 * next)}, ${String(0.85 + 0.15 * next)})`
-      }
       if (canvas.width !== Math.round(width * ratio)) {
         canvas.width = Math.round(width * ratio)
         canvas.height = Math.round(HEIGHT * ratio)
@@ -95,7 +61,7 @@ export function Waveform({
         context.fillRect(bar * (BAR_WIDTH + BAR_GAP), (HEIGHT - height) / 2, BAR_WIDTH, height)
       })
     },
-    [durationMs, peaks.data, loudness, playing, reducedMotion],
+    [durationMs, peaks.data],
   )
 
   // New peaks: recompute the bars.
@@ -121,7 +87,7 @@ export function Waveform({
     if (playing && !reducedMotion) return
     draw(stepped)
     // `dark`: the colours are read from CSS while drawing, so a theme change redraws.
-  }, [stepped, playing, reducedMotion, draw, dark, disabled])
+  }, [stepped, playing, reducedMotion, draw, dark])
 
   // The drag belongs to one track: it ends when the track changes or the waveform goes away.
   useEffect(
@@ -211,31 +177,11 @@ export function Waveform({
       onLostPointerCapture={cancelDrag}
       onKeyDown={disabled ? undefined : onKeyDown}
       className={cn(
-        'relative w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        'w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         // pan-y: a vertical swipe still scrolls the page, a horizontal one drags.
         !disabled && 'cursor-pointer touch-pan-y select-none',
       )}
     >
-      {/* A cone of light at the playhead in the cover's hue (D-065). Decoration only: it lies behind the
-          text and the bars (the panel around isolates), at one lightness for every cover. */}
-      {!disabled && (
-        <div
-          ref={glowRef}
-          aria-hidden="true"
-          data-testid="waveform-glow"
-          className={cn(
-            'pointer-events-none absolute left-0 -z-10 transition-opacity duration-700',
-            // The strongest that leaves the bars 3:1 in every hue (NFR-032).
-            hue === null ? 'opacity-0' : 'opacity-60 dark:opacity-35',
-          )}
-          style={{
-            width: GLOW.width,
-            height: GLOW.height,
-            bottom: -GLOW.below,
-            ...coneStyle(hue, 48),
-          }}
-        />
-      )}
       <canvas ref={canvasRef} aria-hidden="true" className="block h-10 w-full" />
     </div>
   )
