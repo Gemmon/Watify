@@ -7,7 +7,7 @@ const KEY = 'watify.bpm-tick'
 /** How long it ticks after a change made without dragging, such as with the arrow keys. */
 const LINGER_MS = 2000
 
-const LOUDNESS = 0.08
+const LOUDNESS = 0.15
 
 function load(): boolean {
   try {
@@ -36,19 +36,21 @@ let lastTick = 0
 let nextTick: ReturnType<typeof setTimeout> | undefined
 let ending: ReturnType<typeof setTimeout> | undefined
 
-/** One short, soft click. */
+/** One short knock, as on wood: the pitch falls fast while the sound dies away. */
 function click() {
   // A paused context would keep the clicks and play them all at once later.
   if (audio?.state !== 'running') return
   const now = audio.currentTime
   const tone = audio.createOscillator()
   const gain = audio.createGain()
-  tone.frequency.value = 1000
+  tone.type = 'triangle'
+  tone.frequency.setValueAtTime(800, now)
+  tone.frequency.exponentialRampToValueAtTime(320, now + 0.025)
   gain.gain.setValueAtTime(LOUDNESS, now)
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07)
   tone.connect(gain).connect(audio.destination)
   tone.start(now)
-  tone.stop(now + 0.05)
+  tone.stop(now + 0.08)
 }
 
 function tick() {

@@ -9,7 +9,12 @@ class FakeAudioContext {
   currentTime = 0
   destination = {}
   createOscillator() {
-    return { frequency: {}, connect: (node: unknown) => node, start: clicks, stop: vi.fn() }
+    return {
+      frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+      connect: (node: unknown) => node,
+      start: clicks,
+      stop: vi.fn(),
+    }
   }
   createGain() {
     return {
