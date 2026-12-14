@@ -84,6 +84,7 @@ export function Player() {
   return (
     <section
       aria-label="Player"
+      data-player-open={track ? '' : undefined}
       className={track ? 'border-t border-border bg-surface px-4 py-3 sm:px-8' : undefined}
     >
       {/* Music only, no captions: the title and the controls carry everything. */}
