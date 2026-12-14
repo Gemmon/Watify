@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { describeBpmRange } from './bpm-range'
 import { parseBrowse, parseSearch } from './search-params'
 
 describe('parseSearch', () => {
@@ -42,14 +41,5 @@ describe('parseBrowse', () => {
       style: 'Techno',
       sort: 'popular',
     })
-  })
-})
-
-describe('describeBpmRange', () => {
-  it('says what the sliders select', () => {
-    expect(describeBpmRange(40, 220)).toBe('any BPM')
-    expect(describeBpmRange(100, 140)).toBe('100 to 140 BPM')
-    expect(describeBpmRange(100, 220)).toBe('100 BPM and up')
-    expect(describeBpmRange(40, 90)).toBe('up to 90 BPM')
   })
 })

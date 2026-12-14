@@ -1,0 +1,38 @@
+# D-067. One tempo slider that looks 10 BPM to both sides
+
+- Status: accepted
+- Date: 2026-12-14
+- Decided by: the user, on the main agent's proposal (#110)
+- Log: [decisions log](../decisions-log.md)
+
+## Context
+
+The search panel had two sliders, for the lowest and the highest BPM. A listener has a tempo in mind, not two limits, and setting two sliders for it is slow, on a phone above all.
+
+## Decision
+
+- One slider, 40 to 220 BPM. It finds tracks from 10 BPM below to 10 BPM above the chosen tempo.
+- "Any BPM" is a checkbox of its own and is on by default. Moving the slider turns it off; turning it off by hand takes the tempo the slider rests on.
+- The text by the slider names the tempo ("128 BPM ±10"), the chip names the limits ("118 to 138 BPM").
+- The address and the API keep `bpm_min` and `bpm_max`. An older link with another range works as before: the slider stands in its middle and replaces it only when moved.
+- The panel still applies on "Show results" (D-066). Browse keeps its BPM buckets.
+
+## Reason
+
+One move instead of two for the common question, "something around this tempo". Keeping the two limits in the address means no API change and no broken links.
+
+## Alternatives considered
+
+- **Keep two sliders:** any range is possible, but the common case takes two moves.
+- **An end of the slider means "any":** it hides the state, and 40 or 220 BPM could not be chosen.
+- **A `bpm` parameter in the address:** a second way to say the same thing.
+
+## Consequences
+
+- A range of another width can be reached only through the address or Browse.
+- A track tagged at half or double the tempo is not found, as before.
+
+## Sources
+
+- Issue [#110](https://github.com/Gemmon/Watify/issues/110)
+- [FR-052 and FR-093](../requirements/functional.md)
