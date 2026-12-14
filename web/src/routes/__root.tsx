@@ -1,4 +1,5 @@
 import { createRootRoute, Link, Outlet, useLocation } from '@tanstack/react-router'
+import { Footer } from '../components/Footer'
 import { SearchBox } from '../components/SearchBox'
 import { SideMenu } from '../components/SideMenu'
 import { restoreSession } from '../lib/session'
@@ -57,11 +58,12 @@ function RootLayout() {
             </div>
           </header>
         )}
-        <main id="main" className="w-full flex-1 px-4 pt-8 pb-20 sm:px-8">
+        <main id="main" className="w-full flex-1 px-4 py-8 sm:px-8">
           <div className="mx-auto max-w-4xl">
             <Outlet />
           </div>
         </main>
+        <Footer />
         {/* The persistent audio player (plan.md § 11): in the layout, so it outlives navigation. */}
         <div className="sticky bottom-0 z-20">
           <Player />

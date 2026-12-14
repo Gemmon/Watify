@@ -94,13 +94,14 @@ export function Player() {
       {/* Music only, no captions: the title and the controls carry everything. */}
       <audio ref={audioRef} data-testid="player-audio" />
       {track && (
-        <div className="flex flex-col gap-2 md:grid md:grid-cols-[14rem_minmax(0,1fr)] md:items-center md:gap-x-6">
-          {/* Beside the waveform and the controls; above them on a phone. */}
+        <div className="flex flex-col gap-2 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:items-center md:gap-x-6">
+          {/* Beside the waveform and the controls, next to the cover at the foot of the side
+              menu; on a phone above them, with the cover here. */}
           <div className="flex min-w-0 items-center gap-3 text-sm md:row-span-2">
             <Cover
               trackId={track.id}
               url={track.coverUrl}
-              className="size-10 shrink-0 rounded-lg md:size-20 md:rounded-xl"
+              className="size-10 shrink-0 rounded-lg md:hidden"
             />
             <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-col md:items-start md:gap-1">
               <p className="min-w-0 flex-1 truncate md:w-full">

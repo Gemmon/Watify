@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { ACCENT_HUE, useCoverHue } from '../lib/cover-hue'
+import { useLights } from '../lib/lights'
 import { usePrefersReducedMotion } from '../lib/reduced-motion'
 import { cn } from '../lib/utils'
 import { currentTimeMs } from './controller'
@@ -10,6 +11,12 @@ import { currentTrack, shownMs, usePlayer } from './store'
 
 /** Width of one column of light, in px. */
 const STEP = 2
+
+const STRENGTH = {
+  low: 'opacity-30 dark:opacity-20',
+  medium: 'opacity-50 dark:opacity-35',
+  high: 'opacity-75 dark:opacity-55',
+} as const
 
 let column: { hue: number; canvas: HTMLCanvasElement } | null = null
 
@@ -53,7 +60,9 @@ export function StageLights() {
   const back = useRef<HTMLCanvasElement>(null)
   const front = useRef<HTMLCanvasElement>(null)
   const motion = useRef({ level: 0.4, time: 0 })
-  const moving = playing && !reducedMotion
+  const lights = useLights((state) => state.lights)
+  const on = lights !== 'off'
+  const moving = on && playing && !reducedMotion
 
   const draw = useCallback(
     (ms: number) => {
@@ -119,7 +128,7 @@ export function StageLights() {
   // Standing still, it is drawn again only when the playhead or the layout changes.
   const trackId = track?.id
   useEffect(() => {
-    if (moving || trackId === undefined) return
+    if (!on || moving || trackId === undefined) return
     const redraw = () => {
       draw(positionMs)
     }
@@ -131,12 +140,12 @@ export function StageLights() {
     return () => {
       sizes.disconnect()
     }
-  }, [moving, trackId, positionMs, draw])
+  }, [on, moving, trackId, positionMs, draw])
 
-  if (!track) return null
+  if (!track || lights === 'off') return null
   const layer =
     'pointer-events-none fixed top-0 left-0 w-full transition-opacity duration-700 md:left-60 md:w-[calc(100%-15rem)]'
-  const strength = hue === null ? 'opacity-0' : 'opacity-50 dark:opacity-35'
+  const strength = hue === null ? 'opacity-0' : STRENGTH[lights]
   return (
     <div aria-hidden="true" data-testid="stage-lights">
       <canvas ref={back} className={cn(layer, '-z-10', strength)} />
