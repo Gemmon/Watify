@@ -4,6 +4,7 @@ import { createReport, type ReportReason, type TargetType } from '../api/generat
 import { FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Dialog } from '../components/ui/dialog'
+import { IconButton } from '../components/ui/icon-button'
 import { Label } from '../components/ui/label'
 import { Select } from '../components/ui/select'
 import { Textarea } from '../components/ui/textarea'
@@ -121,25 +122,21 @@ export function ReportDialog({
 export function ReportButton({
   targetType,
   targetId,
-  className,
 }: {
   targetType: TargetType
   targetId: string
-  className?: string
 }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button
-        type="button"
-        variant="link"
-        className={className ?? 'h-auto py-0'}
+      <IconButton
+        icon="report"
+        label="Report"
+        aria-haspopup="dialog"
         onClick={() => {
           setOpen(true)
         }}
-      >
-        Report
-      </Button>
+      />
       {open && (
         <ReportDialog
           targetType={targetType}

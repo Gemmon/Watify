@@ -26,6 +26,9 @@ export function Dialog({
     if (!dialog) return
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const handleClose = () => {
+      // The event comes late. React's StrictMode closes and reopens the dialog while mounting
+      // (development only), and that first close must not count.
+      if (dialog.open) return
       closeRef.current()
     }
     dialog.addEventListener('close', handleClose)

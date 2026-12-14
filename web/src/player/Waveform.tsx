@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react'
 import { usePrefersReducedMotion } from '../lib/reduced-motion'
 import { useTheme } from '../lib/theme'
+import { cn } from '../lib/utils'
 import { currentTimeMs, seek } from './controller'
 import { formatTime } from './format'
 import { barHeights, loadPeaks } from './peaks'
@@ -16,6 +17,8 @@ interface Props {
   durationMs: number
   currentMs: number
   playing: boolean
+  /** Only the picture: this track is not in the player, so there is nothing to seek in. */
+  disabled?: boolean
 }
 
 /**
@@ -23,7 +26,7 @@ interface Props {
  * The playhead moves smoothly (requestAnimationFrame) while playing, except under
  * prefers-reduced-motion, where it steps once a second.
  */
-export function Waveform({ trackId, durationMs, currentMs, playing }: Props) {
+export function Waveform({ trackId, durationMs, currentMs, playing, disabled = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const reducedMotion = usePrefersReducedMotion()
   const dark = useTheme((state) => state.dark)
@@ -113,15 +116,19 @@ export function Waveform({ trackId, durationMs, currentMs, playing }: Props) {
   return (
     <div
       role="slider"
-      tabIndex={0}
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled || undefined}
       aria-label="Seek"
       aria-valuemin={0}
       aria-valuemax={Math.round(durationMs / 1000)}
       aria-valuenow={Math.round(currentMs / 1000)}
       aria-valuetext={`${formatTime(currentMs)} of ${formatTime(durationMs)}`}
-      onClick={onClick}
-      onKeyDown={onKeyDown}
-      className="w-full cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      onClick={disabled ? undefined : onClick}
+      onKeyDown={disabled ? undefined : onKeyDown}
+      className={cn(
+        'w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        !disabled && 'cursor-pointer',
+      )}
     >
       <canvas ref={canvasRef} aria-hidden="true" className="block h-10 w-full" />
     </div>

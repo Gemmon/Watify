@@ -4,6 +4,7 @@ import { blockUser } from '../api/generated'
 import { FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Dialog } from '../components/ui/dialog'
+import { IconButton } from '../components/ui/icon-button'
 import { problemMessage } from '../lib/problem'
 
 /**
@@ -60,26 +61,22 @@ export function BlockButton({
   userId,
   displayName,
   onBlocked,
-  className,
 }: {
   userId: string
   displayName: string
   onBlocked?: () => void
-  className?: string
 }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button
-        type="button"
-        variant="link"
-        className={className ?? 'h-auto py-0'}
+      <IconButton
+        icon="block"
+        label={`Block ${displayName}`}
+        aria-haspopup="dialog"
         onClick={() => {
           setOpen(true)
         }}
-      >
-        Block {displayName}
-      </Button>
+      />
       {open && (
         <BlockDialog
           userId={userId}

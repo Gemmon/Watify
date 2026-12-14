@@ -16,7 +16,9 @@ import { useSignedIn } from '../lib/session'
 import { BlockDialog } from '../safety/BlockDialog'
 import { ReportDialog } from '../safety/ReportDialog'
 import { FormError } from './form'
+import type { IconName } from './icons'
 import { Button } from './ui/button'
+import { IconButton } from './ui/icon-button'
 import { Label } from './ui/label'
 import { Textarea } from './ui/textarea'
 
@@ -54,7 +56,10 @@ export function Comments({ trackId, ownerId }: { trackId: string; ownerId: strin
   const threads = comments.data?.pages.flatMap((page) => page.items) ?? []
 
   return (
-    <section aria-labelledby="comments-heading" className="mt-10">
+    <section
+      aria-labelledby="comments-heading"
+      className="mt-10 rounded-2xl border border-border bg-surface p-5 sm:p-6"
+    >
       <h2 id="comments-heading" className="text-xl font-semibold">
         Comments
       </h2>
@@ -217,14 +222,14 @@ function CommentForm({
         </p>
       )}
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={save.isPending || !body.trim()}>
-          {save.isPending ? 'Sending…' : submitLabel}
-        </Button>
-        {onDone && (
-          <Button type="button" variant="outline" onClick={onDone}>
-            Cancel
-          </Button>
-        )}
+        <IconButton
+          type="submit"
+          variant="primary"
+          icon={commentId ? 'check' : 'send'}
+          label={save.isPending ? 'Sending…' : submitLabel}
+          disabled={save.isPending || !body.trim()}
+        />
+        {onDone && <IconButton icon="close" label="Cancel" onClick={onDone} />}
         <span className="ml-auto text-xs text-muted-foreground" aria-hidden="true">
           {body.length}/{MAX_LENGTH}
         </span>
@@ -285,12 +290,14 @@ function CommentItem({
         </p>
       )}
       {me !== null && (
-        <div className="mt-1 flex flex-wrap gap-x-4 text-sm">
-          {canReply && <LinkButton onClick={toggle('reply')}>Reply</LinkButton>}
-          {mine && !comment.removed && <LinkButton onClick={toggle('edit')}>Edit</LinkButton>}
-          {canDelete && <LinkButton onClick={toggle('delete')}>Delete</LinkButton>}
-          {!mine && <LinkButton onClick={toggle('report')}>Report</LinkButton>}
-          {!mine && <LinkButton onClick={toggle('block')}>Block {name}</LinkButton>}
+        <div className="mt-1 -ml-2 flex flex-wrap gap-1">
+          {canReply && <ItemButton icon="reply" label="Reply" onClick={toggle('reply')} />}
+          {mine && !comment.removed && (
+            <ItemButton icon="edit" label="Edit" onClick={toggle('edit')} />
+          )}
+          {canDelete && <ItemButton icon="remove" label="Delete" onClick={toggle('delete')} />}
+          {!mine && <ItemButton icon="report" label="Report" onClick={toggle('report')} />}
+          {!mine && <ItemButton icon="block" label={`Block ${name}`} onClick={toggle('block')} />}
         </div>
       )}
       {panel === 'reply' && (
@@ -313,12 +320,8 @@ function CommentItem({
   )
 }
 
-function LinkButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return (
-    <Button type="button" variant="link" className="h-auto py-0" onClick={onClick}>
-      {children}
-    </Button>
-  )
+function ItemButton(props: { icon: IconName; label: string; onClick: () => void }) {
+  return <IconButton variant="ghost" className="size-8" iconClassName="size-4" {...props} />
 }
 
 function DeletePanel({
