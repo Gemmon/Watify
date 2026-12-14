@@ -94,27 +94,30 @@ export function Player() {
       {/* Music only, no captions: the title and the controls carry everything. */}
       <audio ref={audioRef} data-testid="player-audio" />
       {track && (
-        <div className="mx-auto flex max-w-4xl flex-col gap-2">
-          <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-col gap-2 md:grid md:grid-cols-[14rem_minmax(0,1fr)] md:items-center md:gap-x-6">
+          {/* Beside the waveform and the controls; above them on a phone. */}
+          <div className="flex min-w-0 items-center gap-3 text-sm md:row-span-2">
             <Cover
               trackId={track.id}
               url={track.coverUrl}
-              className="size-10 shrink-0 rounded-lg"
+              className="size-10 shrink-0 rounded-lg md:size-20 md:rounded-xl"
             />
-            <p className="min-w-0 flex-1 truncate">
-              <span className="sr-only">Now playing: </span>
-              <Link
-                to="/tracks/$trackId"
-                params={{ trackId: track.id }}
-                className="font-semibold underline-offset-4 hover:underline"
-                data-testid="now-playing"
-              >
-                {track.title}
-              </Link>
-            </p>
-            <p className="shrink-0 tabular-nums text-muted-foreground" aria-hidden="true">
-              {formatTime(shownMs(state))} / {formatTime(state.durationMs)}
-            </p>
+            <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-col md:items-start md:gap-1">
+              <p className="min-w-0 flex-1 truncate md:w-full">
+                <span className="sr-only">Now playing: </span>
+                <Link
+                  to="/tracks/$trackId"
+                  params={{ trackId: track.id }}
+                  className="font-semibold underline-offset-4 hover:underline"
+                  data-testid="now-playing"
+                >
+                  {track.title}
+                </Link>
+              </p>
+              <p className="shrink-0 tabular-nums text-muted-foreground" aria-hidden="true">
+                {formatTime(shownMs(state))} / {formatTime(state.durationMs)}
+              </p>
+            </div>
           </div>
           <Waveform
             trackId={track.id}

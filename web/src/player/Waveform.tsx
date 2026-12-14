@@ -1,20 +1,28 @@
-import { useQuery } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
-import { ACCENT_HUE, useCoverHue } from '../lib/cover-hue'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
+import { useCoverHue } from '../lib/cover-hue'
 import { usePrefersReducedMotion } from '../lib/reduced-motion'
 import { useTheme } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { currentTimeMs, scrub, seek } from './controller'
 import { formatTime } from './format'
-import { barHeights, loadPeaks } from './peaks'
+import { coneStyle, usePeaks } from './light'
+import { follow, loudnessOf } from './loudness'
+import { barHeights } from './peaks'
 
 const BAR_WIDTH = 2
 const BAR_GAP = 1
 const HEIGHT = 40
 const KEY_STEP_MS = 5_000
 
-/** Width and height of the glow, in px. */
-const GLOW = { width: 220, height: 110 }
+/** The cone of light at the playhead, in px: it stands under the bars and opens above them. */
+const GLOW = { width: 260, height: 130, below: 40 }
 
 interface Props {
   trackId: string
@@ -46,11 +54,9 @@ export function Waveform({
   const hue = useCoverHue(trackId, coverUrl)
   const reducedMotion = usePrefersReducedMotion()
   const dark = useTheme((state) => state.dark)
-  const peaks = useQuery({
-    queryKey: ['track-peaks', trackId],
-    queryFn: () => loadPeaks(trackId),
-    staleTime: 30 * 60_000,
-  })
+  const peaks = usePeaks(trackId)
+  const loudness = useMemo(() => loudnessOf(peaks.data ?? null), [peaks.data])
+  const light = useRef({ level: 0.5, at: 0 })
   const heights = useRef<number[]>([])
   const drag = useRef<{ pointerId: number; ms: number } | null>(null)
 
@@ -63,8 +69,13 @@ export function Waveform({
       const ratio = window.devicePixelRatio || 1
       const width = canvas.clientWidth
       if (glowRef.current) {
-        const x = durationMs > 0 ? (positionMs / durationMs) * width : 0
-        glowRef.current.style.transform = `translateX(${String(x - GLOW.width / 2)}px)`
+        const part = durationMs > 0 ? positionMs / durationMs : 0
+        const now = performance.now()
+        const { level, at } = light.current
+        // Breathes with the music while it plays; still while paused and under reduced motion.
+        const next = playing && !reducedMotion ? follow(level, loudness(part), now - at) : 0.5
+        light.current = { level: next, at: now }
+        glowRef.current.style.transform = `translateX(${String(part * width - GLOW.width / 2)}px) scale(${String(0.8 + 0.4 * next)}, ${String(0.85 + 0.15 * next)})`
       }
       if (canvas.width !== Math.round(width * ratio)) {
         canvas.width = Math.round(width * ratio)
@@ -84,7 +95,7 @@ export function Waveform({
         context.fillRect(bar * (BAR_WIDTH + BAR_GAP), (HEIGHT - height) / 2, BAR_WIDTH, height)
       })
     },
-    [durationMs, peaks.data],
+    [durationMs, peaks.data, loudness, playing, reducedMotion],
   )
 
   // New peaks: recompute the bars.
@@ -205,7 +216,7 @@ export function Waveform({
         !disabled && 'cursor-pointer touch-pan-y select-none',
       )}
     >
-      {/* Light at the playhead in the cover's hue (D-065). Decoration only: it lies behind the
+      {/* A cone of light at the playhead in the cover's hue (D-065). Decoration only: it lies behind the
           text and the bars (the panel around isolates), at one lightness for every cover. */}
       {!disabled && (
         <div
@@ -218,9 +229,10 @@ export function Waveform({
             hue === null ? 'opacity-0' : 'opacity-60 dark:opacity-35',
           )}
           style={{
-            ...GLOW,
-            top: (HEIGHT - GLOW.height) / 2,
-            background: `radial-gradient(closest-side, oklch(0.75 0.16 ${String(Math.round(hue ?? ACCENT_HUE))}), transparent)`,
+            width: GLOW.width,
+            height: GLOW.height,
+            bottom: -GLOW.below,
+            ...coneStyle(hue, 48),
           }}
         />
       )}
