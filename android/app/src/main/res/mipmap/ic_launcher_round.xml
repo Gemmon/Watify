@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Znak Watify (fale z frontend/src/components/Layout.tsx, wariant bursztynowy — ten sam co frontend/public/favicon.svg). -->
+<!-- The Watify mark: a W whose last stroke ends where the sound waves start. The same drawing as
+     web/public/favicon.svg and the logo in web/src/components/SideMenu.tsx, in its 32x32 coordinates: change them together. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp" android:height="48dp" android:viewportWidth="32" android:viewportHeight="32">
-    <clip-path android:pathData="M0.000,16.000a16.000,16.000 0 1,0 32.000,0a16.000,16.000 0 1,0 -32.000,0"/>
+    <clip-path android:pathData="M0,16a16,16 0 1,0 32,0a16,16 0 1,0 -32,0"/>
     <path android:pathData="M0,0h32v32h-32z" android:fillColor="#FFFFAE1F"/>
-    <path android:pathData="M-3.000,21.000a14.000,14.000 0 1,0 28.000,0a14.000,14.000 0 1,0 -28.000,0" android:strokeColor="#FF131224" android:strokeAlpha="0.4" android:strokeWidth="2.500" android:fillColor="#00000000"/>
-    <path android:pathData="M2.500,21.000a8.500,8.500 0 1,0 17.000,0a8.500,8.500 0 1,0 -17.000,0" android:strokeColor="#FF131224" android:strokeAlpha="0.7" android:strokeWidth="2.500" android:fillColor="#00000000"/>
-    <path android:pathData="M7.800,21.000a3.200,3.200 0 1,0 6.400,0a3.200,3.200 0 1,0 -6.400,0" android:fillColor="#FF131224"/>
+    <group>
+        <path android:pathData="M12.3,10.5a12.2,12.2 0 1,0 24.4,0a12.2,12.2 0 1,0 -24.4,0" android:strokeColor="#FF131224" android:strokeAlpha="0.4" android:strokeWidth="2.2" android:fillColor="#00000000"/>
+        <path android:pathData="M17.5,10.5a7,7 0 1,0 14,0a7,7 0 1,0 -14,0" android:strokeColor="#FF131224" android:strokeAlpha="0.7" android:strokeWidth="2.2" android:fillColor="#00000000"/>
+        <path android:pathData="M5.5,12.5l3.7,12L13,15.5l2.1,6l2.1,-6l3.8,9L24.5,10.5" android:strokeColor="#FFFFAE1F" android:strokeWidth="6.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
+        <path android:pathData="M5.5,12.5l3.7,12L13,15.5l2.1,6l2.1,-6l3.8,9L24.5,10.5" android:strokeColor="#FF131224" android:strokeWidth="2.9" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
+        <path android:pathData="M21.5,10.5a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" android:fillColor="#FF131224"/>
+    </group>
 </vector>
