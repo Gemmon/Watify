@@ -124,10 +124,15 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   await expect(results.getByRole('link', { name: slow })).toBeVisible()
 
   // Narrow by BPM range: the slow track drops out.
+  // The filters are folded until asked for (D-066), and fold again over the results.
+  await expect(page.getByLabel('Minimum BPM')).toBeHidden()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   await page.getByLabel('Minimum BPM').fill('100')
   await page.getByLabel('Maximum BPM').fill('140')
   await expect(page.getByTestId('bpm-range-text')).toHaveText('100 to 140 BPM')
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByRole('button', { name: 'Show results' }).click()
+  await expect(page.getByLabel('Minimum BPM')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Remove filter: 100 to 140 BPM' })).toBeVisible()
   await expect(page).toHaveURL(/bpm_min=100/)
   await expect(results.getByRole('link', { name: slow })).toHaveCount(0)
   await expect(results.getByRole('link', { name: alpha })).toBeVisible()

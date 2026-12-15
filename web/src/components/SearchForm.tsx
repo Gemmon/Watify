@@ -1,0 +1,283 @@
+import { useId, useRef, useState, type SyntheticEvent } from 'react'
+import { BPM_DOMAIN, bpmLabel } from '../lib/bpm-range'
+import { SEARCH_SORTS, type SearchParams } from '../lib/search-params'
+import { cn } from '../lib/utils'
+import { BpmRange, SelectField } from './filters'
+import { Icon } from './icons'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
+import { Select } from './ui/select'
+
+const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+
+/** What the fields show; it becomes the address only on submit. */
+interface Draft {
+  q: string
+  genre: string
+  note: string
+  scale: string
+  min: number
+  max: number
+}
+
+function toDraft(params: SearchParams): Draft {
+  const [note = '', scale = ''] = (params.key ?? '').split(' ')
+  return {
+    q: params.q ?? '',
+    genre: params.genre ?? '',
+    note: note.toUpperCase(),
+    scale: scale.toLowerCase(),
+    min: params.bpm_min ?? BPM_DOMAIN.min,
+    max: params.bpm_max ?? BPM_DOMAIN.max,
+  }
+}
+
+function toParams(draft: Draft, sort: SearchParams['sort']): SearchParams {
+  const params: SearchParams = {}
+  if (draft.q.trim()) params.q = draft.q.trim()
+  if (draft.genre) params.genre = draft.genre
+  if (draft.note) params.key = draft.scale ? `${draft.note} ${draft.scale}` : draft.note
+  if (draft.min > BPM_DOMAIN.min) params.bpm_min = draft.min
+  if (draft.max < BPM_DOMAIN.max) params.bpm_max = draft.max
+  if (sort) params.sort = sort
+  return params
+}
+
+/** The filters at work, each with the address parameters that removing it drops. */
+function activeFilters(params: SearchParams) {
+  const filters: { label: string; names: (keyof SearchParams)[] }[] = []
+  if (params.genre) filters.push({ label: params.genre, names: ['genre'] })
+  if (params.bpm_min !== undefined || params.bpm_max !== undefined) {
+    filters.push({
+      label: bpmLabel(params.bpm_min, params.bpm_max),
+      names: ['bpm_min', 'bpm_max'],
+    })
+  }
+  if (params.key) filters.push({ label: `Key: ${params.key}`, names: ['key'] })
+  return filters
+}
+
+function without(params: SearchParams, names: (keyof SearchParams)[]): SearchParams {
+  const rest = { ...params }
+  for (const name of names) Reflect.deleteProperty(rest, name)
+  return rest
+}
+
+/**
+ * The search field, the sort order and the filters, which are folded until asked for (D-066).
+ * Filters in the panel wait for "Show results"; removing one and sorting work at once.
+ */
+export function SearchForm({
+  params,
+  genres,
+  onSearch,
+}: {
+  params: SearchParams
+  genres: string[]
+  onSearch: (params: SearchParams) => void
+}) {
+  const panelId = useId()
+  const sortId = useId()
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState(() => toDraft(params))
+  const [applied, setApplied] = useState(params)
+
+  // The address changed: the fields it changed follow it, what is being typed elsewhere stays.
+  // A remount would do, but it would drop the keyboard focus.
+  if (applied !== params) {
+    const before = toDraft(applied)
+    const after = toDraft(params)
+    setApplied(params)
+    setDraft({
+      q: before.q === after.q ? draft.q : after.q,
+      genre: before.genre === after.genre ? draft.genre : after.genre,
+      note: before.note === after.note ? draft.note : after.note,
+      scale: before.scale === after.scale ? draft.scale : after.scale,
+      min: before.min === after.min ? draft.min : after.min,
+      max: before.max === after.max ? draft.max : after.max,
+    })
+  }
+
+  const filters = activeFilters(params)
+
+  function change(part: Partial<Draft>) {
+    setDraft((now) => ({ ...now, ...part }))
+  }
+
+  function toggle() {
+    // Folding without "Show results" forgets the changes, so no hidden filter is applied later.
+    if (open) setDraft({ ...toDraft(params), q: draft.q })
+    setOpen(!open)
+  }
+
+  function submit(event: SyntheticEvent) {
+    event.preventDefault()
+    // "Show results" disappears with the panel: keep the keyboard focus in the form.
+    const panel = document.getElementById(panelId)
+    if (panel?.contains(document.activeElement)) toggleRef.current?.focus()
+    setOpen(false)
+    onSearch(toParams(draft, params.sort))
+  }
+
+  function remove(names: (keyof SearchParams)[]) {
+    toggleRef.current?.focus()
+    onSearch(without(params, names))
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      role="search"
+      aria-label="Search and filters"
+      className="mt-4 space-y-3"
+    >
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Icon
+            name="search"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            aria-label="Search words"
+            placeholder="Title, artist or tag"
+            value={draft.q}
+            onChange={(event) => {
+              change({ q: event.target.value })
+            }}
+            className="rounded-full pl-10 placeholder:text-muted-foreground"
+          />
+        </div>
+        <Button type="submit">Search</Button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button
+          ref={toggleRef}
+          type="button"
+          variant="outline"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={toggle}
+          className="gap-1.5"
+        >
+          {filters.length > 0 ? `Filters (${String(filters.length)})` : 'Filters'}
+          <Icon
+            name="chevron"
+            className={cn('size-4 transition-transform', open && 'rotate-180')}
+          />
+        </Button>
+        <div className="flex items-center gap-2">
+          <Label htmlFor={sortId} className="mb-0 shrink-0">
+            Sort by
+          </Label>
+          <Select
+            id={sortId}
+            value={params.sort ?? 'relevance'}
+            onChange={(event) => {
+              const sort = SEARCH_SORTS.find((name) => name === event.target.value)
+              const rest = without(params, ['sort'])
+              onSearch(sort && sort !== 'relevance' ? { ...rest, sort } : rest)
+            }}
+            className="w-auto"
+          >
+            <option value="relevance">Best match</option>
+            <option value="new">Newest</option>
+            <option value="popular">Most played</option>
+          </Select>
+        </div>
+      </div>
+
+      <div
+        id={panelId}
+        role="group"
+        aria-label="Filters"
+        hidden={!open}
+        className="space-y-3 rounded-2xl border border-border bg-surface p-4"
+      >
+        <SelectField
+          label="Genre"
+          value={draft.genre}
+          onChange={(genre) => {
+            change({ genre })
+          }}
+          options={[
+            { value: '', label: 'Any genre' },
+            ...genres.map((name) => ({ value: name, label: name })),
+          ]}
+        />
+        <BpmRange
+          min={draft.min}
+          max={draft.max}
+          onMin={(min) => {
+            change({ min })
+          }}
+          onMax={(max) => {
+            change({ max })
+          }}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <SelectField
+            label="Key"
+            value={draft.note}
+            onChange={(note) => {
+              change({ note })
+            }}
+            options={[
+              { value: '', label: 'Any key' },
+              ...NOTES.map((name) => ({ value: name, label: name })),
+            ]}
+          />
+          <SelectField
+            label="Scale"
+            value={draft.scale}
+            onChange={(scale) => {
+              change({ scale })
+            }}
+            disabled={!draft.note}
+            options={[
+              { value: '', label: 'Major or minor' },
+              { value: 'major', label: 'Major' },
+              { value: 'minor', label: 'Minor' },
+            ]}
+          />
+        </div>
+        <Button type="submit">Show results</Button>
+      </div>
+
+      {filters.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ul aria-label="Active filters" className="flex flex-wrap gap-2">
+            {filters.map(({ label, names }) => (
+              <li key={names[0]}>
+                <button
+                  type="button"
+                  aria-label={`Remove filter: ${label}`}
+                  onClick={() => {
+                    remove(names)
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-sm transition-colors hover:bg-border"
+                >
+                  {label}
+                  <Icon name="close" className="size-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Button
+            type="button"
+            variant="link"
+            className="py-1"
+            onClick={() => {
+              remove(filters.flatMap((filter) => filter.names))
+            }}
+          >
+            Clear all
+          </Button>
+        </div>
+      )}
+    </form>
+  )
+}
