@@ -36,7 +36,7 @@ flowchart LR
 | Database and queue | PostgreSQL 18 (or 17) + pgvector, pg_trgm, unaccent, citext | Neon Free (Frankfurt) | docker compose | D-014, D-015 |
 | Object storage | S3 API: R2 (prod and a dev prefix for local runs), SeaweedFS (CI tests) | R2 | R2 | D-016, D-031 |
 | Web | React + TypeScript + Vite, TanStack, Tailwind + shadcn/ui | Cloudflare Pages + Pages Function proxy | same | D-003, D-023, D-024 |
-| Android | Kotlin, Compose, Media3, Hilt, Retrofit | Google Play internal testing | same | D-004, D-025 |
+| Android | Kotlin, Compose, Media3, Retrofit | Google Play internal testing | same | D-004, D-025, D-068 |
 | CI/CD | GitHub Actions, Fly remote builders, wrangler | GitHub-hosted runners (private repo) | same | D-007, D-027, D-031 |
 
 ## 1. Repository, tooling and local stack
@@ -173,7 +173,7 @@ Goal: a React SPA with a player that never stops on navigation, and screens for 
 
 Goal: a native Android app with background playback, uploads from the device and the same features as the web (D-004, D-025).
 
-- Kotlin 2, Compose Material 3, Navigation Compose, Hilt, Retrofit + OkHttp + kotlinx.serialization with an openapi-generator client; build variants `dev` (the locally running API via `10.0.2.2`) and `prod` (`https://<pages-domain>/api`, the same proxy as the web, so a VPS move needs no app release; D-023).
+- Kotlin 2, Compose Material 3, Navigation Compose, manual DI (D-068), Retrofit + OkHttp + kotlinx.serialization with an openapi-generator client; build variants `dev` (the locally running API via `10.0.2.2`) and `prod` (`https://<pages-domain>/api`, the same proxy as the web, so a VPS move needs no app release; D-023).
 - Auth: email + password and Credential Manager Google sign-in; tokens in encrypted DataStore; OkHttp authenticator refreshes the access token.
 - Playback: Media3 ExoPlayer in a `MediaSessionService` (foreground service type `mediaPlayback`, permission `FOREGROUND_SERVICE_MEDIA_PLAYBACK`), notification and lock-screen controls, queue, audio focus and becoming-noisy handling, SimpleCache for streamed audio; `MediaLibraryService` later for Android Auto.
 - Upload: Storage Access Framework picker (`audio/*`), metadata form, WorkManager foreground job (foreground service type `dataSync`, permission `FOREGROUND_SERVICE_DATA_SYNC`) streaming the file to the presigned PUT with a progress notification, retry with backoff.

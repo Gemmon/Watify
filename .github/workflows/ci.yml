@@ -45,6 +45,7 @@ jobs:
       web: ${{ steps.decide.outputs.web }}
       web-e2e: ${{ steps.decide.outputs.web-e2e }}
       images: ${{ steps.decide.outputs.images }}
+      android: ${{ steps.decide.outputs.android }}
       scans: ${{ steps.decide.outputs.scans }}
       verified-run: ${{ steps.verify.outputs.url }}
       verified-sha: ${{ steps.verify.outputs.sha }}
@@ -95,6 +96,11 @@ jobs:
               - 'infra/compose/**'
               - 'web/pnpm-lock.yaml'
               - '.github/workflows/ci.yml'
+            # The Android app and the contract its client is generated from.
+            android:
+              - 'android/**'
+              - 'backend/openapi.json'
+              - '.github/workflows/ci.yml'
 
       - name: Verified merge (push to main only)
         # A merge commit (two parents) whose tree equals its second parent's tree, where the
@@ -136,6 +142,7 @@ jobs:
             "passed-web=\(passed("web"))",
             "passed-web-e2e=\(passed("web-e2e"))",
             "passed-images=\(passed("images"))",
+            "passed-android=\(passed("android"))",
             "passed-scans=\(steps_passed("prepare"; "Scan "))"') \
             || full "Could not read the jobs of run $url."
           echo "$passed"
@@ -170,11 +177,13 @@ jobs:
           CHANGED_BENCHMARKS: ${{ steps.filter.outputs.benchmarks }}
           CHANGED_WEB: ${{ steps.filter.outputs.web }}
           CHANGED_IMAGES: ${{ steps.filter.outputs.images }}
+          CHANGED_ANDROID: ${{ steps.filter.outputs.android }}
           PASSED_BACKEND: ${{ steps.verify.outputs.passed-backend }}
           PASSED_BENCHMARKS: ${{ steps.verify.outputs.passed-benchmarks }}
           PASSED_WEB: ${{ steps.verify.outputs.passed-web }}
           PASSED_WEB_E2E: ${{ steps.verify.outputs.passed-web-e2e }}
           PASSED_IMAGES: ${{ steps.verify.outputs.passed-images }}
+          PASSED_ANDROID: ${{ steps.verify.outputs.passed-android }}
           PASSED_SCANS: ${{ steps.verify.outputs.passed-scans }}
         run: |
           # run <changed> <passed in the verified run>: true when the part changed (always on
@@ -195,6 +204,7 @@ jobs:
             echo "web=$(run "$CHANGED_WEB" "$PASSED_WEB")"
             echo "web-e2e=$(run "$e2e_changed" "$PASSED_WEB_E2E")"
             echo "images=$(run "$CHANGED_IMAGES" "$PASSED_IMAGES")"
+            echo "android=$(run "$CHANGED_ANDROID" "$PASSED_ANDROID")"
             echo "scans=$scans"
           } | tee -a "$GITHUB_OUTPUT"
 
@@ -593,9 +603,45 @@ jobs:
           docker compose ps -a
           docker compose logs --tail 150
 
+  android:
+    # The client is up to date with backend/openapi.json, lint, unit tests and the debug APK.
+    # The tests against a running API (app.watify.live) and the Maestro flows are local
+    # (android/README.md); without -Pwatify.live the former skip themselves.
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.outputs.android == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: The generated client matches backend/openapi.json
+        run: |
+          ./gradlew :api:generateApiClient
+          if [ -n "$(git status --porcelain -- api/src)" ]; then
+            git status --short -- api/src
+            echo "::error::Run ./gradlew :api:generateApiClient in android/ and commit the result."
+            exit 1
+          fi
+      # Its own call: the generator and the compiler of its output do not share one.
+      - name: Lint, unit tests and the debug APK
+        run: ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: android-reports
+          path: android/app/build/reports
+          if-no-files-found: ignore
+
   ci-gate:
     if: always()
-    needs: [prepare, backend, web, web-e2e, images]
+    needs: [prepare, backend, web, web-e2e, images, android]
     runs-on: ubuntu-24.04
     steps:
       - name: Every triggered job passed
@@ -608,6 +654,7 @@ jobs:
           WEB: ${{ needs.prepare.outputs.web }}
           WEB_E2E: ${{ needs.prepare.outputs.web-e2e }}
           IMAGES: ${{ needs.prepare.outputs.images }}
+          ANDROID: ${{ needs.prepare.outputs.android }}
           SCANS: ${{ needs.prepare.outputs.scans }}
         run: |
           echo "$RESULTS"
@@ -628,6 +675,7 @@ jobs:
               echo "| web | $WEB |"
               echo "| web-e2e | $WEB_E2E |"
               echo "| images and compose | $IMAGES |"
+              echo "| android | $ANDROID |"
               echo "| security scans | $SCANS |"
             } >> "$GITHUB_STEP_SUMMARY"
           fi

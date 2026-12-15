@@ -1,0 +1,21 @@
+# Signs in with EMAIL and PASSWORD from a clean install.
+appId: app.watify
+---
+- launchApp:
+    clearState: true
+    permissions: {notifications: allow}
+- extendedWaitUntil:
+    visible: "Welcome to Watify"
+    timeout: 30000
+- tapOn: "Log in"
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    text: "Log in"
+    index: -1
+- extendedWaitUntil:
+    notVisible: "Forgot password?"
+    timeout: 20000

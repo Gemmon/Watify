@@ -61,7 +61,7 @@ flowchart LR
 |---|---|---|---|
 | Web SPA | React + TypeScript strict, Vite, TanStack Router and Query, Tailwind + shadcn/ui, Zustand, openapi-ts client | All web screens; one persistent `HTMLAudioElement` player; listen events (`start`, `end`) | D-003, D-024 |
 | Pages Function proxy | `web/functions/api/[[path]].ts` | Forwards `/api/*` (method, path, query, body, cookies, `Set-Cookie`) to `API_ORIGIN` so the refresh cookie is first-party; never follows redirects (`redirect: "manual"`); sends the client IP as `X-Client-IP` with `X-Proxy-Secret` | D-023, D-031 |
-| Android app | Kotlin 2, Compose Material 3, Hilt, Retrofit + OkHttp, Media3, WorkManager | All screens, background playback service, background uploads; talks to the API through the same Pages Function proxy as the web (`https://<pages-domain>/api`) | D-004, D-025 |
+| Android app | Kotlin 2, Compose Material 3, Retrofit + OkHttp, Media3, WorkManager | All screens, background playback service, background uploads; talks to the API through the same Pages Function proxy as the web (`https://<pages-domain>/api`) | D-004, D-025 |
 | API | Python 3.14, FastAPI, SQLAlchemy 2 async, psycopg 3, Alembic, pydantic v2 | Auth, all REST endpoints, URL signing, state machine, enqueue and wake | D-002, D-013 |
 | Worker | Same Python project, `Dockerfile.worker` with ffmpeg and models, x86_64 | Drains the Postgres queue: processing, analysis, recommendations refresh, stats, deletion, cleanup, backfill | D-005, D-013, D-015 |
 | Postgres | PostgreSQL 18 (or 17) with vector, pg_trgm, unaccent, citext | Relational data, full-text and trigram search, embeddings with HNSW, job queue | D-014, D-015, D-020 |

@@ -4,8 +4,9 @@
 # The ktlint hook needs a JDK (21) on PATH.
 
 # briefs/ holds crew briefs whose SHA-256 receipts must not change (./verify check 6);
-# results/ holds research output kept as written.
-exclude: ^(briefs/|results/|web/pnpm-lock\.yaml$|backend/uv\.lock$)
+# results/ holds research output kept as written. The Android client in android/api/src is
+# generated from openapi.json and never edited by hand, hooks included.
+exclude: ^(briefs/|results/|web/pnpm-lock\.yaml$|backend/uv\.lock$|android/api/src/)
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -15,6 +16,8 @@ repos:
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
       - id: check-yaml
+        # A Maestro flow is two documents: its config, then its steps.
+        args: [--allow-multiple-documents]
       - id: check-toml
       - id: check-merge-conflict
       - id: check-added-large-files

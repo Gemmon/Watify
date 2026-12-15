@@ -1,0 +1,63 @@
+# Finds a track, likes it, comments, follows its creator and puts it on a new playlist.
+appId: app.watify
+---
+- runFlow: common/login.yaml
+- tapOn: "Open the menu"
+- tapOn: "Search"
+- tapOn: "Search words"
+- inputText: "At the park ${RUN}"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "More: At the park ${RUN}"
+    timeout: 20000
+- tapOn: "More: At the park ${RUN}"
+- tapOn: "Open track"
+- extendedWaitUntil:
+    visible: "Like"
+    timeout: 20000
+- tapOn: "Like"
+- extendedWaitUntil:
+    visible: "Unlike"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Genre"
+- scrollUntilVisible:
+    element: "Add comment"
+    centerElement: true
+- tapOn: "Your comment"
+- inputText: "Nice one"
+- hideKeyboard
+- tapOn: "Add comment"
+- scrollUntilVisible:
+    element: "Nice one"
+- back
+- tapOn: "More: At the park ${RUN}"
+- tapOn: "Add to playlist"
+- tapOn: "Title"
+- inputText: "Evening ${RUN}"
+- hideKeyboard
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Added to Evening ${RUN}"
+    timeout: 15000
+- back
+- tapOn: "Profile: ${CREATOR}"
+- extendedWaitUntil:
+    visible: "Follow"
+    timeout: 15000
+- tapOn: "Follow"
+- extendedWaitUntil:
+    visible: "Unfollow"
+    timeout: 10000
+- tapOn: "Back"
+- tapOn: "Open the menu"
+- tapOn: "Likes"
+- extendedWaitUntil:
+    visible: "At the park ${RUN}"
+    timeout: 15000
+- tapOn: "Open the menu"
+- tapOn: "Library"
+- tapOn: "Evening ${RUN}"
+- extendedWaitUntil:
+    visible: "At the park ${RUN}"
+    timeout: 15000

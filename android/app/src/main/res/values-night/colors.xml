@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window background at start in the dark mode of the system, so nothing flashes white. -->
+    <color name="window_background">#FF131224</color>
+</resources>

@@ -1,0 +1,95 @@
+package app.watify.data.playlists
+
+import androidx.compose.foundation.lazy.items
+import app.watify.api.apis.PlaylistsApi
+import app.watify.api.models.AddTrack
+import app.watify.api.models.PagePlaylist
+import app.watify.api.models.Playlist as ApiPlaylist
+import app.watify.api.models.PlaylistCreate
+import app.watify.api.models.PlaylistUpdate
+import app.watify.api.models.Reorder
+import app.watify.core.ApiResult
+import app.watify.core.map
+import app.watify.core.network.apiCall
+import app.watify.data.NOT_FOUND
+import app.watify.data.Page
+import app.watify.data.parseUuid
+import app.watify.data.tracks.Visibility
+import app.watify.data.tracks.named
+import app.watify.data.tracks.toApi
+import app.watify.data.tracks.toDomain
+import app.watify.data.users.UserNames
+import app.watify.data.withUuid
+
+class DefaultPlaylistsRepository(
+    private val api: PlaylistsApi,
+    private val names: UserNames,
+) : PlaylistsRepository {
+    override suspend fun mine(limit: Int, cursor: String?): ApiResult<Page<Playlist>> =
+        apiCall { api.listMyPlaylists(cursor = cursor, limit = limit) }.map { it.toDomain() }
+
+    override suspend fun ofUser(userId: String, limit: Int, cursor: String?): ApiResult<Page<Playlist>> =
+        withUuid(userId) { uuid ->
+            apiCall { api.listUserPlaylists(uuid, cursor = cursor, limit = limit) }.map { it.toDomain() }
+        }
+
+    override suspend fun get(id: String): ApiResult<Playlist> =
+        withUuid(id) { uuid -> apiCall { api.getPlaylist(uuid) }.map { it.toDomain() } }
+
+    override suspend fun entries(id: String): ApiResult<List<PlaylistEntry>> {
+        val uuid = parseUuid(id) ?: return NOT_FOUND
+        val found = ArrayList<app.watify.api.models.PlaylistEntry>()
+        var cursor: String? = null
+        do {
+            when (val result = apiCall { api.listPlaylistTracks(uuid, cursor = cursor, limit = PAGE) }) {
+                is ApiResult.Failure -> return result
+                is ApiResult.Success -> {
+                    found += result.value.items
+                    cursor = result.value.nextCursor
+                }
+            }
+        } while (cursor != null)
+        val tracks = names.named(found.map { it.track })
+        return ApiResult.Success(found.zip(tracks) { entry, track -> PlaylistEntry(entry.position, track) })
+    }
+
+    override suspend fun create(title: String, visibility: Visibility): ApiResult<Playlist> =
+        apiCall { api.createPlaylist(PlaylistCreate(title = title, visibility = visibility.toApi())) }
+            .map { it.toDomain() }
+
+    override suspend fun update(id: String, title: String?, visibility: Visibility?): ApiResult<Playlist> =
+        withUuid(id) { uuid ->
+            apiCall { api.updatePlaylist(uuid, PlaylistUpdate(title = title, visibility = visibility?.toApi())) }
+                .map { it.toDomain() }
+        }
+
+    override suspend fun delete(id: String): ApiResult<Unit> =
+        withUuid(id) { uuid -> apiCall { api.deletePlaylist(uuid) } }
+
+    override suspend fun addTrack(id: String, trackId: String): ApiResult<Int> = withUuid(id) { uuid ->
+        withUuid(trackId) { track -> apiCall { api.addPlaylistTrack(uuid, AddTrack(track)) }.map { it.position } }
+    }
+
+    override suspend fun removeAt(id: String, position: Int): ApiResult<Unit> =
+        withUuid(id) { uuid -> apiCall { api.removePlaylistTrack(uuid, position) } }
+
+    override suspend fun move(id: String, from: Int, to: Int): ApiResult<Unit> =
+        withUuid(id) { uuid -> apiCall { api.reorderPlaylist(uuid, Reorder(from = from, to = to)) } }
+
+    private companion object {
+        const val PAGE = 100
+    }
+}
+
+private fun PagePlaylist.toDomain() = Page(items.map { it.toDomain() }, nextCursor)
+
+private fun ApiPlaylist.toDomain() = Playlist(
+    id = id.toString(),
+    title = title,
+    visibility = visibility.toDomain(),
+    ownerId = ownerId.toString(),
+    trackCount = trackCount,
+    isRemoved = removed,
+    createdAtMillis = createdAt.toInstant().toEpochMilli(),
+    updatedAtMillis = updatedAt.toInstant().toEpochMilli(),
+)

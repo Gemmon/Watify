@@ -1,0 +1,46 @@
+# Reports a track, blocks its creator, whose tracks then disappear, and unblocks.
+appId: app.watify
+---
+- runFlow: common/login.yaml
+- tapOn: "Open the menu"
+- tapOn: "Browse"
+- extendedWaitUntil:
+    visible: "Acid house ${RUN}"
+    timeout: 20000
+- tapOn: "More: Acid house ${RUN}"
+- tapOn: "Report"
+- tapOn: "Spam"
+- tapOn:
+    text: "Report"
+    index: -1
+- extendedWaitUntil:
+    visible: "Thank you"
+    timeout: 15000
+- tapOn: "Close"
+- tapOn: "More: Acid house ${RUN}"
+- tapOn: "Creator’s profile"
+- extendedWaitUntil:
+    visible: "Follow|Unfollow"
+    timeout: 15000
+- tapOn: "More: ${CREATOR}"
+- tapOn: "Block"
+- assertVisible: "Block ${CREATOR}?"
+- tapOn:
+    text: "Block"
+    index: -1
+- extendedWaitUntil:
+    notVisible: "Acid house ${RUN}"
+    timeout: 15000
+- assertVisible: "Browse"
+- tapOn: "Open the menu"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Blocked people"
+- tapOn: "Blocked people"
+- extendedWaitUntil:
+    visible: ${CREATOR}
+    timeout: 15000
+- tapOn: "Unblock ${CREATOR}"
+- extendedWaitUntil:
+    notVisible: "Unblock"
+    timeout: 15000

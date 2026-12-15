@@ -1,0 +1,91 @@
+package app.watify.data.safety
+
+import androidx.compose.foundation.lazy.items
+import app.watify.api.apis.ModerationApi
+import app.watify.api.models.NewReport
+import app.watify.api.models.ReportReason as ApiReason
+import app.watify.api.models.TargetType
+import app.watify.core.ApiResult
+import app.watify.core.map
+import app.watify.core.network.apiCall
+import app.watify.core.session.User
+import app.watify.data.Page
+import app.watify.data.playlists.Playlist
+import app.watify.data.social.Comment
+import app.watify.data.tracks.Track
+import app.watify.data.users.ListedUser
+import app.watify.data.withUuid
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.update
+
+enum class ReportTarget(val label: String) {
+    Track("track"), Comment("comment"), User("profile"), Playlist("playlist")
+}
+
+enum class ReportReason(val label: String) {
+    Abuse("Abuse or harassment"),
+    Spam("Spam"),
+    Copyright("Copyright infringement"),
+    Other("Something else"),
+}
+
+/** Copyright only makes sense for tracks and playlists, as on the web. */
+fun reasonsFor(target: ReportTarget): List<ReportReason> = ReportReason.entries.filter {
+    it != ReportReason.Copyright || target == ReportTarget.Track || target == ReportTarget.Playlist
+}
+
+/** Reporting and blocking: C3 and C4 in docs/mobile/android-contract.md. */
+interface SafetyRepository {
+    /** Users blocked since the app started; lists drop their tracks and comments at once (C4). */
+    val justBlocked: StateFlow<Set<String>>
+
+    suspend fun report(target: ReportTarget, id: String, reason: ReportReason, details: String?): ApiResult<Unit>
+    suspend fun block(userId: String): ApiResult<Unit>
+    suspend fun unblock(userId: String): ApiResult<Unit>
+    suspend fun blocked(limit: Int = 20, cursor: String? = null): ApiResult<Page<ListedUser>>
+}
+
+class DefaultSafetyRepository(private val api: ModerationApi) : SafetyRepository {
+    private val _justBlocked = MutableStateFlow<Set<String>>(emptySet())
+    override val justBlocked: StateFlow<Set<String>> = _justBlocked.asStateFlow()
+
+    override suspend fun report(
+        target: ReportTarget,
+        id: String,
+        reason: ReportReason,
+        details: String?,
+    ): ApiResult<Unit> = withUuid(id) { uuid ->
+        val report = NewReport(
+            reason = when (reason) {
+                ReportReason.Abuse -> ApiReason.ABUSE
+                ReportReason.Spam -> ApiReason.SPAM
+                ReportReason.Copyright -> ApiReason.COPYRIGHT
+                ReportReason.Other -> ApiReason.OTHER
+            },
+            targetId = uuid,
+            targetType = when (target) {
+                ReportTarget.Track -> TargetType.TRACK
+                ReportTarget.Comment -> TargetType.COMMENT
+                ReportTarget.User -> TargetType.USER
+                ReportTarget.Playlist -> TargetType.PLAYLIST
+            },
+            details = details,
+        )
+        apiCall { api.createReport(report) }.map { }
+    }
+
+    override suspend fun block(userId: String): ApiResult<Unit> = withUuid(userId) { uuid ->
+        apiCall { api.blockUser(uuid) }.also { if (it is ApiResult.Success) _justBlocked.update { ids -> ids + userId } }
+    }
+
+    override suspend fun unblock(userId: String): ApiResult<Unit> = withUuid(userId) { uuid ->
+        apiCall { api.unblockUser(uuid) }.also { if (it is ApiResult.Success) _justBlocked.update { ids -> ids - userId } }
+    }
+
+    override suspend fun blocked(limit: Int, cursor: String?): ApiResult<Page<ListedUser>> =
+        apiCall { api.listBlockedUsers(cursor = cursor, limit = limit) }
+            .map { page -> Page(page.items.map { ListedUser(it.userId.toString(), it.displayName) }, page.nextCursor) }
+}

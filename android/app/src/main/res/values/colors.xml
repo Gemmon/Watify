@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window background at start, before the first Compose frame: as the light theme. -->
+    <color name="window_background">#FFF6F5FB</color>
+</resources>
