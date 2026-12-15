@@ -1,0 +1,41 @@
+# Uploads a file from the device, waits for the processing, publishes it and finds it on the profile.
+# First: adb push backend/tests/fixtures/cc0/electronic-radiant-gift-nolan-capek.ogg /sdcard/Download/watify-upload.ogg
+appId: app.watify
+---
+- runFlow: common/login.yaml
+- tapOn: "Open the menu"
+- tapOn: "Upload"
+- tapOn: "Choose audio"
+- extendedWaitUntil:
+    visible: "watify-upload.*"
+    timeout: 15000
+- tapOn: "watify-upload.*"
+- extendedWaitUntil:
+    visible: "Title"
+    timeout: 10000
+- tapOn: "Title"
+- eraseText: 40
+- inputText: "Radiant ${RUN}"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: "Upload"
+      below: "Tags.*"
+    centerElement: true
+- tapOn:
+    text: "Upload"
+    index: -1
+- scrollUntilVisible:
+    element: "Publish"
+    direction: UP
+    timeout: 120000
+- tapOn: "Publish"
+- extendedWaitUntil:
+    notVisible: "Publish|Publishing…"
+    timeout: 20000
+- tapOn: "Back"
+- tapOn: "Open the menu"
+- tapOn: "My profile"
+- extendedWaitUntil:
+    visible: "Radiant ${RUN}"
+    timeout: 20000

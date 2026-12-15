@@ -62,9 +62,9 @@ class DataStoreSettingsStoreTest {
     @Test
     fun `TH1 opcje motywu i ich etykiety`() {
         assertEquals(listOf(ThemeChoice.Light, ThemeChoice.Dark, ThemeChoice.System), THEME_OPTIONS)
-        assertEquals("Jasny", themeLabel(ThemeChoice.Light))
-        assertEquals("Ciemny", themeLabel(ThemeChoice.Dark))
-        assertEquals("Systemowy", themeLabel(ThemeChoice.System))
+        assertEquals("Light", themeLabel(ThemeChoice.Light))
+        assertEquals("Dark", themeLabel(ThemeChoice.Dark))
+        assertEquals("System", themeLabel(ThemeChoice.System))
     }
 
     @Test

@@ -22,11 +22,11 @@ enum class ThemeChoice { Light, Dark, System }
 /** The order in the menu. */
 val THEME_OPTIONS: List<ThemeChoice> = listOf(ThemeChoice.Light, ThemeChoice.Dark, ThemeChoice.System)
 
-/** „Jasny” / „Ciemny” / „Systemowy”. */
+/** What the menu calls [choice]. */
 fun themeLabel(choice: ThemeChoice): String = when (choice) {
-    ThemeChoice.Light -> "Jasny"
-    ThemeChoice.Dark -> "Ciemny"
-    ThemeChoice.System -> "Systemowy"
+    ThemeChoice.Light -> "Light"
+    ThemeChoice.Dark -> "Dark"
+    ThemeChoice.System -> "System"
 }
 
 /** Whether [choice] means dark when the system preference is [systemDark]. */

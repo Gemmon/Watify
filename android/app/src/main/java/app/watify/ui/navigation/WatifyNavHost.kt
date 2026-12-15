@@ -205,7 +205,10 @@ fun WatifyNavHost(
                     scope.launch { drawerState.close() }
                     navController.navigateFromMenu(destination, user?.id)
                 },
-                onLogout = accountViewModel::logout,
+                onLogout = {
+                    scope.launch { drawerState.close() }
+                    accountViewModel.logout()
+                },
                 onSelectTheme = themeViewModel::select,
                 extraMainEntries = listOf(
                     MenuEntry(

@@ -1,0 +1,33 @@
+# Plays a list, goes on in the background and to the next track, and uses the queue.
+appId: app.watify
+---
+- runFlow: common/login.yaml
+- tapOn: "Open the menu"
+- tapOn: "Browse"
+- extendedWaitUntil:
+    visible: "Acid house ${RUN}"
+    timeout: 20000
+- tapOn: "Punk short ${RUN}"
+- extendedWaitUntil:
+    visible: "Pause"
+    timeout: 20000
+# The second track of the list waits in the queue; another one goes in before it.
+- tapOn: "More: Acid house ${RUN}"
+- tapOn: "Add to queue"
+- tapOn: "Queue"
+- assertVisible: "Remove from the queue: Acid house ${RUN}"
+- tapOn: "Close the queue"
+# In the background for longer than the track: the next one must have started by itself.
+- pressKey: Home
+- extendedWaitUntil:
+    visible: "never there"
+    timeout: 35000
+    optional: true
+- launchApp:
+    stopApp: false
+- assertVisible: "Pause"
+- tapOn: "Next"
+- tapOn: "Pause"
+- extendedWaitUntil:
+    visible: "Play"
+    timeout: 5000
