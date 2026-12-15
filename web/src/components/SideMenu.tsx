@@ -1,11 +1,12 @@
 import { Link, useNavigate, type LinkProps } from '@tanstack/react-router'
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { useMe } from '../lib/me'
 import { signOut, useSignedIn } from '../lib/session'
-import { setTheme, THEMES, useTheme } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { stopPlayback } from '../player/controller'
+import { currentTrack, usePlayer } from '../player/store'
 import { Avatar } from './Avatar'
+import { Cover } from './Cover'
 import { Icon, type IconName } from './icons'
 
 const ITEM =
@@ -36,7 +37,12 @@ function MenuLink({
   )
 }
 
-/** Sound waves leaving a point: the motif of the generated covers and the favicon (D-065). */
+const LOGO_W = 'M5.5 12.5l3.7 12L13 15.5l2.1 6 2.1-6 3.8 9L24.5 10.5'
+
+/**
+ * A W whose last stroke ends in the point that sound waves leave, the motif of the generated
+ * covers (D-065). The same drawing as public/favicon.svg: change both together.
+ */
 function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2.5">
@@ -46,18 +52,23 @@ function Logo() {
         focusable="false"
         className="size-8 rounded-[9px] bg-foreground text-action dark:bg-action dark:text-action-foreground"
       >
-        <g fill="none" stroke="currentColor" strokeWidth="2.5">
-          <circle cx="11" cy="21" r="14" strokeOpacity=".5" />
-          <circle cx="11" cy="21" r="8.5" strokeOpacity=".8" />
+        <g fill="none" stroke="currentColor" strokeWidth="2.2">
+          <circle cx="24.5" cy="10.5" r="7" strokeOpacity=".7" />
+          <circle cx="24.5" cy="10.5" r="12.2" strokeOpacity=".4" />
         </g>
-        <circle cx="11" cy="21" r="3.2" fill="currentColor" />
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+          {/* In the colour of the tile: cuts the waves back from the letter. */}
+          <path d={LOGO_W} strokeWidth="6.2" className="stroke-foreground dark:stroke-action" />
+          <path d={LOGO_W} strokeWidth="2.9" stroke="currentColor" />
+        </g>
+        <circle cx="24.5" cy="10.5" r="3" fill="currentColor" />
       </svg>
       <span className="font-display text-xl font-bold tracking-tight">Watify</span>
     </Link>
   )
 }
 
-/** The menu on the left edge; on a phone a top bar whose button opens it. */
+/** The menu on the left edge; on a phone a bar that stays at the top, whose button opens it. */
 export function SideMenu() {
   const [open, setOpen] = useState(false)
   const signedIn = useSignedIn()
@@ -70,7 +81,7 @@ export function SideMenu() {
   return (
     <div
       onClick={closeAfterLink}
-      className="shrink-0 border-b border-border bg-surface md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:flex-col md:border-r md:border-b-0"
+      className="sticky top-0 z-30 shrink-0 border-b border-border bg-surface max-md:max-h-dvh max-md:overflow-y-auto md:z-auto md:flex md:h-dvh md:w-60 md:flex-col md:border-r md:border-b-0"
     >
       <div className="flex items-center justify-between px-4 py-3 md:px-6 md:pt-5 md:pb-6">
         <Logo />
@@ -123,11 +134,8 @@ export function SideMenu() {
         <nav aria-label="Account" className={GROUP}>
           {signedIn ? <AccountLinks /> : <GuestLinks />}
         </nav>
-        <div className="space-y-4 border-t border-border px-3 pt-4 md:mt-auto">
-          <ThemePicker />
-          <LegalLinks />
-        </div>
       </div>
+      <NowPlayingCover />
     </div>
   )
 }
@@ -141,6 +149,9 @@ function GuestLinks() {
       <Link to="/register" className={cn(ITEM, ACTIVE)}>
         Create account
       </Link>
+      <MenuLink to="/settings" icon="settings">
+        Settings
+      </MenuLink>
     </>
   )
 }
@@ -188,61 +199,27 @@ function AccountLinks() {
   )
 }
 
-const THEME_LABEL = { light: 'Light', dark: 'Dark', system: 'System' } as const
-
-function ThemePicker() {
-  const theme = useTheme((state) => state.theme)
+/**
+ * The cover of the track in the player, next to its title there (D-065). On a phone the player
+ * shows it itself. A pointer shortcut only: the title is the link for the keyboard.
+ */
+function NowPlayingCover() {
+  const track = usePlayer(currentTrack)
+  if (!track) return null
   return (
-    <fieldset>
-      <legend className="mb-1 text-xs font-medium text-muted-foreground">Theme</legend>
-      <div className="flex rounded-full bg-muted p-0.5">
-        {THEMES.map((option) => (
-          <label
-            key={option}
-            className="flex-1 cursor-pointer rounded-full px-1.5 py-1 text-center text-xs font-medium text-muted-foreground transition-colors hover:text-foreground has-checked:bg-surface has-checked:text-foreground has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-primary"
-          >
-            <input
-              type="radio"
-              name="theme"
-              value={option}
-              checked={theme === option}
-              onChange={() => {
-                setTheme(option)
-              }}
-              className="sr-only"
-            />
-            {THEME_LABEL[option]}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
-}
-
-function LegalLink({ children, ...link }: { children: ReactNode } & LinkProps) {
-  return (
-    <Link {...link} className="underline-offset-4 hover:text-foreground hover:underline">
-      {children}
-    </Link>
-  )
-}
-
-function LegalLinks() {
-  return (
-    <nav
-      aria-label="Legal"
-      className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
+    <Link
+      to="/tracks/$trackId"
+      params={{ trackId: track.id }}
+      aria-hidden="true"
+      tabIndex={-1}
+      className="m-3 shrink-0 self-center max-md:hidden"
     >
-      <LegalLink to="/legal/$doc" params={{ doc: 'terms' }}>
-        Terms
-      </LegalLink>
-      <LegalLink to="/legal/$doc" params={{ doc: 'privacy' }}>
-        Privacy
-      </LegalLink>
-      <LegalLink to="/legal/$doc" params={{ doc: 'copyright' }}>
-        Copyright
-      </LegalLink>
-      <LegalLink to="/account-deletion">Delete your account</LegalLink>
-    </nav>
+      {/* Smaller in a low window, so that the menu above it keeps its room. */}
+      <Cover
+        trackId={track.id}
+        url={track.coverUrl}
+        className="size-[clamp(5rem,calc(100dvh-34rem),13.5rem)] rounded-2xl shadow-lg"
+      />
+    </Link>
   )
 }

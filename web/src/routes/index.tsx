@@ -25,38 +25,55 @@ const SHELF_STALE_MS = 5 * 60_000
 
 function Home() {
   const signedIn = useSignedIn()
-  return (
+  return signedIn ? (
     <>
-      <h1 className="text-3xl font-bold">Watify</h1>
-      <p className="mt-2">Share and listen to music.</p>
-      <p className="mt-2 text-sm">
-        <Link to="/search" className="text-primary underline underline-offset-4">
-          Search
-        </Link>{' '}
-        or{' '}
-        <Link to="/browse" className="text-primary underline underline-offset-4">
-          browse by genre and BPM
-        </Link>
-        .
-      </p>
-      {signedIn ? (
-        <SignedInShelves />
-      ) : (
-        <>
-          <p className="mt-4">
-            <Link to="/login" className="text-primary underline">
-              Log in
-            </Link>{' '}
-            or{' '}
-            <Link to="/register" className="text-primary underline">
-              create an account
-            </Link>
-            .
-          </p>
-          <NewTracks />
-        </>
-      )}
+      <h1 className="text-3xl font-bold">Home</h1>
+      <SignedInShelves />
     </>
+  ) : (
+    <>
+      <Welcome />
+      <NewTracks />
+    </>
+  )
+}
+
+/** What a visitor sees first: what Watify is and the way in. */
+function Welcome() {
+  return (
+    <section
+      aria-labelledby="welcome-title"
+      className="relative isolate overflow-hidden rounded-3xl border border-border bg-surface p-6 sm:p-10"
+    >
+      {/* The waves of the logo, running out of the corner. */}
+      <svg
+        viewBox="0 0 100 100"
+        aria-hidden="true"
+        focusable="false"
+        className="absolute -top-16 -right-16 -z-10 size-72 text-action opacity-40 max-sm:opacity-20"
+      >
+        <g fill="none" stroke="currentColor" strokeWidth="5">
+          <circle cx="50" cy="50" r="18" />
+          <circle cx="50" cy="50" r="32" strokeOpacity=".7" />
+          <circle cx="50" cy="50" r="46" strokeOpacity=".4" />
+        </g>
+        <circle cx="50" cy="50" r="7" fill="currentColor" />
+      </svg>
+      <h1 id="welcome-title" className="max-w-md text-4xl leading-tight font-bold sm:text-5xl">
+        Share and listen to music
+      </h1>
+      <p className="mt-3 max-w-md">
+        Upload your tracks, find others by genre and tempo, and get picks that fit your taste.
+      </p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button asChild>
+          <Link to="/register">Create account</Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link to="/login">Log in</Link>
+        </Button>
+      </div>
+    </section>
   )
 }
 
@@ -106,9 +123,6 @@ function SignedInShelves() {
 
   return (
     <>
-      <p className="mt-4" role="status">
-        You are signed in.
-      </p>
       {onboarding.data && onboarding.data.length < MIN_GENRES && <OnboardingPicker />}
       <Shelf
         title="For you"
@@ -181,11 +195,15 @@ function OnboardingPicker() {
         <p className="mt-1 text-sm text-muted-foreground">
           Pick at least {MIN_GENRES} genres; For you starts from them.
         </p>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
           {(genres.data ?? []).map(({ genre }) => (
-            <label key={genre} className="flex items-center gap-2">
+            <label
+              key={genre}
+              className="relative cursor-pointer rounded-full border border-border bg-surface px-3 py-1 transition-colors hover:bg-muted has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+            >
               <input
                 type="checkbox"
+                className="sr-only"
                 checked={picked.includes(genre)}
                 onChange={(event) => {
                   setPicked((now) =>

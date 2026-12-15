@@ -1,5 +1,6 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { DeleteAccount } from '../account/DeleteAccount'
+import { Personalisation } from '../account/Personalisation'
 import {
   EmailSection,
   ExportSection,
@@ -9,20 +10,37 @@ import {
 } from '../account/sections'
 import { useMe } from '../lib/me'
 import { problemMessage } from '../lib/problem'
-import { isSignedIn } from '../lib/session'
+import { useSignedIn } from '../lib/session'
 
 export const Route = createFileRoute('/settings')({
-  beforeLoad: () => {
-    if (!isSignedIn()) redirect({ to: '/login', throw: true })
-  },
   component: Settings,
 })
 
+/** Personalisation is for everyone; the rest needs an account. */
 function Settings() {
-  const me = useMe()
+  const signedIn = useSignedIn()
   return (
     <>
       <h1 className="text-3xl font-bold">Settings</h1>
+      <Personalisation />
+      {signedIn ? (
+        <AccountSettings />
+      ) : (
+        <p className="mt-6">
+          <Link to="/login" className="text-primary underline">
+            Log in
+          </Link>{' '}
+          to change your profile, email or password.
+        </p>
+      )}
+    </>
+  )
+}
+
+function AccountSettings() {
+  const me = useMe()
+  return (
+    <>
       {me.isPending ? (
         <p className="mt-4" role="status">
           Loading…

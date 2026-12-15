@@ -17,6 +17,8 @@ export function coverArt(seed: string) {
   const count = 5 + ((h >>> 17) % 4)
   const step = 150 / count
   return {
+    /** The hue of the rings, for what should match the cover. */
+    hue: bandHue,
     base: `oklch(0.36 0.11 ${String(hue)})`,
     band: `oklch(0.58 0.15 ${String(bandHue)})`,
     core: `oklch(0.86 0.13 ${String((bandHue + 25) % 360)})`,

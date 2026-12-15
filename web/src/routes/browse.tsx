@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { listBpmBuckets, listGenres, listTracks } from '../api/generated'
+import { EmptyState } from '../components/EmptyState'
 import { TrackList } from '../components/TrackList'
 import { Button } from '../components/ui/button'
 import { problemMessage } from '../lib/problem'
@@ -168,9 +169,9 @@ function BrowseResults({ params }: { params: BrowseParams }) {
     <section aria-label="Tracks" className="mt-6">
       <h2 className="text-xl font-semibold">Tracks</h2>
       {items.length === 0 ? (
-        <p className="mt-2" role="status">
-          No tracks here yet.
-        </p>
+        <div className="mt-3">
+          <EmptyState icon="music" text="No tracks here yet. Try another genre or tempo." />
+        </div>
       ) : (
         <div className="mt-2">
           <TrackList tracks={items} label="Browse results" source="search" />

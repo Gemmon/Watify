@@ -63,8 +63,23 @@
 }
 
 @layer base {
+  /*
+   * Keeps a focused element out from under the bars that stay on screen (WCAG 2.2, 2.4.11):
+   * the menu bar (phone) or the quick search at the top, the open player at the bottom.
+   * A bar that grows needs a larger value here; e2e/layout.spec.ts checks it.
+   */
   html {
     background: var(--background);
+    scroll-padding-top: 5rem;
+  }
+  html:has([data-player-open]) {
+    scroll-padding-bottom: 15rem;
+  }
+  /* No empty strips past the ends of the page on a touchpad; touch keeps pull-to-refresh. */
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior-y: none;
+    }
   }
 
   body {

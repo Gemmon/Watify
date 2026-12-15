@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Cover } from '../components/Cover'
 import { Icon } from '../components/icons'
+import { useLights } from '../lib/lights'
 import { cn } from '../lib/utils'
 import {
   attachAudio,
@@ -15,7 +16,7 @@ import {
   toggleShuffle,
 } from './controller'
 import { formatTime } from './format'
-import { currentTrack, nextPosition, usePlayer } from './store'
+import { currentTrack, nextPosition, shownMs, usePlayer } from './store'
 import { Waveform } from './Waveform'
 
 const REPEAT_LABEL = { off: 'Repeat: off', all: 'Repeat: all', one: 'Repeat: one' } as const
@@ -73,6 +74,8 @@ export function Player() {
   const audioRef = useRef<HTMLAudioElement>(null)
   const state = usePlayer()
   const track = currentTrack(state)
+  // StageLights draws the upper edge when it waves (a setting).
+  const wave = useLights((choice) => choice.wave)
 
   useEffect(() => {
     const element = audioRef.current
@@ -84,38 +87,50 @@ export function Player() {
   return (
     <section
       aria-label="Player"
-      className={track ? 'border-t border-border bg-surface px-4 py-3 sm:px-8' : undefined}
+      data-player-open={track ? '' : undefined}
+      className={
+        track
+          ? cn(
+              'border-t bg-surface px-4 py-3 sm:px-8 md:pr-[clamp(2rem,calc((100vw-71rem)/2),12.5rem)]',
+              wave ? 'border-transparent' : 'border-border',
+            )
+          : undefined
+      }
     >
       {/* Music only, no captions: the title and the controls carry everything. */}
       <audio ref={audioRef} data-testid="player-audio" />
       {track && (
-        <div className="mx-auto flex max-w-4xl flex-col gap-2">
-          <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-col gap-2 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:items-center md:gap-x-6">
+          {/* Beside the waveform and the controls, next to the cover at the foot of the side
+              menu; on a phone above them, with the cover here. */}
+          <div className="flex min-w-0 items-center gap-3 text-sm md:row-span-2">
             <Cover
               trackId={track.id}
               url={track.coverUrl}
-              className="size-10 shrink-0 rounded-lg"
+              className="size-10 shrink-0 rounded-lg md:hidden"
             />
-            <p className="min-w-0 flex-1 truncate">
-              <span className="sr-only">Now playing: </span>
-              <Link
-                to="/tracks/$trackId"
-                params={{ trackId: track.id }}
-                className="font-semibold underline-offset-4 hover:underline"
-                data-testid="now-playing"
-              >
-                {track.title}
-              </Link>
-            </p>
-            <p className="shrink-0 tabular-nums text-muted-foreground" aria-hidden="true">
-              {formatTime(state.currentMs)} / {formatTime(state.durationMs)}
-            </p>
+            <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-col md:items-start md:gap-1">
+              <p className="min-w-0 flex-1 truncate md:w-full">
+                <span className="sr-only">Now playing: </span>
+                <Link
+                  to="/tracks/$trackId"
+                  params={{ trackId: track.id }}
+                  className="font-semibold underline-offset-4 hover:underline"
+                  data-testid="now-playing"
+                >
+                  {track.title}
+                </Link>
+              </p>
+              <p className="shrink-0 tabular-nums text-muted-foreground" aria-hidden="true">
+                {formatTime(shownMs(state))} / {formatTime(state.durationMs)}
+              </p>
+            </div>
           </div>
           <Waveform
             trackId={track.id}
             durationMs={state.durationMs}
-            currentMs={state.currentMs}
-            playing={state.playing}
+            currentMs={shownMs(state)}
+            playing={state.playing && state.scrubMs === null}
           />
           <div className="flex flex-wrap items-center gap-1">
             <button

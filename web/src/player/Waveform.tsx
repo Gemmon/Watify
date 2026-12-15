@@ -1,10 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { usePrefersReducedMotion } from '../lib/reduced-motion'
 import { useTheme } from '../lib/theme'
-import { currentTimeMs, seek } from './controller'
+import { cn } from '../lib/utils'
+import { currentTimeMs, scrub, seek } from './controller'
 import { formatTime } from './format'
-import { barHeights, loadPeaks } from './peaks'
+import { barHeights } from './peaks'
+import { usePeaks } from './use-peaks'
 
 const BAR_WIDTH = 2
 const BAR_GAP = 1
@@ -16,23 +17,23 @@ interface Props {
   durationMs: number
   currentMs: number
   playing: boolean
+  /** Only the picture: this track is not in the player, so there is nothing to seek in. */
+  disabled?: boolean
 }
 
 /**
- * The track's waveform on a canvas, drawn from its peaks; click or arrow keys to seek.
+ * The track's waveform on a canvas, drawn from its peaks. Click, drag or arrow keys
+ * seek; a drag shows where it points and the audio jumps once, on release (#127).
  * The playhead moves smoothly (requestAnimationFrame) while playing, except under
  * prefers-reduced-motion, where it steps once a second.
  */
-export function Waveform({ trackId, durationMs, currentMs, playing }: Props) {
+export function Waveform({ trackId, durationMs, currentMs, playing, disabled = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const reducedMotion = usePrefersReducedMotion()
   const dark = useTheme((state) => state.dark)
-  const peaks = useQuery({
-    queryKey: ['track-peaks', trackId],
-    queryFn: () => loadPeaks(trackId),
-    staleTime: 30 * 60_000,
-  })
+  const peaks = usePeaks(trackId)
   const heights = useRef<number[]>([])
+  const drag = useRef<{ pointerId: number; ms: number } | null>(null)
 
   const draw = useCallback(
     (positionMs: number) => {
@@ -88,13 +89,62 @@ export function Waveform({ trackId, durationMs, currentMs, playing }: Props) {
     // `dark`: the colours are read from CSS while drawing, so a theme change redraws.
   }, [stepped, playing, reducedMotion, draw, dark])
 
-  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+  // The drag belongs to one track: it ends when the track changes or the waveform goes away.
+  useEffect(
+    () => () => {
+      if (!drag.current) return
+      drag.current = null
+      scrub(null)
+    },
+    [trackId, disabled],
+  )
+
+  const pointAt = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
-    if (box.width <= 0 || durationMs <= 0) return
-    seek(((event.clientX - box.left) / box.width) * durationMs)
+    if (box.width <= 0 || durationMs <= 0) return null
+    return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * durationMs
+  }
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current || event.button !== 0) return
+    const ms = pointAt(event)
+    if (ms === null) return
+    // From here the pointer reports to this element, also when it leaves it.
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { pointerId: event.pointerId, ms }
+    scrub(ms)
+  }
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointerId !== event.pointerId) return
+    const ms = pointAt(event)
+    if (ms === null) return
+    drag.current.ms = ms
+    scrub(ms)
+  }
+
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointerId !== event.pointerId) return
+    const { ms } = drag.current
+    drag.current = null
+    seek(ms)
+  }
+
+  /** Escape, a swipe the browser took over to scroll, or a lost pointer: playback stays. */
+  const cancelDrag = () => {
+    if (!drag.current) return
+    drag.current = null
+    scrub(null)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (drag.current) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      cancelDrag()
+      return
+    }
     const moves: Record<string, number> = {
       ArrowLeft: currentMs - KEY_STEP_MS,
       ArrowDown: currentMs - KEY_STEP_MS,
@@ -113,15 +163,24 @@ export function Waveform({ trackId, durationMs, currentMs, playing }: Props) {
   return (
     <div
       role="slider"
-      tabIndex={0}
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled || undefined}
       aria-label="Seek"
       aria-valuemin={0}
       aria-valuemax={Math.round(durationMs / 1000)}
       aria-valuenow={Math.round(currentMs / 1000)}
       aria-valuetext={`${formatTime(currentMs)} of ${formatTime(durationMs)}`}
-      onClick={onClick}
-      onKeyDown={onKeyDown}
-      className="w-full cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      onPointerDown={disabled ? undefined : onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={cancelDrag}
+      onLostPointerCapture={cancelDrag}
+      onKeyDown={disabled ? undefined : onKeyDown}
+      className={cn(
+        'w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        // pan-y: a vertical swipe still scrolls the page, a horizontal one drags.
+        !disabled && 'cursor-pointer touch-pan-y select-none',
+      )}
     >
       <canvas ref={canvasRef} aria-hidden="true" className="block h-10 w-full" />
     </div>
