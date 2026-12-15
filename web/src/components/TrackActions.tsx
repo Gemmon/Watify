@@ -14,6 +14,8 @@ import { useLikedIds, useProfile } from '../lib/queries'
 import { isTermsProblem } from '../lib/terms'
 import { TermsPrompt } from './TermsPrompt'
 import { Button } from './ui/button'
+import { Dialog } from './ui/dialog'
+import { IconButton } from './ui/icon-button'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { Select } from './ui/select'
@@ -36,16 +38,15 @@ export function LikeButton({ trackId }: { trackId: string }) {
   })
   return (
     <div>
-      <Button
-        variant="outline"
+      <IconButton
+        icon="heart"
+        label={isLiked ? 'Liked' : 'Like'}
         aria-pressed={isLiked}
         disabled={liked.isPending || toggle.isPending}
         onClick={() => {
           toggle.mutate()
         }}
-      >
-        {isLiked ? 'Liked' : 'Like'}
-      </Button>
+      />
       {toggle.isError && (
         <p role="alert" className="mt-1 text-sm text-danger">
           {problemMessage(toggle.error)}
@@ -74,16 +75,16 @@ export function FollowButton({ userId }: { userId: string }) {
   })
   return (
     <div>
-      <Button
-        variant="outline"
+      <IconButton
+        icon={following ? 'following' : 'follow'}
+        label={following ? 'Following' : 'Follow'}
         aria-pressed={following}
+        iconClassName="fill-none"
         disabled={profile.isPending || toggle.isPending}
         onClick={() => {
           toggle.mutate()
         }}
-      >
-        {following ? 'Following' : 'Follow'}
-      </Button>
+      />
       {toggle.isError && (
         <p role="alert" className="mt-1 text-sm text-danger">
           {problemMessage(toggle.error)}
@@ -95,8 +96,33 @@ export function FollowButton({ userId }: { userId: string }) {
 
 const NEW_PLAYLIST = '__new'
 
+/** The button that opens the playlist choice in a dialog. */
+export function AddToPlaylistButton({ trackId }: { trackId: string }) {
+  const [open, setOpen] = useState(false)
+  const close = () => {
+    setOpen(false)
+  }
+  return (
+    <>
+      <IconButton
+        icon="playlistAdd"
+        label="Add to playlist"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setOpen(true)
+        }}
+      />
+      {open && (
+        <Dialog title="Add to a playlist" onClose={close}>
+          <AddToPlaylist trackId={trackId} onClose={close} />
+        </Dialog>
+      )}
+    </>
+  )
+}
+
 /** Add a track to one of the caller's playlists, or to a new one made on the spot. */
-export function AddToPlaylist({ trackId }: { trackId: string }) {
+function AddToPlaylist({ trackId, onClose }: { trackId: string; onClose: () => void }) {
   const queryClient = useQueryClient()
   const selectId = useId()
   const nameId = useId()
@@ -130,8 +156,6 @@ export function AddToPlaylist({ trackId }: { trackId: string }) {
       return { playlistId, title }
     },
     onSuccess: async ({ playlistId }) => {
-      setChosen(playlistId)
-      setName('')
       await queryClient.invalidateQueries({ queryKey: ['me', 'playlists'] })
       await queryClient.invalidateQueries({ queryKey: ['playlist', playlistId] })
     },
@@ -147,8 +171,18 @@ export function AddToPlaylist({ trackId }: { trackId: string }) {
     typeof add.error === 'object' &&
     'status' in add.error &&
     add.error.status === 409
+  if (add.isSuccess) {
+    return (
+      <>
+        <p role="status">Added to {add.data.title}.</p>
+        <Button type="button" onClick={onClose}>
+          Close
+        </Button>
+      </>
+    )
+  }
   return (
-    <form onSubmit={submit} className="space-y-2" aria-label="Add to a playlist">
+    <form onSubmit={submit} className="space-y-3" aria-label="Add to a playlist">
       <div>
         <Label htmlFor={selectId}>Playlist</Label>
         <Select
@@ -181,14 +215,6 @@ export function AddToPlaylist({ trackId }: { trackId: string }) {
           />
         </div>
       )}
-      <Button type="submit" variant="outline" disabled={add.isPending || playlists.isPending}>
-        Add to playlist
-      </Button>
-      {add.isSuccess && (
-        <p role="status" className="text-sm">
-          Added to {add.data.title}.
-        </p>
-      )}
       {add.isError &&
         (isTermsProblem(add.error) ? (
           <TermsPrompt
@@ -201,6 +227,14 @@ export function AddToPlaylist({ trackId }: { trackId: string }) {
             {conflict ? 'That track is already in this playlist.' : problemMessage(add.error)}
           </p>
         ))}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={add.isPending || playlists.isPending}>
+          Add
+        </Button>
+        <Button type="button" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+      </div>
     </form>
   )
 }

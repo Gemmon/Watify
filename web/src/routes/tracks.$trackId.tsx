@@ -1,18 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { getTrack, listSimilarTracks } from '../api/generated'
+import { getTrack, listSimilarTracks, type Track } from '../api/generated'
 import { Comments } from '../components/Comments'
 import { Cover } from '../components/Cover'
+import { Fact, Hero, Owner } from '../components/Hero'
 import { AnalysisNote } from '../components/analysis-note'
-import { AddToPlaylist, FollowButton, LikeButton } from '../components/TrackActions'
+import { AddToPlaylistButton, FollowButton, LikeButton } from '../components/TrackActions'
 import { TrackList } from '../components/TrackList'
-import { Button } from '../components/ui/button'
+import { IconButton } from '../components/ui/icon-button'
 import { useCurrentUserId } from '../lib/current-user'
 import { problemMessage } from '../lib/problem'
-import { useProfile } from '../lib/queries'
 import { useSignedIn } from '../lib/session'
-import { playQueue } from '../player/controller'
+import { toQueueTrack } from '../lib/tracks'
+import { playQueue, togglePlay } from '../player/controller'
 import { formatTime } from '../player/format'
 import { currentTrack, usePlayer } from '../player/store'
 import { Waveform } from '../player/Waveform'
@@ -25,7 +26,6 @@ export const Route = createFileRoute('/tracks/$trackId')({ component: TrackPage 
 
 function TrackPage() {
   const { trackId } = Route.useParams()
-  const me = useCurrentUserId()
   const [startedAt] = useState(() => Date.now())
   const track = useQuery({
     queryKey: ['track', trackId],
@@ -52,115 +52,100 @@ function TrackPage() {
   const playable = data.status === 'published' || data.status === 'ready'
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
-        <Cover
-          trackId={data.id}
-          url={data.media?.cover_512_url}
-          className="size-40 shrink-0 rounded-2xl sm:size-48"
-        />
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold break-words">{data.title}</h1>
-          <Uploader userId={data.owner_id} />
-        </div>
-      </div>
-      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        {data.duration_ms !== null && (
+      <Hero
+        title={data.title}
+        byline={<Owner userId={data.owner_id} />}
+        cover={
+          <Cover
+            trackId={data.id}
+            url={data.media?.cover_512_url}
+            className="size-40 shrink-0 rounded-2xl shadow-xl sm:size-52"
+          />
+        }
+        backdrop={<Cover trackId={data.id} url={data.media?.cover_256_url} className="size-full" />}
+        facts={
           <>
-            <dt className="text-muted-foreground">Length</dt>
-            <dd>{formatTime(data.duration_ms)}</dd>
+            {data.effective.genre && (
+              <Fact name="Genre" testId="track-genre">
+                {data.effective.genre}
+                {data.effective.style ? ` / ${data.effective.style}` : ''}
+              </Fact>
+            )}
+            {data.effective.bpm != null && (
+              <Fact name="BPM" testId="track-bpm">
+                {formatBpm(data.effective.bpm)}
+              </Fact>
+            )}
+            {data.duration_ms !== null && <Fact name="Length">{formatTime(data.duration_ms)}</Fact>}
           </>
-        )}
-        {data.effective.genre && (
-          <>
-            <dt className="text-muted-foreground">Genre</dt>
-            <dd data-testid="track-genre">
-              {data.effective.genre}
-              {data.effective.style ? ` / ${data.effective.style}` : ''}
-            </dd>
-          </>
-        )}
-        {data.effective.bpm != null && (
-          <>
-            <dt className="text-muted-foreground">BPM</dt>
-            <dd data-testid="track-bpm">{formatBpm(data.effective.bpm)}</dd>
-          </>
-        )}
-      </dl>
-      {playable && data.analysis_status !== 'done' && (
-        <div className="mt-2">
+        }
+      >
+        {playable && <Playback track={data} />}
+        {playable && data.analysis_status !== 'done' && (
           <AnalysisNote status={data.analysis_status} analysing={isAnalysing(data)} />
-        </div>
-      )}
-      {data.description && <p className="mt-4 whitespace-pre-line">{data.description}</p>}
-      {playable && (
-        <Button
-          className="mt-6"
-          onClick={() => {
-            playQueue(
-              [{ id: data.id, title: data.title, coverUrl: data.media?.cover_512_url ?? null }],
-              0,
-              'track',
-            )
-          }}
-        >
-          Play
-        </Button>
-      )}
-      {playable && <TrackWaveform trackId={data.id} durationMs={data.duration_ms} />}
-      {data.status === 'published' && <Actions trackId={data.id} ownerId={data.owner_id} />}
-      {me !== null && me !== data.owner_id && (
-        <div className="mt-4 flex flex-wrap gap-x-4 text-sm">
-          <ReportButton targetType="track" targetId={data.id} />
-          <BlockButton userId={data.owner_id} displayName="the uploader" />
-        </div>
-      )}
+        )}
+        {data.description && <p className="break-words whitespace-pre-line">{data.description}</p>}
+        <Actions
+          trackId={data.id}
+          ownerId={data.owner_id}
+          published={data.status === 'published'}
+        />
+      </Hero>
       {data.status === 'published' && <MoreLikeThis trackId={data.id} />}
       <Comments trackId={data.id} ownerId={data.owner_id} />
     </>
   )
 }
 
-function Uploader({ userId }: { userId: string }) {
-  const profile = useProfile(userId)
-  if (!profile.data) return null
-  return (
-    <p className="mt-1 text-sm">
-      By{' '}
-      <Link
-        to="/users/$userId"
-        params={{ userId }}
-        className="text-primary underline underline-offset-4"
-      >
-        {profile.data.display_name}
-      </Link>
-    </p>
-  )
-}
-
-/** The waveform of the track; it shows the playhead while this track is the one playing. */
-function TrackWaveform({ trackId, durationMs }: { trackId: string; durationMs: number | null }) {
+/** Play or pause next to the waveform, which seeks only while this track is in the player. */
+function Playback({ track }: { track: Track }) {
   const state = usePlayer()
-  const playing = currentTrack(state)?.id === trackId
-  if (!durationMs) return null
+  const current = currentTrack(state)?.id === track.id
+  const playing = current && state.playing
   return (
-    <div className="mt-4">
-      <Waveform
-        trackId={trackId}
-        durationMs={durationMs}
-        currentMs={playing ? state.currentMs : 0}
-        playing={playing && state.playing}
+    <div className="flex items-center gap-4">
+      <IconButton
+        variant="primary"
+        icon={playing ? 'pause' : 'play'}
+        label={playing ? 'Pause' : 'Play'}
+        className="size-14"
+        iconClassName="size-7"
+        onClick={() => {
+          if (current) togglePlay()
+          else playQueue([toQueueTrack(track)], 0, 'track')
+        }}
       />
+      {track.duration_ms ? (
+        <div className="min-w-0 flex-1">
+          <Waveform
+            trackId={track.id}
+            durationMs={track.duration_ms}
+            currentMs={current ? state.currentMs : 0}
+            playing={playing}
+            disabled={!current}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }
 
-/** Like, add to a playlist and follow the uploader (signed in; not on your own track for follow). */
-function Actions({ trackId, ownerId }: { trackId: string; ownerId: string }) {
+/** Like, follow the uploader and add to a playlist; report and block on other people's tracks. */
+function Actions({
+  trackId,
+  ownerId,
+  published,
+}: {
+  trackId: string
+  ownerId: string
+  published: boolean
+}) {
   const signedIn = useSignedIn()
   const me = useCurrentUserId()
   if (!signedIn) {
+    if (!published) return null
     return (
-      <p className="mt-6 text-sm">
+      <p className="text-sm">
         <Link to="/login" className="text-primary underline underline-offset-4">
           Sign in
         </Link>{' '}
@@ -168,13 +153,23 @@ function Actions({ trackId, ownerId }: { trackId: string; ownerId: string }) {
       </p>
     )
   }
+  const others = me !== null && me !== ownerId
+  if (!published && !others) return null
   return (
-    <section aria-label="Actions" className="mt-6 space-y-4">
-      <div className="flex flex-wrap items-start gap-3">
-        <LikeButton trackId={trackId} />
-        {me !== ownerId && <FollowButton userId={ownerId} />}
-      </div>
-      <AddToPlaylist trackId={trackId} />
+    <section aria-label="Actions" className="flex flex-wrap items-start gap-2">
+      {published && (
+        <>
+          <LikeButton trackId={trackId} />
+          {others && <FollowButton userId={ownerId} />}
+          <AddToPlaylistButton trackId={trackId} />
+        </>
+      )}
+      {others && (
+        <div className="ml-auto flex gap-2">
+          <ReportButton targetType="track" targetId={trackId} />
+          <BlockButton userId={ownerId} displayName="the uploader" />
+        </div>
+      )}
     </section>
   )
 }

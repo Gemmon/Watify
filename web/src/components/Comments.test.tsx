@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Comments } from './Comments'
@@ -92,14 +92,14 @@ describe('Comments', () => {
     )
     renderComments()
     const mine = await screen.findByRole('article', { name: 'Comment by Me' })
-    expect(mine).toHaveTextContent('Edit')
-    expect(mine).toHaveTextContent('Delete')
-    expect(mine).not.toHaveTextContent('Report')
+    expect(within(mine).queryByRole('button', { name: 'Edit' })).toBeInTheDocument()
+    expect(within(mine).queryByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    expect(within(mine).queryByRole('button', { name: 'Report' })).toBeNull()
     const theirs = screen.getByRole('article', { name: 'Comment by Other' })
-    expect(theirs).toHaveTextContent('Report')
-    expect(theirs).toHaveTextContent('Block Other')
-    expect(theirs).not.toHaveTextContent('Edit')
-    expect(theirs).not.toHaveTextContent('Delete')
+    expect(within(theirs).queryByRole('button', { name: 'Report' })).toBeInTheDocument()
+    expect(within(theirs).queryByRole('button', { name: 'Block Other' })).toBeInTheDocument()
+    expect(within(theirs).queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(within(theirs).queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 
   it("lets the track owner delete another user's comment", async () => {
@@ -107,7 +107,7 @@ describe('Comments', () => {
     api.listComments.mockReturnValue(page([{ ...comment('c3', OTHER, 'Theirs'), replies: [] }]))
     renderComments()
     const theirs = await screen.findByRole('article', { name: 'Comment by Other' })
-    expect(theirs).toHaveTextContent('Delete')
+    expect(within(theirs).queryByRole('button', { name: 'Delete' })).toBeInTheDocument()
   })
 
   it('posts a comment and reloads the list', async () => {

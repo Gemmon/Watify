@@ -41,14 +41,15 @@ function RootLayout() {
     <div className="flex min-h-dvh flex-col md:flex-row">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-30 focus:bg-background focus:p-2"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-40 focus:bg-background focus:p-2"
       >
         Skip to content
       </a>
       <SideMenu />
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* On a phone only the menu bar stays at the top; the quick search scrolls away. */}
         {!onSearchPage && (
-          <header className="sticky top-0 z-20 border-b border-border bg-background px-4 py-3 sm:px-8">
+          <header className="border-b border-border bg-background px-4 py-3 sm:px-8 md:sticky md:top-0 md:z-20">
             <div className="mx-auto max-w-4xl">
               <SearchBox />
             </div>

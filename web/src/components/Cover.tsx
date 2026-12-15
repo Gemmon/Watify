@@ -20,6 +20,7 @@ export function Cover({
   return (
     <svg
       viewBox="0 0 100 100"
+      preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
       focusable="false"
       data-testid="generated-cover"

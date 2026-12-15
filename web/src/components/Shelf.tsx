@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import type { Track } from '../api/generated'
 import { problemMessage } from '../lib/problem'
+import { EmptyState } from './EmptyState'
 import { TrackList } from './TrackList'
 
 interface Props {
@@ -35,7 +36,9 @@ export function Shelf({ title, tracks, loading, error, source, empty }: Props) {
           {problemMessage(error)}
         </p>
       ) : !tracks || tracks.length === 0 ? (
-        <p className="mt-2 text-muted-foreground">{empty}</p>
+        <div className="mt-3">
+          <EmptyState icon="music" text={empty} />
+        </div>
       ) : (
         <div className="mt-2">
           <TrackList tracks={tracks} label={title} source={source} />

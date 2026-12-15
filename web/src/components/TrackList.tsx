@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import type { Track } from '../api/generated'
 import { playQueue, togglePlay } from '../player/controller'
 import { formatTime } from '../player/format'
+import { useQueueRow } from '../player/queue-row'
 import { currentTrack, usePlayer } from '../player/store'
 import { toQueueTrack, trackMeta } from '../lib/tracks'
 import { cn } from '../lib/utils'
@@ -44,14 +45,7 @@ export function TrackList({ tracks, label, source, actions }: Props) {
   const queue = tracks.map(toQueueTrack)
   const currentId = usePlayer((state) => currentTrack(state)?.id)
   const playing = usePlayer((state) => state.playing)
-  // Where playback is in this list, or -1 when the player's queue is another one.
-  const currentRow = usePlayer((state) =>
-    state.source === source &&
-    state.tracks.length === tracks.length &&
-    state.tracks.every((queued, index) => queued.id === tracks[index]?.id)
-      ? (state.order[state.position] ?? -1)
-      : -1,
-  )
+  const currentRow = useQueueRow(tracks, source)
   return (
     <ul
       className="isolate divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"

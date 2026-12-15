@@ -1,8 +1,8 @@
 # D-065. The web client takes its look from WatSound
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-13
-- Decided by: the user asked for it (2026-12-13) on the main agent's recommendation; waits for the team's review of the pull request
+- Decided by: the user asked for it (2026-12-13) on the main agent's recommendation; accepted with the review of pull request #123 (Gemmon, 2026-12-13)
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
@@ -18,8 +18,13 @@ Copied as it is, the palette would miss WCAG 2.2 AA, the target of NFR-032. Meas
 - **Type.** Bricolage Grotesque for headings, Figtree for the rest, served from our own origin through `@fontsource-variable` packages (both OFL-1.1). No request goes to a font service.
 - **Components.** Buttons are pills; `Input`, `Select` and `Textarea` in `web/src/components/ui/` share one class, so no screen repeats the field styles.
 - **Covers.** An uploaded cover always wins. A track without one gets sound waves in colours computed from its id, in the browser; nothing is stored.
+- **Logo.** The W of the first Watify logo, its last stroke ending in the point that WatSound's sound waves leave; the user picked it from four variants (2026-12-14). It is drawn in `SideMenu.tsx` and in `web/public/favicon.svg`: change both together.
 - **Track lists.** The row opens the track, the button on the cover plays. On the row playing from the same list that button pauses. The liked tracks page uses the same list.
-- **Layout.** The header becomes a side menu with icons, the account, the theme switch and the legal links; on a phone a button in the top bar opens it. A quick search sits above every page except the search page, which has its own field with filters.
+- **Track page.** One panel over the blurred cover holds the title, the facts, play next to the waveform and the actions; the playlist choice opens in a dialog and the comments have a panel of their own. Buttons on this page are icons only, as the user asked (2026-12-14): each keeps an accessible name and a tooltip through `web/src/components/ui/icon-button.tsx`, and a button that is on is filled in as well as coloured. Buttons inside dialogs keep their words.
+- **Playlists.** Tiles with covers in the library and on profiles, and the same top panel as a track on the playlist's page, with "Play all". A playlist's cover is a track's cover with two more sheets behind it. The API has no playlist image, so the art comes from the playlist's id; `PlaylistCover.tsx` takes an image address for when it does.
+- **Home.** A visitor gets a short welcome with the two ways in, then the new tracks; a signed-in listener goes straight to the shelves. Links that only repeated the menu are gone.
+- **Profiles and empty lists.** A profile opens with the same top panel. An empty list says what belongs there and, where the reader can fill it, links to the way (`EmptyState.tsx`).
+- **Layout.** The header becomes a side menu with icons, the account, the theme switch and the legal links; on a phone a button in a bar that stays at the top opens it. A quick search sits above every page except the search page, which has its own field with filters; it stays in view on wider screens and scrolls away on a phone. Scroll padding in `index.css` keeps a focused element out from under these bars and the player (WCAG 2.2, 2.4.11).
 - **Player.** It stays a bar at the bottom of the page, with the waveform, as the user asked; WatSound has it inside the side menu. Only its controls are redrawn: icons, the cover, and a visible state for shuffle and repeat. On a phone the volume slider is hidden and mute stays.
 - **Theme.** Light, dark or system, system by default. The choice is kept in `localStorage` (`watify.theme`) and never sent to the API. `web/public/theme-init.js` sets it before the first paint.
 - **Not taken.** WatSound's Polish copy, star ratings and queue panel: they are content and features, not look.

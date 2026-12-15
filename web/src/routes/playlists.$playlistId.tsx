@@ -1,10 +1,18 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { getPlaylist, listPlaylistTracks, removePlaylistTrack } from '../api/generated'
+import { Cover } from '../components/Cover'
+import { EmptyState } from '../components/EmptyState'
+import { Fact, Hero, Owner } from '../components/Hero'
+import { PlayAllButton } from '../components/PlayAllButton'
+import { PlaylistCover } from '../components/PlaylistCover'
 import { TrackList } from '../components/TrackList'
 import { Button } from '../components/ui/button'
+import { IconButton } from '../components/ui/icon-button'
 import { useCurrentUserId } from '../lib/current-user'
 import { problemMessage } from '../lib/problem'
+import { BlockButton } from '../safety/BlockDialog'
+import { ReportButton } from '../safety/ReportDialog'
 
 export const Route = createFileRoute('/playlists/$playlistId')({ component: PlaylistPage })
 
@@ -52,20 +60,49 @@ function PlaylistPage() {
       </p>
     )
   }
-  const owned = me === playlist.data.owner_id
+  const data = playlist.data
+  const owned = me === data.owner_id
   const items = entries.data?.pages.flatMap((page) => page.items) ?? []
+  const tracks = items.map((entry) => entry.track)
+
+  /** Every page, or what could be loaded when one fails. */
+  async function loadAll() {
+    let result = entries
+    while (result.hasNextPage) {
+      const next = await result.fetchNextPage()
+      if (next.isError) break
+      result = next
+    }
+    return result.data?.pages.flatMap((page) => page.items.map((entry) => entry.track)) ?? []
+  }
+
   return (
     <>
-      <h1 className="text-3xl font-bold">{playlist.data.title}</h1>
-      <p className="mt-1 text-sm">
-        <Link
-          to="/users/$userId"
-          params={{ userId: playlist.data.owner_id }}
-          className="text-primary underline underline-offset-4"
-        >
-          Playlist owner
-        </Link>
-      </p>
+      <Hero
+        title={data.title}
+        byline={<Owner userId={data.owner_id} />}
+        cover={
+          <PlaylistCover playlistId={data.id} className="w-40 shrink-0 drop-shadow-xl sm:w-52" />
+        }
+        backdrop={<Cover trackId={data.id} url={null} className="size-full" />}
+        facts={
+          <>
+            <Fact name="Tracks">{data.track_count}</Fact>
+            {data.visibility === 'private' && <Fact name="Visibility">Private</Fact>}
+          </>
+        }
+      >
+        {data.removed && <p className="text-danger">A moderator removed this playlist.</p>}
+        <div className="flex items-center gap-2">
+          <PlayAllButton tracks={tracks} source="playlist" loadAll={loadAll} />
+          {me !== null && !owned && (
+            <div className="ml-auto flex gap-2">
+              <ReportButton targetType="playlist" targetId={data.id} />
+              <BlockButton userId={data.owner_id} displayName="the owner" />
+            </div>
+          )}
+        </div>
+      </Hero>
       {entries.isPending ? (
         <p className="mt-4" role="status">
           Loading…
@@ -75,27 +112,34 @@ function PlaylistPage() {
           {problemMessage(entries.error)}
         </p>
       ) : items.length === 0 ? (
-        <p className="mt-4">This playlist is empty.</p>
+        <div className="mt-6">
+          <EmptyState icon="playlistAdd" text="This playlist is empty.">
+            {owned && (
+              <Button asChild variant="outline">
+                <Link to="/browse">Browse music</Link>
+              </Button>
+            )}
+          </EmptyState>
+        </div>
       ) : (
-        <div className="mt-4">
+        <div className="mt-6">
           <TrackList
-            tracks={items.map((entry) => entry.track)}
+            tracks={tracks}
             label="Playlist tracks"
             source="playlist"
             actions={
               owned
                 ? (track, index) => (
-                    <Button
-                      variant="outline"
-                      aria-label={`Remove ${track.title} from the playlist`}
+                    <IconButton
+                      variant="ghost"
+                      icon="close"
+                      label={`Remove ${track.title} from the playlist`}
                       disabled={remove.isPending}
                       onClick={() => {
                         const entry = items[index]
                         if (entry) remove.mutate(entry.position)
                       }}
-                    >
-                      Remove
-                    </Button>
+                    />
                   )
                 : undefined
             }

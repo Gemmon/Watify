@@ -111,7 +111,7 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   // The listener signs up; the login left the refresh cookie in the page's context.
   await signUp(page.request, logFile, 'listener', `Listener ${stamp}`)
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Watify' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Search' }).click()
   await expect(page.getByRole('heading', { name: 'Search', exact: true })).toBeVisible()
 
@@ -156,9 +156,12 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   )
 
   // Add it to a new playlist.
-  await page.getByLabel('New playlist name').fill(mix)
   await page.getByRole('button', { name: 'Add to playlist' }).click()
-  await expect(page.getByRole('status').filter({ hasText: `Added to ${mix}` })).toBeVisible()
+  const dialog = page.getByRole('dialog', { name: 'Add to a playlist' })
+  await dialog.getByLabel('New playlist name').fill(mix)
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog.getByRole('status').filter({ hasText: `Added to ${mix}` })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close' }).click()
 
   // Follow the uploader.
   await page.getByRole('button', { name: 'Follow', exact: true }).click()

@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState, type SyntheticEvent } from 'react'
 import { listGenres, search as searchApi } from '../api/generated'
 import { BpmRange, SelectField } from '../components/filters'
+import { EmptyState } from '../components/EmptyState'
 import { TrackList } from '../components/TrackList'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
@@ -184,9 +185,9 @@ function Results({ params }: { params: SearchParams }) {
       )}
       <h2 className="mt-4 text-xl font-semibold">Tracks</h2>
       {tracks.length === 0 ? (
-        <p className="mt-2" role="status">
-          No tracks match.
-        </p>
+        <div className="mt-3">
+          <EmptyState icon="search" text="No tracks match. Try other words or fewer filters." />
+        </div>
       ) : (
         <>
           <p className="sr-only" role="status">

@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { listMyLikes } from '../api/generated'
+import { EmptyState } from '../components/EmptyState'
+import { PlayAllButton } from '../components/PlayAllButton'
 import { TrackList } from '../components/TrackList'
 import { Button } from '../components/ui/button'
 import { problemMessage } from '../lib/problem'
 import { isSignedIn } from '../lib/session'
-import { toQueueTrack } from '../lib/tracks'
-import { playQueue } from '../player/controller'
 
 export const Route = createFileRoute('/likes')({
   beforeLoad: () => {
@@ -39,17 +39,18 @@ function Likes() {
           {problemMessage(likes.error)}
         </p>
       ) : liked.length === 0 ? (
-        <p className="mt-4">No liked tracks yet.</p>
+        <div className="mt-4">
+          <EmptyState icon="heart" text="No liked tracks yet. Press the heart on a track you like.">
+            <Button asChild variant="outline">
+              <Link to="/browse">Browse music</Link>
+            </Button>
+          </EmptyState>
+        </div>
       ) : (
         <>
-          <Button
-            className="mt-4"
-            onClick={() => {
-              playQueue(liked.map(toQueueTrack), 0, SOURCE)
-            }}
-          >
-            Play all
-          </Button>
+          <div className="mt-4">
+            <PlayAllButton tracks={liked} source={SOURCE} />
+          </div>
           <div className="mt-4">
             <TrackList tracks={liked} label="Liked tracks" source={SOURCE} />
           </div>
