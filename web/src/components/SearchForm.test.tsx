@@ -26,6 +26,8 @@ function setup(initial: SearchParams = {}) {
 }
 
 const toggle = () => screen.getByRole('button', { name: /^Filters/ })
+const slider = () => screen.getByRole('slider', { name: 'Tempo' })
+const anyBpm = () => screen.getByRole('checkbox', { name: 'Any BPM' })
 const panel = () => screen.queryByRole('group', { name: 'Filters' })
 
 describe('SearchForm', () => {
@@ -42,13 +44,14 @@ describe('SearchForm', () => {
     const { onSearch, user } = setup({ q: 'night', sort: 'new' })
     await user.click(toggle())
     await user.selectOptions(screen.getByLabelText('Genre'), 'Rock')
-    fireEvent.change(screen.getByLabelText('Minimum BPM'), { target: { value: '120' } })
+    fireEvent.change(slider(), { target: { value: '128' } })
     expect(onSearch).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Show results' }))
     expect(onSearch).toHaveBeenCalledExactlyOnceWith({
       q: 'night',
       genre: 'Rock',
-      bpm_min: 120,
+      bpm_min: 118,
+      bpm_max: 138,
       sort: 'new',
     })
     expect(panel()).toBeNull()
@@ -66,15 +69,15 @@ describe('SearchForm', () => {
   })
 
   it('removes one filter at once and keeps the rest, typed words included', async () => {
-    const { onSearch, user } = setup({ genre: 'Rock', bpm_min: 120, bpm_max: 128, key: 'A minor' })
+    const { onSearch, user } = setup({ genre: 'Rock', bpm_min: 118, bpm_max: 138, key: 'A minor' })
     expect(toggle()).toHaveTextContent('Filters (3)')
     await user.type(screen.getByLabelText('Search words'), 'tram')
-    await user.click(screen.getByRole('button', { name: 'Remove filter: 120 to 128 BPM' }))
+    await user.click(screen.getByRole('button', { name: 'Remove filter: 118 to 138 BPM' }))
     expect(onSearch).toHaveBeenLastCalledWith({ genre: 'Rock', key: 'A minor' })
     expect(screen.getByLabelText('Search words')).toHaveValue('tram')
     expect(toggle()).toHaveFocus()
     await user.click(toggle())
-    expect(screen.getByLabelText('Minimum BPM')).toHaveValue('40')
+    expect(anyBpm()).toBeChecked()
     expect(screen.getByLabelText('Genre')).toHaveValue('Rock')
   })
 
@@ -83,6 +86,33 @@ describe('SearchForm', () => {
     await user.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(onSearch).toHaveBeenLastCalledWith({ q: 'night', sort: 'popular' })
     expect(screen.queryByRole('list', { name: 'Active filters' })).toBeNull()
+  })
+
+  it('has no tempo filter until the slider moves, and drops it again with "Any BPM"', async () => {
+    const { onSearch, user } = setup()
+    await user.click(toggle())
+    expect(anyBpm()).toBeChecked()
+    fireEvent.change(slider(), { target: { value: '90' } })
+    expect(anyBpm()).not.toBeChecked()
+    expect(slider()).toHaveAttribute('aria-valuetext', '90 BPM ±10')
+    await user.click(anyBpm())
+    expect(slider()).toHaveValue('90')
+    await user.click(screen.getByRole('button', { name: 'Show results' }))
+    expect(onSearch).toHaveBeenLastCalledWith({})
+    await user.click(toggle())
+    await user.click(anyBpm())
+    await user.click(screen.getByRole('button', { name: 'Show results' }))
+    expect(onSearch).toHaveBeenLastCalledWith({ bpm_min: 80, bpm_max: 100 })
+  })
+
+  it('turns the ticking off and on without touching the filters', async () => {
+    const { onSearch, user } = setup()
+    await user.click(toggle())
+    await user.click(screen.getByRole('button', { name: 'Turn tempo ticking off' }))
+    await user.click(screen.getByRole('button', { name: 'Turn tempo ticking on' }))
+    expect(screen.getByRole('button', { name: 'Turn tempo ticking off' })).toBeVisible()
+    expect(anyBpm()).toBeChecked()
+    expect(onSearch).not.toHaveBeenCalled()
   })
 
   it('sorts at once', async () => {
