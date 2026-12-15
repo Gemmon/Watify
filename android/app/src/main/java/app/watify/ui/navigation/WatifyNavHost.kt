@@ -701,7 +701,10 @@ private fun ListAddToPlaylistSheet(
         opened = true
     }
     LaunchedEffect(opened, state.isOpen, state.isAvailable) {
-        if (opened && (!state.isOpen || !state.isAvailable)) onClosed()
+        // The collected state can still be the one from before open(): ask the view model itself,
+        // or the sheet closes before it is ever shown.
+        val now = sheetVm.uiState.value
+        if (opened && (!now.isOpen || !now.isAvailable)) onClosed()
     }
     AddToPlaylistSheet(sheetVm)
 }

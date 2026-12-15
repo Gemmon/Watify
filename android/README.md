@@ -53,3 +53,19 @@ it down --volumes      # only this project
 ```
 
 The API allows 30 logins per address in 15 minutes and counts them in memory: `it restart api` starts over.
+
+### Maestro flows
+
+The flows in `maestro/` (login, playback, discovery, upload, safety) drive the debug APK on an emulator against the same stack. `prepare.py` makes a creator with four published tracks and a new listener, and prints the variables the flows take; run it again for each round, since discovery likes and follows and safety blocks.
+
+```sh
+python3 android/maestro/prepare.py > /tmp/watify-maestro.env
+adb reverse tcp:8000 tcp:8001 && adb reverse tcp:8334 tcp:8334
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb push backend/tests/fixtures/cc0/electronic-radiant-gift-nolan-capek.ogg /sdcard/Download/watify-upload.ogg
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/watify-upload.ogg
+cd android/maestro && for f in login playback discovery upload safety; do
+  maestro test $(cat /tmp/watify-maestro.env) $f.yaml; done
+```
+
+The upload flow needs the worker; with less than 8 GB of RAM, do not build with Gradle while the emulator runs.

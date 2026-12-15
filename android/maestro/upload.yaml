@@ -1,5 +1,8 @@
 # Uploads a file from the device, waits for the processing, publishes it and finds it on the profile.
 # First: adb push backend/tests/fixtures/cc0/electronic-radiant-gift-nolan-capek.ogg /sdcard/Download/watify-upload.ogg
+# and adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/watify-upload.ogg
+# (the system picker lists only files the media store knows). The title stays the one taken from
+# the file name; every run of prepare.py makes a new account, so it is the only one on its profile.
 appId: app.watify
 ---
 - runFlow: common/login.yaml
@@ -7,16 +10,28 @@ appId: app.watify
 - tapOn: "Upload"
 - tapOn: "Choose audio"
 - extendedWaitUntil:
+    visible: "Show roots"
+    timeout: 15000
+- waitForAnimationToEnd
+# The picker opens where it was last; only from elsewhere go to Downloads. (Opening the roots over
+# Downloads would put the hidden "Downloads" path label under the drawer's "Recent".)
+- runFlow:
+    when:
+      notVisible: "watify-upload.*"
+    commands:
+      - tapOn: "Show roots"
+      - extendedWaitUntil:
+          visible: "Open from"
+          timeout: 10000
+      - tapOn: "Downloads"
+- extendedWaitUntil:
     visible: "watify-upload.*"
     timeout: 15000
 - tapOn: "watify-upload.*"
 - extendedWaitUntil:
     visible: "Title"
     timeout: 10000
-- tapOn: "Title"
-- eraseText: 40
-- inputText: "Radiant ${RUN}"
-- hideKeyboard
+- assertVisible: "watify-upload"
 - scrollUntilVisible:
     element:
       text: "Upload"
@@ -30,12 +45,20 @@ appId: app.watify
     direction: UP
     timeout: 120000
 - tapOn: "Publish"
+# A published upload opens its track.
 - extendedWaitUntil:
-    notVisible: "Publish|Publishing…"
+    visible: "Now playing"
     timeout: 20000
+- assertVisible: "watify-upload"
+- back
+# Back on Upload, where the published track has left "Your uploads"; the menu is on main screens.
+- extendedWaitUntil:
+    visible: "Choose audio"
+    timeout: 10000
+- assertNotVisible: "Ready to publish"
 - tapOn: "Back"
 - tapOn: "Open the menu"
 - tapOn: "My profile"
 - extendedWaitUntil:
-    visible: "Radiant ${RUN}"
+    visible: "watify-upload"
     timeout: 20000
