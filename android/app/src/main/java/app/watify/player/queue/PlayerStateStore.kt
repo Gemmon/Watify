@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.watify.core.server.ServerData
 import java.io.IOException
 import kotlinx.coroutines.flow.first
 
@@ -25,7 +26,7 @@ interface PlayerStateStore {
 }
 
 /** A file of its own, apart from the session and the settings. */
-val Context.playerDataStore: DataStore<Preferences> by preferencesDataStore(name = "player")
+val Context.playerDataStore: DataStore<Preferences> by preferencesDataStore(name = ServerData.PLAYER)
 
 /** [PlayerStateStore] on DataStore: the key `state` is JSON from [serialize]; also `notification_permission_asked`. */
 class DataStorePlayerStateStore(private val dataStore: DataStore<Preferences>) : PlayerStateStore {

@@ -26,6 +26,7 @@ import app.watify.core.ApiResult
 import app.watify.core.Clock
 import app.watify.core.network.Network
 import app.watify.core.network.apiCall
+import app.watify.core.server.ServerData
 import app.watify.data.parseUuid
 import app.watify.player.ListenEnd
 import app.watify.player.ListenSink
@@ -40,9 +41,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -73,7 +74,7 @@ interface ListenStore {
     suspend fun clear()
 }
 
-val Context.listensDataStore: DataStore<Preferences> by preferencesDataStore(name = "listens")
+val Context.listensDataStore: DataStore<Preferences> by preferencesDataStore(name = ServerData.LISTENS)
 
 class DataStoreListenStore(private val dataStore: DataStore<Preferences>) : ListenStore {
     // Oldest out: after weeks without a network the newest ones matter more.

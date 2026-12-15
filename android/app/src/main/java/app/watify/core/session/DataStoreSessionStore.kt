@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.watify.core.server.ServerData
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +17,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 
 /** The DataStore file with the encrypted session. */
-val Context.sessionDataStore: DataStore<Preferences> by preferencesDataStore(name = "session")
+val Context.sessionDataStore: DataStore<Preferences> by preferencesDataStore(name = ServerData.SESSION)
 
 /** [SessionStore] on DataStore; the file only ever holds `cipher.encrypt(json)`. */
 class DataStoreSessionStore(

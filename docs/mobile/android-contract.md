@@ -19,6 +19,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - S11. `logout` sends `POST /auth/logout` with the refresh token, ignores the result, and always clears the local session.
 - S12. `register` sends the terms version from `GET /auth/terms` that the user accepted. 202 does not sign in: the app shows "Check your email", and the link opens the web app.
 - S13. `POST /me/password` returns a new pair, which replaces the stored one.
+- S14. The app keeps a note of the API URL its stored data was written for. When it starts with another URL, or with no note (an install from before it), it drops the session, the player's queue, the uploads on the device and the listens not yet sent, before anything reads them. The theme stays.
 
 ## N. Errors
 
