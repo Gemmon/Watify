@@ -15,7 +15,7 @@ import { useSignedIn } from '../lib/session'
 import { toQueueTrack } from '../lib/tracks'
 import { playQueue, togglePlay } from '../player/controller'
 import { formatTime } from '../player/format'
-import { currentTrack, usePlayer } from '../player/store'
+import { currentTrack, shownMs, usePlayer } from '../player/store'
 import { Waveform } from '../player/Waveform'
 import { BlockButton } from '../safety/BlockDialog'
 import { ReportButton } from '../safety/ReportDialog'
@@ -120,8 +120,8 @@ function Playback({ track }: { track: Track }) {
           <Waveform
             trackId={track.id}
             durationMs={track.duration_ms}
-            currentMs={current ? state.currentMs : 0}
-            playing={playing}
+            currentMs={current ? shownMs(state) : 0}
+            playing={playing && state.scrubMs === null}
             disabled={!current}
           />
         </div>

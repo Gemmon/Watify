@@ -1,8 +1,10 @@
 import { createRootRoute, Link, Outlet, useLocation } from '@tanstack/react-router'
+import { Footer } from '../components/Footer'
 import { SearchBox } from '../components/SearchBox'
 import { SideMenu } from '../components/SideMenu'
 import { restoreSession } from '../lib/session'
 import { Player } from '../player/Player'
+import { StageLights } from '../player/StageLights'
 import { Sentry } from '../sentry'
 
 export const Route = createRootRoute({
@@ -46,7 +48,8 @@ function RootLayout() {
         Skip to content
       </a>
       <SideMenu />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="isolate flex min-w-0 flex-1 flex-col">
+        <StageLights />
         {/* On a phone only the menu bar stays at the top; the quick search scrolls away. */}
         {!onSearchPage && (
           <header className="border-b border-border bg-background px-4 py-3 sm:px-8 md:sticky md:top-0 md:z-20">
@@ -60,6 +63,7 @@ function RootLayout() {
             <Outlet />
           </div>
         </main>
+        <Footer />
         {/* The persistent audio player (plan.md § 11): in the layout, so it outlives navigation. */}
         <div className="sticky bottom-0 z-20">
           <Player />

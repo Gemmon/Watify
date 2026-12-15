@@ -124,7 +124,7 @@ async function load(autoplay: boolean) {
   clearTimeout(refreshTimer)
   loadedTrackId = null
   recoveries = 0
-  set({ loading: true, error: null, currentMs: 0, durationMs: 0 })
+  set({ loading: true, error: null, currentMs: 0, scrubMs: null, durationMs: 0 })
   updateMetadata(track)
   if ((await setSource(seq, track.id, 0)) && autoplay) void play()
 }
@@ -310,9 +310,17 @@ export function previous() {
   void load(true)
 }
 
+/** Show a position without playing from it, while the waveform is dragged; null ends it. */
+export function scrub(ms: number | null) {
+  set({ scrubMs: ms })
+}
+
 export function seek(ms: number) {
+  scrub(null)
   if (!audio || !Number.isFinite(audio.duration)) return
   audio.currentTime = Math.min(Math.max(0, ms / 1000), audio.duration)
+  // At once, not on the next timeupdate: the shown time must not flash back to the old place.
+  set({ currentMs: audio.currentTime * 1000 })
 }
 
 export function seekBy(seconds: number) {

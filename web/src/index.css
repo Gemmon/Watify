@@ -73,7 +73,7 @@
     scroll-padding-top: 5rem;
   }
   html:has([data-player-open]) {
-    scroll-padding-bottom: 11.5rem;
+    scroll-padding-bottom: 15rem;
   }
   /* No empty strips past the ends of the page on a touchpad; touch keeps pull-to-refresh. */
   @media (pointer: fine) {
