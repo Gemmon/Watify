@@ -35,9 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -58,7 +60,6 @@ import app.watify.core.settings.ThemeChoice
 import app.watify.core.settings.themeLabel
 import app.watify.data.account.SessionState
 import app.watify.ui.common.WatIcons
-import app.watify.ui.theme.Accent300
 import app.watify.ui.theme.Accent400
 import app.watify.ui.theme.BricolageGrotesque
 import app.watify.ui.theme.Ink300
@@ -240,20 +241,31 @@ private fun MenuHeader(session: SessionState) {
     }
 }
 
-/** The mark, waves around a point as on the generated covers, and the name. */
+/**
+ * The mark and the name. The mark is a W whose last stroke ends in the point that sound waves
+ * leave: the same drawing as the web logo (web/src/components/SideMenu.tsx, web/public/favicon.svg)
+ * and the app icon, in their 32x32 units. Change them together.
+ */
 @Composable
 fun WatifyLogo(modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.isDark
+    // As on the web: an ink tile with amber lines in light mode, the other way round in dark mode.
+    val tile = if (dark) Accent400 else Ink900
+    val ink = if (dark) Ink950 else Accent400
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Clipped: in the SVG the waves reach past the corner.
+        // Clipped: the outer wave reaches past the corner.
         Canvas(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))) {
-            val u = size.width / 32f // viewBox 32×32
-            val center = Offset(11 * u, 21 * u)
-            val ring = Stroke(width = 2.5f * u)
-            drawRoundRect(if (dark) Accent400 else Ink900, cornerRadius = CornerRadius(9 * u))
-            drawCircle(if (dark) Ink950.copy(alpha = 0.4f) else Accent400.copy(alpha = 0.6f), 14 * u, center, style = ring)
-            drawCircle(if (dark) Ink950.copy(alpha = 0.7f) else Accent400, 8.5f * u, center, style = ring)
-            drawCircle(if (dark) Ink950 else Accent300, 3.2f * u, center)
+            val u = size.width / 32f
+            val center = Offset(24.5f * u, 10.5f * u)
+            val wave = Stroke(width = 2.2f * u)
+            drawRect(tile)
+            drawCircle(ink.copy(alpha = 0.7f), 7f * u, center, style = wave)
+            drawCircle(ink.copy(alpha = 0.4f), 12.2f * u, center, style = wave)
+            val w = logoW(u)
+            // In the colour of the tile: cuts the waves back from the letter.
+            drawPath(w, tile, style = Stroke(width = 6.2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(w, ink, style = Stroke(width = 2.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawCircle(ink, 3f * u, center)
         }
         Text(
             "Watify",
@@ -315,6 +327,17 @@ private fun ThemeChooser(theme: ThemeChoice?, onSelect: (ThemeChoice) -> Unit) {
             }
         }
     }
+}
+
+/** `M5.5 12.5l3.7 12L13 15.5l2.1 6 2.1-6 3.8 9L24.5 10.5`, in units of [u]. */
+private fun logoW(u: Float) = Path().apply {
+    moveTo(5.5f * u, 12.5f * u)
+    lineTo(9.2f * u, 24.5f * u)
+    lineTo(13f * u, 15.5f * u)
+    lineTo(15.1f * u, 21.5f * u)
+    lineTo(17.2f * u, 15.5f * u)
+    lineTo(21f * u, 24.5f * u)
+    lineTo(24.5f * u, 10.5f * u)
 }
 
 // --- Previews ---
