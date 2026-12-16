@@ -97,10 +97,11 @@ Issue #125 targets fewer than 1,000 billed minutes per month (D-079). The estima
 
 ### Measured runs
 
-Fill in the branch row after the first CI run, and the `main` rows after the first docs-only push following the merge. For each run, record the run link, job durations and total billed minutes. The expected docs-only jobs are `prepare` and `ci-gate` in CI and `preflight` in Deploy.
+Fill in the `main` rows after the first docs-only push following the merge. For each run, record the run link, job durations and total billed minutes. The expected docs-only jobs are `prepare` and `ci-gate` in CI and `preflight` in Deploy.
 
 | Run | Run link | Jobs and seconds | Billed minutes |
 |---|---|---|---|
-| Branch CI | Pending first run | Pending | Pending |
+| Branch CI, everything (`ci.yml` changed) | [49819239103](https://github.com/chrapson551/Watify/actions/runs/49819239103) | `prepare` 56, `backend` 400 with benchmarks, `images` 350, `web-e2e` 276, `web` 106, `android` 340, `ci-gate` 4 | 28 |
+| The same before the Playwright and benchmark changes | [49802046834](https://github.com/chrapson551/Watify/actions/runs/49802046834) | `prepare` 54, `backend` 580 with benchmarks, `images` 219, `web-e2e` 262, `web` 75, `android` 325, `ci-gate` 3 | 29 |
 | Docs-only push to `main`, CI | Pending first post-merge docs push | Pending | Pending |
 | Same docs-only push, Deploy | Pending first post-merge docs push | Pending | Pending |
