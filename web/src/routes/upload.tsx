@@ -1,10 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useEffect, useState, type DragEvent, type SubmitEvent } from 'react'
-import { acceptTerms, currentTerms, getTrack, publishTrack, type Track } from '../api/generated'
+import {
+  acceptTerms,
+  currentTerms,
+  getTrack,
+  getUploadQuota,
+  publishTrack,
+  type Track,
+  type Visibility,
+} from '../api/generated'
 import { Field, FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Label } from '../components/ui/label'
+import { Select } from '../components/ui/select'
+import { useCurrentUserId } from '../lib/current-user'
 import { Textarea } from '../components/ui/textarea'
 import { problemMessage } from '../lib/problem'
 import { isSignedIn } from '../lib/session'
@@ -14,17 +24,18 @@ import { isAnalysing, isSettled, needsPolling, POLL_GIVE_UP_MS, pollDelayMs } fr
 import { formatBpm } from '../upload/bpm'
 import { BpmButtons, CorrectionForm } from '../upload/corrections'
 import {
-  abandonUnsubmitted,
   cancelUpload,
   clearUploadResult,
   pickAudio,
   problemType,
   retryUpload,
-  submitUpload,
+  setUploadTitle,
+  submitUploads,
   uploadError,
   useUpload,
+  type TaskView,
 } from '../upload/manager'
-import { checkAudioFile, checkCoverFile, formatBytes } from '../upload/validate'
+import { checkCoverFile, formatBytes } from '../upload/validate'
 
 export const Route = createFileRoute('/upload')({
   beforeLoad: () => {
@@ -44,206 +55,372 @@ function parseTags(text: string): string[] {
 }
 
 function Upload() {
-  const { file, error, submitted, saving, resultId } = useUpload()
+  const owner = useCurrentUserId()
+  return <UploadForm key={owner} owner={owner} />
+}
+
+function UploadForm({ owner }: { owner: string | null }) {
+  const tasks = useUpload((view) => view.tasks)
   const [autoPublish, setAutoPublish] = useState(true)
-  const [fileError, setFileError] = useState<string | null>(null)
   const [cover, setCover] = useState<File | null>(null)
   const [coverError, setCoverError] = useState<string | null>(null)
-  const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [tags, setTags] = useState('')
   const [tagsError, setTagsError] = useState<string | null>(null)
+  const [visibility, setVisibility] = useState<Visibility>('public')
   const [dragging, setDragging] = useState(false)
-  const needsTerms = problemType(error, 'terms-not-accepted')
+  const quota = useQuery({
+    queryKey: ['me', 'upload-quota', owner],
+    enabled: owner !== null,
+    queryFn: async ({ signal }) => {
+      const requestedAt = Date.now()
+      const { data } = await getUploadQuota({ signal, throwOnError: true })
+      return { ...data, requestedAt }
+    },
+  })
+  const pending = tasks.filter((row) => !row.submitted && !row.closed)
+  const submitted = tasks.filter((row) => row.submitted && !row.refusal)
+  const needsTerms = tasks.filter(({ error }) => problemType(error, 'terms-not-accepted'))
+  const busy = submitted.some((row) => !row.closed)
+  const finished = submitted.length > 0 && !busy
+  const single = finished && submitted.length === 1 ? submitted[0] : undefined
+  const resultId = single?.resultId
 
-  const chooseFile = (candidate: File | undefined) => {
-    if (!candidate) return
-    const problem = checkAudioFile(candidate)
-    setFileError(problem)
-    if (!problem && !submitted) {
-      pickAudio(candidate)
-      if (!title) setTitle(candidate.name.replace(/\.[^.]+$/, '').slice(0, 200))
-    }
+  // The snapshot includes older drafts. Reserve slots for queued picks and writes since then.
+  const snapshot = quota.data
+  const remaining = snapshot
+    ? Math.max(
+        0,
+        snapshot.remaining -
+          tasks.filter(
+            (row) =>
+              !row.refusal &&
+              (row.draftAt ?? Infinity) >= snapshot.requestedAt &&
+              (!row.closed || row.resultId !== undefined),
+          ).length,
+      )
+    : 0
+
+  const chooseFiles = (files: FileList | null) => {
+    if (!files || !snapshot || busy || finished) return
+    pickAudio(Array.from(files), { remaining, resets_at: snapshot.resets_at })
   }
 
   const chooseCover = (candidate: File | undefined) => {
-    if (!candidate) {
-      setCover(null)
-      setCoverError(null)
-      return
-    }
-    const problem = checkCoverFile(candidate)
+    const problem = candidate ? checkCoverFile(candidate) : null
     setCoverError(problem)
-    setCover(problem ? null : candidate)
+    setCover(problem ? null : (candidate ?? null))
   }
 
   const onDrop = (event: DragEvent) => {
     event.preventDefault()
     setDragging(false)
-    chooseFile(event.dataTransfer.files[0])
+    chooseFiles(event.dataTransfer.files)
   }
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault()
-    if (file && title.trim()) {
-      const trackTags = parseTags(tags).slice(0, MAX_TAGS)
-      if (trackTags.some((tag) => Array.from(tag).length > MAX_TAG_LENGTH)) {
-        setTagsError(`Use ${String(MAX_TAG_LENGTH)} characters or fewer per tag.`)
-        return
-      }
-      submitUpload({
-        details: {
-          title: title.trim(),
-          description: description.trim() || null,
-          tags: trackTags,
-          publish_when_ready: autoPublish,
-        },
-        cover,
-      })
+    if (busy || !pending.length || pending.some(({ title }) => !title.trim())) return
+    const trackTags = parseTags(tags).slice(0, MAX_TAGS)
+    if (trackTags.some((tag) => Array.from(tag).length > MAX_TAG_LENGTH)) {
+      setTagsError(`Use ${String(MAX_TAG_LENGTH)} characters or fewer per tag.`)
+      return
     }
+    submitUploads({
+      details: {
+        description: description.trim() || null,
+        tags: trackTags,
+        visibility,
+        publish_when_ready: autoPublish,
+      },
+      cover,
+    })
   }
+
+  const newUpload = () => {
+    setDescription('')
+    setTags('')
+    setTagsError(null)
+    setAutoPublish(true)
+    setVisibility('public')
+    setCover(null)
+    setCoverError(null)
+    clearUploadResult()
+    void quota.refetch()
+  }
+
+  const rows = (items: TaskView[]) =>
+    items.length > 0 && (
+      <ul aria-label="Selected audio files" className="divide-y divide-border">
+        {items.map((row) => (
+          <UploadRow
+            key={row.id}
+            row={row}
+            single={pending.length === 1}
+            onCancel={() => {
+              void cancelUpload(row.id).then(() => quota.refetch())
+            }}
+          />
+        ))}
+      </ul>
+    )
 
   if (resultId) {
     return (
-      <Result
-        trackId={resultId}
-        onNewUpload={() => {
-          setTitle('')
-          setDescription('')
-          setTags('')
-          setTagsError(null)
-          setAutoPublish(true)
-          setCover(null)
-          setCoverError(null)
-          setFileError(null)
-          clearUploadResult()
-        }}
-      />
+      <>
+        <Result trackId={resultId} onNewUpload={newUpload} />
+        {rows(tasks.filter((row) => row.id !== single.id))}
+      </>
     )
   }
 
-  const busy = submitted
   return (
     <>
       <h1 className="text-3xl font-bold">Upload a track</h1>
-      {needsTerms ? (
-        <TermsGate onAccepted={retryUpload} />
-      ) : (
-        <form
-          onSubmit={onSubmit}
-          className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-5"
-        >
-          <div
-            onDragOver={(event) => {
-              event.preventDefault()
-              setDragging(true)
-            }}
-            onDragLeave={() => {
-              setDragging(false)
-            }}
-            onDrop={onDrop}
-            data-testid="drop-zone"
-            className={`rounded-2xl border-2 border-dashed p-6 text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary ${
-              dragging ? 'border-primary bg-muted' : 'border-input bg-surface'
-            }`}
-          >
-            <p className="text-sm">
-              {file
-                ? `${file.name} (${formatBytes(file.size)})`
-                : 'Drop an audio file here, or use the button. Up to 200 MB.'}
-            </p>
-            <label className="mt-3 inline-flex cursor-pointer items-center rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-muted">
-              {file ? 'Choose another audio file' : 'Choose audio file'}
-              <input
-                type="file"
-                accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.opus"
-                className="sr-only"
-                disabled={busy}
-                onChange={(event) => {
-                  chooseFile(event.target.files?.[0])
-                }}
-              />
-            </label>
-          </div>
-          <FormError message={fileError} />
-          <Field
-            label="Title"
-            required
-            maxLength={200}
-            value={title}
-            disabled={busy}
-            onChange={(event) => {
-              setTitle(event.target.value)
-            }}
-          />
-          <div>
-            <Label htmlFor="upload-description">Description (optional)</Label>
-            <Textarea
-              id="upload-description"
-              rows={3}
-              maxLength={5000}
-              value={description}
-              disabled={busy}
-              onChange={(event) => {
-                setDescription(event.target.value)
+      {needsTerms.length > 0 && (
+        <TermsGate
+          onAccepted={() => {
+            for (const { id } of useUpload
+              .getState()
+              .tasks.filter(({ error }) => problemType(error, 'terms-not-accepted')))
+              retryUpload(id)
+          }}
+        />
+      )}
+      <form
+        onSubmit={onSubmit}
+        className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+      >
+        <div data-testid="drop-zone">
+          {!busy && !finished && (
+            <div
+              onDragOver={(event) => {
+                event.preventDefault()
+                setDragging(true)
               }}
-            />
-          </div>
-          <Field
-            label="Tags (optional)"
-            hint="Separate tags with commas; up to 10."
-            value={tags}
-            disabled={busy}
-            onChange={(event) => {
-              setTags(event.target.value)
-              setTagsError(null)
-            }}
-          />
-          <FormError message={tagsError} />
-          <Field
-            label="Cover image (optional)"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            disabled={busy}
-            hint="JPEG, PNG or WebP, up to 10 MB."
-            onChange={(event) => {
-              chooseCover(event.target.files?.[0])
-            }}
-          />
-          <FormError message={coverError} />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={autoPublish}
-              disabled={busy}
-              onChange={(event) => {
-                setAutoPublish(event.target.checked)
+              onDragLeave={() => {
+                setDragging(false)
               }}
-            />
-            Publish when ready
-          </label>
-          {!submitted && file && (
-            <Button type="button" variant="outline" onClick={abandonUnsubmitted}>
-              Remove audio file
-            </Button>
-          )}
-          <FormError message={error ? uploadError(error) : null} />
-          {submitted && Boolean(error) && (
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" onClick={retryUpload}>
-                Retry upload
-              </Button>
-              <Button type="button" variant="outline" onClick={cancelUpload}>
-                Cancel upload
-              </Button>
+              onDrop={onDrop}
+              className={`rounded-2xl border-2 border-dashed p-4 text-center sm:p-6 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary ${
+                dragging ? 'border-primary bg-muted' : 'border-input bg-surface'
+              }`}
+            >
+              <p className="text-sm">
+                Drop audio files here, or use the button. Up to 200 MB each.
+              </p>
+              {snapshot && (
+                <label className="mt-3 inline-flex cursor-pointer items-center rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-muted">
+                  Choose audio file
+                  <input
+                    type="file"
+                    multiple
+                    accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.opus"
+                    className="sr-only"
+                    onChange={(event) => {
+                      chooseFiles(event.currentTarget.files)
+                      event.currentTarget.value = ''
+                    }}
+                  />
+                </label>
+              )}
+              {snapshot && (
+                <p className="mt-2 text-sm text-muted-foreground" role="status">
+                  {remaining} {remaining === 1 ? 'upload' : 'uploads'} left today
+                </p>
+              )}
+              {quota.isFetching && !snapshot && <p role="status">Checking upload quota…</p>}
+              {quota.isError && (
+                <>
+                  <FormError message={problemMessage(quota.error)} />
+                  <Button type="button" variant="outline" onClick={() => void quota.refetch()}>
+                    Check quota again
+                  </Button>
+                </>
+              )}
             </div>
           )}
-          <Button type="submit" disabled={!file || !title.trim() || busy}>
-            {saving ? 'Saving…' : busy ? 'Upload started' : 'Upload'}
-          </Button>
-        </form>
-      )}
+          {rows(tasks)}
+        </div>
+        {busy || finished ? (
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="outline">
+              <Link to="/uploads">My uploads</Link>
+            </Button>
+            {finished && (
+              <Button type="button" onClick={newUpload}>
+                Upload more files
+              </Button>
+            )}
+          </div>
+        ) : (
+          <fieldset className="space-y-4">
+            <legend className="font-medium">Track details</legend>
+            <div>
+              <Label htmlFor="upload-description">Description (optional)</Label>
+              <Textarea
+                id="upload-description"
+                rows={3}
+                maxLength={5000}
+                value={description}
+                onChange={(event) => {
+                  setDescription(event.target.value)
+                }}
+              />
+            </div>
+            <Field
+              label="Tags (optional)"
+              hint="Separate tags with commas; up to 10."
+              value={tags}
+              onChange={(event) => {
+                setTags(event.target.value)
+                setTagsError(null)
+              }}
+            />
+            <FormError message={tagsError} />
+            <div>
+              <Label htmlFor="upload-visibility">Visibility</Label>
+              <Select
+                id="upload-visibility"
+                value={visibility}
+                onChange={(event) => {
+                  setVisibility(event.target.value as Visibility)
+                }}
+              >
+                <option value="public">Public</option>
+                <option value="private">Private</option>
+              </Select>
+            </div>
+            <Field
+              label="Cover image (optional)"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hint="JPEG, PNG or WebP, up to 10 MB."
+              onChange={(event) => {
+                chooseCover(event.target.files?.[0])
+              }}
+            />
+            <FormError message={coverError} />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={autoPublish}
+                onChange={(event) => {
+                  setAutoPublish(event.target.checked)
+                }}
+              />
+              Publish when ready
+            </label>
+            <Button
+              type="submit"
+              disabled={!pending.length || pending.some(({ title }) => !title.trim())}
+            >
+              Upload
+            </Button>
+          </fieldset>
+        )}
+      </form>
     </>
+  )
+}
+
+function UploadRow({
+  row,
+  single,
+  onCancel,
+}: {
+  row: TaskView
+  single: boolean
+  onCancel: () => void
+}) {
+  const editable = !row.submitted && !row.closed
+  const status = row.refusal
+    ? 'Refused'
+    : row.resultId
+      ? 'Sent'
+      : row.closed
+        ? 'Stopped'
+        : row.error
+          ? 'Needs attention'
+          : row.queued
+            ? 'Queued'
+            : row.sending
+              ? 'Sending audio…'
+              : row.saving
+                ? 'Saving upload…'
+                : 'Audio sent'
+  return (
+    <li
+      className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+      aria-label={row.name}
+    >
+      <div className="min-w-0">
+        <p className="font-medium break-words">{row.name}</p>
+        <p className="text-sm text-muted-foreground">{formatBytes(row.size)}</p>
+        {editable && (
+          <Field
+            label={single ? 'Title' : `Title for ${row.name}`}
+            required
+            maxLength={200}
+            value={row.title}
+            onChange={(event) => {
+              setUploadTitle(row.id, event.target.value)
+            }}
+          />
+        )}
+        {!editable && !row.refusal && <p className="break-words">{row.title}</p>}
+      </div>
+      <div className="min-w-0 space-y-2 text-sm">
+        <p role="status">
+          <span className="sr-only">{row.name} </span>
+          {status}
+        </p>
+        {row.sending && (
+          <progress
+            max={100}
+            value={row.percent}
+            aria-label={`Progress for ${row.name}`}
+            className="w-full"
+          />
+        )}
+        {row.refusal && <FormError message={`${row.name}: ${row.refusal}`} />}
+        {row.notice && <p>{row.notice}</p>}
+        {Boolean(row.error) && <FormError message={`${row.name}: ${uploadError(row.error)}`} />}
+        <div className="flex flex-wrap gap-2">
+          {row.resultId && (
+            <Link
+              to="/tracks/$trackId"
+              params={{ trackId: row.resultId }}
+              className="text-primary underline"
+            >
+              View track
+            </Link>
+          )}
+          {!row.closed && Boolean(row.error) && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={`Retry ${row.name}`}
+              onClick={() => {
+                retryUpload(row.id)
+              }}
+            >
+              Retry
+            </Button>
+          )}
+          {!row.resultId && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={`${row.closed ? 'Remove' : 'Cancel'} ${row.name}`}
+              onClick={onCancel}
+            >
+              {row.closed ? 'Remove' : 'Cancel'}
+            </Button>
+          )}
+        </div>
+      </div>
+    </li>
   )
 }
 

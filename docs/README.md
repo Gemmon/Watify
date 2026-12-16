@@ -43,7 +43,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-078 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-080 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [Upload split](plan/uploads-split.md) | Faster uploads that continue away from the upload page (D-069, D-070), approved for local implementation. |
@@ -136,6 +136,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-076](adr/0076-multipart-uploads.md) | Resumable multipart uploads over S3. |
 | [D-077](adr/0077-web-upload-manager.md) | Send audio on pick and keep uploads running across web routes. |
 | [D-078](adr/0078-resume-web-uploads.md) | Resume submitted web uploads from a local browser copy. |
+| [D-080](adr/0080-several-uploads-at-once.md) | Several files in one web upload, two at a time, with the remaining quota shown. |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 

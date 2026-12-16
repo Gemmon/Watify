@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { clickTrackWav, signUp } from './helpers.ts'
+import { clickTrackWav, json, signUp } from './helpers.ts'
 
 /**
  * The upload page (#32, #86): pick a file and a cover, fill in the title, watch the
@@ -37,7 +38,10 @@ test('upload a track with a cover, publish it, then see it analysed', async ({ p
 
   // The login above left the refresh cookie in this context: the page restores the session.
   await page.goto('/')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Upload' }).click()
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Upload', exact: true })
+    .click()
   await expect(page.getByRole('heading', { name: 'Upload a track' })).toBeVisible()
 
   // A file that is not audio is turned away before anything is sent.
@@ -133,7 +137,7 @@ test('sending starts at file pick and publishing survives navigation', async ({
   )
   await page.goto('/upload')
   await page.getByLabel('Choose audio file').setInputFiles({
-    name: 'Away.wav',
+    name: `Away ${randomUUID()}.wav`,
     mimeType: 'audio/wav',
     buffer: clickTrackWav(),
   })
@@ -163,6 +167,62 @@ test('sending starts at file pick and publishing survives navigation', async ({
   await expect(
     page.getByRole('region', { name: 'Upload result' }).getByText('Published.'),
   ).toBeVisible({ timeout: 90_000 })
+})
+
+/** #114: one batch, with one file more than the quota allows. */
+test('several files share details, publish after leaving, and respect the quota', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  const logFile = process.env.API_LOG_FILE
+  if (!logFile) throw new Error('Set API_LOG_FILE to the API log (JSON lines).')
+  const token = await signUp(page.request, logFile, 'upload-batch')
+  const resetsAt = new Date(Date.now() + 3_600_000).toISOString()
+  await page.route('**/api/me/upload-quota', (route) =>
+    route.fulfill({ json: { limit: 20, used: 17, remaining: 3, resets_at: resetsAt } }),
+  )
+
+  const id = randomUUID()
+  const [one, two, three, over] = [`One ${id}`, `Two ${id}`, `Three ${id}`, `Over ${id}`]
+  const names = [one, two, three, over]
+  const edited = `Edited ${id}`
+  await page.goto('/upload')
+  await expect(page.getByText('3 uploads left today')).toBeVisible()
+  await page.getByLabel('Choose audio file').setInputFiles(
+    names.map((name) => ({
+      name: `${name}.wav`,
+      mimeType: 'audio/wav',
+      buffer: clickTrackWav(),
+    })),
+  )
+
+  const files = page.getByRole('list', { name: 'Selected audio files' })
+  const refused = files.getByRole('listitem', { name: `${over}.wav` })
+  await expect(refused.getByRole('alert')).toContainText('Upload quota reached. A slot opens at')
+  await expect(page.getByText('0 uploads left today')).toBeVisible()
+  await files.getByLabel(`Title for ${two}.wav`).fill(edited)
+  await page.getByLabel('Tags (optional)').fill('batch, shared')
+  await page.getByRole('button', { name: 'Upload', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Browse' }).click()
+  await expect(page).toHaveURL(/\/browse$/)
+
+  await page
+    .getByRole('complementary', { name: 'Track upload' })
+    .getByRole('link', { name: 'My uploads' })
+    .click()
+  const uploaded = page.getByRole('list', { name: 'Uploaded tracks' })
+  for (const title of [one, edited, three]) {
+    const row = uploaded
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('link', { name: title, exact: true }) })
+    await expect(row.getByText('Published', { exact: true })).toBeVisible({ timeout: 120_000 })
+  }
+
+  const mine = await json<{ items: { title: string; tags: string[] }[] }>(
+    await page.request.get('/api/me/tracks', { headers: { Authorization: `Bearer ${token}` } }),
+  )
+  expect(mine.items.map(({ title }) => title).sort()).toEqual([edited, one, three].sort())
+  for (const { tags } of mine.items) expect(tags).toEqual(['batch', 'shared'])
 })
 
 function gate() {
@@ -196,7 +256,7 @@ test('reopening resumes the same draft with only the missing part', async ({ con
   )
   await page.goto('/upload')
   await page.getByLabel('Choose audio file').setInputFiles({
-    name: 'Resumed.wav',
+    name: `Resumed ${randomUUID()}.wav`,
     mimeType: 'audio/wav',
     buffer: twoPartWav(),
   })
@@ -268,7 +328,7 @@ test('signing out stops transfer and clears the local copy', async ({ page }) =>
   )
   await page.goto('/upload')
   await page.getByLabel('Choose audio file').setInputFiles({
-    name: 'Signout.wav',
+    name: `Signout ${randomUUID()}.wav`,
     mimeType: 'audio/wav',
     buffer: clickTrackWav(),
   })

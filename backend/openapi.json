@@ -3755,6 +3755,43 @@
         "title": "UploadParts",
         "type": "object"
       },
+      "UploadQuota": {
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "resets_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When one slot next opens if full, otherwise when usage next drops. Null when usage is zero or uploads are disabled.",
+            "title": "Resets At"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "used",
+          "remaining",
+          "resets_at"
+        ],
+        "title": "UploadQuota",
+        "type": "object"
+      },
       "UploadRenewal": {
         "description": "What the PUTs will send. The types may differ from those of `POST /tracks`; the\n`content_type` of an upload in parts stays what it was.",
         "properties": {
@@ -6378,6 +6415,42 @@
           }
         ],
         "summary": "List your uploads, newest first",
+        "tags": [
+          "tracks"
+        ]
+      }
+    },
+    "/me/upload-quota": {
+      "get": {
+        "operationId": "getUploadQuota",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadQuota"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your remaining uploads in the rolling 24-hour window",
         "tags": [
           "tracks"
         ]

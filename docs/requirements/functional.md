@@ -66,6 +66,7 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 | FR-110 | The uploader edits a track's title, description, tags and visibility from its web track page or My uploads. | Should | `PATCH /tracks/{id}` changes only the fields sent by an eligible owner and updates search. Other users get 404. The editor shows errors for upload bans and other refusals, including `rejected` or `removed` tracks. | D-075, U6, #108 |
 | FR-111 | The uploader renews an expired upload link, or discards an upload they do not want. | Should | `POST /tracks/{id}/renew-upload` returns working links for the same track without counting towards the daily quota; `DELETE /tracks/{id}` on a draft removes the track and its objects. | D-075, U6 |
 | FR-112 | My uploads lists the signed-in user's retained tracks and their status. | Must | `GET /me/tracks` pages only the caller's tracks, newest first, with status filtering and owner-visible reasons. The web page includes active browser transfers once per draft, allows publishing a ready track after leaving the upload form, and stops a locally managed draft before discarding it. | #108 |
+| FR-113 | The uploader adds several audio files in one web upload, with a title per file and shared details. | Should | A Playwright test picks more files than the quota allows: the extra one is refused with the time a slot opens, one title is edited, shared tags are set, and after leaving the page the others are published. At most two files are sent at once. | D-080, #114 |
 
 ## Playback and streaming
 

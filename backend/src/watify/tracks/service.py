@@ -313,6 +313,40 @@ class NewTrack:
     content_type: str = ""
 
 
+@dataclass(frozen=True)
+class UploadQuota:
+    limit: int
+    used: int
+    remaining: int
+    resets_at: datetime | None
+
+
+async def upload_quota(session: AsyncSession, owner_id: UUID, limit: int) -> UploadQuota:
+    """Count this owner's drafts and chargeable discards in the rolling window."""
+    usage = (
+        await session.execute(
+            text(
+                "WITH discarded AS ("
+                "SELECT created_at FROM discarded_uploads "
+                "WHERE owner_id = :owner AND created_at > now() - :window "
+                "ORDER BY created_at DESC OFFSET :free"
+                "), counted AS ("
+                "SELECT created_at FROM tracks "
+                "WHERE owner_id = :owner AND created_at > now() - :window "
+                "UNION ALL SELECT created_at FROM discarded"
+                ") SELECT array_agg(created_at ORDER BY created_at) FROM counted"
+            ),
+            {"owner": owner_id, "window": QUOTA_WINDOW, "free": FREE_DISCARDS},
+        )
+    ).scalar_one()
+    timestamps: list[datetime] = usage or []
+    used = len(timestamps)
+    # When over the limit (for example after a config change), several entries must expire
+    # before one slot opens. Otherwise report the next time the count drops.
+    resets_at = quota_resets_at(timestamps[max(0, used - limit)]) if used and limit else None
+    return UploadQuota(limit, used, max(0, limit - used), resets_at)
+
+
 async def create_draft(
     session: AsyncSession,
     owner_id: UUID,
@@ -330,23 +364,9 @@ async def create_draft(
     # One user's drafts are created one at a time, so two requests cannot both pass the
     # quota check.
     await session.execute(text("SELECT 1 FROM users WHERE id = :id FOR UPDATE"), {"id": owner_id})
-    used = (
-        await session.execute(
-            text(
-                "SELECT t.n, t.oldest, d.n AS discarded, d.oldest AS oldest_discarded FROM "
-                "(SELECT count(*) AS n, min(created_at) AS oldest FROM tracks "
-                "WHERE owner_id = :owner AND created_at > now() - :window) t, "
-                "(SELECT count(*) AS n, min(created_at) AS oldest FROM discarded_uploads "
-                "WHERE owner_id = :owner AND created_at > now() - :window) d"
-            ),
-            {"owner": owner_id, "window": QUOTA_WINDOW},
-        )
-    ).one()
-    counted_discards = max(0, used.discarded - FREE_DISCARDS)
-    if used.n + counted_discards >= daily_quota:
-        # The count drops when its oldest member leaves the window.
-        oldest = [used.oldest, used.oldest_discarded if counted_discards else None]
-        raise quota_exceeded(daily_quota, min((at for at in oldest if at), default=None))
+    quota = await upload_quota(session, owner_id, daily_quota)
+    if quota.remaining == 0:
+        raise quota_exceeded(quota)
     row = (
         await session.execute(
             # Only the constant column list is interpolated; values are bound.
@@ -675,14 +695,20 @@ def track_not_found() -> ProblemError:
     return ProblemError(404, "No such track.")
 
 
-def quota_exceeded(quota: int, oldest: datetime | None) -> ProblemError:
-    resets_at = quota_resets_at(oldest) if oldest is not None else datetime.now(UTC)
-    retry_after = max(1, int((resets_at - datetime.now(UTC)).total_seconds()) + 1)
+def quota_exceeded(quota: UploadQuota) -> ProblemError:
+    resets_at = quota.resets_at
+    headers: dict[str, str] = {}
+    if resets_at is not None:
+        retry_after = max(1, int((resets_at - datetime.now(UTC)).total_seconds()) + 1)
+        headers["Retry-After"] = str(retry_after)
     return ProblemError(
         429,
-        f"You can start {quota} uploads per 24 hours. Try again later.",
+        f"You can start {quota.limit} uploads per 24 hours. Try again later.",
         type_=UPLOAD_QUOTA_EXCEEDED,
         title="Upload quota used up",
-        headers={"Retry-After": str(retry_after)},
-        extensions={"quota": quota, "resets_at": resets_at.isoformat()},
+        headers=headers,
+        extensions={
+            "quota": quota.limit,
+            "resets_at": resets_at.isoformat() if resets_at else None,
+        },
     )

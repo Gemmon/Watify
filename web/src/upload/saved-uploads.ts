@@ -126,3 +126,13 @@ export function lockUpload(id: string, signal: AbortSignal) {
       .catch(reject)
   })
 }
+
+export async function hasUploadStorage(bytes: number) {
+  try {
+    // Throws where the browser has no estimate; saving the copy then finds out by itself.
+    const { quota, usage } = await navigator.storage.estimate()
+    return quota === undefined || usage === undefined || quota - usage >= bytes
+  } catch {
+    return true
+  }
+}

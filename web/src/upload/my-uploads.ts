@@ -68,6 +68,7 @@ export function uploadState(track: Pick<Track, 'status'>, local?: ActiveDraft) {
     if (local.error) return 'Upload needs attention'
     if (local.saving) return 'Saving upload details…'
     if (local.sending) return 'Sending audio…'
+    if (local.queued) return 'Queued'
     return 'Audio sent'
   }
   return stateLabels[track.status]

@@ -4,7 +4,7 @@ and S3: what changes where, who may, and what the server does with a draft whose
 import asyncio
 import time
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -421,6 +421,53 @@ def test_a_few_discarded_drafts_are_free_and_more_count(
         refused = client.post("/tracks", json={"title": "C", **AUDIO}, headers=owner)
         assert refused.status_code == 429
         assert 0 < int(refused.headers["Retry-After"]) <= 24 * 3600 + 1
+
+
+def test_remaining_upload_quota_matches_creation_and_discards(
+    migrated_database_url: str, db: Engine
+) -> None:
+    app = make_app(migrated_database_url, upload_daily_quota=2)
+    owner = bearer(app, create_user(db))
+    other = bearer(app, create_user(db))
+    with make_client(app) as client:
+
+        def quota(headers: dict[str, str]) -> dict[str, Any]:
+            response = client.get("/me/upload-quota", headers=headers)
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        assert client.get("/me/upload-quota").status_code == 401
+        start_upload(client, other)
+        assert quota(owner) == {"limit": 2, "used": 0, "remaining": 2, "resets_at": None}
+        assert quota(other)["used"] == 1
+
+        # Give the first discard a distinct expiry. It opens a slot even though the five
+        # newest discards are free: after it expires only five remain in the window.
+        oldest = datetime.now(UTC) - timedelta(hours=23)
+        for index in range(FREE_DISCARDS + 1):
+            track = start_upload(client, owner)["track"]
+            if index == 0:
+                set_row(
+                    db,
+                    "UPDATE tracks SET created_at = :at WHERE id = :id",
+                    at=oldest,
+                    id=track["id"],
+                )
+            assert quota(owner)["used"] == 1
+            assert client.delete(f"/tracks/{track['id']}", headers=owner).status_code == 204
+            assert quota(owner)["used"] == int(index == FREE_DISCARDS)
+
+        start_upload(client, owner)
+        full = quota(owner)
+        assert (full["limit"], full["used"], full["remaining"]) == (2, 2, 0)
+        assert datetime.fromisoformat(full["resets_at"]) == oldest + timedelta(hours=24)
+        refused = client.post("/tracks", json={"title": "Over quota", **AUDIO}, headers=owner)
+        assert refused.status_code == 429
+        assert refused.json()["type"] == PROBLEMS + "upload-quota-exceeded"
+        assert datetime.fromisoformat(refused.json()["resets_at"]) == datetime.fromisoformat(
+            full["resets_at"]
+        )
+        assert quota(other)["remaining"] == 1
 
 
 def test_discarding_and_finishing_at_once_end_in_one_of_the_two(

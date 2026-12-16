@@ -2281,6 +2281,30 @@ export type UploadParts = {
 };
 
 /**
+ * UploadQuota
+ */
+export type UploadQuota = {
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Remaining
+     */
+    remaining: number;
+    /**
+     * Resets At
+     *
+     * When one slot next opens if full, otherwise when usage next drops. Null when usage is zero or uploads are disabled.
+     */
+    resets_at: string | null;
+    /**
+     * Used
+     */
+    used: number;
+};
+
+/**
  * UploadRenewal
  *
  * What the PUTs will send. The types may differ from those of `POST /tracks`; the
@@ -3690,6 +3714,31 @@ export type ListMyTracksResponses = {
 };
 
 export type ListMyTracksResponse = ListMyTracksResponses[keyof ListMyTracksResponses];
+
+export type GetUploadQuotaData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/upload-quota';
+};
+
+export type GetUploadQuotaErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+};
+
+export type GetUploadQuotaError = GetUploadQuotaErrors[keyof GetUploadQuotaErrors];
+
+export type GetUploadQuotaResponses = {
+    /**
+     * Successful Response
+     */
+    200: UploadQuota;
+};
+
+export type GetUploadQuotaResponse = GetUploadQuotaResponses[keyof GetUploadQuotaResponses];
 
 export type CreatePlaylistData = {
     body: PlaylistCreate;

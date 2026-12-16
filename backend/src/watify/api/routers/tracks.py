@@ -204,6 +204,31 @@ async def track_answer(
     return answer
 
 
+class UploadQuota(BaseModel):
+    limit: int
+    used: int
+    remaining: int
+    resets_at: datetime | None = Field(
+        description="When one slot next opens if full, otherwise when usage next drops. "
+        "Null when usage is zero or uploads are disabled."
+    )
+
+
+@router.get(
+    "/me/upload-quota",
+    summary="Your remaining uploads in the rolling 24-hour window",
+    operation_id="getUploadQuota",
+    responses=problem_responses(401),
+)
+async def get_upload_quota(
+    session: Session,
+    settings: AppSettings,
+    user: Annotated[CurrentUser, Depends(current_user)],
+) -> UploadQuota:
+    quota = await service.upload_quota(session, user.id, settings.upload_daily_quota)
+    return UploadQuota.model_validate(quota, from_attributes=True)
+
+
 @router.get(
     "/me/tracks",
     summary="List your uploads, newest first",

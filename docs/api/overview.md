@@ -149,6 +149,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | POST | `/tracks/{id}/upload-parts` | List received parts and sign PUTs for missing parts, with byte offsets and sizes. 409 for a finished or single-PUT draft, 410 after 24 hours (D-076) | Owner (terms, not upload-banned) | U8 |
 | DELETE | `/tracks/{id}` | Discard a draft and what was sent for it; 409 in any other state; five in 24 hours are free, further ones count towards the quota (D-075) | Owner | U6 |
 | GET | `/me/tracks?status=&cursor=&limit=` | Page of the caller's retained tracks, including private and unpublished ones, by `created_at DESC, id DESC`. Optional status filter. Owner-visible `status_reason` can explain rejected, failed or held tracks. Invalid cursor: 400; invalid status or limit: 422 | Signed-in user | #108 |
+| GET | `/me/upload-quota` | `limit`, `used`, `remaining` and `resets_at` of the caller's rolling 24-hour upload quota, counted as `POST /tracks` counts it, free discards included (D-080) | User | #114 |
 | GET | `/tracks/{id}` | Status, metadata, `analysis_status` (`pending`, `done`, `failed`; D-051) and analysis, presigned cover and peaks URLs | User (visibility rules) | #9, #86 |
 | PATCH | `/tracks/{id}` | Change title, description, tags, visibility or `publish_when_ready`, or clear `details_pending`; 409 for a rejected or removed track (D-075) | Owner (terms, not upload-banned) | U6 |
 | POST | `/tracks/{id}/publish` | Move a `ready` track to `published` | Owner | #9 |

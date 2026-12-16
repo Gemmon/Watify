@@ -1,12 +1,15 @@
+import type { Transfer } from './transfer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setSession, signOut } from '../lib/session'
 import {
   abandonUnsubmitted,
+  cancelUpload,
   discardDraft,
   monitorUploads,
   pickAudio,
   retryUpload,
-  submitUpload,
+  setUploadTitle,
+  submitUploads,
   useUpload,
 } from './manager'
 
@@ -19,9 +22,19 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../api/generated', () => api)
 const send = vi.hoisted(() => vi.fn())
-vi.mock('./transfer', () => ({ sendSingle: send }))
+const transferApi = vi.hoisted(() => ({
+  sendMultipart: vi.fn(),
+  listUploadParts: vi.fn(),
+  renew: vi.fn(),
+}))
+vi.mock('./transfer', () => ({ sendSingle: send, ...transferApi }))
+const put = vi.hoisted(() => vi.fn())
+vi.mock('./put', () => ({ putFile: put }))
 const saved = vi.hoisted(() => ({
   canResumeUploads: vi.fn(),
+  hasUploadStorage: vi.fn(),
+  readSavedUpload: vi.fn(),
+  saveUpload: vi.fn(),
   lockUpload: vi.fn(),
   ownerUploadIds: vi.fn(),
   removeOwnerUploads: vi.fn(),
@@ -29,9 +42,22 @@ const saved = vi.hoisted(() => ({
 }))
 vi.mock('./saved-uploads', () => saved)
 
-const ownerToken = () => 'header.' + btoa(JSON.stringify({ sub: 'owner' })) + '.signature'
+const ownerToken = (owner = 'owner') =>
+  'header.' + btoa(JSON.stringify({ sub: owner })) + '.signature'
 const file = (name = 'audio.wav') => new File(['audio'], name, { type: 'audio/wav' })
 const submission = { details: { title: 'Track', publish_when_ready: true }, cover: null }
+
+const rows = () => useUpload.getState().tasks
+const row = (index: number) => {
+  const found = rows()[index]
+  if (!found) throw new Error(`No upload row ${String(index)}`)
+  return found
+}
+const first = () => rows()[0]
+function submitSingle() {
+  setUploadTitle(row(0).id, submission.details.title)
+  submitUploads(submission)
+}
 
 function heldTransfer() {
   let release!: () => void
@@ -46,6 +72,7 @@ describe('web upload manager', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
+    sessionStorage.clear()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
     setSession(ownerToken(), 900)
     stop = monitorUploads()
@@ -72,7 +99,7 @@ describe('web upload manager', () => {
     await vi.waitFor(() => {
       expect(send).toHaveBeenCalledOnce()
     })
-    submitUpload(submission)
+    submitSingle()
     await vi.waitFor(() => {
       expect(api.updateTrack).toHaveBeenCalledOnce()
       expect(useUpload.getState().handoffs[0]?.id).toBe('draft')
@@ -81,7 +108,7 @@ describe('web upload manager', () => {
     abandonUnsubmitted()
     transfer.release()
     await vi.waitFor(() => {
-      expect(useUpload.getState().resultId).toBe('draft')
+      expect(first()?.resultId).toBe('draft')
     })
     const [handoff] = useUpload.getState().handoffs
     expect(handoff).toMatchObject({ id: 'draft', owner: 'owner' })
@@ -92,13 +119,13 @@ describe('web upload manager', () => {
     pickAudio(file())
     await vi.waitFor(() => {
       expect(send).toHaveBeenCalledOnce()
-      expect(useUpload.getState().sending).toBe(false)
+      expect(first()?.sending).toBe(false)
     })
     expect(api.updateTrack).not.toHaveBeenCalled()
     expect(api.completeTrackUpload).not.toHaveBeenCalled()
-    submitUpload(submission)
+    submitSingle()
     await vi.waitFor(() => {
-      expect(useUpload.getState().resultId).toBe('draft')
+      expect(first()?.resultId).toBe('draft')
     })
     expect(send).toHaveBeenCalledOnce()
   })
@@ -130,11 +157,11 @@ describe('web upload manager', () => {
     })
     pickAudio(file())
     await vi.waitFor(() => {
-      expect(useUpload.getState().error).toBeInstanceOf(Error)
+      expect(first()?.error).toBeInstanceOf(Error)
     })
-    submitUpload(submission)
+    submitSingle()
     await vi.waitFor(() => {
-      expect(useUpload.getState().resultId).toBe('draft')
+      expect(first()?.resultId).toBe('draft')
     })
     expect(api.createTrack).toHaveBeenCalledOnce()
     expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ retry: true }))
@@ -144,15 +171,15 @@ describe('web upload manager', () => {
   it('preserves the form and does not complete when PATCH fails offline', async () => {
     api.updateTrack.mockRejectedValueOnce(new Error('Offline'))
     pickAudio(file())
-    submitUpload(submission)
+    submitSingle()
     await vi.waitFor(() => {
-      expect(useUpload.getState().error).toBeInstanceOf(Error)
+      expect(first()?.error).toBeInstanceOf(Error)
     })
     expect(api.completeTrackUpload).not.toHaveBeenCalled()
-    expect(useUpload.getState().file?.name).toBe('audio.wav')
-    retryUpload()
+    expect(first()?.name).toBe('audio.wav')
+    retryUpload(row(0).id)
     await vi.waitFor(() => {
-      expect(useUpload.getState().resultId).toBe('draft')
+      expect(first()?.resultId).toBe('draft')
     })
     expect(api.updateTrack).toHaveBeenCalledTimes(2)
   })
@@ -167,7 +194,7 @@ describe('web upload manager', () => {
     const signal = (send.mock.calls[0]?.[0] as { signal: AbortSignal }).signal
     await signOut()
     expect(signal.aborted).toBe(true)
-    expect(useUpload.getState().file).toBeNull()
+    expect(rows()).toEqual([])
     transfer.release()
   })
 
@@ -175,7 +202,7 @@ describe('web upload manager', () => {
     const transfer = heldTransfer()
     send.mockReturnValueOnce(transfer.pending)
     pickAudio(file())
-    submitUpload(submission)
+    submitSingle()
     await vi.waitFor(() => {
       expect(api.updateTrack).toHaveBeenCalledOnce()
     })
@@ -225,5 +252,232 @@ describe('web upload manager', () => {
     saved.removeSavedUpload.mockRejectedValueOnce(new Error('IndexedDB unavailable'))
     await expect(discardDraft('saved-draft', 'owner')).resolves.toBeUndefined()
     expect(saved.removeSavedUpload).toHaveBeenCalledExactlyOnceWith('saved-draft')
+  })
+  function uniqueDrafts() {
+    api.createTrack.mockImplementation(({ body }: { body: { title: string } }) =>
+      Promise.resolve({
+        data: { track: { id: body.title }, upload: { url: 'https://storage.example/upload' } },
+      }),
+    )
+  }
+
+  it('sends two at once and carries shared details and cover to drafts created later', async () => {
+    uniqueDrafts()
+    const firstTransfer = heldTransfer()
+    const secondTransfer = heldTransfer()
+    const thirdTransfer = heldTransfer()
+    send
+      .mockReturnValueOnce(firstTransfer.pending)
+      .mockReturnValueOnce(secondTransfer.pending)
+      .mockReturnValueOnce(thirdTransfer.pending)
+    const cover = new File(['cover'], 'cover.png', { type: 'image/png' })
+    transferApi.renew.mockResolvedValue({ cover_upload: { url: 'https://storage.example/cover' } })
+    const details = {
+      tags: ['shared'],
+      description: 'Shared',
+      visibility: 'private' as const,
+      publish_when_ready: true,
+    }
+
+    pickAudio([file('One.wav'), file('Two.wav')])
+    pickAudio([file('Three.wav')])
+    setUploadTitle(row(1).id, 'Edited')
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledTimes(2)
+    })
+    expect(api.createTrack).toHaveBeenCalledTimes(2)
+    expect(rows()[2]).toMatchObject({ name: 'Three.wav', queued: true, started: false })
+    submitUploads({ details, cover })
+    pickAudio([file('Too late.wav')])
+    expect(rows()).toHaveLength(3)
+    const unload = new Event('beforeunload', { cancelable: true })
+    expect(window.dispatchEvent(unload)).toBe(false)
+    expect(sessionStorage.getItem('watify-upload-queue:owner')).toContain('Three.wav')
+
+    firstTransfer.release()
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledTimes(3)
+    })
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(sessionStorage.getItem('watify-upload-queue:owner')).toBeNull()
+    const thirdSend = send.mock.calls[2]?.[0] as Parameters<Transfer>[0]
+    thirdSend.progress(2)
+    expect(rows().map(({ percent }) => percent)).toEqual([100, 0, 40])
+
+    secondTransfer.release()
+    thirdTransfer.release()
+    await vi.waitFor(() => {
+      expect(rows().map(({ resultId }) => resultId)).toEqual(['One', 'Two', 'Three'])
+    })
+    expect(put).toHaveBeenCalledTimes(3)
+    expect((put.mock.calls as unknown[][]).map((call) => call[1])).toEqual([cover, cover, cover])
+    expect(
+      (api.updateTrack.mock.calls as [{ body: unknown }][]).map(([options]) => options.body),
+    ).toEqual(
+      ['One', 'Edited', 'Three'].map((title) => ({ ...details, title, details_pending: false })),
+    )
+    expect(
+      useUpload
+        .getState()
+        .handoffs.map(({ id }) => id)
+        .sort(),
+    ).toEqual(['One', 'Three', 'Two'])
+  })
+
+  it('frees a slot on cancel and lets a failed task retry when another slot opens', async () => {
+    uniqueDrafts()
+    const blocked = heldTransfer()
+    const third = heldTransfer()
+    const fourth = heldTransfer()
+    send
+      .mockImplementationOnce(
+        ({ signal }: Parameters<Transfer>[0]) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener(
+              'abort',
+              () => {
+                reject(new Error('Aborted'))
+              },
+              { once: true },
+            )
+          }),
+      )
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockReturnValueOnce(third.pending)
+      .mockReturnValueOnce(fourth.pending)
+      .mockReturnValueOnce(blocked.pending)
+    pickAudio(['One', 'Two', 'Three', 'Four'].map((title) => file(title + '.wav')))
+    const one = row(0)
+    const two = row(1)
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledTimes(3)
+    })
+    expect(rows().find(({ id }) => id === two.id)?.error).toBeInstanceOf(Error)
+    await cancelUpload(one.id)
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledTimes(4)
+    })
+    window.dispatchEvent(new Event('online'))
+    expect(rows().find(({ id }) => id === two.id)?.queued).toBe(true)
+    expect(send).toHaveBeenCalledTimes(4)
+    third.release()
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledTimes(5)
+    })
+    expect(send).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        draft: expect.objectContaining({ track: { id: 'Two' } }) as unknown,
+        retry: true,
+      }),
+    )
+    expect(api.createTrack).toHaveBeenCalledTimes(4)
+    fourth.release()
+    blocked.release()
+  })
+
+  it('refuses a stale quota claim on that row and keeps other rows moving', async () => {
+    uniqueDrafts()
+    const reset = '2026-12-17T14:00:00Z'
+    api.createTrack.mockRejectedValueOnce({
+      status: 429,
+      type: 'https://watify.app/problems/upload-quota-exceeded',
+      resets_at: reset,
+    })
+    pickAudio(
+      ['One', 'Two', 'Three', 'Four'].map((title) => file(title + '.wav')),
+      { remaining: 3, resets_at: reset },
+    )
+    submitUploads(submission)
+    await vi.waitFor(() => {
+      expect(rows().map(({ resultId }) => resultId)).toEqual([undefined, 'Two', 'Three', undefined])
+    })
+    const formatted = new Date(reset).toLocaleString()
+    expect(row(0).refusal).toContain(formatted)
+    expect(row(3).refusal).toContain(formatted)
+    expect(api.createTrack).toHaveBeenCalledTimes(3)
+    window.dispatchEvent(new Event('online'))
+    expect(api.createTrack).toHaveBeenCalledTimes(3)
+  })
+
+  it('adopts all saved drafts after reload and limits their transfers to two', async () => {
+    stop()
+    saved.canResumeUploads.mockReturnValue(true)
+    saved.ownerUploadIds.mockResolvedValue(['one', 'two', 'three'])
+    saved.lockUpload.mockResolvedValue(true)
+    saved.readSavedUpload.mockImplementation((id: string) =>
+      Promise.resolve({
+        id,
+        owner: 'owner',
+        file: file(id + '.wav'),
+        submission: { ...submission, details: { title: id } },
+      }),
+    )
+    sessionStorage.setItem(
+      'watify-upload-queue:owner',
+      JSON.stringify([{ name: 'lost.wav', title: 'Lost', size: 5 }]),
+    )
+    transferApi.listUploadParts.mockResolvedValue({ missing: [] })
+    const firstTransfer = heldTransfer()
+    const secondTransfer = heldTransfer()
+    transferApi.sendMultipart
+      .mockReturnValueOnce(firstTransfer.pending)
+      .mockReturnValueOnce(secondTransfer.pending)
+      .mockResolvedValue(undefined)
+    stop = monitorUploads()
+    await vi.waitFor(() => {
+      expect(rows()).toHaveLength(4)
+      expect(transferApi.sendMultipart).toHaveBeenCalledTimes(2)
+    })
+    expect(row(0).notice).toContain('Not started')
+    expect(useUpload.getState().activeDrafts.map(({ id }) => id)).toEqual(['one', 'two', 'three'])
+    expect(row(3).queued).toBe(true)
+    firstTransfer.release()
+    await vi.waitFor(() => {
+      expect(transferApi.sendMultipart).toHaveBeenCalledTimes(3)
+    })
+    secondTransfer.release()
+    await vi.waitFor(() => {
+      expect(
+        rows()
+          .slice(1)
+          .map(({ resultId }) => resultId),
+      ).toEqual(['one', 'two', 'three'])
+    })
+    expect(api.createTrack).not.toHaveBeenCalled()
+  })
+
+  it('uses a plain upload when browser storage has insufficient space', async () => {
+    saved.canResumeUploads.mockReturnValue(true)
+    saved.hasUploadStorage.mockResolvedValue(false)
+    pickAudio([file()])
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledOnce()
+    })
+    expect(api.createTrack).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        body: expect.objectContaining({ size_bytes: undefined }) as unknown,
+      }),
+    )
+    expect(saved.saveUpload).not.toHaveBeenCalled()
+  })
+
+  it('clears the previous owner and never adopts that owner’s pending restore', async () => {
+    stop()
+    const pending = heldTransfer()
+    saved.canResumeUploads.mockReturnValue(true)
+    saved.ownerUploadIds.mockImplementation((owner: string) =>
+      owner === 'owner' ? pending.pending.then(() => ['previous']) : Promise.resolve([]),
+    )
+    stop = monitorUploads()
+    pickAudio([file('Previous.wav')])
+    submitUploads(submission)
+    setSession(ownerToken('next'), 900)
+    pending.release()
+    await vi.waitFor(() => {
+      expect(saved.ownerUploadIds).toHaveBeenCalledWith('next')
+    })
+    expect(rows()).toEqual([])
+    expect(saved.readSavedUpload).not.toHaveBeenCalled()
+    expect(saved.removeOwnerUploads).toHaveBeenCalledWith('owner')
   })
 })
