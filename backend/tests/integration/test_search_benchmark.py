@@ -1,6 +1,6 @@
 """Search latency over 10,000 seeded tracks: p95 under 200 ms (#22, D-049).
 
-Seeds a scratch database with the seed's bulk tracks (`python -m watify.seed --tracks 10000`
+Uses the shared scratch database with the seed's bulk tracks (`python -m watify.seed --tracks 10000`
 does the same), runs `ANALYZE` as autovacuum would, then times `GET /search` end to end
 (query, page of 20 tracks with their analysis and media lookups, users section) for typical
 inputs: words in a title, artist or tag, typos in each, filters alone, words with filters, a
@@ -18,19 +18,18 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
-from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 
 from tests.conftest import make_client, make_settings
-from tests.database import alembic_config, needs_database, scratch_database
+from tests.database import needs_database
+from tests.integration.conftest import BENCHMARK_TRACKS, BenchmarkCatalogue
 from watify.api import create_app
 from watify.search import service
-from watify.seed import MODEL_VERSION, seed
+from watify.seed import MODEL_VERSION
 
 pytestmark = [needs_database, pytest.mark.benchmark]
 
-TRACKS = 10_000
 BUDGET_MS = 200.0
 RUNS = 40  # requests per scenario after one warm-up pass
 LIMIT = 20
@@ -96,22 +95,14 @@ class Bench:
 
 
 @pytest.fixture(scope="module")
-def bench() -> Iterator[Bench]:
-    if "TEST_DATABASE_URL" not in os.environ:
-        pytest.skip("needs TEST_DATABASE_URL (Postgres + pgvector)")
-    with scratch_database() as url:
-        command.upgrade(alembic_config(url), "head")
-        engine = create_engine(url)
-        started = time.perf_counter()
-        with engine.begin() as connection:
-            seed(connection, extra_tracks=TRACKS)
-        seed_seconds = time.perf_counter() - started
-        # What autovacuum's analyze does in production: the planner needs row statistics.
-        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
-            connection.execute(text("ANALYZE"))
+def bench(benchmark_catalogue: BenchmarkCatalogue) -> Iterator[Bench]:
+    url = benchmark_catalogue.url
+    engine = create_engine(url)
+    try:
         app = create_app(make_settings(database_url=url))
         with make_client(app) as client:
-            yield Bench(engine, client, seed_seconds)
+            yield Bench(engine, client, benchmark_catalogue.seed_seconds)
+    finally:
         engine.dispose()
 
 
@@ -160,7 +151,7 @@ def test_p95_is_under_200_ms_over_10000_tracks(
 ) -> None:
     with bench.db.connect() as connection:
         total = connection.execute(text("SELECT count(*) FROM tracks")).scalar_one()
-    assert total >= TRACKS
+    assert total >= BENCHMARK_TRACKS
 
     results: list[Result] = []
     for scenario in SCENARIOS:

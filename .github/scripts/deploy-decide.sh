@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Which parts the deploy workflow deploys (D-069). Called by the `preflight` job of
+# Which parts the deploy workflow deploys (D-079). Called by the `preflight` job of
 # .github/workflows/deploy.yml; tested by .github/scripts/test-decide.sh.
 #
 # A part deploys when the commit changes its files compared with what is live now. Any
@@ -26,47 +26,61 @@ WEB_BASE=${WEB_BASE:-}
 # A change to the deploy logic itself redeploys every part, so a fix to it takes effect.
 DEPLOY_LOGIC='^\.github/workflows/deploy\.yml$|^\.github/scripts/deploy-decide\.sh$'
 declare -A PATHS=(
-  [api]="^backend/|^infra/fly\.api\.toml$|$DEPLOY_LOGIC"
-  [worker]="^backend/|^infra/fly\.worker\.toml$|$DEPLOY_LOGIC"
-  [web]="^web/|$DEPLOY_LOGIC"
+  [api]="^backend/|^infra/fly\.api\.toml$"
+  [worker]="^backend/|^infra/fly\.worker\.toml$"
+  [web]="^web/"
 )
 
 reasons=()
+deploy_logic_changed=false
+diff=$(mktemp)
+trap 'rm -f "$diff"' EXIT
+shallow=$(git rev-parse --is-shallow-repository 2>/dev/null) || shallow=true
 
-# decide <part> <baseline>: prints true or false, and records why.
+# decide <part> <baseline>: sets the part's output and records why.
 decide() {
-  local part=$1 base=$2 files
+  local part=$1 base=$2 path matched=false
+  printf -v "$part" %s true
   if [ "$EVENT" = workflow_dispatch ]; then
     reasons+=("$part: started by hand")
-    echo true; return
-  fi
-  if [ -z "$base" ]; then
+  elif [ "$shallow" != false ]; then
+    reasons+=("$part: incomplete git history")
+  elif [[ ! "$base" =~ ^[0-9a-f]{40}$ ]]; then
     reasons+=("$part: live version unknown")
-    echo true; return
-  fi
-  if ! git cat-file -e "$base^{commit}" 2>/dev/null \
-    || ! git merge-base --is-ancestor "$base" "$SHA" 2>/dev/null; then
-    reasons+=("$part: live ${base:0:12} is not an ancestor of ${SHA:0:12}")
-    echo true; return
-  fi
-  files=$(git diff --name-only "$base" "$SHA")
-  if [ -n "$files" ] && grep -qE "${PATHS[$part]}" <<< "$files"; then
-    reasons+=("$part: changed since live ${base:0:12}")
-    echo true
+  elif ! git merge-base --is-ancestor "$base" "$SHA" 2>/dev/null; then
+    reasons+=("$part: live ${base:0:12} is not a known ancestor of ${SHA:0:12}")
+  elif ! git diff --name-only --no-renames -z "$base" "$SHA" > "$diff"; then
+    reasons+=("$part: could not read changed paths")
   else
-    reasons+=("$part: unchanged since live ${base:0:12}")
-    echo false
+    while IFS= read -r -d '' path; do
+      if [[ "$path" =~ $DEPLOY_LOGIC ]]; then
+        deploy_logic_changed=true
+        reasons+=("$part: deploy logic changed since live ${base:0:12}")
+        return
+      elif [[ "$path" =~ ${PATHS[$part]} ]]; then
+        matched=true
+      fi
+    done < "$diff"
+    if [ "$matched" = true ]; then
+      reasons+=("$part: changed since live ${base:0:12}")
+    else
+      printf -v "$part" %s false
+      reasons+=("$part: unchanged since live ${base:0:12}")
+    fi
   fi
 }
 
-# Command substitution runs in a subshell, so collect the reasons through a file.
-log=$(mktemp)
-trap 'rm -f "$log"' EXIT
-api=$(decide api "$API_BASE"; printf '%s\n' "${reasons[@]}" > "$log.api")
-worker=$(decide worker "$WORKER_BASE"; printf '%s\n' "${reasons[@]}" > "$log.worker")
-web=$(decide web "$WEB_BASE"; printf '%s\n' "${reasons[@]}" > "$log.web")
-reason=$(cat "$log.api" "$log.worker" "$log.web" | paste -sd ';' - | sed 's/;/; /g')
-rm -f "$log.api" "$log.worker" "$log.web"
+decide api "$API_BASE"
+decide worker "$WORKER_BASE"
+decide web "$WEB_BASE"
+printf -v reason '%s; ' "${reasons[@]}"
+reason=${reason%; }
+if [ "$deploy_logic_changed" = true ]; then
+  api=true
+  worker=true
+  web=true
+  reason+="; deploying every part after a change to the deploy logic"
+fi
 
 expected=$SHA
 if [ "$api" = false ]; then expected=$API_BASE; fi

@@ -127,6 +127,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-065](adr/0065-web-look-from-watsound.md) | The web client takes its look from WatSound |
 | [D-066](adr/0066-folded-search-filters.md) | Search filters fold away and show as chips |
 | [D-068](adr/0068-android-from-watsound.md) | The Android app starts from WatSound's, moved to the Watify API; manual DI and hand-written fakes (amends D-025) |
+| [D-079](adr/0079-ci-minutes-under-1000.md) | CI and deploy run the changed parts, with weekly CI, daily Cron and monthly Dependabot. |
 
 All decisions are accepted except D-068 (proposed); D-030 is superseded by D-031.
 

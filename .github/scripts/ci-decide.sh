@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Which parts of CI run for this commit (D-057, D-069). Called by the `prepare` job of
+# Which parts of CI run for this commit (D-057, D-079). Called by the `prepare` job of
 # .github/workflows/ci.yml; tested by .github/scripts/test-decide.sh.
 #
 # Prints key=value lines for $GITHUB_OUTPUT. Any doubt (no base, a failed lookup) means
@@ -10,9 +10,10 @@
 #   REF            the pushed ref, e.g. refs/heads/main
 #   SHA            the commit under test (default: HEAD)
 #   REPO           owner/name, for the GitHub API (gh)
+#   FORCED         true for a force push
 #   RUN_ID         this run's id, so the weekly check does not count itself
 #   PASSED_<PART>  "true" when the verified-merge check found the part passed (main only):
-#                  BACKEND BENCHMARKS WEB WEB_E2E IMAGES ANDROID GITLEAKS SEMGREP TRIVY
+#                  BACKEND BENCHMARKS WEB WEB_E2E IMAGES ANDROID SEMGREP TRIVY
 set -euo pipefail
 
 EVENT=${EVENT:?}
@@ -29,15 +30,15 @@ declare -A PART=(
   [backend]="^backend/|^infra/fly\.[^/]*\.toml$|^docs/architecture/data-model\.md$|$WORKFLOW"
   # The 10,000-track benchmarks (pytest marker `benchmark`): the code they measure, the seed,
   # the migrations that shape their catalogue, and the tests and fixtures themselves.
-  [benchmarks]="^backend/src/watify/search/|^backend/src/watify/search_index\.py$|^backend/src/watify/recs/|^backend/src/watify/seed\.py$|^backend/src/watify/migrations/|^backend/tests/integration/(test_search_benchmark|test_similar|test_recs_evaluate|conftest)\.py$|^backend/tests/database\.py$|$WORKFLOW"
+  [benchmarks]="^backend/src/watify/search/|^backend/src/watify/search_index\.py$|^backend/src/watify/recs/|^backend/src/watify/seed\.py$|^backend/src/watify/migrations/|^backend/tests/integration/(test_search_benchmark|test_similar|test_recs_evaluate|conftest)\.py$|^backend/tests/(conftest|database)\.py$|$WORKFLOW"
   [web]="^web/|^backend/openapi\.json$|^infra/contract/|$WORKFLOW"
   # The images and the optional compose stack (D-056): Dockerfiles, the locks they install
   # from and the compose files. A failed image build on deploy keeps the previous release.
   [images]="^backend/Dockerfile\.|^backend/\.dockerignore$|^backend/uv\.lock$|^compose[^/]*\.yaml$|^\.env\.compose$|^infra/compose/|^web/pnpm-lock\.yaml$|$WORKFLOW"
   [android]="^android/|^backend/openapi\.json$|$WORKFLOW"
-  # Semgrep reads the app code; Trivy reads the lockfiles and Gradle files (D-044, D-069).
-  [semgrep]="^backend/src/|^web/src/|^web/functions/|$WORKFLOW"
-  [trivy]="^backend/uv\.lock$|^web/pnpm-lock\.yaml$|^pnpm-lock\.yaml$|^package-lock\.json$|^android/.*\.gradle\.kts$|^android/gradle/libs\.versions\.toml$|$WORKFLOW"
+  # Semgrep reads the app code; Trivy reads the lockfiles and Gradle files (D-044, D-079).
+  [semgrep]="^backend/src/|^web/src/|^web/functions/|^\.semgrep[^/]*$|$WORKFLOW"
+  [trivy]="^backend/uv\.lock$|^web/pnpm-lock\.yaml$|^pnpm-lock\.yaml$|^package-lock\.json$|^android/.*(\.gradle(\.kts)?|gradle\.properties|gradle-wrapper\.properties|\.versions\.toml|gradle\.lockfile)$|^\.trivy[^/]*$|$WORKFLOW"
   # The decision scripts and their test.
   [decide-tests]="^\.github/scripts/|^\.github/workflows/(ci|deploy)\.yml$"
 )
@@ -52,6 +53,12 @@ reason=
 if [ "$EVENT" = workflow_dispatch ]; then
   mode=full
   reason="Started by hand: every part runs."
+elif [ "${FORCED:-false}" = true ]; then
+  mode=full
+  reason="Force push: every part runs."
+elif [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" != false ]; then
+  mode=full
+  reason="Incomplete git history: every part runs."
 elif [ "$EVENT" = schedule ]; then
   # Weekly. Same HEAD already green in an earlier scheduled run: only the scans, which can
   # find new vulnerabilities in unchanged lockfiles.
@@ -65,13 +72,17 @@ elif [ "$EVENT" = schedule ]; then
     mode=full
     reason="Weekly run: every part runs."
   fi
+elif [ "$EVENT" != push ]; then
+  mode=full
+  reason="Unknown event: every part runs."
 elif [ "$REF" != "$MAIN_REF" ]; then
   # A branch: compare with where it left main.
-  if base=$(git merge-base origin/main "$SHA" 2>/dev/null); then
+  if base=$(git merge-base --all refs/remotes/origin/main "$SHA" 2>/dev/null) && [[ "$base" =~ ^[0-9a-f]{40}$ ]]; then
     reason="Branch: compared with main at ${base:0:12}."
   else
     mode=full
-    reason="Branch: no common ancestor with origin/main, every part runs."
+    base=
+    reason="Branch: no unique merge base with origin/main, every part runs."
   fi
 else
   # main: compare with the newest main commit whose CI passed, so a failed push followed by
@@ -79,6 +90,7 @@ else
   candidates=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=50" \
     --jq '.workflow_runs[].head_sha' 2>/dev/null) || candidates=
   for candidate in $candidates; do
+    [[ "$candidate" =~ ^[0-9a-f]{40}$ ]] || continue
     [ "$candidate" = "$SHA" ] && continue
     if git cat-file -e "$candidate^{commit}" 2>/dev/null \
       && git merge-base --is-ancestor "$candidate" "$SHA" 2>/dev/null; then
@@ -94,18 +106,30 @@ else
   fi
 fi
 
-changed_files=
+changed_files=()
 if [ "$mode" = changed ]; then
-  changed_files=$(git diff --name-only "$base" "$SHA")
+  diff=$(mktemp)
+  trap 'rm -f "$diff"' EXIT
+  if git diff --name-only --no-renames -z "$base" "$SHA" > "$diff"; then
+    mapfile -d '' -t changed_files < "$diff"
+  else
+    mode=full
+    base=
+    reason="Could not read the changed paths: every part runs."
+  fi
 fi
 
-# changed <part>: true when a changed path matches the part's pattern.
+# Match both sides of renames as a deletion and an addition; keep paths with spaces or
+# newlines intact.
 changed() {
-  if [ -n "$changed_files" ] && grep -qE "${PART[$1]}" <<< "$changed_files"; then
-    echo true
-  else
-    echo false
-  fi
+  local path
+  for path in "${changed_files[@]}"; do
+    if [[ "$path" =~ ${PART[$1]} ]]; then
+      echo true
+      return
+    fi
+  done
+  echo false
 }
 
 # passed <PART>: the verified-merge check found it passed in the branch run.
@@ -116,10 +140,10 @@ passed() {
 
 # run <part> <PASSED name>
 run() {
-  if [ "$mode" = scans-only ] || passed "$2"; then
-    echo false
-  elif [ "$mode" = full ]; then
+  if [ "$mode" = full ]; then
     echo true
+  elif [ "$mode" = scans-only ] || passed "$2"; then
+    echo false
   else
     changed "$1"
   fi
@@ -127,37 +151,35 @@ run() {
 
 # scan <part> <PASSED name>: the scans run on a scans-only run too.
 scan() {
-  if passed "$2"; then
-    echo false
-  elif [ "$mode" = full ] || [ "$mode" = scans-only ]; then
+  if [ "$mode" = full ] || [ "$mode" = scans-only ]; then
     echo true
+  elif passed "$2"; then
+    echo false
   else
     changed "$1"
   fi
 }
 
-backend=$(run backend BACKEND)
-web=$(run web WEB)
 web_e2e=false
-if [ "$mode" != scans-only ] && ! passed WEB_E2E; then
-  if [ "$mode" = full ] || [ "$(changed backend)" = true ] || [ "$(changed web)" = true ]; then
+if [ "$mode" = full ]; then
+  web_e2e=true
+elif [ "$mode" = changed ] && ! passed WEB_E2E; then
+  if [ "$(changed backend)" = true ] || [ "$(changed web)" = true ]; then
     web_e2e=true
   fi
 fi
-gitleaks=true
-if passed GITLEAKS; then gitleaks=false; fi
 
 note "$reason"
 cat <<EOF
 mode=$mode
 base=$base
-backend=$backend
+backend=$(run backend BACKEND)
 benchmarks=$(run benchmarks BENCHMARKS)
-web=$web
+web=$(run web WEB)
 web-e2e=$web_e2e
 images=$(run images IMAGES)
 android=$(run android ANDROID)
-gitleaks=$gitleaks
+gitleaks=true
 semgrep=$(scan semgrep SEMGREP)
 trivy=$(scan trivy TRIVY)
 decide-tests=$(if [ "$mode" = full ]; then echo true; else changed decide-tests; fi)

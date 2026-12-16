@@ -9,7 +9,7 @@ Decisions: `docs/adr/`, one file per decision, plus one row in `docs/decisions-l
 
 ## Commands
 
-No Docker on developer machines (D-031): run native commands locally; GitHub Actions runs everything that needs Postgres or image builds, and deploys every green push to `main`.
+No Docker on developer machines (D-031): run native commands locally; GitHub Actions runs everything that needs Postgres or image builds, and deploys the parts a green push to `main` changed.
 
 - Local setup (Neon dev branch, `.env.local`, API, web, console mailer): [docs/operations/local-dev.md](docs/operations/local-dev.md).
 - Backend (in `backend/`): `uv run pytest`, `uv run ruff check . && uv run ruff format --check .`, `uv run pyright`, `uv run python -m watify.export_openapi` after any API change. Run the API: `uv run uvicorn --factory watify.api:create_app --reload`.

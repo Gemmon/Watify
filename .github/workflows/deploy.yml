@@ -1,6 +1,6 @@
 # CD: after CI passes on main, deploy the API to Fly.io, then the worker (D-047), and the
 # web client to Cloudflare Pages, then check that /api/healthz on Pages reports the expected
-# commit (D-027, D-031). Only the parts that changed since what is live deploy (D-069,
+# commit (D-027, D-031). Only the parts that changed since what is live deploy (D-079,
 # .github/scripts/deploy-decide.sh); a push that changes none of them runs preflight only.
 # Run it by hand to deploy every part, or with an older SHA to roll back.
 #
@@ -70,6 +70,7 @@ jobs:
           fi
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
         if: steps.secrets.outputs.ready == 'true' && github.event_name != 'workflow_dispatch'
+        continue-on-error: true
       - id: live
         name: What is live now (an empty answer deploys that part)
         if: steps.secrets.outputs.ready == 'true' && github.event_name != 'workflow_dispatch'
@@ -78,21 +79,23 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          sha_or_empty() { grep -xE '[0-9a-f]{40}' || true; }
+          set -o pipefail
+          sha_or_empty() { awk 'NR == 1 && length($0) == 40 && /^[0-9a-f]+$/ { sha = $0 } END { if (NR == 1 && sha != "") print sha }'; }
           # API: the X-Release header of /healthz. It may be stopped (scale to zero).
           api=
           for _ in $(seq 1 10); do
-            api=$(curl -fsS -D - -o /dev/null https://watify-api.fly.dev/healthz 2>/dev/null \
-              | tr -d '\r' | awk 'tolower($1) == "x-release:" { print $2 }' | sha_or_empty) && [ -n "$api" ] && break
+            api=$(curl -fsS --max-time 10 -D - -o /dev/null https://watify-api.fly.dev/healthz 2>/dev/null \
+              | tr -d '\r' | awk 'tolower($1) == "x-release:" { print $2 }' | sha_or_empty) || api=
+            [ -n "$api" ] && break
             sleep 3
           done
           # Worker: the label of its image (deployed with --image-label <sha>).
           worker=$(flyctl image show --app watify-worker --json 2>/dev/null \
-            | jq -r 'if type == "array" then .[0].Tag else .Tag end // empty' 2>/dev/null | sha_or_empty) || worker=
+            | jq -r 'if type == "array" then (select(length == 1) | .[0].Tag) else .Tag end // empty' 2>/dev/null | sha_or_empty) || worker=
           # Web: the commit of the deployment Pages serves in production.
-          web=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+          web=$(curl -fsS --max-time 15 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/watify" 2>/dev/null \
-            | jq -r '.result.canonical_deployment.deployment_trigger.metadata.commit_hash // empty' 2>/dev/null | sha_or_empty) || web=
+            | jq -r 'select(.success == true) | .result.canonical_deployment.deployment_trigger.metadata.commit_hash // empty' 2>/dev/null | sha_or_empty) || web=
           echo "Live: api=${api:-unknown} worker=${worker:-unknown} web=${web:-unknown}"
           {
             echo "api=$api"
@@ -109,11 +112,17 @@ jobs:
           WORKER_BASE: ${{ steps.live.outputs.worker }}
           WEB_BASE: ${{ steps.live.outputs.web }}
         run: |
-          bash .github/scripts/deploy-decide.sh | tee -a "$GITHUB_OUTPUT"
-          if grep -q '^api=false' "$GITHUB_OUTPUT" && grep -q '^worker=false' "$GITHUB_OUTPUT" \
-            && grep -q '^web=false' "$GITHUB_OUTPUT"; then
-            echo "::notice title=Nothing to deploy::$(grep '^reason=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2-)"
+          deploy_all() {
+            printf '%s\n' api=true worker=true web=true "api-expected=$SHA" "reason=$1"
+          }
+          if [ "$EVENT" = workflow_dispatch ]; then
+            # A rollback can target a commit from before the decision script existed.
+            decision=$(deploy_all "Started by hand: every part deploys.")
+          elif ! decision=$(bash .github/scripts/deploy-decide.sh); then
+            decision=$(deploy_all "The decision script failed: every part deploys.")
           fi
+          printf '%s\n' "$decision" >> "$GITHUB_OUTPUT"
+          echo "::notice title=What deploys::$(sed -n 's/^reason=//p' <<< "$decision")"
 
   api:
     needs: preflight
@@ -161,13 +170,14 @@ jobs:
   # database the new worker code expects. A skipped or failed worker deploy blocks nothing:
   # the API, the web and the smoke test do not wait for it, and jobs simply stay queued
   # until a worker runs (D-047). The job creates the Fly app on its first run. It runs when
-  # its own files changed, also when the API had nothing to deploy (D-069).
+  # its own files changed, also when the API had nothing to deploy (D-079).
   worker:
     needs: [preflight, api]
     if: >-
       ${{ !cancelled() && needs.preflight.result == 'success'
       && needs.preflight.outputs.ready == 'true' && needs.preflight.outputs.worker == 'true'
-      && (needs.api.result == 'success' || needs.api.result == 'skipped') }}
+      && (needs.api.result == 'success'
+          || (needs.api.result == 'skipped' && needs.preflight.outputs.api == 'false')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:

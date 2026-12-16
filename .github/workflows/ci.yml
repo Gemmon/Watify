@@ -2,7 +2,7 @@
 # always runs and is the one check to read (D-040). Developers need no Docker: Postgres and
 # the image builds run here.
 #
-# What runs (D-069, .github/scripts/ci-decide.sh): a branch is compared with where it left
+# What runs (D-079, .github/scripts/ci-decide.sh): a branch is compared with where it left
 # main; main is compared with its last commit whose CI passed, so a failed push is checked
 # again by the next one; any doubt runs everything. A weekly `schedule` run on main runs every
 # part, or only the security scans when that HEAD already passed a weekly run. It does not
@@ -18,12 +18,12 @@ on:
   push:
     branches: ["**"]
   schedule:
-    # Weekly, Monday 02:17 UTC, off the hour and outside working hours (D-069).
+    # Weekly, Monday 02:17 UTC, off the hour and outside working hours (D-079).
     - cron: "17 2 * * 1"
   workflow_dispatch:
 
 # One group per branch. On branches a newer push cancels the running one; on main runs are
-# never cancelled in progress and queue in push order, so deploys follow the same order.
+# never cancelled in progress. A newer push can replace a pending run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -64,7 +64,7 @@ jobs:
         # tested exactly these files. Any other case, or any error here, leaves the decision to
         # ci-decide.sh below.
         id: verify
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.forced
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -72,11 +72,14 @@ jobs:
             echo "::notice title=Not a verified merge::$1"
             exit 0
           }
-          read -r _ _ p2 extra <<< "$(git rev-list --parents -n 1 HEAD)"
+          parents=$(git rev-list --parents -n 1 HEAD) || full "Could not read the parents of $GITHUB_SHA."
+          read -r _ _ p2 extra <<< "$parents"
           if [ -z "${p2:-}" ] || [ -n "${extra:-}" ]; then
             full "$GITHUB_SHA is not a merge of two parents (a direct push, a squash or a rebase merge)."
           fi
-          if [ "$(git rev-parse "HEAD^{tree}")" != "$(git rev-parse "$p2^{tree}")" ]; then
+          tree=$(git rev-parse --verify "HEAD^{tree}") || full "Could not read the tree of $GITHUB_SHA."
+          branch_tree=$(git rev-parse --verify "$p2^{tree}") || full "Could not read the tree of $p2."
+          if [ "$tree" != "$branch_tree" ]; then
             full "The merge's tree differs from its second parent $p2: main moved after the branch run, or the merge changed files."
           fi
           # head_sha together with status=success returns no runs (GitHub API), so filter here.
@@ -85,8 +88,8 @@ jobs:
             || full "Could not list the CI runs of $p2."
           [ -n "$run" ] || full "No successful CI run for $p2."
           read -r id url <<< "$run"
-          # Per part: passed in that run (a job skipped there, by its path filter or as an
-          # earlier verified run, runs here). Steps are matched by name prefix.
+          # Only successful jobs and steps prove that a part ran there. Steps are matched
+          # by name prefix. Gitleaks checks pushed commits and runs on this push as well.
           # shellcheck disable=SC2016 # jq variables, not shell ones
           passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '
             def job($n): first(.jobs[] | select(.name == $n)) // {};
@@ -100,7 +103,6 @@ jobs:
             "passed-web-e2e=\(passed("web-e2e"))",
             "passed-images=\(passed("images"))",
             "passed-android=\(passed("android"))",
-            "passed-gitleaks=\(steps_passed("prepare"; "Scan gitleaks"))",
             "passed-semgrep=\(steps_passed("prepare"; "Scan Semgrep"))",
             "passed-trivy=\(steps_passed("prepare"; "Scan Trivy"))"') \
             || full "Could not read the jobs of run $url."
@@ -113,7 +115,7 @@ jobs:
           echo "::notice title=Verified merge::The tree of $GITHUB_SHA equals that of $p2, whose CI passed: $url"
 
       - name: Decide what runs
-        # .github/scripts/ci-decide.sh (D-069): a branch is compared with where it left main;
+        # .github/scripts/ci-decide.sh (D-079): a branch is compared with where it left main;
         # main with its last commit whose CI passed; the weekly run runs everything, or only
         # the scans when this HEAD already passed a weekly run; a run started by hand runs
         # everything. Parts the verified merge above found passed are skipped.
@@ -125,31 +127,35 @@ jobs:
           SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
+          FORCED: ${{ github.event.forced }}
           PASSED_BACKEND: ${{ steps.verify.outputs.passed-backend }}
           PASSED_BENCHMARKS: ${{ steps.verify.outputs.passed-benchmarks }}
           PASSED_WEB: ${{ steps.verify.outputs.passed-web }}
           PASSED_WEB_E2E: ${{ steps.verify.outputs.passed-web-e2e }}
           PASSED_IMAGES: ${{ steps.verify.outputs.passed-images }}
           PASSED_ANDROID: ${{ steps.verify.outputs.passed-android }}
-          PASSED_GITLEAKS: ${{ steps.verify.outputs.passed-gitleaks }}
           PASSED_SEMGREP: ${{ steps.verify.outputs.passed-semgrep }}
           PASSED_TRIVY: ${{ steps.verify.outputs.passed-trivy }}
         run: |
-          bash .github/scripts/ci-decide.sh | tee -a "$GITHUB_OUTPUT"
-          echo "::notice title=What runs::$(grep '^reason=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2-)"
+          if ! decision=$(bash .github/scripts/ci-decide.sh); then
+            decision=$(printf '%s=true\n' backend benchmarks web web-e2e images android gitleaks semgrep trivy decide-tests)
+            decision+=$'\nreason=The decision script failed: every part runs.'
+          fi
+          printf '%s\n' "$decision" >> "$GITHUB_OUTPUT"
+          echo "::notice title=What runs::$(sed -n 's/^reason=//p' <<< "$decision")"
 
       - name: The decision scripts pass their tests
-        # When the scripts or the workflows that call them change (D-069).
+        # When the scripts or the workflows that call them change (D-079).
         if: steps.decide.outputs.decide-tests == 'true'
         run: bash .github/scripts/test-decide.sh
 
-      # Security scans (D-044, D-069): gitleaks on every push, as a secret can sit anywhere;
+      # Security scans (D-044, D-079): gitleaks on every push, as a secret can sit anywhere;
       # Semgrep when the app code changes and Trivy when a lockfile or Gradle file changes;
       # all three in the weekly run, which finds new vulnerabilities in unchanged lockfiles.
       # Steps of this job, not jobs of their own (D-057); each runs even when an earlier one
-      # failed, so a run reports all three. A verified merge skips those that passed.
+      # failed. A verified merge may reuse Semgrep and Trivy results from the same tree.
       - name: Scan gitleaks (secrets in the pushed commits)
-        if: steps.decide.outputs.gitleaks == 'true'
+        if: ${{ !cancelled() && steps.decide.outputs.gitleaks == 'true' }}
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           # Authenticated owner lookup: without it the action's unauthenticated API call can
@@ -307,7 +313,7 @@ jobs:
         if: env.CHECKS == 'true'
         run: uv run pytest tests/integration -rs -m "not benchmark" --durations=15
       - name: Benchmarks, search and similar on 10,000 seeded tracks
-        # Only when their paths change and in the weekly run (D-057, D-069); the report goes to the job
+        # Only when their paths change and in the weekly run (D-057, D-079); the report goes to the job
         # summary. The verified-merge check in `prepare` reads this step's name.
         if: ${{ !cancelled() && env.BENCHMARKS == 'true' }}
         run: uv run pytest tests/integration -rs -m benchmark --durations=15
@@ -487,7 +493,7 @@ jobs:
   images:
     # The API and worker images, then the optional local stack (D-056) started from them:
     # one job, so the images are built once (D-057). Runs when the Dockerfiles, the locks
-    # or the compose files change, and in the weekly run (D-069). infra/compose/smoke.py uploads a fixture
+    # or the compose files change, and in the weekly run (D-079). infra/compose/smoke.py uploads a fixture
     # and waits for ready and analysed.
     needs: prepare
     if: ${{ !cancelled() && needs.prepare.outputs.images == 'true' }}
@@ -583,7 +589,12 @@ jobs:
     steps:
       - name: Every triggered job passed
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
+          PREPARE_RESULT: ${{ needs.prepare.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+          WEB_E2E_RESULT: ${{ needs.web-e2e.result }}
+          IMAGES_RESULT: ${{ needs.images.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
           VERIFIED_RUN: ${{ needs.prepare.outputs.verified-run }}
           VERIFIED_SHA: ${{ needs.prepare.outputs.verified-sha }}
           BACKEND: ${{ needs.prepare.outputs.backend }}
@@ -596,8 +607,29 @@ jobs:
           SEMGREP: ${{ needs.prepare.outputs.semgrep }}
           TRIVY: ${{ needs.prepare.outputs.trivy }}
         run: |
-          echo "$RESULTS"
-          if echo "$RESULTS" | grep -qE '"(failure|cancelled)"'; then exit 1; fi
+          require_result() {
+            local job=$1 requested=$2 result=$3
+            case "$requested:$result" in
+              true:success|false:skipped) return 0 ;;
+              *)
+                echo "::error::$job was requested as '$requested' and returned '$result'."
+                exit 1 ;;
+            esac
+          }
+          require_result prepare true "$PREPARE_RESULT"
+          for flag in "$BACKEND" "$BENCHMARKS"; do
+            case "$flag" in
+              true|false) ;;
+              *) echo "::error::Missing or invalid backend or benchmarks decision."; exit 1 ;;
+            esac
+          done
+          backend_requested=false
+          if [ "$BACKEND" = true ] || [ "$BENCHMARKS" = true ]; then backend_requested=true; fi
+          require_result backend "$backend_requested" "$BACKEND_RESULT"
+          require_result web "$WEB" "$WEB_RESULT"
+          require_result web-e2e "$WEB_E2E" "$WEB_E2E_RESULT"
+          require_result images "$IMAGES" "$IMAGES_RESULT"
+          require_result android "$ANDROID" "$ANDROID_RESULT"
           if [ -n "$VERIFIED_RUN" ]; then
             echo "::notice title=Verified merge::$GITHUB_SHA has the tree of $VERIFIED_SHA, whose CI passed: $VERIFIED_RUN"
             {
@@ -605,7 +637,7 @@ jobs:
               echo
               echo "\`$GITHUB_SHA\` has the same tree as \`$VERIFIED_SHA\`, whose CI run passed: $VERIFIED_RUN"
               echo
-              echo "The parts that passed there were skipped here; the rest ran here and passed."
+              echo "Changed parts without a reusable result ran here and passed."
               echo
               echo "| Part | Ran here |"
               echo "|---|---|"

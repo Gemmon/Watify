@@ -1,5 +1,5 @@
 # Dependabot version updates (D-044, #46): one monthly update per ecosystem and directory
-# (monthly since D-069: every update PR is a CI run), minor and patch updates grouped into one
+# (monthly since D-079: every update PR is a CI run), minor and patch updates grouped into one
 # PR so the team reviews a few PRs a month, not dozens.
 # Major updates stay one PR each. Security updates are opened by Dependabot as they appear.
 version: 2

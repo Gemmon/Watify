@@ -58,7 +58,7 @@ What this shows:
 - A full run costs about the same as before (the images and compose check share one job; the benchmarks are a step of `backend`). Full runs happen on `main` when the merge is not verified, and on pushes that change `ci.yml`.
 - A verified merge into `main` skips every part the branch run passed. What still runs is what the branch run skipped: for a typical feature, `images` (about 3 minutes with a warm cache) and the benchmarks (a `backend` job of about 4 minutes), plus `prepare` and `ci-gate`: about 9 minutes instead of about 20. Not measured yet: the first verified merge is the merge of #92 itself.
 
-## Per run, typical
+## Per run before #125
 
 | Push touches | Billed min per run |
 |---|---|
@@ -73,8 +73,34 @@ What this shows:
 
 `prepare` and `ci-gate` bill a minute each; `prepare` does about 50 s of work (checkout, filters, three scans). At 2,000 minutes a month (D-007), a feature pushed twice and merged costs about 35 minutes with its deploy (2 × 11, about 9 for the verified merge, 3 to 5 for the deploy), so about 55 such features a month. `concurrency` (`ci-<ref>`) cancels a superseded branch run; runs on `main` are never cancelled in progress.
 
-## Nightly run on `main`
+## Nightly runs before #125
 
-`ci.yml` also runs on a `schedule` (02:17 UTC), as a full run like a non-verified push to `main`: 19 to 23 billed minutes. When `main`'s HEAD already has a green scheduled run, the nightly skips itself and bills 2 minutes (`prepare`, `ci-gate`). Worst case, a push to `main` every day: about 30 x 21 = 630 minutes a month, a third of the 2,000 free minutes (D-007). Typical for this team (a few merge days a week): about 4 full runs a week and idle nights at 2 minutes, roughly 350 to 400 minutes a month. Estimate, not yet measured: add the first real nightly run here. If the budget gets tight, cut the cron to weekdays.
+`ci.yml` also runs on a `schedule` (02:17 UTC), as a full run like a non-verified push to `main`: 19 to 23 billed minutes. When `main`'s HEAD already has a green scheduled run, the nightly skips itself and bills 2 minutes (`prepare`, `ci-gate`). Worst case, a push to `main` every day: about 30 x 21 = 630 minutes a month, a third of the 2,000 free minutes (D-007). Typical for this team (a few merge days a week): about 4 full runs a week and idle nights at 2 minutes, roughly 350 to 400 minutes a month. This was the estimate at the time.
 
 Recheck against Settings → Billing → Usage once a month, and add a row here when a job is added (Android #48).
+
+## Under 1,000 a month
+
+Issue #125 targets fewer than 1,000 billed minutes per month (D-079). The estimate uses the push mix from 2026-12-08 to 2026-12-15 inclusive, with 21 branch pushes and 8 pushes to `main` over eight days.
+
+### Monthly estimate
+
+| What | Per month | Billed minutes each | Minutes |
+|---|---:|---:|---:|
+| Branch pushes, mostly web or backend | ~56 | ~8 | ~450 |
+| Dependabot pushes (monthly, six ecosystems) | ~6 | ~10 | ~60 |
+| Pushes to `main` (half verified merges) | ~30 | ~5 | ~150 |
+| Deploy by part | ~30 | ~3 | ~90 |
+| Weekly CI | ~4 | ~25 | ~100 |
+| Daily Cron | 30 | 1 | 30 |
+| Total | | | ~880 |
+
+### Measured runs
+
+Fill in the branch row after the first CI run, and the `main` rows after the first docs-only push following the merge. For each run, record the run link, job durations and total billed minutes. The expected docs-only jobs are `prepare` and `ci-gate` in CI and `preflight` in Deploy.
+
+| Run | Run link | Jobs and seconds | Billed minutes |
+|---|---|---|---|
+| Branch CI | Pending first run | Pending | Pending |
+| Docs-only push to `main`, CI | Pending first post-merge docs push | Pending | Pending |
+| Same docs-only push, Deploy | Pending first post-merge docs push | Pending | Pending |
