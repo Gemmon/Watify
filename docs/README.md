@@ -127,10 +127,9 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-064](adr/0064-k6-load-test-workflow.md) | The k6 load test runs in a manual workflow on the API started in the job |
 | [D-065](adr/0065-web-look-from-watsound.md) | The web client takes its look from WatSound |
 | [D-066](adr/0066-folded-search-filters.md) | Search filters fold away and show as chips |
-| [D-068](adr/0068-android-from-watsound.md) | The Android app starts from WatSound's, moved to the Watify API; manual DI and hand-written fakes (superseded by D-071) |
+| [D-068](adr/0068-android-from-watsound.md) | The Android app starts from WatSound's, moved to the Watify API; manual DI and hand-written fakes (amends D-025) |
 | [D-069](adr/0069-faster-processing.md) | Faster processing: one measuring decode, uploads before analysis (amends D-041) |
 | [D-070](adr/0070-uploads-finish-without-the-page.md) | Uploads finish and publish without the page |
-| [D-071](adr/0071-android-with-expo.md) | The Android app is built with Expo (supersedes D-004, D-025, D-068) |
 | [D-072](adr/0072-limiter-sound.md) | Loudness by one gain and a limiter (amends D-018, D-041, D-069) |
 | [D-074](adr/0074-worker-looks-for-arrived-uploads.md) | The worker looks for uploads that have arrived |
 | [D-075](adr/0075-edit-renew-and-discard-uploads.md) | Editing a track, renewing an upload and discarding a draft |
@@ -138,7 +137,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-077](adr/0077-web-upload-manager.md) | Send audio on pick and keep uploads running across web routes. |
 | [D-078](adr/0078-resume-web-uploads.md) | Resume submitted web uploads from a local browser copy. |
 
-Superseded: D-004, D-025 and D-068 by D-071, D-019 by D-062, D-030 by D-031.
+Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 
 ## Research
 

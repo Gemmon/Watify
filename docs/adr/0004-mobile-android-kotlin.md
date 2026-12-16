@@ -1,6 +1,6 @@
 # D-004. Mobile: Android first, native Kotlin + Jetpack Compose + Media3
 
-- Status: superseded by D-071 (2026-12-16, the user: Expo)
+- Status: accepted
 - Date: 2026-11-22
 - Decided by: user (research: results/mobile-researcher.md section 1)
 - Log: [decisions log](../decisions-log.md)

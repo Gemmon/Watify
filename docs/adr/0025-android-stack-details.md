@@ -1,6 +1,6 @@
 # D-025. Android stack details
 
-- Status: superseded by D-071 (2026-12-16, the user: Expo)
+- Status: accepted
 - Date: 2026-11-22
 - Decided by: main agent recommendation from research; accepted by user 2026-11-22 at split review
 - Log: [decisions log](../decisions-log.md)

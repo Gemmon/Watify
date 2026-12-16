@@ -173,8 +173,6 @@ Goal: a React SPA with a player that never stops on navigation, and screens for 
 
 ## 12. Mobile app (Android)
 
-The Android app will be built with Expo and replace the Kotlin app described here (D-071, 2026-12-16); it gets its own plan.
-
 Goal: a native Android app with background playback, uploads from the device and the same features as the web (D-004, D-025).
 
 - Kotlin 2, Compose Material 3, Navigation Compose, manual DI (D-068), Retrofit + OkHttp + kotlinx.serialization with an openapi-generator client; build variants `dev` (the locally running API via `10.0.2.2`) and `prod` (`https://<pages-domain>/api`, the same proxy as the web, so a VPS move needs no app release; D-023).
