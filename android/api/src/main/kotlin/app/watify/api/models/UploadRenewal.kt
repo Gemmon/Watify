@@ -33,7 +33,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * What the PUTs will send. The types may differ from those of `POST /tracks`.
+ * What the PUTs will send. The types may differ from those of `POST /tracks`; the `content_type` of an upload in parts stays what it was.
  *
  * @param contentType The original's media type: audio/_*, or application/ogg, video/mp4, video/webm; the PUT must send exactly this
  * @param coverContentType Ask for a cover upload URL too, also when the draft was made without one. A cover that was already sent stays when this is left out.

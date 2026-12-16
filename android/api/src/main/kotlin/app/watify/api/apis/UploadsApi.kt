@@ -13,6 +13,7 @@ import app.watify.api.models.Problem
 import app.watify.api.models.Track
 import app.watify.api.models.TrackChanges
 import app.watify.api.models.TrackDraft
+import app.watify.api.models.UploadParts
 import app.watify.api.models.UploadRenewal
 
 interface UploadsApi {
@@ -72,7 +73,7 @@ interface UploadsApi {
     /**
      * POST tracks/{track_id}/renew-upload
      * Get new upload URLs for the same draft
-     * For an upload whose URL expired, or that needs a cover URL it did not ask for. The draft stays the same and does not count towards the daily quota again. Earlier URLs keep working until they expire. 409 once the upload has ended (&#x60;track_status&#x60; says how), 410 &#x60;upload-draft-expired&#x60; when the draft is older than 24 hours.
+     * For an upload whose URL expired, or that needs a cover URL it did not ask for (for multipart drafts, this endpoint signs only the cover). Renewing does not count towards the quota again. Earlier URLs keep working until they expire. 409 once the upload has ended (&#x60;track_status&#x60; says how), 410 &#x60;upload-draft-expired&#x60; when the draft is older than 24 hours.
      * Responses:
      *  - 200: Successful Response
      *  - 401: Unauthorized
@@ -88,6 +89,26 @@ interface UploadsApi {
      */
     @POST("tracks/{track_id}/renew-upload")
     suspend fun renewTrackUpload(@Path("track_id") trackId: java.util.UUID, @Body uploadRenewal: UploadRenewal): Response<TrackDraft>
+
+    /**
+     * POST tracks/{track_id}/upload-parts
+     * Which parts of an upload have arrived, and URLs for the others
+     * For a draft made with &#x60;size_bytes&#x60;: the first call starts the transfer, and the same call continues one that was cut off, also from another page or hours later. PUT each missing part to its URL, then call &#x60;complete&#x60; (the server finishes by itself if the client is gone). Call again for new URLs when these expire. A part that arrived with the wrong size is missing. 404 when the draft is gone, 410 &#x60;upload-draft-expired&#x60; when it is older than 24 hours, 409 &#x60;illegal-transition&#x60; once the upload has ended (&#x60;track_status&#x60; says how), 409 &#x60;upload-not-in-parts&#x60; for a draft made without &#x60;size_bytes&#x60;.
+     * Responses:
+     *  - 200: Successful Response
+     *  - 401: Unauthorized
+     *  - 403: Forbidden
+     *  - 404: Not Found
+     *  - 409: Conflict
+     *  - 410: Gone
+     *  - 422: Validation Error
+     *  - 429: Too Many Requests
+     *
+     * @param trackId ID of the multipart draft
+     * @return [UploadParts]
+     */
+    @POST("tracks/{track_id}/upload-parts")
+    suspend fun signTrackUploadParts(@Path("track_id") trackId: java.util.UUID): Response<UploadParts>
 
     /**
      * PATCH tracks/{track_id}

@@ -6,9 +6,21 @@ export function putFile(
   target: { url: string; headers: Record<string, string> },
   file: Blob,
   onProgress?: (loaded: number, total: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('The upload was cancelled.', 'AbortError'))
+      return
+    }
     const xhr = new XMLHttpRequest()
+    const abort = () => {
+      xhr.abort()
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+    xhr.onloadend = () => {
+      signal?.removeEventListener('abort', abort)
+    }
     xhr.open('PUT', target.url)
     for (const [name, value] of Object.entries(target.headers)) xhr.setRequestHeader(name, value)
     xhr.upload.onprogress = (event) => {

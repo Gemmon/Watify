@@ -4,6 +4,8 @@ Only boto3's plain S3 client is used, so the same code talks to SeaweedFS (local
 Cloudflare R2 (production). Presigned URLs are credentials: never log them.
 """
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -20,6 +22,9 @@ if TYPE_CHECKING:
 
 _DELETE_BATCH = 1000
 _MISSING = frozenset({"404", "NoSuchKey", "NotFound"})
+_NO_UPLOAD = "NoSuchUpload"  # the multipart upload was completed or aborted, or never was
+# Answers to CompleteMultipartUpload that mean "not with these parts".
+_NOT_COMPLETED = frozenset({_NO_UPLOAD, "InvalidPart", "InvalidPartOrder", "EntityTooSmall"})
 
 BACKUPS_PREFIX = "backups/"
 
@@ -58,6 +63,19 @@ def avatar_key(user_id: str, avatar_id: str) -> str:
     return f"avatars/{user_id}/{avatar_id}"
 
 
+@dataclass(frozen=True)
+class StoredPart:
+    """A part of an unfinished multipart upload."""
+
+    number: int
+    size: int
+    etag: str
+
+
+def _code(error: ClientError) -> str | None:
+    return error.response.get("Error", {}).get("Code")
+
+
 class Storage:
     def __init__(self, settings: Settings) -> None:
         self.bucket = settings.r2_bucket
@@ -84,6 +102,83 @@ class Storage:
             ExpiresIn=expires,
         )
 
+    def create_multipart(self, key: str, content_type: str) -> str:
+        """Start a multipart upload (D-076); returns its id."""
+        response = self._client.create_multipart_upload(
+            Bucket=self.bucket, Key=key, ContentType=content_type
+        )
+        return response["UploadId"]
+
+    def presign_part(self, key: str, upload_id: str, number: int, expires: int = 900) -> str:
+        """URL for the PUT of one part; key, upload and part number are signed, no header is."""
+        return self._client.generate_presigned_url(
+            "upload_part",
+            Params={
+                "Bucket": self.bucket,
+                "Key": key,
+                "UploadId": upload_id,
+                "PartNumber": number,
+            },
+            ExpiresIn=expires,
+        )
+
+    def list_parts(self, key: str, upload_id: str) -> list[StoredPart] | None:
+        """The parts that arrived whole, by number, or None when the upload is not open."""
+        parts: list[StoredPart] = []
+        try:
+            for page in self._client.get_paginator("list_parts").paginate(
+                Bucket=self.bucket, Key=key, UploadId=upload_id
+            ):
+                parts += [
+                    StoredPart(part["PartNumber"], part["Size"], part["ETag"])
+                    for part in page.get("Parts", [])
+                    if "PartNumber" in part and "Size" in part and "ETag" in part
+                ]
+        except ClientError as error:
+            if _code(error) == _NO_UPLOAD:
+                return None
+            raise
+        return parts
+
+    def complete_multipart(self, key: str, upload_id: str, parts: Sequence[StoredPart]) -> bool:
+        """Make one object of `parts`, as `list_parts` gave them.
+
+        False when storage has other parts by now, or the upload is not open any more.
+        """
+        try:
+            self._client.complete_multipart_upload(
+                Bucket=self.bucket,
+                Key=key,
+                UploadId=upload_id,
+                MultipartUpload={
+                    "Parts": [{"PartNumber": part.number, "ETag": part.etag} for part in parts]
+                },
+            )
+        except ClientError as error:
+            if _code(error) in _NOT_COMPLETED:
+                return False
+            raise
+        return True
+
+    def abort_multiparts(self, prefix: str) -> int:
+        """Abort every unfinished multipart upload under a prefix, with its parts; how many."""
+        aborted = 0
+        for page in self._client.get_paginator("list_multipart_uploads").paginate(
+            Bucket=self.bucket, Prefix=prefix
+        ):
+            for upload in page.get("Uploads", []):
+                if "Key" not in upload or "UploadId" not in upload:
+                    continue
+                try:
+                    self._client.abort_multipart_upload(
+                        Bucket=self.bucket, Key=upload["Key"], UploadId=upload["UploadId"]
+                    )
+                except ClientError as error:
+                    if _code(error) != _NO_UPLOAD:
+                        raise
+                aborted += 1
+        return aborted
+
     def presign_get(self, key: str, expires: int = 3600) -> str:
         """URL for GET; Range requests work because Range is not part of the signature."""
         return self._client.generate_presigned_url(
@@ -97,7 +192,7 @@ class Storage:
         try:
             response = self._client.head_object(Bucket=self.bucket, Key=key)
         except ClientError as error:
-            if error.response.get("Error", {}).get("Code") in _MISSING:
+            if _code(error) in _MISSING:
                 return None
             raise
         return response["ContentLength"]
@@ -107,7 +202,7 @@ class Storage:
         try:
             response = self._client.head_object(Bucket=self.bucket, Key=key)
         except ClientError as error:
-            if error.response.get("Error", {}).get("Code") in _MISSING:
+            if _code(error) in _MISSING:
                 return None
             raise
         return response["LastModified"]
@@ -119,7 +214,7 @@ class Storage:
                 Bucket=self.bucket, Key=key, Range=f"bytes=0-{length - 1}"
             )
         except ClientError as error:
-            code = error.response.get("Error", {}).get("Code")
+            code = _code(error)
             if code in _MISSING:
                 return None
             if code == "InvalidRange":  # an empty object
@@ -142,7 +237,7 @@ class Storage:
         try:
             self._client.download_file(self.bucket, key, str(path))
         except ClientError as error:
-            if error.response.get("Error", {}).get("Code") in _MISSING:
+            if _code(error) in _MISSING:
                 return False
             raise
         return True
@@ -151,7 +246,12 @@ class Storage:
         self._client.delete_object(Bucket=self.bucket, Key=key)
 
     def delete_prefix(self, prefix: str) -> int:
-        """Delete every object under a prefix; returns how many were deleted."""
+        """Delete every object under a prefix; returns how many were deleted.
+
+        Unfinished multipart uploads are no objects, yet their parts take space: they are
+        aborted first, so that none can become an object after the listing.
+        """
+        self.abort_multiparts(prefix)
         deleted = 0
         paginator = self._client.get_paginator("list_objects_v2")
         for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):

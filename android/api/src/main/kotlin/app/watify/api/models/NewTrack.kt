@@ -40,6 +40,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param description
  * @param detailsPending The user is still filling in the form: the file can be sent, but the upload is not finished, by the server or by `complete`, until `PATCH /tracks/{id}` sets this to false. A draft left like this is deleted after 24 hours.
  * @param publishWhenReady Publish the track as soon as it is processed, without a call to `POST /tracks/{id}/publish`. It stays `ready` if the account may no longer upload by then, or if a moderator had to clear it first.
+ * @param sizeBytes The exact size of the file. Send it to upload the file in parts, so that a transfer that was cut off can go on: `upload` is then null, and `POST /tracks/{id}/upload-parts` gives the URLs. Leave it out to send the file with one PUT.
  * @param tags
  * @param visibility
  */
@@ -68,6 +69,10 @@ data class NewTrack (
     /* Publish the track as soon as it is processed, without a call to `POST /tracks/{id}/publish`. It stays `ready` if the account may no longer upload by then, or if a moderator had to clear it first. */
     @SerialName(value = "publish_when_ready")
     val publishWhenReady: kotlin.Boolean? = false,
+
+    /* The exact size of the file. Send it to upload the file in parts, so that a transfer that was cut off can go on: `upload` is then null, and `POST /tracks/{id}/upload-parts` gives the URLs. Leave it out to send the file with one PUT. */
+    @SerialName(value = "size_bytes")
+    val sizeBytes: kotlin.Int? = null,
 
     @SerialName(value = "tags")
     val tags: kotlin.collections.List<kotlin.String>? = null,

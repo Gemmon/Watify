@@ -86,11 +86,12 @@ class Uploader(
             is ApiResult.Failure -> failed(job.id, result.failure)
             is ApiResult.Success -> {
                 val answer = result.value
+                val upload = answer.upload ?: return failed(job.id, ApiFailure.Unexpected("Missing audio upload link"))
                 val draft = Draft(
                     trackId = answer.track.id.toString(),
-                    audio = answer.upload.toPut(),
+                    audio = upload.toPut(),
                     cover = answer.coverUpload?.toPut(),
-                    expiresAtMillis = answer.upload.expiresAt.toInstant().toEpochMilli(),
+                    expiresAtMillis = upload.expiresAt.toInstant().toEpochMilli(),
                 )
                 store.update(job.id) { it.copy(draft = draft, stage = UploadStage.Sending, percent = 0, message = null) }
                     ?: return Step.Stop(Outcome.Finished)

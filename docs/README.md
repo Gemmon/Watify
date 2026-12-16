@@ -43,10 +43,10 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-072 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-078 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
-| [Upload split](plan/uploads-split.md) | The draft issues for faster uploads that do not need the page (D-069, D-070), waiting for review. |
+| [Upload split](plan/uploads-split.md) | Faster uploads that continue away from the upload page (D-069, D-070), approved for local implementation. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
 | [split-plan skill](../.agents/skills/split-plan/SKILL.md) | How a plan becomes reviewed issues (D-008, D-011). |
 | [rook-loop skill](../.agents/skills/rook-loop/SKILL.md) | Recall from earlier agent sessions, and the done-check behind `./verify`. |
@@ -134,8 +134,11 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-072](adr/0072-limiter-sound.md) | Loudness by one gain and a limiter (amends D-018, D-041, D-069) |
 | [D-074](adr/0074-worker-looks-for-arrived-uploads.md) | The worker looks for uploads that have arrived |
 | [D-075](adr/0075-edit-renew-and-discard-uploads.md) | Editing a track, renewing an upload and discarding a draft |
+| [D-076](adr/0076-multipart-uploads.md) | Resumable multipart uploads over S3. |
+| [D-077](adr/0077-web-upload-manager.md) | Send audio on pick and keep uploads running across web routes. |
+| [D-078](adr/0078-resume-web-uploads.md) | Resume submitted web uploads from a local browser copy. |
 
-All decisions are accepted. Superseded: D-004, D-025 and D-068 by D-071, D-019 by D-062, D-030 by D-031.
+Superseded: D-004, D-025 and D-068 by D-071, D-019 by D-062, D-030 by D-031.
 
 ## Research
 

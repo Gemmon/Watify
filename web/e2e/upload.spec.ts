@@ -61,6 +61,8 @@ test('upload a track with a cover, publish it, then see it analysed', async ({ p
     mimeType: 'image/png',
     buffer: COVER_PNG,
   })
+  await expect(page.getByRole('checkbox', { name: 'Publish when ready' })).toBeChecked()
+  await page.getByRole('checkbox', { name: 'Publish when ready' }).uncheck()
   await page.getByRole('button', { name: 'Upload', exact: true }).click()
 
   // Progress is on screen and announced.
@@ -109,3 +111,195 @@ test('upload a track with a cover, publish it, then see it analysed', async ({ p
   await expect(page.getByTestId('track-bpm')).toHaveText('90')
   await expect(page.getByTestId('track-genre')).toHaveText('Jazz / Bebop')
 })
+
+test('sending starts at file pick and publishing survives navigation', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000)
+  const logFile = process.env.API_LOG_FILE
+  if (!logFile) throw new Error('Set API_LOG_FILE to the API log (JSON lines).')
+  await signUp(page.request, logFile, 'upload-away')
+  const hold = gate()
+  const started = gate()
+  await page.route(
+    (url) => url.port === '8333',
+    async (route) => {
+      if (route.request().method() === 'PUT') {
+        started.resolve()
+        await hold.promise
+      }
+      await route.continue()
+    },
+  )
+  await page.goto('/upload')
+  await page.getByLabel('Choose audio file').setInputFiles({
+    name: 'Away.wav',
+    mimeType: 'audio/wav',
+    buffer: clickTrackWav(),
+  })
+  await started.promise
+  await page.getByLabel('Tags (optional)').fill('x'.repeat(41))
+  await page.getByRole('button', { name: 'Upload', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('40 characters or fewer per tag')
+  await page.getByLabel('Tags (optional)').fill('test')
+  await page.getByRole('button', { name: 'Upload', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Browse' }).click()
+  const progress = page.getByRole('progressbar', { name: 'Upload progress' })
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport)
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await expect(progress).toBeInViewport()
+      await page.screenshot({
+        path: testInfo.outputPath(`upload-${String(viewport.width)}-${colorScheme}.png`),
+      })
+    }
+  }
+  hold.resolve()
+  await page.getByRole('link', { name: 'Upload sent. View track status.' }).click()
+  await expect(
+    page.getByRole('region', { name: 'Upload result' }).getByText('Published.'),
+  ).toBeVisible({ timeout: 90_000 })
+})
+
+function gate() {
+  let open!: () => void
+  const promise = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  return { promise, resolve: open }
+}
+
+test('reopening resumes the same draft with only the missing part', async ({ context, page }) => {
+  test.setTimeout(150_000)
+  const logFile = process.env.API_LOG_FILE
+  if (!logFile) throw new Error('Set API_LOG_FILE to the API log (JSON lines).')
+  await signUp(page.request, logFile, 'upload-resume')
+
+  const second = gate()
+  const held = gate()
+  const interrupted = gate()
+  await page.route(
+    (url) => url.searchParams.get('partNumber') === '2',
+    async (route) => {
+      second.resolve()
+      await held.promise
+      await route.abort()
+      interrupted.resolve()
+    },
+  )
+  const draftResponse = page.waitForResponse(
+    (response) => response.url().endsWith('/api/tracks') && response.request().method() === 'POST',
+  )
+  await page.goto('/upload')
+  await page.getByLabel('Choose audio file').setInputFiles({
+    name: 'Resumed.wav',
+    mimeType: 'audio/wav',
+    buffer: twoPartWav(),
+  })
+  const draft = (await (await draftResponse).json()) as { track: { id: string } }
+  await second.promise
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(draft.track.id) && response.request().method() === 'PATCH',
+  )
+  await page.getByRole('button', { name: 'Upload', exact: true }).click()
+  expect((await saved).ok()).toBe(true)
+  expect(await savedCount(page)).toBe(1)
+
+  // A second tab sees the entry but the first tab still owns the draft lock.
+  const secondTab = await context.newPage()
+  const skipped: string[] = []
+  secondTab.on('request', (request) => {
+    if (request.url().endsWith('/upload-parts')) skipped.push(request.url())
+  })
+  await secondTab.goto('/upload')
+  await expect(secondTab.getByRole('heading', { name: 'Upload a track' })).toBeVisible()
+  expect(skipped).toEqual([])
+  await secondTab.close()
+
+  // Abort before closing so Chromium cannot release an intercepted PUT during teardown.
+  held.resolve()
+  await interrupted.promise
+  await page.close()
+
+  const reopened = await context.newPage()
+  const sent: string[] = []
+  reopened.on('request', (request) => {
+    const part = new URL(request.url()).searchParams.get('partNumber')
+    if (part && request.method() === 'PUT') sent.push(part)
+  })
+  const listing = reopened.waitForResponse((response) =>
+    response.url().endsWith(`/tracks/${draft.track.id}/upload-parts`),
+  )
+  await reopened.goto('/upload')
+  expect(await (await listing).json()).toMatchObject({
+    arrived: [1],
+    missing: [{ part_number: 2 }],
+  })
+  const result = reopened.getByRole('region', { name: 'Upload result' })
+  await expect(result.getByText('Published.')).toBeVisible({ timeout: 90_000 })
+  await expect(result.getByRole('link', { name: 'Go to the track page' })).toHaveAttribute(
+    'href',
+    '/tracks/' + draft.track.id,
+  )
+  expect(sent).toEqual(['2'])
+  expect(await savedCount(reopened)).toBe(0)
+})
+
+test('signing out stops transfer and clears the local copy', async ({ page }) => {
+  const logFile = process.env.API_LOG_FILE
+  if (!logFile) throw new Error('Set API_LOG_FILE to the API log (JSON lines).')
+  await signUp(page.request, logFile, 'upload-signout')
+  const started = gate()
+  const hold = gate()
+  await page.route(
+    (url) => url.searchParams.has('partNumber'),
+    async (route) => {
+      if (route.request().method() === 'PUT') {
+        started.resolve()
+        await hold.promise
+      }
+      await route.continue().catch(() => undefined)
+    },
+  )
+  await page.goto('/upload')
+  await page.getByLabel('Choose audio file').setInputFiles({
+    name: 'Signout.wav',
+    mimeType: 'audio/wav',
+    buffer: clickTrackWav(),
+  })
+  await started.promise
+  expect(await savedCount(page)).toBe(1)
+  await page.getByRole('button', { name: /log out/i }).click()
+  await expect(page.getByRole('progressbar', { name: 'Upload progress' })).toHaveCount(0)
+  await expect.poll(() => savedCount(page)).toBe(0)
+  hold.resolve()
+})
+
+function twoPartWav() {
+  const audio = clickTrackWav()
+  const junk = Buffer.alloc(8 * 1024 * 1024)
+  junk.write('JUNK', 0)
+  junk.writeUInt32LE(junk.length - 8, 4)
+  const wav = Buffer.concat([audio, junk])
+  wav.writeUInt32LE(wav.length - 8, 4)
+  return wav
+}
+
+async function savedCount(page: import('@playwright/test').Page) {
+  const session = await page.context().newCDPSession(page)
+  try {
+    const { entriesCount } = await session.send('IndexedDB.getMetadata', {
+      securityOrigin: new URL(page.url()).origin,
+      databaseName: 'watify-uploads',
+      objectStoreName: 'uploads',
+    })
+    return entriesCount
+  } finally {
+    await session.detach()
+  }
+}

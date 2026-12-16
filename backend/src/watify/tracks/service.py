@@ -40,6 +40,7 @@ from watify.domain.tracks import (
 )
 from watify.search_index import refresh_search_documents
 from watify.storage import Storage, cover_upload_key, original_key, track_prefix
+from watify.tracks import parts
 from watify.visibility import track_visible, visibility_params
 
 logger = structlog.stdlib.get_logger("watify.tracks")
@@ -279,6 +280,9 @@ class NewTrack:
     publish_when_ready: bool = False
     cover_expected: bool = False
     details_pending: bool = False
+    # Set when the file will be sent in parts (D-076): its size and media type.
+    parts_size_bytes: int | None = None
+    content_type: str = ""
 
 
 async def create_draft(
@@ -347,6 +351,8 @@ async def create_draft(
         ),
         {"track": track.id, "key": original_key(str(track.id))},
     )
+    if new.parts_size_bytes is not None:
+        await parts.plan(session, track.id, new.parts_size_bytes, new.content_type)
     await refresh_search_documents(session, [track.id], active_model_version)
     if not new.details_pending:
         await watch_upload(session, track.id)
@@ -385,12 +391,16 @@ class ArrivalCheck:
     cover_wait: timedelta | None = None  # for COVER_IN_FLIGHT: how much longer to wait
 
 
-async def _arrived_size(storage: Storage, track: Track) -> int | None:
+async def _arrived_size(
+    session: AsyncSession, storage: Storage, track: Track, in_parts: parts.PartedUpload | None
+) -> int | None:
     """Size of the draft's original, or None while it is not all there.
 
     A PUT object becomes visible only once all its bytes have arrived, so finding it is
-    enough. An upload in parts (U8) is put together here.
+    enough. An upload in parts is put together here once every part is there (D-076).
     """
+    if in_parts is not None:
+        return await parts.arrived_size(session, storage, in_parts)
     return await asyncio.to_thread(storage.head, original_key(str(track.id)))
 
 
@@ -407,7 +417,8 @@ async def finish_if_arrived(
     With `cover_grace`, a cover that was promised but is not there yet is waited for: that
     long after the audio arrived or the owner last touched the draft, whichever is later.
     """
-    size = await _arrived_size(storage, track)
+    in_parts = await parts.find(session, track.id)
+    size = await _arrived_size(session, storage, track, in_parts)
     if size is None:
         return ArrivalCheck(Arrival.NOT_ARRIVED)
 
@@ -421,10 +432,11 @@ async def finish_if_arrived(
             reason = RejectReason.NOT_AUDIO
     if reason is not None:
         await reject_and_delete(session, storage, track.id, TrackStatus.DRAFT, reason)
+        await parts.forget(session, track.id)
         return ArrivalCheck(Arrival.REJECTED, reason=reason)
 
     if cover_grace is not None and track.cover_expected:
-        wait = await _cover_wait(storage, track, cover_grace)
+        wait = await _cover_wait(session, storage, track, cover_grace)
         if wait > timedelta(0):
             return ArrivalCheck(Arrival.COVER_IN_FLIGHT, cover_wait=wait)
     await _check_cover(storage, str(track.id))
@@ -434,6 +446,7 @@ async def finish_if_arrived(
         ),
         {"id": track.id, "size": size},
     )
+    await parts.forget(session, track.id)
     await change_status(session, track.id, TrackStatus.DRAFT, TrackStatus.UPLOADED)
     await queue.enqueue_and_wake(
         session, PROCESS_TRACK, {"track_id": str(track.id)}, idempotency_key=str(track.id)
@@ -441,12 +454,20 @@ async def finish_if_arrived(
     return ArrivalCheck(Arrival.FINISHED)
 
 
-async def _cover_wait(storage: Storage, track: Track, grace: timedelta) -> timedelta:
+async def _cover_wait(
+    session: AsyncSession, storage: Storage, track: Track, grace: timedelta
+) -> timedelta:
     """How much longer a cover that is not there may still take; zero or less: go on."""
     key = str(track.id)
     if await asyncio.to_thread(storage.head, cover_upload_key(key)) is not None:
         return timedelta(0)
-    arrived_at = await asyncio.to_thread(storage.last_modified, original_key(key))
+    # S3 dates an object made of parts from the start of the upload, so that is kept here.
+    in_parts = await parts.find(session, track.id)
+    arrived_at = (
+        in_parts.completed_at
+        if in_parts is not None
+        else await asyncio.to_thread(storage.last_modified, original_key(key))
+    )
     since = max(arrived_at or track.updated_at, track.updated_at)
     return since + grace - datetime.now(UTC)
 
@@ -489,7 +510,8 @@ async def complete_upload(
             )
         raise ProblemError(
             409,
-            "The file has not arrived yet. Upload it with the URL you were given first.",
+            "The file, or a part of it, has not arrived yet. Upload it with the URLs you were "
+            "given first.",
             type_=UPLOAD_NOT_FOUND,
             title="Upload not found",
         )

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { createRootRoute, Link, Outlet, useLocation } from '@tanstack/react-router'
 import { Footer } from '../components/Footer'
 import { SearchBox } from '../components/SearchBox'
@@ -6,6 +7,8 @@ import { restoreSession } from '../lib/session'
 import { Player } from '../player/Player'
 import { StageLights } from '../player/StageLights'
 import { Sentry } from '../sentry'
+import { abandonUnsubmitted, monitorUploads } from '../upload/manager'
+import { UploadIndicator } from '../upload/UploadIndicator'
 
 export const Route = createRootRoute({
   // The silent refresh on load (D-022): every route waits for it once, so a signed-in
@@ -37,7 +40,12 @@ function CrashScreen({ error }: { error: unknown }) {
 
 function RootLayout() {
   // The search page has its own field with filters, so the quick search steps aside there.
-  const onSearchPage = useLocation({ select: (location) => location.pathname === '/search' })
+  const pathname = useLocation({ select: (location) => location.pathname })
+  const onSearchPage = pathname === '/search'
+  useEffect(monitorUploads, [])
+  useEffect(() => {
+    if (pathname !== '/upload') abandonUnsubmitted()
+  }, [pathname])
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
@@ -66,6 +74,7 @@ function RootLayout() {
         <Footer />
         {/* The persistent audio player (plan.md § 11): in the layout, so it outlives navigation. */}
         <div className="sticky bottom-0 z-20">
+          <UploadIndicator />
           <Player />
         </div>
       </div>

@@ -1,15 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useEffect, useState, type DragEvent, type SubmitEvent } from 'react'
-import {
-  acceptTerms,
-  completeTrackUpload,
-  createTrack,
-  currentTerms,
-  getTrack,
-  publishTrack,
-  type Track,
-} from '../api/generated'
+import { acceptTerms, currentTerms, getTrack, publishTrack, type Track } from '../api/generated'
 import { Field, FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Label } from '../components/ui/label'
@@ -21,7 +13,17 @@ import { AnalysisNote } from '../components/analysis-note'
 import { isAnalysing, isSettled, needsPolling, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
 import { formatBpm } from '../upload/bpm'
 import { BpmButtons, CorrectionForm } from '../upload/corrections'
-import { putFile } from '../upload/put'
+import {
+  abandonUnsubmitted,
+  cancelUpload,
+  clearUploadResult,
+  pickAudio,
+  problemType,
+  retryUpload,
+  submitUpload,
+  uploadError,
+  useUpload,
+} from '../upload/manager'
 import { checkAudioFile, checkCoverFile, formatBytes } from '../upload/validate'
 
 export const Route = createFileRoute('/upload')({
@@ -32,21 +34,7 @@ export const Route = createFileRoute('/upload')({
 })
 
 const MAX_TAGS = 10
-
-/** True when the API refused because the user has not accepted the current terms (D-029). */
-function isTermsNotAccepted(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'type' in error &&
-    typeof error.type === 'string' &&
-    error.type.endsWith('terms-not-accepted')
-  )
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : problemMessage(error)
-}
+const MAX_TAG_LENGTH = 40
 
 function parseTags(text: string): string[] {
   return text
@@ -56,25 +44,26 @@ function parseTags(text: string): string[] {
 }
 
 function Upload() {
-  const [file, setFile] = useState<File | null>(null)
+  const { file, error, submitted, saving, resultId } = useUpload()
+  const [autoPublish, setAutoPublish] = useState(true)
   const [fileError, setFileError] = useState<string | null>(null)
   const [cover, setCover] = useState<File | null>(null)
   const [coverError, setCoverError] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [tags, setTags] = useState('')
+  const [tagsError, setTagsError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [percent, setPercent] = useState(0)
-  const [trackId, setTrackId] = useState<string | null>(null)
-  const [needsTerms, setNeedsTerms] = useState(false)
+  const needsTerms = problemType(error, 'terms-not-accepted')
 
   const chooseFile = (candidate: File | undefined) => {
     if (!candidate) return
     const problem = checkAudioFile(candidate)
     setFileError(problem)
-    setFile(problem ? null : candidate)
-    // A new file's name is a fair first title.
-    if (!problem && !title) setTitle(candidate.name.replace(/\.[^.]+$/, ''))
+    if (!problem && !submitted) {
+      pickAudio(candidate)
+      if (!title) setTitle(candidate.name.replace(/\.[^.]+$/, '').slice(0, 200))
+    }
   }
 
   const chooseCover = (candidate: File | undefined) => {
@@ -94,58 +83,51 @@ function Upload() {
     chooseFile(event.dataTransfer.files[0])
   }
 
-  const start = useMutation({
-    mutationFn: async () => {
-      if (!file) throw new Error('Choose an audio file first.')
-      setPercent(0)
-      const draft = (
-        await createTrack({
-          body: {
-            title,
-            description: description.trim() || null,
-            tags: parseTags(tags).slice(0, MAX_TAGS),
-            content_type: file.type,
-            cover_content_type: cover
-              ? (cover.type as 'image/jpeg' | 'image/png' | 'image/webp')
-              : null,
-          },
-          throwOnError: true,
-        })
-      ).data
-      if (cover && draft.cover_upload) await putFile(draft.cover_upload, cover)
-      await putFile(draft.upload, file, (loaded, total) => {
-        setPercent(Math.floor((loaded / total) * 100))
-      })
-      await completeTrackUpload({ path: { track_id: draft.track.id }, throwOnError: true })
-      return draft.track.id
-    },
-    onSuccess: (id) => {
-      setNeedsTerms(false)
-      setTrackId(id)
-    },
-    onError: (error) => {
-      if (isTermsNotAccepted(error)) setNeedsTerms(true)
-    },
-  })
-
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault()
-    if (file && title.trim()) start.mutate()
+    if (file && title.trim()) {
+      const trackTags = parseTags(tags).slice(0, MAX_TAGS)
+      if (trackTags.some((tag) => Array.from(tag).length > MAX_TAG_LENGTH)) {
+        setTagsError(`Use ${String(MAX_TAG_LENGTH)} characters or fewer per tag.`)
+        return
+      }
+      submitUpload({
+        details: {
+          title: title.trim(),
+          description: description.trim() || null,
+          tags: trackTags,
+          publish_when_ready: autoPublish,
+        },
+        cover,
+      })
+    }
   }
 
-  if (trackId) return <Result trackId={trackId} />
+  if (resultId) {
+    return (
+      <Result
+        trackId={resultId}
+        onNewUpload={() => {
+          setTitle('')
+          setDescription('')
+          setTags('')
+          setTagsError(null)
+          setAutoPublish(true)
+          setCover(null)
+          setCoverError(null)
+          setFileError(null)
+          clearUploadResult()
+        }}
+      />
+    )
+  }
 
-  const busy = start.isPending
+  const busy = submitted
   return (
     <>
       <h1 className="text-3xl font-bold">Upload a track</h1>
       {needsTerms ? (
-        <TermsGate
-          onAccepted={() => {
-            setNeedsTerms(false)
-            start.mutate()
-          }}
-        />
+        <TermsGate onAccepted={retryUpload} />
       ) : (
         <form
           onSubmit={onSubmit}
@@ -214,8 +196,10 @@ function Upload() {
             disabled={busy}
             onChange={(event) => {
               setTags(event.target.value)
+              setTagsError(null)
             }}
           />
+          <FormError message={tagsError} />
           <Field
             label="Cover image (optional)"
             type="file"
@@ -227,36 +211,39 @@ function Upload() {
             }}
           />
           <FormError message={coverError} />
-          <FormError message={start.isError ? errorText(start.error) : null} />
-          {busy && <UploadProgress percent={percent} />}
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={autoPublish}
+              disabled={busy}
+              onChange={(event) => {
+                setAutoPublish(event.target.checked)
+              }}
+            />
+            Publish when ready
+          </label>
+          {!submitted && file && (
+            <Button type="button" variant="outline" onClick={abandonUnsubmitted}>
+              Remove audio file
+            </Button>
+          )}
+          <FormError message={error ? uploadError(error) : null} />
+          {submitted && Boolean(error) && (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={retryUpload}>
+                Retry upload
+              </Button>
+              <Button type="button" variant="outline" onClick={cancelUpload}>
+                Cancel upload
+              </Button>
+            </div>
+          )}
           <Button type="submit" disabled={!file || !title.trim() || busy}>
-            {busy ? 'Uploading…' : 'Upload'}
+            {saving ? 'Saving…' : busy ? 'Upload started' : 'Upload'}
           </Button>
         </form>
       )}
     </>
-  )
-}
-
-/** Visible bar plus a polite announcement every 10 %, so a screen reader is not flooded. */
-function UploadProgress({ percent }: { percent: number }) {
-  const step = Math.min(100, Math.floor(percent / 10) * 10)
-  return (
-    <div>
-      <progress
-        max={100}
-        value={percent}
-        aria-label="Upload progress"
-        className="w-full"
-        data-testid="upload-progress"
-      />
-      <p className="text-sm text-muted-foreground" aria-hidden="true">
-        {percent} %
-      </p>
-      <p role="status" aria-live="polite" className="sr-only">
-        {`Uploading, ${String(step)} percent`}
-      </p>
-    </div>
   )
 }
 
@@ -311,7 +298,7 @@ function TermsGate({ onAccepted }: { onAccepted: () => void }) {
  * Poll the track until the worker has made it playable, then offer Publish at once; keep
  * polling while the analysis, a job of its own (D-051), is still running.
  */
-function Result({ trackId }: { trackId: string }) {
+function Result({ trackId, onNewUpload }: { trackId: string; onNewUpload: () => void }) {
   const queryClient = useQueryClient()
   const [startedAt] = useState(() => Date.now())
   const [gaveUp, setGaveUp] = useState(false)
@@ -353,6 +340,9 @@ function Result({ trackId }: { trackId: string }) {
   return (
     <>
       <h1 className="text-3xl font-bold">{data?.title ?? 'Your upload'}</h1>
+      <Button variant="outline" className="mt-4" onClick={onNewUpload}>
+        Upload another file
+      </Button>
       {track.isError && !data ? (
         <FormError message={problemMessage(track.error)} />
       ) : !data || !settled ? (
@@ -407,9 +397,6 @@ function Outcome({
               : 'This track was removed.'}
         </p>
         {track.status_reason && <p className="text-sm">{track.status_reason}</p>}
-        <Link to="/upload" reloadDocument className="text-sm text-primary underline">
-          Upload another file
-        </Link>
       </div>
     )
   }

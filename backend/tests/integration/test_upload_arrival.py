@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+import httpx2 as httpx
 import pytest
 from alembic import command
 from botocore.exceptions import EndpointConnectionError
@@ -111,7 +112,8 @@ def about(expected: timedelta) -> Any:
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg and ffprobe on PATH")
-def test_a_closed_page_ends_with_a_ready_track(tmp_path: Path) -> None:
+@pytest.mark.parametrize("multipart", [False, True])
+def test_a_closed_page_ends_with_a_ready_track(tmp_path: Path, multipart: bool) -> None:
     """End to end, with the worker as it runs on Fly: woken by the API, exiting when idle."""
     wav = generate(tmp_path)["music_120bpm.wav"].read_bytes()
 
@@ -130,11 +132,23 @@ def test_a_closed_page_ends_with_a_ready_track(tmp_path: Path) -> None:
         def upload_and_leave() -> str:
             app = make_app(url, worker_wake_url=f"http://127.0.0.1:{worker.port}")
             with make_client(app) as client:
-                draft = start_upload(client, bearer(app, create_user(db)), content_type="audio/wav")
-                assert put(draft["upload"], wav).status_code == 200
-                # Creating the draft woke the worker; nothing else does.
+                owner = bearer(app, create_user(db))
+                opts = {"size_bytes": len(wav)} if multipart else {}
+                draft = start_upload(client, owner, content_type="audio/wav", **opts)
+                if multipart:
+                    response = client.post(
+                        f"/tracks/{draft['track']['id']}/upload-parts", headers=owner
+                    )
+                    assert response.status_code == 200
+                    for target in response.json()["missing"]:
+                        start = target["offset"]
+                        part = wav[start : start + target["size_bytes"]]
+                        assert httpx.put(target["url"], content=part).status_code == 200
+                else:
+                    assert put(draft["upload"], wav).status_code == 200
+                # Creation and multipart signing wake the worker before any bytes arrive.
                 assert client.portal is not None
-                assert client.portal.call(queue.wait_for_wakes) == [True]
+                assert client.portal.call(queue.wait_for_wakes) == [True] * (2 if multipart else 1)
             return draft["track"]["id"]
 
         track_id = await asyncio.to_thread(upload_and_leave)

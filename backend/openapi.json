@@ -1921,6 +1921,20 @@
             "title": "Publish When Ready",
             "type": "boolean"
           },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "maximum": 209715200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The exact size of the file. Send it to upload the file in parts, so that a transfer that was cut off can go on: `upload` is then null, and `POST /tracks/{id}/upload-parts` gives the URLs. Leave it out to send the file with one PUT.",
+            "title": "Size Bytes"
+          },
           "tags": {
             "items": {
               "maxLength": 40,
@@ -2244,6 +2258,35 @@
           "items"
         ],
         "title": "Page[Track]",
+        "type": "object"
+      },
+      "PartTarget": {
+        "description": "PUT the bytes from `offset` to `offset + size_bytes` of the file to `url`, no others.\nNo header is needed, and nothing of the answer either.",
+        "properties": {
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "part_number": {
+            "title": "Part Number",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part_number",
+          "offset",
+          "size_bytes",
+          "url"
+        ],
+        "title": "PartTarget",
         "type": "object"
       },
       "PasswordChangeRequest": {
@@ -3457,8 +3500,15 @@
             "$ref": "#/components/schemas/Track"
           },
           "upload": {
-            "$ref": "#/components/schemas/UploadTarget",
-            "description": "For the original audio file (at most 200 MB)"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UploadTarget"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the original audio file (at most 200 MB); null for an upload in parts (`size_bytes`), whose URLs `POST /tracks/{id}/upload-parts` gives"
           }
         },
         "required": [
@@ -3648,8 +3698,65 @@
         "title": "TrackStream",
         "type": "object"
       },
+      "UploadParts": {
+        "description": "How far an upload in parts is. When `missing` is empty, call `complete`.",
+        "properties": {
+          "arrived": {
+            "description": "Numbers of the parts that are there, from 1",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Arrived",
+            "type": "array"
+          },
+          "draft_expires_at": {
+            "description": "From then on the upload cannot be continued (410 `upload-draft-expired`), and the draft is deleted",
+            "format": "date-time",
+            "title": "Draft Expires At",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When the URLs stop working; call again for new ones",
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Every other part, with a URL. A part that is being sent right now is here too; a client that sends it goes on and ignores its new URL.",
+            "items": {
+              "$ref": "#/components/schemas/PartTarget"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "part_count": {
+            "title": "Part Count",
+            "type": "integer"
+          },
+          "part_size": {
+            "description": "Size of every part but the last",
+            "title": "Part Size",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size_bytes",
+          "part_size",
+          "part_count",
+          "arrived",
+          "missing",
+          "expires_at",
+          "draft_expires_at"
+        ],
+        "title": "UploadParts",
+        "type": "object"
+      },
       "UploadRenewal": {
-        "description": "What the PUTs will send. The types may differ from those of `POST /tracks`.",
+        "description": "What the PUTs will send. The types may differ from those of `POST /tracks`; the\n`content_type` of an upload in parts stays what it was.",
         "properties": {
           "content_type": {
             "description": "The original's media type: audio/*, or application/ogg, video/mp4, video/webm; the PUT must send exactly this",
@@ -7448,6 +7555,12 @@
                   "track_id": "$response.body#/track/id"
                 }
               },
+              "signTrackUploadParts": {
+                "operationId": "signTrackUploadParts",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
               "unlikeTrack": {
                 "operationId": "unlikeTrack",
                 "parameters": {
@@ -8424,7 +8537,7 @@
     },
     "/tracks/{track_id}/renew-upload": {
       "post": {
-        "description": "For an upload whose URL expired, or that needs a cover URL it did not ask for. The draft stays the same and does not count towards the daily quota again. Earlier URLs keep working until they expire. 409 once the upload has ended (`track_status` says how), 410 `upload-draft-expired` when the draft is older than 24 hours.",
+        "description": "For an upload whose URL expired, or that needs a cover URL it did not ask for (for multipart drafts, this endpoint signs only the cover). Renewing does not count towards the quota again. Earlier URLs keep working until they expire. 409 once the upload has ended (`track_status` says how), 410 `upload-draft-expired` when the draft is older than 24 hours.",
         "operationId": "renewTrackUpload",
         "parameters": [
           {
@@ -8688,6 +8801,117 @@
         "summary": "A presigned URL to play the track",
         "tags": [
           "tracks"
+        ]
+      }
+    },
+    "/tracks/{track_id}/upload-parts": {
+      "post": {
+        "description": "For a draft made with `size_bytes`: the first call starts the transfer, and the same call continues one that was cut off, also from another page or hours later. PUT each missing part to its URL, then call `complete` (the server finishes by itself if the client is gone). Call again for new URLs when these expire. A part that arrived with the wrong size is missing. 404 when the draft is gone, 410 `upload-draft-expired` when it is older than 24 hours, 409 `illegal-transition` once the upload has ended (`track_status` says how), 409 `upload-not-in-parts` for a draft made without `size_bytes`.",
+        "operationId": "signTrackUploadParts",
+        "parameters": [
+          {
+            "description": "ID of the multipart draft",
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "description": "ID of the multipart draft",
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadParts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Which parts of an upload have arrived, and URLs for the others",
+        "tags": [
+          "uploads"
         ]
       }
     },

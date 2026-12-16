@@ -100,6 +100,10 @@ def check_transition(current: TrackStatus, target: TrackStatus) -> TrackStatus:
 
 # 200 MiB: the limit D-017 sets, read generously (209,715,200 bytes).
 MAX_UPLOAD_BYTES: Final = 200 * 1024 * 1024
+# The size of every part but the last when a file is sent in parts (D-076): S3 and R2 want at
+# least 5 MiB, and R2 the same for all. 200 MiB are 25 parts; a cut-off loses 8 MiB at most
+# per part being sent. Drafts keep the size they were made with.
+PART_BYTES: Final = 8 * 1024 * 1024
 MAX_COVER_BYTES: Final = 10 * 1024 * 1024
 # A draft never completed is deleted with its objects after this long (#9).
 DRAFT_TTL: Final = timedelta(hours=24)

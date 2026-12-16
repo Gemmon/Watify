@@ -1234,6 +1234,12 @@ export type NewTrack = {
      */
     publish_when_ready?: boolean;
     /**
+     * Size Bytes
+     *
+     * The exact size of the file. Send it to upload the file in parts, so that a transfer that was cut off can go on: `upload` is then null, and `POST /tracks/{id}/upload-parts` gives the URLs. Leave it out to send the file with one PUT.
+     */
+    size_bytes?: number | null;
+    /**
      * Tags
      */
     tags?: Array<string>;
@@ -1407,6 +1413,31 @@ export type PageTrack = {
      * Pass as `cursor` to get the next page; null at the end
      */
     next_cursor?: string | null;
+};
+
+/**
+ * PartTarget
+ *
+ * PUT the bytes from `offset` to `offset + size_bytes` of the file to `url`, no others.
+ * No header is needed, and nothing of the answer either.
+ */
+export type PartTarget = {
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Part Number
+     */
+    part_number: number;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+    /**
+     * Url
+     */
+    url: string;
 };
 
 /**
@@ -2106,9 +2137,9 @@ export type TrackDraft = {
     cover_upload?: UploadTarget | null;
     track: Track;
     /**
-     * For the original audio file (at most 200 MB)
+     * For the original audio file (at most 200 MB); null for an upload in parts (`size_bytes`), whose URLs `POST /tracks/{id}/upload-parts` gives
      */
-    upload: UploadTarget;
+    upload: UploadTarget | null;
 };
 
 /**
@@ -2204,9 +2235,56 @@ export type TrackStream = {
 };
 
 /**
+ * UploadParts
+ *
+ * How far an upload in parts is. When `missing` is empty, call `complete`.
+ */
+export type UploadParts = {
+    /**
+     * Arrived
+     *
+     * Numbers of the parts that are there, from 1
+     */
+    arrived: Array<number>;
+    /**
+     * Draft Expires At
+     *
+     * From then on the upload cannot be continued (410 `upload-draft-expired`), and the draft is deleted
+     */
+    draft_expires_at: string;
+    /**
+     * Expires At
+     *
+     * When the URLs stop working; call again for new ones
+     */
+    expires_at: string;
+    /**
+     * Missing
+     *
+     * Every other part, with a URL. A part that is being sent right now is here too; a client that sends it goes on and ignores its new URL.
+     */
+    missing: Array<PartTarget>;
+    /**
+     * Part Count
+     */
+    part_count: number;
+    /**
+     * Part Size
+     *
+     * Size of every part but the last
+     */
+    part_size: number;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+};
+
+/**
  * UploadRenewal
  *
- * What the PUTs will send. The types may differ from those of `POST /tracks`.
+ * What the PUTs will send. The types may differ from those of `POST /tracks`; the
+ * `content_type` of an upload in parts stays what it was.
  */
 export type UploadRenewal = {
     /**
@@ -4761,6 +4839,62 @@ export type GetTrackStreamResponses = {
 };
 
 export type GetTrackStreamResponse = GetTrackStreamResponses[keyof GetTrackStreamResponses];
+
+export type SignTrackUploadPartsData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         *
+         * ID of the multipart draft
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/upload-parts';
+};
+
+export type SignTrackUploadPartsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Gone
+     */
+    410: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+};
+
+export type SignTrackUploadPartsError = SignTrackUploadPartsErrors[keyof SignTrackUploadPartsErrors];
+
+export type SignTrackUploadPartsResponses = {
+    /**
+     * Successful Response
+     */
+    200: UploadParts;
+};
+
+export type SignTrackUploadPartsResponse = SignTrackUploadPartsResponses[keyof SignTrackUploadPartsResponses];
 
 export type GetUserData = {
     body?: never;

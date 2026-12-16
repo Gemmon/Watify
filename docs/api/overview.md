@@ -143,9 +143,10 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
-| POST | `/tracks` | Create a draft; returns presigned PUT for the original and optionally the cover. With `publish_when_ready` (default `false`) the worker publishes the track once it is ready (D-070). With `details_pending` nobody finishes the upload until a PATCH clears it (D-075) | User (terms, quota, not upload-banned) | #9 |
+| POST | `/tracks` | Create a draft; returns a presigned PUT for the original and optionally the cover. With `size_bytes`, `upload` is null and the original uses multipart (D-076). With `publish_when_ready` (default `false`) the worker publishes the track once it is ready (D-070). With `details_pending` nobody finishes the upload until a PATCH clears it (D-075) | User (terms, quota, not upload-banned) | #9 |
 | POST | `/tracks/{id}/complete` | Check the object, set `uploaded`, enqueue `process_track`. Optional: the server does the same within a few minutes of the last byte (D-074) | Owner | #9 |
 | POST | `/tracks/{id}/renew-upload` | New presigned PUTs for the same draft, also for a cover not asked for before; not counted by the quota; 410 once the draft is 24 hours old (D-075) | Owner | U6 |
+| POST | `/tracks/{id}/upload-parts` | List received parts and sign PUTs for missing parts, with byte offsets and sizes. 409 for a finished or single-PUT draft, 410 after 24 hours (D-076) | Owner (terms, not upload-banned) | U8 |
 | DELETE | `/tracks/{id}` | Discard a draft and what was sent for it; 409 in any other state; five in 24 hours are free, further ones count towards the quota (D-075) | Owner | U6 |
 | GET | `/tracks/{id}` | Status, metadata, `analysis_status` (`pending`, `done`, `failed`; D-051) and analysis, presigned cover and peaks URLs | User (visibility rules) | #9, #86 |
 | PATCH | `/tracks/{id}` | Change title, description, tags, visibility or `publish_when_ready`, or clear `details_pending`; 409 for a rejected or removed track (D-075) | Owner (terms, not upload-banned) | U6 |

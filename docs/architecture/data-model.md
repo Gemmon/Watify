@@ -203,6 +203,19 @@ A draft its owner discarded (`DELETE /tracks/{id}`, D-075), remembered for a day
 
 - Keys and indexes: index `owner_id`.
 
+### multipart_uploads
+
+One row per multipart draft (0013, D-076). Received parts come from object storage. The row is removed when the upload ends.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| track_id | uuid | no | Primary key, references `tracks` with cascade deletion |
+| size_bytes | bigint | no | Expected length of the original in bytes |
+| part_size | integer | no | Length of each part except the last |
+| content_type | text | no | Media type applied to the assembled original |
+| upload_id | text | yes | Storage upload ID, set on the first signing request |
+| completed_at | timestamptz | yes | When the parts were assembled, used for the cover grace period |
+
 ### track_files
 
 | Column | Type | Null | Notes |

@@ -1,0 +1,26 @@
+# D-076. Multipart uploads for resuming a transfer
+
+- Status: accepted
+- Date: 2026-12-16
+- Decided by: implementation choice for local delivery, for owner review
+- Log: [decisions log](../decisions-log.md)
+
+## Decision
+
+Clients opt in with `size_bytes` on draft creation. The owner calls `upload-parts` to learn which parts arrived and get signed PUT URLs for the missing 8 MiB slices. Each URL identifies its upload and part number. Storage supplies sizes and ETags via ListParts. The worker and the API share the assembly path under the track row lock. If storage completed before a database rollback, the next attempt finds the assembled object by HEAD. If an ETag changes during completion, a later check lists the parts again.
+
+The existing 24-hour draft lifetime also applies to multipart. Discard, rejection, stale-draft cleanup and account deletion abort open uploads when deleting their storage prefixes. The existing [R2 lifecycle rule](../../infra/r2-lifecycle.json) aborts abandoned multipart sessions after one day.
+
+## Reason
+
+A client that loses its connection can keep the parts that reached storage. An explicit opt-in keeps the single-PUT protocol available to older clients. The application deadline bounds temporary storage and follows the existing renewal rules.
+
+## Alternatives considered
+
+Resending the whole file loses progress. Recording parts in Postgres would require a browser callback for each PUT and could miss completed parts when a page closes.
+
+## Sources
+
+- [Cloudflare R2 S3 API compatibility](https://developers.cloudflare.com/r2/api/s3/api/)
+- [Cloudflare R2 multipart limits](https://developers.cloudflare.com/r2/objects/upload-objects/)
+- [Cloudflare R2 lifecycle policies](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)

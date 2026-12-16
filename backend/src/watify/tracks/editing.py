@@ -3,6 +3,7 @@
 - `update_details`: title, description, tags, visibility, "publish when ready", and the end
   of `details_pending`, which hands a draft made while its form was still open to the server.
 - `renew_upload`: new upload links for the same draft.
+- `sign_parts`: for a draft sent in parts, what has arrived and links for the rest (D-076).
 - `discard_draft`: the owner picked another file. The draft is deleted; a row in
   `discarded_uploads` keeps it in the daily quota's count and has `delete_discarded` (in the
   periodic job `tracks.delete_stale_drafts`) delete what a PUT still running then stored.
@@ -12,6 +13,7 @@ Each locks the track's row, so it cannot cross `complete`, the worker or the cle
 
 import asyncio
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID
@@ -23,15 +25,17 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from watify.accounts.service import may_upload
 from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError
 from watify.domain.tracks import DRAFT_TTL, EDITABLE, UPLOAD_IN_FLIGHT, TrackStatus
 from watify.search_index import refresh_search_documents
 from watify.storage import Storage, track_prefix
-from watify.tracks import service
+from watify.tracks import parts, service
 
 logger = structlog.stdlib.get_logger("watify.tracks")
 
 UPLOAD_DRAFT_EXPIRED: Final = PROBLEM_TYPE_BASE + "upload-draft-expired"
+UPLOAD_NOT_IN_PARTS: Final = PROBLEM_TYPE_BASE + "upload-not-in-parts"
 
 # The columns of `tracks` that `update_details` may set.
 _EDITABLE_COLUMNS: Final = (
@@ -104,6 +108,66 @@ async def renew_upload(
     The same draft, so it does not count towards the daily quota again. Only while the draft
     is younger than DRAFT_TTL (410): a draft cannot be kept alive for ever.
     """
+    track = await _renewable_draft(session, track_id, owner_id)
+    renewed = await _renew(session, track, cover_expected, upload_url_expires_seconds)
+    await session.commit()
+    return renewed
+
+
+@dataclass(frozen=True)
+class PartsToSend:
+    track: service.Track
+    upload: parts.PartedUpload
+    upload_id: str | None  # None when the parts were put together already
+    arrived: list[int]
+
+    @property
+    def missing(self) -> list[int]:
+        return sorted(set(self.upload.numbers) - set(self.arrived))
+
+
+async def sign_parts(
+    session: AsyncSession,
+    storage: Storage,
+    track_id: UUID,
+    owner_id: UUID,
+    *,
+    upload_url_expires_seconds: int,
+) -> PartsToSend:
+    """Which parts of the draft have arrived, and which the caller is to sign. Commits.
+
+    Renews the draft like `renew_upload`, so the server looks for the file again, also when
+    the client comes back hours later. Starts the multipart upload when none is open: at the
+    first call, or when storage has dropped it, and then every part is missing.
+    """
+    track = await _renewable_draft(session, track_id, owner_id)
+    # Account deletion locks this row while sweeping storage. Check the owner again
+    # after acquiring it, so a request authorized before account closure cannot start parts.
+    if not await may_upload(session, owner_id):
+        await session.rollback()
+        raise ProblemError(403, "Uploading is no longer available for this account.")
+    upload = await parts.find(session, track.id)
+    if upload is None:
+        await session.rollback()
+        raise ProblemError(
+            409,
+            "This upload was started without size_bytes: send the file with one PUT.",
+            type_=UPLOAD_NOT_IN_PARTS,
+            title="Not an upload in parts",
+        )
+    found = await parts.look(storage, upload)
+    upload_id = upload.upload_id
+    if found.stored_size is not None:
+        upload_id = None
+    elif found.parts is None:
+        upload_id = await parts.start(session, storage, upload)
+    renewed = await _renew(session, track, False, upload_url_expires_seconds)
+    await session.commit()
+    return PartsToSend(renewed, upload, upload_id, parts.arrived(upload, found))
+
+
+async def _renewable_draft(session: AsyncSession, track_id: UUID, owner_id: UUID) -> service.Track:
+    """Lock the owner's draft; 409 once the upload has ended, 410 once it is too old."""
     track = await service.owned_track_for_update(session, track_id, owner_id)
     if track.status is not TrackStatus.DRAFT:
         await session.rollback()
@@ -116,6 +180,16 @@ async def renew_upload(
             type_=UPLOAD_DRAFT_EXPIRED,
             title="Upload expired",
         )
+    return track
+
+
+async def _renew(
+    session: AsyncSession,
+    track: service.Track,
+    cover_expected: bool,
+    upload_url_expires_seconds: int,
+) -> service.Track:
+    """Move the end of the links' life, and have the worker look until after it."""
     await session.execute(
         text(
             "UPDATE tracks SET upload_expires_at = now() + :link_lifetime, "
@@ -130,15 +204,13 @@ async def renew_upload(
     )
     if not track.details_pending:
         await service.watch_upload(session, track.id)
-    renewed = await service.owned_track(session, track.id)
-    await session.commit()
-    return renewed
+    return await service.owned_track(session, track.id)
 
 
 async def discard_draft(
     session: AsyncSession, storage: Storage, track_id: UUID, owner_id: UUID
 ) -> None:
-    """Delete a draft and its objects; 409 once the upload has ended. Commits."""
+    """Delete a draft with its objects and parts; 409 once the upload has ended. Commits."""
     track = await service.owned_track_for_update(session, track_id, owner_id)
     if track.status is not TrackStatus.DRAFT:
         await session.rollback()
