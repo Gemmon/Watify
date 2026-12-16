@@ -11,6 +11,7 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from typing import Any, Final
 from uuid import UUID
 
@@ -22,6 +23,7 @@ from watify import queue
 from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError
 from watify.domain.tracks import (
     COMPLETED,
+    FIRST_ARRIVAL_CHECK,
     MAX_COVER_BYTES,
     MAX_UPLOAD_BYTES,
     QUOTA_WINDOW,
@@ -44,6 +46,8 @@ logger = structlog.stdlib.get_logger("watify.tracks")
 PROCESS_TRACK: Final = "tracks.process_track"
 # Queued in the transaction that makes a track ready (D-051); see `watify.tracks.analyze`.
 ANALYZE_TRACK: Final = "tracks.analyze_track"
+# Queued for every draft, with a delay (D-074); see `watify.tracks.arrival`.
+FINISH_UPLOAD: Final = "tracks.finish_upload"
 
 UPLOAD_QUOTA_EXCEEDED: Final = PROBLEM_TYPE_BASE + "upload-quota-exceeded"
 UPLOAD_NOT_FOUND: Final = PROBLEM_TYPE_BASE + "upload-not-found"
@@ -54,7 +58,8 @@ ILLEGAL_TRANSITION: Final = PROBLEM_TYPE_BASE + "illegal-transition"
 
 _TRACK_COLUMNS: Final = (
     "t.id, t.owner_id, t.title, t.description, t.tags, t.status, t.status_reason, "
-    "t.visibility, t.publish_when_ready, t.duration_ms, t.published_at, t.created_at, t.updated_at"
+    "t.visibility, t.publish_when_ready, t.duration_ms, t.published_at, t.created_at, "
+    "t.updated_at, t.upload_expires_at, t.cover_expected"
 )
 
 
@@ -73,6 +78,10 @@ class Track:
     published_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    # Of use while the track is a draft: when its upload links stop working, and whether a
+    # link for a cover was handed out.
+    upload_expires_at: datetime
+    cover_expected: bool
 
 
 def _track(row: Any) -> Track:
@@ -90,6 +99,8 @@ def _track(row: Any) -> Track:
         published_at=row.published_at,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        upload_expires_at=row.upload_expires_at,
+        cover_expected=row.cover_expected,
     )
 
 
@@ -168,6 +179,22 @@ async def _owned_track_for_update(session: AsyncSession, track_id: UUID, owner_i
     return _track(row)
 
 
+async def open_draft_for_update(session: AsyncSession, track_id: UUID) -> Track | None:
+    """Lock a draft the server may finish; None when it is gone or no longer a draft."""
+    row = (
+        await session.execute(
+            # Only the constant column list is interpolated; the id is bound.
+            # nosemgrep: avoid-sqlalchemy-text
+            text(
+                f"SELECT {_TRACK_COLUMNS} FROM tracks t "
+                "WHERE t.id = :id AND t.status = 'draft' FOR UPDATE"
+            ),
+            {"id": track_id},
+        )
+    ).first()
+    return _track(row) if row is not None else None
+
+
 # For `watify.tracks.overrides`: lock the owner's track row.
 owned_track_for_update = _owned_track_for_update
 
@@ -244,6 +271,7 @@ class NewTrack:
     tags: Sequence[str]
     visibility: Visibility
     publish_when_ready: bool = False
+    cover_expected: bool = False
 
 
 async def create_draft(
@@ -252,9 +280,13 @@ async def create_draft(
     new: NewTrack,
     *,
     daily_quota: int,
+    upload_url_expires_seconds: int,
     active_model_version: str,
 ) -> Track:
-    """Insert a draft and its `original` file row; 429 once the daily quota is used up."""
+    """Insert a draft and its `original` file row; 429 once the daily quota is used up.
+
+    The worker is woken to look for the file, so the upload ends without the client (D-074).
+    """
     # One user's drafts are created one at a time, so two requests cannot both pass the
     # quota check.
     await session.execute(text("SELECT 1 FROM users WHERE id = :id FOR UPDATE"), {"id": owner_id})
@@ -274,9 +306,10 @@ async def create_draft(
             # Only the constant column list is interpolated; values are bound.
             # nosemgrep: avoid-sqlalchemy-text
             text(
-                "INSERT INTO tracks AS t "
-                "(owner_id, title, description, tags, visibility, publish_when_ready) "
-                "VALUES (:owner, :title, :description, :tags, :visibility, :publish_when_ready) "
+                "INSERT INTO tracks AS t (owner_id, title, description, tags, visibility, "
+                "publish_when_ready, cover_expected, upload_expires_at) "
+                "VALUES (:owner, :title, :description, :tags, :visibility, "
+                ":publish_when_ready, :cover_expected, now() + :link_lifetime) "
                 f"RETURNING {_TRACK_COLUMNS}"
             ),
             {
@@ -286,6 +319,8 @@ async def create_draft(
                 "tags": list(new.tags),
                 "visibility": new.visibility.value,
                 "publish_when_ready": new.publish_when_ready,
+                "cover_expected": new.cover_expected,
+                "link_lifetime": timedelta(seconds=upload_url_expires_seconds),
             },
         )
     ).one()
@@ -298,57 +333,69 @@ async def create_draft(
         {"track": track.id, "key": original_key(str(track.id))},
     )
     await refresh_search_documents(session, [track.id], active_model_version)
+    await watch_upload(session, track.id)
     return track
 
 
-def upload_expires_at(track: Track, expires_seconds: int) -> datetime:
-    return track.created_at + timedelta(seconds=expires_seconds)
+async def watch_upload(
+    session: AsyncSession, track_id: UUID, delay: timedelta = FIRST_ARRIVAL_CHECK
+) -> None:
+    """Have the worker look for the draft's file after `delay` (once, however often asked)."""
+    await queue.enqueue_and_wake(
+        session,
+        FINISH_UPLOAD,
+        {"track_id": str(track_id)},
+        idempotency_key=str(track_id),
+        delay=delay,
+    )
 
 
 # --- complete -----------------------------------------------------------------------------
 
 
-async def complete_upload(
-    session: AsyncSession,
-    storage: Storage,
-    track_id: UUID,
-    owner_id: UUID,
-    *,
-    upload_url_expires_seconds: int,
-) -> Track:
-    """Check the uploaded original, then `draft` → `uploaded` and enqueue processing.
+class Arrival(StrEnum):
+    """What `finish_if_arrived` found."""
 
-    Idempotent: a track already past `draft` is returned as it is, and a track rejected
-    here gets the same rejection again. A file over the limit or not audio is deleted
-    and the track rejected (committed before the 422). Commits.
+    FINISHED = "finished"  # now `uploaded`, with its processing job
+    REJECTED = "rejected"  # over the limit or not audio; the objects are deleted
+    NOT_ARRIVED = "not_arrived"
+    COVER_IN_FLIGHT = "cover_in_flight"  # the audio is here, the cover may still come
+
+
+@dataclass(frozen=True)
+class ArrivalCheck:
+    arrival: Arrival
+    reason: RejectReason | None = None  # for REJECTED
+    cover_wait: timedelta | None = None  # for COVER_IN_FLIGHT: how much longer to wait
+
+
+async def _arrived_size(storage: Storage, track: Track) -> int | None:
+    """Size of the draft's original, or None while it is not all there.
+
+    A PUT object becomes visible only once all its bytes have arrived, so finding it is
+    enough. An upload in parts (U8) is put together here.
     """
-    track = await _owned_track_for_update(session, track_id, owner_id)
-    if track.status in COMPLETED:
-        return track
-    if track.status is TrackStatus.REJECTED:
-        _raise_rejection(track.status_reason)
-        return track
+    return await asyncio.to_thread(storage.head, original_key(str(track.id)))
+
+
+async def finish_if_arrived(
+    session: AsyncSession, storage: Storage, track: Track, *, cover_grace: timedelta | None = None
+) -> ArrivalCheck:
+    """If the draft's file has arrived: check it, then `draft` → `uploaded` and enqueue
+    processing, or reject it.
+
+    The one way an upload ends, for `complete` and for the worker (`watify.tracks.arrival`,
+    D-074). The caller holds the lock on the track's row, has read it as a draft, and
+    commits: the lock and the status make one processing job however many callers there are.
+
+    With `cover_grace`, a cover that was promised but is not there yet is waited for: that
+    long after the audio arrived or the owner last touched the draft, whichever is later.
+    """
+    size = await _arrived_size(storage, track)
+    if size is None:
+        return ArrivalCheck(Arrival.NOT_ARRIVED)
 
     key = original_key(str(track.id))
-    size = await asyncio.to_thread(storage.head, key)
-    if size is None:
-        await session.rollback()
-        expires_at = upload_expires_at(track, upload_url_expires_seconds)
-        if datetime.now(UTC) >= expires_at:
-            raise ProblemError(
-                410,
-                "The upload URL expired before the file arrived. Start a new upload.",
-                type_=UPLOAD_URL_EXPIRED,
-                title="Upload URL expired",
-                extensions={"expired_at": expires_at.isoformat()},
-            )
-        raise ProblemError(
-            409,
-            "The file has not arrived yet. Upload it with the URL from POST /tracks first.",
-            type_=UPLOAD_NOT_FOUND,
-            title="Upload not found",
-        )
-
     reason: RejectReason | None = None
     if size > MAX_UPLOAD_BYTES:
         reason = RejectReason.TOO_LARGE
@@ -358,9 +405,12 @@ async def complete_upload(
             reason = RejectReason.NOT_AUDIO
     if reason is not None:
         await reject_and_delete(session, storage, track.id, TrackStatus.DRAFT, reason)
-        await session.commit()
-        _raise_rejection(reason)
+        return ArrivalCheck(Arrival.REJECTED, reason=reason)
 
+    if cover_grace is not None and track.cover_expected:
+        wait = await _cover_wait(storage, track, cover_grace)
+        if wait > timedelta(0):
+            return ArrivalCheck(Arrival.COVER_IN_FLIGHT, cover_wait=wait)
     await _check_cover(storage, str(track.id))
     await session.execute(
         text(
@@ -372,7 +422,55 @@ async def complete_upload(
     await queue.enqueue_and_wake(
         session, PROCESS_TRACK, {"track_id": str(track.id)}, idempotency_key=str(track.id)
     )
+    return ArrivalCheck(Arrival.FINISHED)
+
+
+async def _cover_wait(storage: Storage, track: Track, grace: timedelta) -> timedelta:
+    """How much longer a cover that is not there may still take; zero or less: go on."""
+    key = str(track.id)
+    if await asyncio.to_thread(storage.head, cover_upload_key(key)) is not None:
+        return timedelta(0)
+    arrived_at = await asyncio.to_thread(storage.last_modified, original_key(key))
+    since = max(arrived_at or track.updated_at, track.updated_at)
+    return since + grace - datetime.now(UTC)
+
+
+async def complete_upload(
+    session: AsyncSession, storage: Storage, track_id: UUID, owner_id: UUID
+) -> Track:
+    """Finish the upload now (`finish_if_arrived`) instead of when the worker looks.
+
+    Idempotent: a track already past `draft` is returned as it is, and a track rejected
+    here or by the worker gets the rejection again. A cover that has not arrived is not
+    waited for: the client says it is done. Commits, also before the 422.
+    """
+    track = await _owned_track_for_update(session, track_id, owner_id)
+    if track.status in COMPLETED:
+        return track
+    if track.status is TrackStatus.REJECTED:
+        _raise_rejection(track.status_reason)
+        return track
+
+    found = await finish_if_arrived(session, storage, track)
+    if found.arrival is Arrival.NOT_ARRIVED:
+        await session.rollback()
+        if datetime.now(UTC) >= track.upload_expires_at:
+            raise ProblemError(
+                410,
+                "The upload URL expired before the file arrived. Start a new upload.",
+                type_=UPLOAD_URL_EXPIRED,
+                title="Upload URL expired",
+                extensions={"expired_at": track.upload_expires_at.isoformat()},
+            )
+        raise ProblemError(
+            409,
+            "The file has not arrived yet. Upload it with the URL from POST /tracks first.",
+            type_=UPLOAD_NOT_FOUND,
+            title="Upload not found",
+        )
     await session.commit()
+    if found.reason is not None:
+        _raise_rejection(found.reason)
     return await _owned_track(session, track.id)
 
 

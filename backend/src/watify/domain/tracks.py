@@ -100,6 +100,17 @@ MAX_UPLOAD_BYTES: Final = 200 * 1024 * 1024
 MAX_COVER_BYTES: Final = 10 * 1024 * 1024
 # A draft never completed is deleted with its objects after this long (#9).
 DRAFT_TTL: Final = timedelta(hours=24)
+# Who finishes an upload whose page was closed (D-074): the worker looks for the file this
+# long after the draft was made, then this often. The two together with the cover's grace
+# keep "ready within 5 minutes of the last byte"; all stay far below the time for which an
+# idle worker waits for a scheduled job.
+FIRST_ARRIVAL_CHECK: Final = timedelta(seconds=60)
+ARRIVAL_CHECK_EVERY: Final = timedelta(seconds=120)
+# How long the server waits for a promised cover after the audio arrived.
+COVER_GRACE: Final = timedelta(seconds=120)
+# A PUT may go on after its link expired, since the link is checked only when it starts. The
+# worker keeps looking for this long; 45 minutes in all suffice for 200 MiB at 0.62 Mbit/s.
+UPLOAD_IN_FLIGHT: Final = timedelta(minutes=30)
 # Quota window: tracks created within the last 24 hours count, whatever their state.
 QUOTA_WINDOW: Final = timedelta(hours=24)
 # Longest track the worker accepts (plan.md § 4); 20 minutes exactly still passes.

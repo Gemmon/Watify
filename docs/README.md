@@ -132,6 +132,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-070](adr/0070-uploads-finish-without-the-page.md) | Uploads finish and publish without the page |
 | [D-071](adr/0071-android-with-expo.md) | The Android app is built with Expo (supersedes D-004, D-025, D-068) |
 | [D-072](adr/0072-limiter-sound.md) | Loudness by one gain and a limiter (amends D-018, D-041, D-069) |
+| [D-074](adr/0074-worker-looks-for-arrived-uploads.md) | The worker looks for uploads that have arrived |
 
 All decisions are accepted. Superseded: D-004, D-025 and D-068 by D-071, D-019 by D-062, D-030 by D-031.
 

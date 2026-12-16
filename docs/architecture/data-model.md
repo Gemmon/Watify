@@ -179,6 +179,8 @@ Every published version of the terms of use (D-029). The current version is the 
 | duration_ms | integer | yes | From ffprobe; not negative |
 | published_at | timestamptz | yes | Feed and "new" sort key |
 | matched_track_id | uuid | yes | Duplicate evidence; unused since D-062 (no duplicate check), kept until a contract migration; FK `tracks`, ON DELETE SET NULL |
+| upload_expires_at | timestamptz | no | For a draft: when its upload links stop working. Default 15 minutes from now; set from `UPLOAD_URL_EXPIRES_SECONDS` (0011, D-074) |
+| cover_expected | boolean | no | Default false. A cover upload link was handed out, so the server waits up to 2 minutes for the cover before it finishes the upload (0011, D-074) |
 | search_document | tsvector | no | Default empty; see [Search](#search) |
 | created_at | timestamptz | no | |
 | updated_at | timestamptz | no | |
@@ -594,5 +596,5 @@ Running workers and their heartbeats (every 10 s).
 | Moderator clears a profile | `bio` and `avatar_key` set to null, avatar object deleted, `profile_cleared_at` set, action in `audit_log` | plan.md § 10, #26 |
 | Listen events turn 180 days old | Rolled up into `listen_daily`, then deleted | plan.md § 7, #18 |
 | Track processing succeeds | `original` object deleted after 7 days; its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set, without a duplicate check (D-062) | D-016, D-062, #10 |
-| Draft never completed | Draft row and objects removed after 24 hours by the periodic job `tracks.delete_stale_drafts` | #9, D-037 |
+| Draft whose file never arrived | Draft row and objects removed after 24 hours by the periodic job `tracks.delete_stale_drafts`, which first finishes drafts whose file did arrive | #9, D-037, D-074 |
 | Upload rejected (at `complete` or by the worker) | Every object of the track deleted; status `rejected`; the `original` row stays with `storage_key` cleared and `object_deleted_at` set, other file rows deleted | #9, D-037 |

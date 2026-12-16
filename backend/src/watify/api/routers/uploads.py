@@ -5,7 +5,8 @@
 2. The client PUTs the bytes straight to object storage, sending exactly the given
    headers.
 3. `POST /tracks/{id}/complete` checks the object (size by HEAD, audio signature), moves
-   the track to `uploaded` and enqueues `tracks.process_track`.
+   the track to `uploaded` and enqueues `tracks.process_track`. If the client is gone, the
+   worker does the same within minutes of the last byte (D-074, `watify.tracks.arrival`).
 
 Both need the current terms accepted and an account that is not upload-banned (D-029,
 D-043: 403 `terms-not-accepted`, 403 `upload-banned`). Each user may create
@@ -119,14 +120,16 @@ async def create_track(
             tags=body.tags,
             visibility=body.visibility,
             publish_when_ready=body.publish_when_ready,
+            cover_expected=body.cover_content_type is not None,
         ),
         daily_quota=settings.upload_daily_quota,
+        upload_url_expires_seconds=settings.upload_url_expires_seconds,
         active_model_version=settings.active_analyzer_version,
     )
     await session.commit()
 
     seconds = settings.upload_url_expires_seconds
-    expires_at = service.upload_expires_at(track, seconds)
+    expires_at = track.upload_expires_at
     key = str(track.id)
     upload = UploadTarget(
         url=storage.presign_put(original_key(key), body.content_type, expires=seconds),
@@ -154,7 +157,8 @@ async def create_track(
     "track to `uploaded` and queues processing. A file over the limit or not audio is "
     "deleted and the track `rejected` (422). 409 while the file has not arrived, 410 "
     "once the upload URL expired without it. Calling it again after success answers "
-    "the track as it is.",
+    "the track as it is. Optional: once the file has arrived, the server does the same by "
+    "itself within a few minutes; this call only makes it sooner.",
     operation_id="completeTrackUpload",
     responses=problem_responses(401, 403, 404, 409, 410, 422),
 )
@@ -165,11 +169,5 @@ async def complete_upload(
     storage: AppStorage,
     settings: AppSettings,
 ) -> Track:
-    track = await service.complete_upload(
-        session,
-        storage,
-        track_id,
-        user.id,
-        upload_url_expires_seconds=settings.upload_url_expires_seconds,
-    )
+    track = await service.complete_upload(session, storage, track_id, user.id)
     return await track_answer(session, storage, settings, track, user.id)

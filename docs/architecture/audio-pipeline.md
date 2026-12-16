@@ -11,7 +11,7 @@ Since D-051 (#86) the analysis is a job of its own: `process_track` ends when th
 
 ```mermaid
 flowchart TD
-  A["API: POST /tracks/{id}/complete, HEAD size at most 200 MB"] --> B["status uploaded, enqueue process_track, wake worker"]
+  A["API: POST /tracks/{id}/complete, or the worker's finish_upload job (D-074): HEAD size at most 200 MB"] --> B["status uploaded, enqueue process_track, wake worker"]
   B --> C["1 Download original to a temp dir, status processing"]
   C --> D{"2 ffprobe: audio stream and at most 20 min?"}
   D -- no --> R["status rejected with reason, original deleted"]

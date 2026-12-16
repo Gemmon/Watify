@@ -4,6 +4,7 @@ Only boto3's plain S3 client is used, so the same code talks to SeaweedFS (local
 Cloudflare R2 (production). Presigned URLs are credentials: never log them.
 """
 
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -100,6 +101,16 @@ class Storage:
                 return None
             raise
         return response["ContentLength"]
+
+    def last_modified(self, key: str) -> datetime | None:
+        """When the object was stored (its PUT ended), or None when it does not exist."""
+        try:
+            response = self._client.head_object(Bucket=self.bucket, Key=key)
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") in _MISSING:
+                return None
+            raise
+        return response["LastModified"]
 
     def read_start(self, key: str, length: int) -> bytes | None:
         """The first `length` bytes (fewer if the object is shorter), or None if missing."""

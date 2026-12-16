@@ -40,6 +40,9 @@ logger = structlog.stdlib.get_logger("watify.queue")
 QUEUE: Final = "default"
 # Below the default 0: the analysis of tracks, which can already be played (D-051, D-069).
 BACKGROUND_PRIORITY: Final = -10
+# Above it: the short check whether an upload has arrived, which must not wait behind a batch
+# of uploads being processed (D-074).
+CHECK_PRIORITY: Final = 10
 
 # Modules that register tasks. The worker imports them before it fetches a job, and
 # `enqueue` imports them before it looks a kind up.
@@ -159,10 +162,13 @@ async def enqueue(
     payload: Mapping[str, JSONValue] | None = None,
     *,
     idempotency_key: str | None = None,
+    delay: datetime.timedelta | None = None,
 ) -> int | None:
     """Insert a `kind` job with `payload` as its arguments, in the session's transaction.
 
     The job becomes visible to the worker when the caller commits; a rollback removes it.
+    With a `delay` it runs no sooner than that from now; a worker that stops when idle stays
+    up for it only within `watify.worker.STAY_UP_FOR_JOBS_DUE_WITHIN_SECONDS`.
     With an `idempotency_key`, a second job of the same kind and key is not added while
     the first one still waits (`todo`): the call returns None instead of the job id.
     """
@@ -175,7 +181,9 @@ async def enqueue(
             connection = await session.connection()
             raw = await connection.get_raw_connection()
             deferrer = deferrer_task.configure(
-                connection=raw.driver_connection, queueing_lock=queueing_lock
+                connection=raw.driver_connection,
+                queueing_lock=queueing_lock,
+                schedule_at=datetime.datetime.now(datetime.UTC) + delay if delay else None,
             )
             return await deferrer.defer_async(**dict(payload or {}))
     except AlreadyEnqueued:
@@ -189,6 +197,7 @@ async def enqueue_and_wake(
     payload: Mapping[str, JSONValue] | None = None,
     *,
     idempotency_key: str | None = None,
+    delay: datetime.timedelta | None = None,
 ) -> int | None:
     """`enqueue`, then wake the worker once the session's transaction commits.
 
@@ -197,7 +206,7 @@ async def enqueue_and_wake(
     added. The wake runs in the background, so the request does not wait for it; tests
     await it with `wait_for_wakes()`.
     """
-    job_id = await enqueue(session, kind, payload, idempotency_key=idempotency_key)
+    job_id = await enqueue(session, kind, payload, idempotency_key=idempotency_key, delay=delay)
     wake_url = session.info.get(WAKE_URL_INFO_KEY)
     if isinstance(wake_url, str) and wake_url:
         _wake_after_commit(session.sync_session, wake_url)
@@ -306,7 +315,8 @@ async def prune_finished_jobs(context: JobContext) -> None:
 
 PERIODIC_JOBS: Final = (
     PeriodicJob("queue.prune_finished_jobs"),
-    # Drafts never completed within 24 hours, with their objects (#9).
+    # Uploads that arrived while nobody was looking are finished (D-074); then drafts older
+    # than 24 hours go, with their objects (#9).
     PeriodicJob("tracks.delete_stale_drafts"),
     # Tracks left `uploaded` without a job, and originals 7 days after processing (#10).
     PeriodicJob("tracks.requeue_uploaded"),

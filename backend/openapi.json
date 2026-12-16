@@ -7653,7 +7653,7 @@
     },
     "/tracks/{track_id}/complete": {
       "post": {
-        "description": "Checks the uploaded original (at most 200 MB, an audio file), moves the track to `uploaded` and queues processing. A file over the limit or not audio is deleted and the track `rejected` (422). 409 while the file has not arrived, 410 once the upload URL expired without it. Calling it again after success answers the track as it is.",
+        "description": "Checks the uploaded original (at most 200 MB, an audio file), moves the track to `uploaded` and queues processing. A file over the limit or not audio is deleted and the track `rejected` (422). 409 while the file has not arrived, 410 once the upload URL expired without it. Calling it again after success answers the track as it is. Optional: once the file has arrived, the server does the same by itself within a few minutes; this call only makes it sooner.",
         "operationId": "completeTrackUpload",
         "parameters": [
           {

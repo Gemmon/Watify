@@ -144,7 +144,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
 | POST | `/tracks` | Create a draft; returns presigned PUT for the original and optionally the cover. With `publish_when_ready` (default `false`) the worker publishes the track once it is ready (D-070) | User (terms, quota, not upload-banned) | #9 |
-| POST | `/tracks/{id}/complete` | HEAD the object, set `uploaded`, enqueue `process_track` | Owner | #9 |
+| POST | `/tracks/{id}/complete` | Check the object, set `uploaded`, enqueue `process_track`. Optional: the server does the same within a few minutes of the last byte (D-074) | Owner | #9 |
 | GET | `/tracks/{id}` | Status, metadata, `analysis_status` (`pending`, `done`, `failed`; D-051) and analysis, presigned cover and peaks URLs | User (visibility rules) | #9, #86 |
 | POST | `/tracks/{id}/publish` | Move a `ready` track to `published` | Owner | #9 |
 | GET | `/tracks/{id}/stream` | JSON `{url, expires_at}`: a 1-hour presigned GET of `stream.m4a`; no redirect, so an `<audio>` element can use the URL and audio never passes through the proxy | User (visibility helper: published, visibility allows the caller, no block either way; owners always) | #10 |
