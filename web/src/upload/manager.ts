@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import {
   completeTrackUpload,
+  createMultipartTrack,
   createTrack,
   discardTrackUpload,
   updateTrack,
@@ -336,20 +337,23 @@ export function setUploadTitle(id: string, title: string) {
   if (task && !task.submission) render(task, { title })
 }
 
-function createDraft(current: Task, multipart: boolean) {
-  return createTrack({
-    body: {
-      title: current.view.title.trim() || 'Untitled track',
-      content_type: current.file.type,
-      details_pending: true,
-      size_bytes: multipart ? current.file.size : undefined,
-    },
-    fetch: (request) => {
+async function createDraft(current: Task, multipart: boolean): Promise<UploadDraft> {
+  const body = {
+    title: current.view.title.trim() || 'Untitled track',
+    content_type: current.file.type,
+    details_pending: true,
+  }
+  const options = {
+    fetch: (request: RequestInfo | URL) => {
       if (!stillCurrent(current)) return Promise.reject(new Error('The upload was cancelled.'))
       return fetch(request)
     },
-    throwOnError: true,
-  }).then(({ data }) => data)
+    throwOnError: true as const,
+  }
+  const { data } = multipart
+    ? await createMultipartTrack({ ...options, body: { ...body, size_bytes: current.file.size } })
+    : await createTrack({ ...options, body })
+  return data
 }
 
 function ensureDraft(current: Task) {

@@ -151,7 +151,7 @@ async def sign_parts(
         await session.rollback()
         raise ProblemError(
             409,
-            "This upload was started without size_bytes: send the file with one PUT.",
+            "This upload was not started in parts: send the file with one PUT.",
             type_=UPLOAD_NOT_IN_PARTS,
             title="Not an upload in parts",
         )

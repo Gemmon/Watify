@@ -15,6 +15,7 @@ import {
 
 const api = vi.hoisted(() => ({
   createTrack: vi.fn(),
+  createMultipartTrack: vi.fn(),
   discardTrackUpload: vi.fn(),
   completeTrackUpload: vi.fn(),
   updateTrack: vi.fn(),
@@ -444,6 +445,7 @@ describe('web upload manager', () => {
       ).toEqual(['one', 'two', 'three'])
     })
     expect(api.createTrack).not.toHaveBeenCalled()
+    expect(api.createMultipartTrack).not.toHaveBeenCalled()
   })
 
   it('uses a plain upload when browser storage has insufficient space', async () => {
@@ -453,12 +455,25 @@ describe('web upload manager', () => {
     await vi.waitFor(() => {
       expect(send).toHaveBeenCalledOnce()
     })
-    expect(api.createTrack).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        body: expect.objectContaining({ size_bytes: undefined }) as unknown,
-      }),
-    )
+    expect(api.createTrack).toHaveBeenCalledOnce()
+    expect(api.createMultipartTrack).not.toHaveBeenCalled()
     expect(saved.saveUpload).not.toHaveBeenCalled()
+  })
+
+  it('sends a file in parts and keeps a copy when the browser has space', async () => {
+    saved.canResumeUploads.mockReturnValue(true)
+    saved.hasUploadStorage.mockResolvedValue(true)
+    saved.lockUpload.mockResolvedValue(true)
+    api.createMultipartTrack.mockResolvedValue({ data: { track: { id: 'parts' } } })
+    pickAudio([file()])
+    await vi.waitFor(() => {
+      expect(transferApi.sendMultipart).toHaveBeenCalledOnce()
+    })
+    const [options] = api.createMultipartTrack.mock.calls[0] as [{ body: { size_bytes: number } }]
+    expect(options.body.size_bytes).toBe(file().size)
+    expect(saved.saveUpload).toHaveBeenCalledOnce()
+    expect(api.createTrack).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
   })
 
   it('clears the previous owner and never adopts that owner’s pending restore', async () => {

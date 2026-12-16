@@ -80,7 +80,8 @@ def storage_of(app: FastAPI) -> Storage:
 def start_upload(client: TestClient, headers: dict[str, str], **body: Any) -> dict[str, Any]:
     payload: dict[str, Any] = {"title": "Night drive", "content_type": "audio/mpeg"}
     payload.update(body)
-    response = client.post("/tracks", json=payload, headers=headers)
+    path = "/tracks/multipart" if "size_bytes" in payload else "/tracks"
+    response = client.post(path, json=payload, headers=headers)
     assert response.status_code == 201, response.text
     return response.json()
 

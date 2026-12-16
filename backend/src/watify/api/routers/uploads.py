@@ -12,9 +12,9 @@ A draft can be made while its form is still open (`details_pending`): nothing is
 until `PATCH /tracks/{id}` sends the details. `POST /tracks/{id}/renew-upload` gives new links
 for the same draft, and `DELETE /tracks/{id}` discards it (D-075, `watify.tracks.editing`).
 
-A draft made with `size_bytes` is sent in parts instead, so that it can go on after it was cut
-off (D-076, `watify.tracks.parts`): `POST /tracks/{id}/upload-parts` says which parts have
-arrived and gives a presigned PUT for each of the others, as often as the client needs it.
+A draft made with `POST /tracks/multipart` is sent in parts instead, so that it can go on after
+it was cut off (D-076, `watify.tracks.parts`): `POST /tracks/{id}/upload-parts` says which parts
+have arrived and gives a presigned PUT for each of the others, as often as the client needs it.
 
 Creating, completing, editing and renewing need the current terms accepted and an account
 that is not upload-banned (D-029, D-043: 403 `terms-not-accepted`, 403 `upload-banned`).
@@ -93,15 +93,6 @@ class NewTrack(BaseModel):
         "by then, or if a moderator had to clear it first.",
     )
     content_type: AudioContentType
-    size_bytes: int | None = Field(
-        default=None,
-        ge=1,
-        le=MAX_UPLOAD_BYTES,
-        description="The exact size of the file. Send it to upload the file in parts, so that "
-        "a transfer that was cut off can go on: `upload` is then null, and "
-        "`POST /tracks/{id}/upload-parts` gives the URLs. Leave it out to send the file with "
-        "one PUT.",
-    )
     cover_content_type: CoverContentType | None = Field(
         default=None, description="Ask for a cover upload URL too (at most 10 MB)"
     )
@@ -111,6 +102,10 @@ class NewTrack(BaseModel):
         "upload is not finished, by the server or by `complete`, until `PATCH /tracks/{id}` "
         "sets this to false. A draft left like this is deleted after 24 hours.",
     )
+
+
+class NewMultipartTrack(NewTrack):
+    size_bytes: int = Field(ge=1, le=MAX_UPLOAD_BYTES, description="The exact size of the file")
 
 
 class TrackChanges(BaseModel):
@@ -170,14 +165,27 @@ class UploadTarget(BaseModel):
     expires_at: datetime
 
 
-class TrackDraft(BaseModel):
+class MultipartDraft(BaseModel):
+    """A draft sent in parts: `POST /tracks/{id}/upload-parts` gives the URLs of the file."""
+
     track: Track
-    upload: UploadTarget | None = Field(
-        description="For the original audio file (at most 200 MB); null for an upload in parts "
-        "(`size_bytes`), whose URLs `POST /tracks/{id}/upload-parts` gives"
-    )
     cover_upload: UploadTarget | None = Field(
         default=None, description="For the cover image, when `cover_content_type` was given"
+    )
+
+
+class TrackDraft(MultipartDraft):
+    """A draft whose file is sent with one PUT."""
+
+    upload: UploadTarget = Field(description="For the original audio file (at most 200 MB)")
+
+
+class RenewedUpload(MultipartDraft):
+    """New URLs for a draft of either kind."""
+
+    upload: UploadTarget | None = Field(
+        description="For the original audio file; null for an upload in parts, whose URLs "
+        "`POST /tracks/{id}/upload-parts` gives"
     )
 
 
@@ -223,9 +231,48 @@ async def create_track(
     storage: AppStorage,
     settings: AppSettings,
 ) -> TrackDraft:
+    track = await _create_draft(session, settings, user.id, body)
+    return TrackDraft(
+        track=await track_answer(session, storage, settings, track, user.id),
+        upload=_target(storage, settings, track, original_key(str(track.id)), body.content_type),
+        cover_upload=_cover_target(storage, settings, track, body.cover_content_type),
+    )
+
+
+@router.post(
+    "/tracks/multipart",
+    status_code=201,
+    summary="Start an upload in parts, which can go on after it was cut off",
+    description="Like `POST /tracks`, for a file sent in parts: there is no URL for the whole "
+    "file, and `POST /tracks/{id}/upload-parts` gives one for each part.",
+    operation_id="createMultipartTrack",
+    responses=problem_responses(401, 403, 422, 429),
+)
+async def create_multipart_track(
+    body: NewMultipartTrack,
+    user: Poster,
+    session: Session,
+    storage: AppStorage,
+    settings: AppSettings,
+) -> MultipartDraft:
+    track = await _create_draft(session, settings, user.id, body, size_bytes=body.size_bytes)
+    return MultipartDraft(
+        track=await track_answer(session, storage, settings, track, user.id),
+        cover_upload=_cover_target(storage, settings, track, body.cover_content_type),
+    )
+
+
+async def _create_draft(
+    session: AsyncSession,
+    settings: Settings,
+    owner_id: UUID,
+    body: NewTrack,
+    *,
+    size_bytes: int | None = None,
+) -> service.Track:
     track = await service.create_draft(
         session,
-        user.id,
+        owner_id,
         service.NewTrack(
             title=body.title,
             description=body.description or None,
@@ -234,7 +281,7 @@ async def create_track(
             publish_when_ready=body.publish_when_ready,
             cover_expected=body.cover_content_type is not None,
             details_pending=body.details_pending,
-            parts_size_bytes=body.size_bytes,
+            parts_size_bytes=size_bytes,
             content_type=body.content_type,
         ),
         daily_quota=settings.upload_daily_quota,
@@ -242,44 +289,26 @@ async def create_track(
         active_model_version=settings.active_analyzer_version,
     )
     await session.commit()
+    return track
 
-    return await _draft_answer(
-        session,
-        storage,
-        settings,
-        track,
-        body.content_type if body.size_bytes is None else None,
-        body.cover_content_type,
+
+def _target(
+    storage: Storage, settings: Settings, track: service.Track, key: str, media_type: str
+) -> UploadTarget:
+    """A freshly signed link is a credential: keep it out of logs."""
+    return UploadTarget(
+        url=storage.presign_put(key, media_type, expires=settings.upload_url_expires_seconds),
+        headers={"Content-Type": media_type},
+        expires_at=track.upload_expires_at,
     )
 
 
-async def _draft_answer(
-    session: AsyncSession,
-    storage: Storage,
-    settings: Settings,
-    track: service.Track,
-    content_type: str | None,
-    cover_content_type: str | None,
-) -> TrackDraft:
-    """The draft, without a link for an original sent in parts (`content_type` None).
-    Freshly signed links are credentials. Keep them out of logs."""
-
-    def target(key: str, media_type: str) -> UploadTarget:
-        seconds = settings.upload_url_expires_seconds
-        return UploadTarget(
-            url=storage.presign_put(key, media_type, expires=seconds),
-            headers={"Content-Type": media_type},
-            expires_at=track.upload_expires_at,
-        )
-
-    key = str(track.id)
-    return TrackDraft(
-        track=await track_answer(session, storage, settings, track, track.owner_id),
-        upload=target(original_key(key), content_type) if content_type is not None else None,
-        cover_upload=target(cover_upload_key(key), cover_content_type)
-        if cover_content_type is not None
-        else None,
-    )
+def _cover_target(
+    storage: Storage, settings: Settings, track: service.Track, media_type: str | None
+) -> UploadTarget | None:
+    if media_type is None:
+        return None
+    return _target(storage, settings, track, cover_upload_key(str(track.id)), media_type)
 
 
 @router.post(
@@ -300,7 +329,7 @@ async def renew_upload(
     session: Session,
     storage: AppStorage,
     settings: AppSettings,
-) -> TrackDraft:
+) -> RenewedUpload:
     track = await editing.renew_upload(
         session,
         track_id,
@@ -309,26 +338,26 @@ async def renew_upload(
         upload_url_expires_seconds=settings.upload_url_expires_seconds,
     )
     in_parts = await parts.find(session, track.id) is not None
-    return await _draft_answer(
-        session,
-        storage,
-        settings,
-        track,
-        None if in_parts else body.content_type,
-        body.cover_content_type,
+    return RenewedUpload(
+        track=await track_answer(session, storage, settings, track, track.owner_id),
+        upload=None
+        if in_parts
+        else _target(storage, settings, track, original_key(str(track.id)), body.content_type),
+        cover_upload=_cover_target(storage, settings, track, body.cover_content_type),
     )
 
 
 @router.post(
     "/tracks/{track_id}/upload-parts",
     summary="Which parts of an upload have arrived, and URLs for the others",
-    description="For a draft made with `size_bytes`: the first call starts the transfer, and "
-    "the same call continues one that was cut off, also from another page or hours later. PUT "
-    "each missing part to its URL, then call `complete` (the server finishes by itself if the "
-    "client is gone). Call again for new URLs when these expire. A part that arrived with the "
-    "wrong size is missing. 404 when the draft is gone, 410 `upload-draft-expired` when it is "
-    "older than 24 hours, 409 `illegal-transition` once the upload has ended (`track_status` "
-    "says how), 409 `upload-not-in-parts` for a draft made without `size_bytes`.",
+    description="For a draft made with `POST /tracks/multipart`: the first call starts the "
+    "transfer, and the same call continues one that was cut off, also from another "
+    "page or hours later. PUT each missing part to its URL, then call `complete` (the "
+    "server finishes by itself if the client is gone). Call again for new URLs when "
+    "these expire. A part that arrived with the wrong size is missing. 404 when the "
+    "draft is gone, 410 `upload-draft-expired` when it is older than 24 hours, 409 "
+    "`illegal-transition` once the upload has ended (`track_status` says how), 409 "
+    "`upload-not-in-parts` for a draft made with `POST /tracks`.",
     operation_id="signTrackUploadParts",
     responses=problem_responses(401, 403, 404, 409, 410, 429),
 )

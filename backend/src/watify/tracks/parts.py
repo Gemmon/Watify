@@ -1,8 +1,8 @@
 """An upload sent in parts, so that it can go on after it was cut off (U8, D-076).
 
-A draft made with `size_bytes` has a row in `multipart_uploads`: how large the file is and how
-it is cut. Parts 1 to `part_count` are `part_size` bytes each, the last one what is left. The
-multipart upload in storage is started when links are first asked for
+A draft made with `POST /tracks/multipart` has a row in `multipart_uploads`: how large the
+file is and how it is cut. Parts 1 to `part_count` are `part_size` bytes each, the last one
+what is left. The multipart upload in storage is started when links are first asked for
 (`watify.tracks.editing.sign_parts`) and put together here, by whoever finishes the upload
 (`watify.tracks.service.finish_if_arrived`).
 

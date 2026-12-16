@@ -31,8 +31,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
+ * A draft whose file is sent with one PUT.
+ *
  * @param track
- * @param upload For the original audio file (at most 200 MB); null for an upload in parts (`size_bytes`), whose URLs `POST /tracks/{id}/upload-parts` gives
+ * @param upload For the original audio file (at most 200 MB)
  * @param coverUpload For the cover image, when `cover_content_type` was given
  */
 @Serializable
@@ -42,9 +44,9 @@ data class TrackDraft (
     @SerialName(value = "track")
     val track: Track,
 
-    /* For the original audio file (at most 200 MB); null for an upload in parts (`size_bytes`), whose URLs `POST /tracks/{id}/upload-parts` gives */
+    /* For the original audio file (at most 200 MB) */
     @SerialName(value = "upload")
-    val upload: UploadTarget?,
+    val upload: UploadTarget,
 
     /* For the cover image, when `cover_content_type` was given */
     @SerialName(value = "cover_upload")

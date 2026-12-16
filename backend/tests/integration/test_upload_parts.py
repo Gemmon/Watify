@@ -24,7 +24,7 @@ from tests.integration.test_uploads import (
     storage_of,
 )
 from watify.accounts.deletion import delete_account
-from watify.domain.tracks import PART_BYTES
+from watify.domain.tracks import MAX_UPLOAD_BYTES, PART_BYTES
 from watify.storage import original_key
 from watify.tracks import parts
 from watify.tracks.arrival import look_for_upload
@@ -59,7 +59,7 @@ def test_resume_repairs_wrong_part_and_races_with_worker(
     storage = storage_of(app)
     audio = MP3.ljust(PART_BYTES + 32, b"\x00")
     draft = start_upload(client, owner, size_bytes=len(audio))
-    assert draft["upload"] is None
+    assert "upload" not in draft
     track_id = draft["track"]["id"]
     url = f"/tracks/{track_id}/upload-parts"
     assert client.post(url, headers=bearer(app, create_user(db))).status_code == 404
@@ -85,6 +85,35 @@ def test_resume_repairs_wrong_part_and_races_with_worker(
     with_sessions(migrated_database_url, race)
     assert status_of(db, track_id) == ("uploaded", None)
     assert jobs_for(db, track_id) == ["todo"]
+
+
+def test_each_way_to_start_gives_its_own_links(
+    app: FastAPI, client: TestClient, db: Engine
+) -> None:
+    owner = bearer(app, create_user(db))
+    audio = {"title": "Links", "content_type": "audio/mpeg"}
+    cover = {"cover_content_type": "image/png"}
+
+    whole = start_upload(client, owner, **cover)
+    assert whole["upload"]["url"] and whole["cover_upload"]["url"]
+    in_parts = start_upload(client, owner, size_bytes=len(MP3), **cover)
+    assert set(in_parts) == {"track", "cover_upload"}
+    assert in_parts["cover_upload"]["url"]
+
+    for size in (None, 0, MAX_UPLOAD_BYTES + 1):
+        body = audio if size is None else {**audio, "size_bytes": size}
+        assert client.post("/tracks/multipart", json=body, headers=owner).status_code == 422
+    assert client.post("/tracks/multipart", json={**audio, "size_bytes": 1}).status_code == 401
+
+    for draft, has_upload in ((whole, True), (in_parts, False)):
+        renewed = client.post(
+            f"/tracks/{draft['track']['id']}/renew-upload",
+            json={"content_type": "audio/mpeg", **cover},
+            headers=owner,
+        )
+        assert renewed.status_code == 200, renewed.text
+        assert (renewed.json()["upload"] is not None) == has_upload
+        assert renewed.json()["cover_upload"]["url"]
 
 
 def test_worker_recovers_after_storage_completion_and_rollback(

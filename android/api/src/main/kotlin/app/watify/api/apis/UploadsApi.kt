@@ -8,8 +8,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import app.watify.api.models.HTTPValidationError
+import app.watify.api.models.MultipartDraft
+import app.watify.api.models.NewMultipartTrack
 import app.watify.api.models.NewTrack
 import app.watify.api.models.Problem
+import app.watify.api.models.RenewedUpload
 import app.watify.api.models.Track
 import app.watify.api.models.TrackChanges
 import app.watify.api.models.TrackDraft
@@ -35,6 +38,23 @@ interface UploadsApi {
      */
     @POST("tracks/{track_id}/complete")
     suspend fun completeTrackUpload(@Path("track_id") trackId: java.util.UUID): Response<Track>
+
+    /**
+     * POST tracks/multipart
+     * Start an upload in parts, which can go on after it was cut off
+     * Like &#x60;POST /tracks&#x60;, for a file sent in parts: there is no URL for the whole file, and &#x60;POST /tracks/{id}/upload-parts&#x60; gives one for each part.
+     * Responses:
+     *  - 201: Successful Response
+     *  - 401: Unauthorized
+     *  - 403: Forbidden
+     *  - 422: Unprocessable Content
+     *  - 429: Too Many Requests
+     *
+     * @param newMultipartTrack 
+     * @return [MultipartDraft]
+     */
+    @POST("tracks/multipart")
+    suspend fun createMultipartTrack(@Body newMultipartTrack: NewMultipartTrack): Response<MultipartDraft>
 
     /**
      * POST tracks
@@ -85,15 +105,15 @@ interface UploadsApi {
      *
      * @param trackId 
      * @param uploadRenewal 
-     * @return [TrackDraft]
+     * @return [RenewedUpload]
      */
     @POST("tracks/{track_id}/renew-upload")
-    suspend fun renewTrackUpload(@Path("track_id") trackId: java.util.UUID, @Body uploadRenewal: UploadRenewal): Response<TrackDraft>
+    suspend fun renewTrackUpload(@Path("track_id") trackId: java.util.UUID, @Body uploadRenewal: UploadRenewal): Response<RenewedUpload>
 
     /**
      * POST tracks/{track_id}/upload-parts
      * Which parts of an upload have arrived, and URLs for the others
-     * For a draft made with &#x60;size_bytes&#x60;: the first call starts the transfer, and the same call continues one that was cut off, also from another page or hours later. PUT each missing part to its URL, then call &#x60;complete&#x60; (the server finishes by itself if the client is gone). Call again for new URLs when these expire. A part that arrived with the wrong size is missing. 404 when the draft is gone, 410 &#x60;upload-draft-expired&#x60; when it is older than 24 hours, 409 &#x60;illegal-transition&#x60; once the upload has ended (&#x60;track_status&#x60; says how), 409 &#x60;upload-not-in-parts&#x60; for a draft made without &#x60;size_bytes&#x60;.
+     * For a draft made with &#x60;POST /tracks/multipart&#x60;: the first call starts the transfer, and the same call continues one that was cut off, also from another page or hours later. PUT each missing part to its URL, then call &#x60;complete&#x60; (the server finishes by itself if the client is gone). Call again for new URLs when these expire. A part that arrived with the wrong size is missing. 404 when the draft is gone, 410 &#x60;upload-draft-expired&#x60; when it is older than 24 hours, 409 &#x60;illegal-transition&#x60; once the upload has ended (&#x60;track_status&#x60; says how), 409 &#x60;upload-not-in-parts&#x60; for a draft made with &#x60;POST /tracks&#x60;.
      * Responses:
      *  - 200: Successful Response
      *  - 401: Unauthorized

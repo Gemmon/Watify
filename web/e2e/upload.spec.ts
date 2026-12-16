@@ -252,7 +252,8 @@ test('reopening resumes the same draft with only the missing part', async ({ con
     },
   )
   const draftResponse = page.waitForResponse(
-    (response) => response.url().endsWith('/api/tracks') && response.request().method() === 'POST',
+    (response) =>
+      response.url().endsWith('/api/tracks/multipart') && response.request().method() === 'POST',
   )
   await page.goto('/upload')
   await page.getByLabel('Choose audio file').setInputFiles({

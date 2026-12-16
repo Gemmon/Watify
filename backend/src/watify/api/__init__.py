@@ -129,6 +129,7 @@ def _register_problem_schema(app: FastAPI) -> None:
 _LINK_SOURCES = (
     # (operation that creates it, id in its response body, path parameter it feeds)
     ("createTrack", "/track/id", "track_id"),
+    ("createMultipartTrack", "/track/id", "track_id"),
     ("createPlaylist", "/id", "playlist_id"),
     ("createComment", "/id", "comment_id"),
 )
