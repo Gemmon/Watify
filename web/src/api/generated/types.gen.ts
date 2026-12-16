@@ -833,6 +833,10 @@ export type ExportTrack = {
      */
     id: string;
     /**
+     * Publish When Ready
+     */
+    publish_when_ready: boolean;
+    /**
      * Published At
      */
     published_at: string | null;
@@ -1217,6 +1221,18 @@ export type NewTrack = {
      * Description
      */
     description?: string | null;
+    /**
+     * Details Pending
+     *
+     * The user is still filling in the form: the file can be sent, but the upload is not finished, by the server or by `complete`, until `PATCH /tracks/{id}` sets this to false. A draft left like this is deleted after 24 hours.
+     */
+    details_pending?: boolean;
+    /**
+     * Publish When Ready
+     *
+     * Publish the track as soon as it is processed, without a call to `POST /tracks/{id}/publish`. It stays `ready` if the account may no longer upload by then, or if a moderator had to clear it first.
+     */
+    publish_when_ready?: boolean;
     /**
      * Tags
      */
@@ -1970,6 +1986,12 @@ export type Track = {
      */
     owner_id: string;
     /**
+     * Publish When Ready
+     *
+     * Whether the track is published by itself once it is ready; shown to the owner only
+     */
+    publish_when_ready: boolean | null;
+    /**
      * Published At
      */
     published_at: string | null;
@@ -2038,6 +2060,40 @@ export type TrackAnalysis = {
      * Top Style
      */
     top_style: string | null;
+};
+
+/**
+ * TrackChanges
+ *
+ * Fields you send change; fields you leave out stay. `null` clears `description`; the
+ * other fields cannot be null.
+ */
+export type TrackChanges = {
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Details Pending
+     *
+     * Send `false` when the user has pressed Upload: the server may finish the upload from now on. `true` is refused.
+     */
+    details_pending?: boolean | null;
+    /**
+     * Publish When Ready
+     *
+     * As in `POST /tracks`. Turning it on for a `ready` track publishes it now; turning it off for a published one answers 409.
+     */
+    publish_when_ready?: boolean | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+    visibility?: Visibility | null;
 };
 
 /**
@@ -2145,6 +2201,26 @@ export type TrackStream = {
      * Presigned GET URL of the AAC `.m4a` stream; answers Range requests
      */
     url: string;
+};
+
+/**
+ * UploadRenewal
+ *
+ * What the PUTs will send. The types may differ from those of `POST /tracks`.
+ */
+export type UploadRenewal = {
+    /**
+     * Content Type
+     *
+     * The original's media type: audio*, or application/ogg, video/mp4, video/webm; the PUT must send exactly this
+     */
+    content_type: string;
+    /**
+     * Cover Content Type
+     *
+     * Ask for a cover upload URL too, also when the draft was made without one. A cover that was already sent stays when this is left out.
+     */
+    cover_content_type?: 'image/jpeg' | 'image/png' | 'image/webp' | null;
 };
 
 /**
@@ -4076,6 +4152,48 @@ export type CreateTrackResponses = {
 
 export type CreateTrackResponse = CreateTrackResponses[keyof CreateTrackResponses];
 
+export type DiscardTrackUploadData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}';
+};
+
+export type DiscardTrackUploadErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DiscardTrackUploadError = DiscardTrackUploadErrors[keyof DiscardTrackUploadErrors];
+
+export type DiscardTrackUploadResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DiscardTrackUploadResponse = DiscardTrackUploadResponses[keyof DiscardTrackUploadResponses];
+
 export type GetTrackData = {
     body?: never;
     path: {
@@ -4113,6 +4231,52 @@ export type GetTrackResponses = {
 };
 
 export type GetTrackResponse = GetTrackResponses[keyof GetTrackResponses];
+
+export type UpdateTrackData = {
+    body: TrackChanges;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}';
+};
+
+export type UpdateTrackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type UpdateTrackError = UpdateTrackErrors[keyof UpdateTrackErrors];
+
+export type UpdateTrackResponses = {
+    /**
+     * Successful Response
+     */
+    200: Track;
+};
+
+export type UpdateTrackResponse = UpdateTrackResponses[keyof UpdateTrackResponses];
 
 export type ListCommentsData = {
     body?: never;
@@ -4462,6 +4626,56 @@ export type PublishTrackResponses = {
 };
 
 export type PublishTrackResponse = PublishTrackResponses[keyof PublishTrackResponses];
+
+export type RenewTrackUploadData = {
+    body: UploadRenewal;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/renew-upload';
+};
+
+export type RenewTrackUploadErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Gone
+     */
+    410: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type RenewTrackUploadError = RenewTrackUploadErrors[keyof RenewTrackUploadErrors];
+
+export type RenewTrackUploadResponses = {
+    /**
+     * Successful Response
+     */
+    200: TrackDraft;
+};
+
+export type RenewTrackUploadResponse = RenewTrackUploadResponses[keyof RenewTrackUploadResponses];
 
 export type ListSimilarTracksData = {
     body?: never;

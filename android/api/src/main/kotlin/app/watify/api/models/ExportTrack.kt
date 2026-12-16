@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param description
  * @param durationMs
  * @param id
+ * @param publishWhenReady
  * @param publishedAt
  * @param status
  * @param tags
@@ -60,6 +61,9 @@ data class ExportTrack (
 
     @Contextual @SerialName(value = "id")
     val id: java.util.UUID,
+
+    @SerialName(value = "publish_when_ready")
+    val publishWhenReady: kotlin.Boolean,
 
     @Contextual @SerialName(value = "published_at")
     val publishedAt: java.time.OffsetDateTime?,

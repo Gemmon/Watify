@@ -38,6 +38,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param title
  * @param coverContentType Ask for a cover upload URL too (at most 10 MB)
  * @param description
+ * @param detailsPending The user is still filling in the form: the file can be sent, but the upload is not finished, by the server or by `complete`, until `PATCH /tracks/{id}` sets this to false. A draft left like this is deleted after 24 hours.
+ * @param publishWhenReady Publish the track as soon as it is processed, without a call to `POST /tracks/{id}/publish`. It stays `ready` if the account may no longer upload by then, or if a moderator had to clear it first.
  * @param tags
  * @param visibility
  */
@@ -58,6 +60,14 @@ data class NewTrack (
 
     @SerialName(value = "description")
     val description: kotlin.String? = null,
+
+    /* The user is still filling in the form: the file can be sent, but the upload is not finished, by the server or by `complete`, until `PATCH /tracks/{id}` sets this to false. A draft left like this is deleted after 24 hours. */
+    @SerialName(value = "details_pending")
+    val detailsPending: kotlin.Boolean? = false,
+
+    /* Publish the track as soon as it is processed, without a call to `POST /tracks/{id}/publish`. It stays `ready` if the account may no longer upload by then, or if a moderator had to clear it first. */
+    @SerialName(value = "publish_when_ready")
+    val publishWhenReady: kotlin.Boolean? = false,
 
     @SerialName(value = "tags")
     val tags: kotlin.collections.List<kotlin.String>? = null,

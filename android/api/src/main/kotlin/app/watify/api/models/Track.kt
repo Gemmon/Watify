@@ -47,6 +47,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param effective
  * @param id
  * @param ownerId
+ * @param publishWhenReady Whether the track is published by itself once it is ready; shown to the owner only
  * @param publishedAt
  * @param status draft → uploaded → processing → ready → published; or rejected, failed, held_for_review, removed
  * @param statusReason Why the track was rejected, failed or held; shown to the owner only
@@ -83,6 +84,10 @@ data class Track (
 
     @Contextual @SerialName(value = "owner_id")
     val ownerId: java.util.UUID,
+
+    /* Whether the track is published by itself once it is ready; shown to the owner only */
+    @SerialName(value = "publish_when_ready")
+    val publishWhenReady: kotlin.Boolean?,
 
     @Contextual @SerialName(value = "published_at")
     val publishedAt: java.time.OffsetDateTime?,
