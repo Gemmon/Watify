@@ -59,6 +59,9 @@ ALLOWED: Final[Mapping[TrackStatus, frozenset[TrackStatus]]] = {
 COMPLETED: Final = frozenset(set(TrackStatus) - {S.DRAFT, S.REJECTED})
 # States in which processing has nothing left to do; a repeated job returns at once.
 PROCESSED: Final = frozenset({S.READY, S.PUBLISHED, S.REJECTED, S.HELD_FOR_REVIEW, S.REMOVED})
+# States in which the owner may change title, description, tags and visibility (D-075). A
+# rejected track has nothing left to describe; a removed one stays as the moderator saw it.
+EDITABLE: Final = frozenset(set(TrackStatus) - {S.REJECTED, S.REMOVED})
 # States whose track has a stream, so the analysis job runs on it (D-051).
 ANALYSABLE: Final = frozenset({S.READY, S.PUBLISHED, S.HELD_FOR_REVIEW, S.REMOVED})
 
@@ -113,6 +116,8 @@ COVER_GRACE: Final = timedelta(seconds=120)
 UPLOAD_IN_FLIGHT: Final = timedelta(minutes=30)
 # Quota window: tracks created within the last 24 hours count, whatever their state.
 QUOTA_WINDOW: Final = timedelta(hours=24)
+# So many discarded drafts per window do not count: picking the wrong file is free (D-075).
+FREE_DISCARDS: Final = 5
 # Longest track the worker accepts (plan.md § 4); 20 minutes exactly still passes.
 MAX_DURATION_MS: Final = 20 * 60 * 1000
 # ISO base media brands of still images (HEIF, AVIF), not audio.

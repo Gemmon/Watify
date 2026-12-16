@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from watify import queue
-from watify.api.routers.uploads import NewTrack
+from watify.api.routers.uploads import NewTrack, TrackChanges
 from watify.domain.tracks import (
     ALLOWED,
     ARRIVAL_CHECK_EVERY,
@@ -184,6 +184,42 @@ def test_new_track_normalises_its_fields() -> None:
 def test_new_track_refuses(changes: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         NewTrack.model_validate(body(**changes))
+
+
+def test_track_changes_hold_only_what_was_sent() -> None:
+    assert TrackChanges.model_validate({}).columns() == {}
+    sent = {"title": "  New name ", "tags": ["House", "house"], "visibility": "private"}
+    assert TrackChanges.model_validate(sent).columns() == {
+        "title": "New name",
+        "tags": ["house"],
+        "visibility": "private",
+    }
+    # As in POST /tracks, an empty description is none.
+    for empty in (None, "", "  "):
+        assert TrackChanges.model_validate({"description": empty}).columns() == {
+            "description": None
+        }
+
+
+@pytest.mark.parametrize(
+    "sent",
+    [
+        {"title": ""},
+        {"title": "x" * 201},
+        {"title": None},
+        {"description": "x" * 5001},
+        {"tags": None},
+        {"tags": [f"tag{n}" for n in range(11)]},
+        {"visibility": "friends"},
+        {"visibility": None},
+        {"publish_when_ready": None},
+        {"details_pending": True},
+        {"details_pending": None},
+    ],
+)
+def test_track_changes_refuse(sent: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        TrackChanges.model_validate(sent)
 
 
 def test_visibility_condition() -> None:

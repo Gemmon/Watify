@@ -56,6 +56,7 @@ class ExportTrack(BaseModel):
     description: str | None
     tags: list[str]
     visibility: str
+    publish_when_ready: bool
     status: str
     duration_ms: int | None
     published_at: datetime | None
@@ -174,8 +175,9 @@ async def build_export(session: AsyncSession, storage: Storage, user_id: UUID) -
     )
 
     tracks = await rows(
-        "SELECT t.id, t.title, t.description, t.tags, t.visibility, t.status, t.duration_ms, "
-        "t.published_at, t.created_at, o.genre AS o_genre, o.style AS o_style, o.bpm AS o_bpm, "
+        "SELECT t.id, t.title, t.description, t.tags, t.visibility, t.publish_when_ready, "
+        "t.status, t.duration_ms, t.published_at, t.created_at, "
+        "o.genre AS o_genre, o.style AS o_style, o.bpm AS o_bpm, "
         "o.track_id IS NOT NULL AS has_corrections "
         "FROM tracks t LEFT JOIN track_overrides o ON o.track_id = t.id "
         "WHERE t.owner_id = :id ORDER BY t.created_at, t.id"

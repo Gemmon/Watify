@@ -63,6 +63,8 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 | FR-030 | Drafts that are never completed are removed after 24 hours together with their objects. | Should | The periodic cleanup job deletes a draft older than 24 hours whose file never arrived and every storage object under its prefix; a draft whose file did arrive is finished instead. | #9 |
 | FR-031 | The uploader sees processing status and, once ready, the analysis results and media URLs. | Must | `GET /tracks/{id}` returns the status and, for a `ready` track, BPM, key, genre and presigned cover and peaks URLs that return 200. | plan.md § 4, #9 |
 | FR-032 | The uploader publishes a ready track, or asks at upload for it to be published when ready. | Must | `POST /tracks/{id}/publish` on a `ready` track moves it to `published` and sets `published_at`; a track created with `publish_when_ready` gets there after processing with no further request, unless it is held, rejected or failed or its owner may no longer upload. | plan.md § 4, D-070, #9 |
+| FR-110 | The uploader edits a track's title, description, tags and visibility. | Should | `PATCH /tracks/{id}` by the owner changes only the fields sent, also in search, in every state except `rejected` and `removed`; anyone else gets 404. | D-075, U6 |
+| FR-111 | The uploader renews an expired upload link, or discards an upload they do not want. | Should | `POST /tracks/{id}/renew-upload` returns working links for the same track without counting towards the daily quota; `DELETE /tracks/{id}` on a draft removes the track and its objects. | D-075, U6 |
 
 ## Playback and streaming
 
@@ -215,12 +217,12 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 Not decided in the inputs; each is listed in `results/docs-writer.md` too.
 
 1. Can an unverified account log in, or only after verification? `plan.md § 6` lists "verification email → login" but no issue states the rule.
-2. Owners cannot edit a published track's metadata or delete a single track: no issue defines these endpoints.
+2. Owners cannot delete a single track once its upload has ended: no issue defines it. Editing is answered by D-075.
 3. Whether a password change or email change revokes the user's other refresh tokens.
 4. What "completed" means for the taste vector (D-021 weight 1): a completion percentage threshold is not set. The recency weighting (half-life) is not set either.
 5. Issue #24's `Done when` says similar tracks are "ordered by embedding distance", while `plan.md § 9` and D-021 re-rank with MMR, which changes that order. FR-055 tests the filters and the uploader cap, not the order.
 6. "Not own" in "More like this" (`plan.md § 9`) is read here as "not the caller's own tracks".
-7. What happens to an upload whose 15-minute presigned URL expired before the client finished (#9 lists it as a rejected path): new draft or re-issued URL.
+7. What happens to an upload whose 15-minute presigned URL expired before the client finished (#9 lists it as a rejected path): new draft or re-issued URL. Answered by D-075: a re-issued URL for the same draft.
 8. Whether the data export (FR-020) also includes listen history and the user's audio files. Answered by D-059 (accepted 2026-12-07): the export includes the listening history (listen events and the daily roll-up) and excludes the audio files.
 9. How the "Non-Music" Discogs heading is treated in browse (shown, hidden or held for review).
 10. Numeric rate limits, the word-filter list and who maintains it.

@@ -9,7 +9,8 @@
   upload whose client is gone (D-074, `watify.tracks.arrival`).
 - `tracks.delete_stale_drafts` is a periodic job (`queue.PERIODIC_JOBS`): it finishes every
   draft whose file arrived unnoticed, then deletes drafts that did not arrive within 24
-  hours together with their objects.
+  hours together with their objects, and what was still stored for a discarded draft
+  (D-075, `watify.tracks.editing`).
 - `tracks.requeue_uploaded` (periodic, #10): a track `uploaded` with no waiting or
   running `tracks.process_track` job (it was completed while no processor existed, or
   its job was lost) gets a new job.
@@ -43,6 +44,7 @@ from watify.tracks.analyze import (
     analyze_track,
 )
 from watify.tracks.arrival import finish_arrived_uploads, look_for_upload
+from watify.tracks.editing import delete_discarded
 from watify.tracks.processing import make_processor, process_track
 from watify.tracks.service import ANALYZE_TRACK, FINISH_UPLOAD, PROCESS_TRACK
 
@@ -51,10 +53,12 @@ logger = structlog.stdlib.get_logger("watify.tracks")
 PROCESS_RETRIES: Final = 3
 STALE_DRAFTS_BATCH: Final = 100
 
-# The second condition spares a draft whose link was renewed late and may still be used.
+# The other conditions spare a draft whose link was renewed late and may still be used, and
+# one whose owner pressed Upload just now.
 _STALE_DRAFTS = text(
     "SELECT id FROM tracks WHERE status = 'draft' AND created_at < now() - :ttl "
     "AND upload_expires_at < now() - :in_flight "
+    "AND (details_pending OR updated_at < now() - :in_flight) "
     "ORDER BY created_at LIMIT :limit FOR UPDATE SKIP LOCKED"
 )
 _DELETE_DRAFTS = text("DELETE FROM tracks WHERE id = ANY(:ids) AND status = 'draft'").bindparams(
@@ -146,7 +150,9 @@ async def delete_stale_drafts_job(context: queue.JobContext) -> int:
     storage = Storage(resources.settings)
     await finish_arrived_uploads(resources.sessionmaker, storage)
     async with resources.sessionmaker() as session:
-        return await delete_stale_drafts(session, storage)
+        deleted = await delete_stale_drafts(session, storage)
+        await delete_discarded(session, storage)
+    return deleted
 
 
 REQUEUE_AFTER: Final = timedelta(minutes=5)

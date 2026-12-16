@@ -1,7 +1,7 @@
 """Finishing an upload whose client is gone (U5, D-070, D-074).
 
 Storage tells nobody that a PUT ended, so the worker looks. Every draft gets a delayed job
-`tracks.finish_upload` (`watify.tracks.service.watch_upload`), and creating it wakes the
+`tracks.finish_upload` (`watify.tracks.service.watch_upload`), and queueing it wakes the
 worker, which stays up while such a job is due soon. The job looks for the file
 FIRST_ARRIVAL_CHECK after the draft was made and every ARRIVAL_CHECK_EVERY after that, until
 
@@ -13,7 +13,8 @@ What slips through (the wake failed, a very slow PUT) is found by `finish_arrive
 in the periodic job `tracks.delete_stale_drafts`, every six hours.
 
 An upload is finished only for an owner from whom `complete` would accept it: an active
-account with the current terms and no upload ban. Otherwise it stays a draft.
+account with the current terms and no upload ban. Otherwise it stays a draft. A draft with
+`details_pending` is looked for only once its owner has sent the details (D-075).
 """
 
 from datetime import UTC, datetime, timedelta
@@ -31,7 +32,9 @@ from watify.tracks.service import Arrival, Track
 
 logger = structlog.stdlib.get_logger("watify.tracks")
 
-_OPEN_DRAFTS = text("SELECT id FROM tracks WHERE status = 'draft' ORDER BY created_at")
+_OPEN_DRAFTS = text(
+    "SELECT id FROM tracks WHERE status = 'draft' AND NOT details_pending ORDER BY created_at"
+)
 
 
 def next_check(found: service.ArrivalCheck, track: Track, now: datetime) -> timedelta | None:

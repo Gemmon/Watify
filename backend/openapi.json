@@ -1289,6 +1289,10 @@
             "title": "Id",
             "type": "string"
           },
+          "publish_when_ready": {
+            "title": "Publish When Ready",
+            "type": "boolean"
+          },
           "published_at": {
             "anyOf": [
               {
@@ -1327,6 +1331,7 @@
           "description",
           "tags",
           "visibility",
+          "publish_when_ready",
           "status",
           "duration_ms",
           "published_at",
@@ -1903,6 +1908,12 @@
               }
             ],
             "title": "Description"
+          },
+          "details_pending": {
+            "default": false,
+            "description": "The user is still filling in the form: the file can be sent, but the upload is not finished, by the server or by `complete`, until `PATCH /tracks/{id}` sets this to false. A draft left like this is deleted after 24 hours.",
+            "title": "Details Pending",
+            "type": "boolean"
           },
           "publish_when_ready": {
             "default": false,
@@ -3346,6 +3357,89 @@
         "title": "TrackAnalysis",
         "type": "object"
       },
+      "TrackChanges": {
+        "description": "Fields you send change; fields you leave out stay. `null` clears `description`; the\nother fields cannot be null.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "details_pending": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send `false` when the user has pressed Upload: the server may finish the upload from now on. `true` is refused.",
+            "title": "Details Pending"
+          },
+          "publish_when_ready": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in `POST /tracks`. Turning it on for a `ready` track publishes it now; turning it off for a published one answers 409.",
+            "title": "Publish When Ready"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Visibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "TrackChanges",
+        "type": "object"
+      },
       "TrackDraft": {
         "properties": {
           "cover_upload": {
@@ -3552,6 +3646,39 @@
           "expires_at"
         ],
         "title": "TrackStream",
+        "type": "object"
+      },
+      "UploadRenewal": {
+        "description": "What the PUTs will send. The types may differ from those of `POST /tracks`.",
+        "properties": {
+          "content_type": {
+            "description": "The original's media type: audio/*, or application/ogg, video/mp4, video/webm; the PUT must send exactly this",
+            "maxLength": 129,
+            "title": "Content Type",
+            "type": "string"
+          },
+          "cover_content_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "image/jpeg",
+                  "image/png",
+                  "image/webp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ask for a cover upload URL too, also when the draft was made without one. A cover that was already sent stays when this is left out.",
+            "title": "Cover Content Type"
+          }
+        },
+        "required": [
+          "content_type"
+        ],
+        "title": "UploadRenewal",
         "type": "object"
       },
       "UploadTarget": {
@@ -7267,6 +7394,12 @@
                   "track_id": "$response.body#/track/id"
                 }
               },
+              "discardTrackUpload": {
+                "operationId": "discardTrackUpload",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
               "getTrack": {
                 "operationId": "getTrack",
                 "parameters": {
@@ -7309,8 +7442,20 @@
                   "track_id": "$response.body#/track/id"
                 }
               },
+              "renewTrackUpload": {
+                "operationId": "renewTrackUpload",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
               "unlikeTrack": {
                 "operationId": "unlikeTrack",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "updateTrack": {
+                "operationId": "updateTrack",
                 "parameters": {
                   "track_id": "$response.body#/track/id"
                 }
@@ -7370,6 +7515,76 @@
       }
     },
     "/tracks/{track_id}": {
+      "delete": {
+        "description": "Owner only (404 for anyone else, and when repeated). Deletes a `draft` and what was sent for it, for a user who picked another file or none; stop the PUT first. Five discarded uploads in 24 hours do not count towards the daily quota, further ones do. Any other state answers 409.",
+        "operationId": "discardTrackUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Discard an upload that has not ended",
+        "tags": [
+          "uploads"
+        ]
+      },
       "get": {
         "description": "Anyone may read a published public track; the owner sees it in every state. Others get 404 for a track they may not see.",
         "operationId": "getTrack",
@@ -7435,6 +7650,103 @@
         "summary": "A track with its status, analysis and media URLs",
         "tags": [
           "tracks"
+        ]
+      },
+      "patch": {
+        "description": "Owner only (404 for anyone else). Send only what changes. Works in every state except `rejected` and `removed` (409). A private track disappears for others at once; a stream URL someone already has works until it expires.",
+        "operationId": "updateTrack",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Track"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change a track's title, description, tags or visibility",
+        "tags": [
+          "uploads"
         ]
       }
     },
@@ -7653,7 +7965,7 @@
     },
     "/tracks/{track_id}/complete": {
       "post": {
-        "description": "Checks the uploaded original (at most 200 MB, an audio file), moves the track to `uploaded` and queues processing. A file over the limit or not audio is deleted and the track `rejected` (422). 409 while the file has not arrived, 410 once the upload URL expired without it. Calling it again after success answers the track as it is. Optional: once the file has arrived, the server does the same by itself within a few minutes; this call only makes it sooner.",
+        "description": "Checks the uploaded original (at most 200 MB, an audio file), moves the track to `uploaded` and queues processing. A file over the limit or not audio is deleted and the track `rejected` (422). 409 while the file has not arrived or while the draft has `details_pending`, 410 once the upload URL expired without the file. Calling it again after success answers the track as it is. Optional: once the file has arrived, the server does the same by itself within a few minutes; this call only makes it sooner.",
         "operationId": "completeTrackUpload",
         "parameters": [
           {
@@ -8107,6 +8419,115 @@
         "summary": "Publish a ready track",
         "tags": [
           "tracks"
+        ]
+      }
+    },
+    "/tracks/{track_id}/renew-upload": {
+      "post": {
+        "description": "For an upload whose URL expired, or that needs a cover URL it did not ask for. The draft stays the same and does not count towards the daily quota again. Earlier URLs keep working until they expire. 409 once the upload has ended (`track_status` says how), 410 `upload-draft-expired` when the draft is older than 24 hours.",
+        "operationId": "renewTrackUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadRenewal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get new upload URLs for the same draft",
+        "tags": [
+          "uploads"
         ]
       }
     },

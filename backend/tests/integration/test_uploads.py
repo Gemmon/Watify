@@ -656,7 +656,8 @@ def test_stale_drafts_are_deleted_with_their_objects(
         connection.execute(
             text(
                 "UPDATE tracks SET created_at = now() - interval '25 hours', "
-                "upload_expires_at = now() - interval '24 hours 45 minutes' WHERE id = :id"
+                "upload_expires_at = now() - interval '24 hours 45 minutes', "
+                "updated_at = now() - interval '25 hours' WHERE id = :id"
             ),
             {"id": stale_id},
         )

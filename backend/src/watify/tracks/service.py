@@ -24,6 +24,7 @@ from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError
 from watify.domain.tracks import (
     COMPLETED,
     FIRST_ARRIVAL_CHECK,
+    FREE_DISCARDS,
     MAX_COVER_BYTES,
     MAX_UPLOAD_BYTES,
     QUOTA_WINDOW,
@@ -51,6 +52,7 @@ FINISH_UPLOAD: Final = "tracks.finish_upload"
 
 UPLOAD_QUOTA_EXCEEDED: Final = PROBLEM_TYPE_BASE + "upload-quota-exceeded"
 UPLOAD_NOT_FOUND: Final = PROBLEM_TYPE_BASE + "upload-not-found"
+UPLOAD_DETAILS_PENDING: Final = PROBLEM_TYPE_BASE + "upload-details-pending"
 UPLOAD_URL_EXPIRED: Final = PROBLEM_TYPE_BASE + "upload-url-expired"
 UPLOAD_TOO_LARGE: Final = PROBLEM_TYPE_BASE + "upload-too-large"
 UPLOAD_NOT_AUDIO: Final = PROBLEM_TYPE_BASE + "upload-not-audio"
@@ -59,7 +61,7 @@ ILLEGAL_TRANSITION: Final = PROBLEM_TYPE_BASE + "illegal-transition"
 _TRACK_COLUMNS: Final = (
     "t.id, t.owner_id, t.title, t.description, t.tags, t.status, t.status_reason, "
     "t.visibility, t.publish_when_ready, t.duration_ms, t.published_at, t.created_at, "
-    "t.updated_at, t.upload_expires_at, t.cover_expected"
+    "t.updated_at, t.upload_expires_at, t.cover_expected, t.details_pending"
 )
 
 
@@ -78,10 +80,12 @@ class Track:
     published_at: datetime | None
     created_at: datetime
     updated_at: datetime
-    # Of use while the track is a draft: when its upload links stop working, and whether a
-    # link for a cover was handed out.
+    # Of use while the track is a draft: when its upload links stop working, whether a link
+    # for a cover was handed out, and whether the owner is still filling in the form, so that
+    # nobody may finish the upload yet (D-075).
     upload_expires_at: datetime
     cover_expected: bool
+    details_pending: bool
 
 
 def _track(row: Any) -> Track:
@@ -101,6 +105,7 @@ def _track(row: Any) -> Track:
         updated_at=row.updated_at,
         upload_expires_at=row.upload_expires_at,
         cover_expected=row.cover_expected,
+        details_pending=row.details_pending,
     )
 
 
@@ -180,14 +185,15 @@ async def _owned_track_for_update(session: AsyncSession, track_id: UUID, owner_i
 
 
 async def open_draft_for_update(session: AsyncSession, track_id: UUID) -> Track | None:
-    """Lock a draft the server may finish; None when it is gone or no longer a draft."""
+    """Lock a draft the server may finish; None when it is gone, no longer a draft, or its
+    owner is still filling in the form."""
     row = (
         await session.execute(
             # Only the constant column list is interpolated; the id is bound.
             # nosemgrep: avoid-sqlalchemy-text
             text(
                 f"SELECT {_TRACK_COLUMNS} FROM tracks t "
-                "WHERE t.id = :id AND t.status = 'draft' FOR UPDATE"
+                "WHERE t.id = :id AND t.status = 'draft' AND NOT t.details_pending FOR UPDATE"
             ),
             {"id": track_id},
         )
@@ -272,6 +278,7 @@ class NewTrack:
     visibility: Visibility
     publish_when_ready: bool = False
     cover_expected: bool = False
+    details_pending: bool = False
 
 
 async def create_draft(
@@ -285,7 +292,8 @@ async def create_draft(
 ) -> Track:
     """Insert a draft and its `original` file row; 429 once the daily quota is used up.
 
-    The worker is woken to look for the file, so the upload ends without the client (D-074).
+    The worker is woken to look for the file, so the upload ends without the client (D-074);
+    with `details_pending` that waits for `watify.tracks.editing.update_details` (D-075).
     """
     # One user's drafts are created one at a time, so two requests cannot both pass the
     # quota check.
@@ -293,23 +301,29 @@ async def create_draft(
     used = (
         await session.execute(
             text(
-                "SELECT count(*) AS n, min(created_at) AS oldest FROM tracks "
-                "WHERE owner_id = :owner AND created_at > now() - :window"
+                "SELECT t.n, t.oldest, d.n AS discarded, d.oldest AS oldest_discarded FROM "
+                "(SELECT count(*) AS n, min(created_at) AS oldest FROM tracks "
+                "WHERE owner_id = :owner AND created_at > now() - :window) t, "
+                "(SELECT count(*) AS n, min(created_at) AS oldest FROM discarded_uploads "
+                "WHERE owner_id = :owner AND created_at > now() - :window) d"
             ),
             {"owner": owner_id, "window": QUOTA_WINDOW},
         )
     ).one()
-    if used.n >= daily_quota:
-        raise quota_exceeded(daily_quota, used.oldest)
+    counted_discards = max(0, used.discarded - FREE_DISCARDS)
+    if used.n + counted_discards >= daily_quota:
+        # The count drops when its oldest member leaves the window.
+        oldest = [used.oldest, used.oldest_discarded if counted_discards else None]
+        raise quota_exceeded(daily_quota, min((at for at in oldest if at), default=None))
     row = (
         await session.execute(
             # Only the constant column list is interpolated; values are bound.
             # nosemgrep: avoid-sqlalchemy-text
             text(
                 "INSERT INTO tracks AS t (owner_id, title, description, tags, visibility, "
-                "publish_when_ready, cover_expected, upload_expires_at) "
+                "publish_when_ready, cover_expected, details_pending, upload_expires_at) "
                 "VALUES (:owner, :title, :description, :tags, :visibility, "
-                ":publish_when_ready, :cover_expected, now() + :link_lifetime) "
+                ":publish_when_ready, :cover_expected, :details_pending, now() + :link_lifetime) "
                 f"RETURNING {_TRACK_COLUMNS}"
             ),
             {
@@ -320,6 +334,7 @@ async def create_draft(
                 "visibility": new.visibility.value,
                 "publish_when_ready": new.publish_when_ready,
                 "cover_expected": new.cover_expected,
+                "details_pending": new.details_pending,
                 "link_lifetime": timedelta(seconds=upload_url_expires_seconds),
             },
         )
@@ -333,7 +348,8 @@ async def create_draft(
         {"track": track.id, "key": original_key(str(track.id))},
     )
     await refresh_search_documents(session, [track.id], active_model_version)
-    await watch_upload(session, track.id)
+    if not new.details_pending:
+        await watch_upload(session, track.id)
     return track
 
 
@@ -450,6 +466,15 @@ async def complete_upload(
     if track.status is TrackStatus.REJECTED:
         _raise_rejection(track.status_reason)
         return track
+    if track.details_pending:
+        await session.rollback()
+        raise ProblemError(
+            409,
+            "The details of this upload are not final yet. Send them with PATCH "
+            "/tracks/{id} and details_pending false first.",
+            type_=UPLOAD_DETAILS_PENDING,
+            title="Details not final",
+        )
 
     found = await finish_if_arrived(session, storage, track)
     if found.arrival is Arrival.NOT_ARRIVED:
@@ -457,14 +482,14 @@ async def complete_upload(
         if datetime.now(UTC) >= track.upload_expires_at:
             raise ProblemError(
                 410,
-                "The upload URL expired before the file arrived. Start a new upload.",
+                "The upload URL expired before the file arrived. Renew it, or start a new upload.",
                 type_=UPLOAD_URL_EXPIRED,
                 title="Upload URL expired",
                 extensions={"expired_at": track.upload_expires_at.isoformat()},
             )
         raise ProblemError(
             409,
-            "The file has not arrived yet. Upload it with the URL from POST /tracks first.",
+            "The file has not arrived yet. Upload it with the URL you were given first.",
             type_=UPLOAD_NOT_FOUND,
             title="Upload not found",
         )
@@ -484,6 +509,10 @@ async def _owned_track(session: AsyncSession, track_id: UUID) -> Track:
         )
     ).one()
     return _track(row)
+
+
+# For `watify.tracks.editing`.
+owned_track = _owned_track
 
 
 async def _check_cover(storage: Storage, track_id: str) -> None:

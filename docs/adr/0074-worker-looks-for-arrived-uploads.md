@@ -11,7 +11,7 @@ D-070 says the server finishes an upload by itself once all bytes have arrived. 
 
 ## Decision
 
-- **A delayed job per draft.** Creating a draft enqueues `tracks.finish_upload` for 60 seconds later and wakes the worker. The job looks for the file with a HEAD. If it is not there, the job plans the next look 120 seconds later. An idle worker already stays up while a job is due within 10 minutes, so on Fly the worker runs from the start of an upload to its end.
+- **A delayed job per draft.** Creating a draft enqueues `tracks.finish_upload` for 60 seconds later and wakes the worker. For a draft whose form is still open, the PATCH that clears `details_pending` does this instead (D-075). The job looks for the file with a HEAD. If it is not there, the job plans the next look 120 seconds later. An idle worker already stays up while a job is due within 10 minutes, so on Fly the worker runs from the start of an upload to its end.
 - **When it stops looking.** When the file is there, when the track is no longer a draft, or 30 minutes after the upload link expired (a PUT that started in time may still be running). With the 15-minute link that is 45 minutes, enough for 200 MiB at 0.62 Mbit/s.
 - **What slips through.** The six-hourly `tracks.delete_stale_drafts` first finishes every draft whose file has arrived, then deletes old drafts. If finishing fails, nothing is deleted.
 - **One way to end an upload.** `complete` and the worker both call `watify.tracks.service.finish_if_arrived` with the track's row locked. It does the checks, the rejection, the status change and the processing job, so racing callers make one job.
@@ -37,7 +37,7 @@ D-070 says the server finishes an upload by itself once all bytes have arrived. 
 
 - The promise holds when the last byte arrives within 45 minutes of getting the link, the wake reaches the worker and the queue is short. Finishing takes at most about 2 minutes, processing about 15 seconds more. The worker runs one job at a time, so the last track of a large batch can take longer than 5 minutes to be `ready`.
 - Otherwise the upload is finished by the next periodic run, within 6 hours.
-- A cover that arrives more than 2 minutes after the audio, with the page closed or not, is lost unless the client calls `complete` later than that itself.
+- A cover that arrives more than 2 minutes after the audio can be too late: the track then has no cover.
 - Each draft adds at least one job row; finished jobs are deleted after a week.
 - Migration 0011 adds `tracks.upload_expires_at` and `tracks.cover_expected`.
 

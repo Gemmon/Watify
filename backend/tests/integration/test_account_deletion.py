@@ -355,6 +355,7 @@ def test_deleting_an_account_removes_it_and_leaves_other_users_alone(
     assert {t["id"] for t in data["tracks"]} == {str(mine_a), str(mine_b)}
     corrected = next(t for t in data["tracks"] if t["id"] == str(mine_a))
     assert corrected["corrections"] == {"genre": "Rock", "style": None, "bpm": 120.0}
+    assert corrected["publish_when_ready"] is False
     assert {like["track_id"] for like in data["likes"]} == {str(theirs_a)}
     assert {p["id"] for p in data["playlists"]} == {str(victim_playlist)}
     assert [e["track_id"] for e in data["playlists"][0]["tracks"]] == [str(mine_a), str(theirs_a)]

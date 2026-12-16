@@ -227,4 +227,4 @@ flowchart LR
 
 1. How long the API keeps fields that old app versions still read.
 
-Settled by D-068 and the contract: two modules; a 256 MB audio cache (P4); a retry after the PUT URL expired starts a new draft (U5); the generated client is committed.
+Settled by D-068 and the contract: two modules; a 256 MB audio cache (P4); a retry after the PUT URL expired starts a new draft (U5; since D-075 the API can renew the same draft); the generated client is committed.

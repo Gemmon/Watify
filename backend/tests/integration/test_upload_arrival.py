@@ -348,13 +348,15 @@ def test_the_periodic_job_finishes_before_it_deletes(
 ) -> None:
     owner = bearer(app, create_user(db))
     storage = storage_of(app)
-    arrived, missing, renewed = (start_upload(client, owner) for _ in range(3))
+    arrived, missing, renewed, released = (start_upload(client, owner) for _ in range(4))
+    pending = start_upload(client, owner, details_pending=True)
     assert put(arrived["upload"], MP3).status_code == 200
-    ids = [draft["track"]["id"] for draft in (arrived, missing, renewed)]
+    ids = [draft["track"]["id"] for draft in (arrived, missing, renewed, released, pending)]
     for track_id in ids:
         set_row(
             db,
             "UPDATE tracks SET created_at = now() - CAST(:age AS interval), "
+            "updated_at = now() - interval '23 hours', "
             "upload_expires_at = now() - interval '23 hours' WHERE id = :id",
             age=DRAFT_TTL + timedelta(hours=1),
             id=track_id,
@@ -365,6 +367,9 @@ def test_the_periodic_job_finishes_before_it_deletes(
         "UPDATE tracks SET upload_expires_at = now() + interval '5 minutes' WHERE id = :id",
         id=ids[2],
     )
+    # Upload was pressed a moment ago (D-075); a form that is merely open spares nothing.
+    for track_id in ids[3:]:
+        set_row(db, "UPDATE tracks SET updated_at = now() WHERE id = :id", id=track_id)
 
     async def periodic(sessions: Sessions) -> None:
         # The two steps of `tracks.delete_stale_drafts`.
@@ -382,4 +387,4 @@ def test_the_periodic_job_finishes_before_it_deletes(
                 {"ids": ids},
             ).scalars()
         )
-    assert left == {ids[0], ids[2]}
+    assert left == {ids[0], ids[2], ids[3]}
