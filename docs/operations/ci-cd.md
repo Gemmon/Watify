@@ -4,12 +4,22 @@ How code gets from a push to the hosted app (D-027, D-031), and the one-time own
 
 ## What happens on a push
 
-| Push to | Workflow | What runs |
+| Trigger | Workflow | What runs |
 |---|---|---|
-| any branch | [`ci.yml`](../../.github/workflows/ci.yml) | Job `prepare` first: which parts the push changed (compared with `main`), the three security scans (below), and, on a branch whose `backend/openapi.json` differs from `origin/main`, the oasdiff check that fails on a breaking change such as a removed response field (D-063). Then, for the parts that changed: job `backend`, lint, strict types, OpenAPI drift check, the migration round trip (`alembic upgrade head`, `downgrade base`, `upgrade head`) and tests against Postgres 18 with pgvector, and in its "Benchmarks" step the 10,000-track search and similar benchmarks (pytest marker `benchmark`) only when `watify/search`, `watify/search_index.py`, `watify/recs`, `seed.py` or the benchmark tests change; job `web`, lint, typecheck, unit tests, a check that `web/src/api/generated` matches `backend/openapi.json`, and build; job `web-e2e` (web or backend changed) starts the API on the Postgres service, SeaweedFS and the worker (ffmpeg), and runs the Playwright tests: the smoke test (register, verify through the console mailer's log, log in through the `/api` proxy) in Playwright's Chromium, and the player test (upload two tracks, play across three pages, next and previous, listen events reach the API) in Google Chrome, which has the AAC decoder (D-046), then the contract run (D-063): `infra/contract/make_user.py` makes a verified test user and Schemathesis (pinned, seed 41, no 5xx allowed) exercises every operation except the session, credential, admin and cron ones, from the committed `backend/openapi.json`; job `images` (only when `backend/Dockerfile.*`, `backend/.dockerignore`, `backend/uv.lock`, the compose files, `.env.compose`, `infra/compose/`, `web/pnpm-lock.yaml` or `ci.yml` change) builds the API and worker images, checks that the API image answers `/healthz`, then starts the optional local stack (D-056) from them with `docker compose up --wait`, seeds, and `infra/compose/smoke.py` signs up, uploads a fixture through the API and waits for the track to be `ready` with its analysis `done`. A change to `ci.yml` runs every part. `ci-gate` sums it up: red when any job that ran failed or was cancelled, green when the rest passed (skipped jobs do not count). A newer push to the same branch cancels the running one. Minutes per run: [ci-minutes.md](ci-minutes.md). |
-| `main` | `ci.yml`, then [`deploy.yml`](../../.github/workflows/deploy.yml) | Every part above, unless the push is a verified merge (next section), then, only if CI is green: API to Fly.io (`watify-api`, built on Fly's builders), then the worker (`watify-worker`, after the API's migrations; the job creates the Fly app on its first run and skips with a notice while its secrets are missing or the token cannot create apps, D-047), web to Cloudflare Pages (`watify`), and a smoke test that `/api/healthz` on the new deployment reports the commit SHA in `X-Release`. The smoke test does not wait for the worker, and a failed worker deploy leaves the API and web deployed. Runs on `main` are never cancelled: they queue in push order, so deploys follow the same order (GitHub keeps one queued run per branch; a newer push replaces a queued one, whose commit the newer one contains). |
-| `main` (nightly) | `ci.yml`, trigger `schedule` (02:17 UTC) | The same run as a push to `main`: every part, including `web-e2e` (the Playwright suite), with no verified-merge skip, so the whole stack is checked daily even when nothing was pushed. It does not deploy (`deploy.yml` reacts to push runs only). It skips itself (`prepare` and `ci-gate` only) when `main`'s HEAD already has a green scheduled run. On failure the `playwright-report` artifact holds the HTML report, traces and videos of the failed tests (`trace` and `video` are `retain-on-failure`). Branch pushes keep running `web-e2e` when web or backend files change (D-057). |
-| (schedule) | [`cron.yml`](../../.github/workflows/cron.yml) | Every six hours, and by hand from Actions: `POST https://watify-api.fly.dev/internal/cron` with `X-Cron-Secret`, which enqueues the periodic jobs and wakes the worker (D-035, D-047). Skipped with a notice while `CRON_SHARED_SECRET` is not set. |
+| Push to a branch | [CI](../../.github/workflows/ci.yml) | `prepare` compares the commit with its merge base on `origin/main`. It selects the jobs below and runs the security scans due for that push. When the branch changes `backend/openapi.json`, oasdiff checks for breaking changes against `origin/main` (D-063). A newer push can cancel a superseded branch run. |
+| Push to `main` | CI, then [Deploy](../../.github/workflows/deploy.yml) after green CI | `prepare` compares with the latest successful CI commit on `main` that is an ancestor. Changes from a failed run remain in scope on the next push. Verified merges can reuse passing results for the same tree. A force push, an unavailable comparison or a change to `ci.yml` runs every part. A running CI job on `main` is allowed to finish, and a newer push can replace a pending run. |
+| Monday, 02:17 UTC | CI | Every part runs. If this commit already passed weekly CI, only the three security scans run in `prepare`, followed by `ci-gate`. |
+| Daily, 03:17 UTC, or Actions → Cron → Run workflow | [Cron](../../.github/workflows/cron.yml) | Sends `POST /internal/cron` to the Fly API with `X-Cron-Secret` to enqueue periodic jobs and wake the worker (D-035, D-047, D-079). If `CRON_SHARED_SECRET` is missing, the job reports a skip. |
+
+`ci-gate` is the required verdict. It checks that `prepare` succeeded and that every selected job succeeded. Jobs that the decision intentionally skips are allowed. Actions → CI → Run workflow runs every part. Only successful push runs on `main` trigger automatic deployment.
+
+| CI job | When selected and what it checks |
+|---|---|
+| `backend` | Backend changes run lint, types, OpenAPI drift, the migration round trip, unit tests and integration tests against Postgres 18 with pgvector and SeaweedFS. Changes to the search or recommendation code, the seed, migrations or benchmark fixtures select the 10,000-track benchmarks. |
+| `web` | Web or API contract changes run lint, types, unit tests, the generated client drift check and the build. |
+| `web-e2e` | Backend or web changes run Playwright with two workers against the API, worker and SeaweedFS. Chromium runs the browser tests except for playback, which uses Google Chrome for AAC (D-046). Schemathesis checks the API contract afterwards (D-063). The `playwright-report` artifact includes the HTML report, traces and videos on failure. |
+| `images` | Changes to Dockerfiles, dependency locks or the Compose setup select the image builds and a Compose smoke test that uploads a track and waits for analysis (D-056). |
+| `android` | Android or API contract changes run the generated client drift check, lint, JVM tests and the debug APK build. |
 
 The working flow: commit on a branch such as `skeleton_development`, push, wait for a green `ci-gate`, merge into `main`, push `main`. The deploy follows by itself.
 
@@ -22,32 +32,28 @@ Roll back: Actions → Deploy → Run workflow → enter the last good commit SH
 A merge into `main` would run the same tests on the same files a second time. Job `prepare` skips that repeat when all of these hold for the pushed commit:
 
 1. It is a merge commit with exactly two parents.
-2. Its tree equals its second parent's tree (`git rev-parse HEAD^{tree}`): the merged branch already contained `main`, so the files are exactly the ones the branch run tested. Merging `origin/main` into the branch before the merge (the working flow) makes this hold.
+2. Its tree equals its second parent's tree (`git rev-parse HEAD^{tree}`), so the files match the ones the branch run tested. Updating the branch with `origin/main` before merging usually makes this hold.
 3. That second parent has a successful run of `ci.yml` (GitHub API, `actions: read` with the workflow's own token). With equal trees that run used this same `ci.yml`.
 
-Then each part that passed in that run is skipped: `backend` when its "Integration tests" step passed, the benchmarks when its "Benchmarks" step passed, `web`, `web-e2e` and `images` when the job passed, the scans when the three "Scan" steps of `prepare` passed. A part that was skipped in the branch run (its paths did not change) still runs, because every part runs on `main`; so a merge that touched only the backend still builds the images and starts the compose stack, and a docs-only merge runs everything. `ci-gate` passes and its job summary links the run it relied on. The deploy is unchanged: it waits for a green CI run on `main` and smoke-tests the new deployment.
+For a verified merge, `prepare` looks for successful jobs and steps in the branch run. It records backend checks and benchmarks separately, and does the same for Semgrep and Trivy. Changed parts without a passing result still run. Gitleaks scans the commits of the push on every push because commits can differ even when their final trees match. The gate summary links to the reused run. When the merge cannot be verified, CI uses the normal comparison with the last green ancestor.
 
-| Case | What CI on `main` does |
-|---|---|
-| Merge commit (`gh pr merge --merge`), branch up to date with `main`, branch run green | Skips the parts that passed there, runs the rest; `ci-gate` cites the run |
-| Squash or rebase merge, a fast-forward, or a direct push to `main` (not a merge commit with the branch head as second parent) | Everything |
-| Merge commit whose tree differs from the branch head (`main` moved after the branch run, or the merge resolved conflicts) | Everything |
-| Branch head with no successful run (still running, failed, cancelled, never pushed) | Everything |
-| Actions → CI → Run workflow on `main` (`workflow_dispatch`) | Everything; use it to force a full run. It does not deploy (the deploy follows pushes only) |
-| Re-run of a `main` run | `prepare` decides again, with the same answer |
-| Any error while checking (API, git) | Everything |
+## Deploy by part (D-079)
+
+`preflight` compares each part with its own live commit. The API reports it in the `X-Release` header of `/healthz`, the worker reports it in its Fly image label and Pages reports it in the canonical production deployment metadata. A missing, unreadable or non-ancestor baseline deploys that part. A deploy workflow or decision script change found in any live comparison selects all parts. With readable baselines, a docs-only push after all application changes are live runs only `preflight`.
+
+The worker waits for the API migrations when both deploy. It can also deploy on its own when the API was skipped. The smoke job runs after an API or web deployment and checks `https://watify.pages.dev/api/healthz` and the new Pages deployment URL when available. It expects the newly deployed API commit or, for a web-only deploy, the commit the live API reported. A worker failure leaves the API, web and smoke jobs independent. Actions → Deploy → Run workflow deploys every part at the selected ref, including when rolling back.
 
 ## Security scanning (D-044)
 
-Every push runs three scans, as steps of job `prepare` that `ci-gate` needs, so a finding turns the one verdict red; each runs even when an earlier one failed (D-057). None is path-filtered; a verified merge on `main` skips them because the branch run scanned the same files.
+The scans run as steps of `prepare`. Each selected scan runs even if an earlier step fails. A finding turns `ci-gate` red. Weekly CI runs all three even when the lockfiles have not changed.
 
 | Scanner | Where it runs | Fails on |
 |---|---|---|
-| gitleaks ([`ci.yml`](../../.github/workflows/ci.yml) step "Scan gitleaks") | the commits of the push, full history checked out | any secret pattern in the pushed commits |
-| Semgrep 1.188.0 (step "Scan Semgrep") | `backend/src`, `web/src`, `web/functions`, with the public `p/python`, `p/typescript`, `p/react` packs | any finding; a reviewed false positive is suppressed on the line above the call with `# nosemgrep: <rule>` and a reason |
-| Trivy filesystem scan (step "Scan Trivy") | the lockfiles and manifests of the repository; no image is built or pushed | HIGH or CRITICAL vulnerabilities that have a fix |
+| gitleaks ([`ci.yml`](../../.github/workflows/ci.yml) step "Scan gitleaks") | every push and weekly CI, with full history checked out | any secret pattern in the pushed commits |
+| Semgrep 1.188.0 (step "Scan Semgrep") | weekly CI and changes to `backend/src`, `web/src`, `web/functions` or the scan configuration, with the public Python, TypeScript and React packs | any finding; a reviewed false positive is suppressed on the line above the call with `# nosemgrep: <rule>` and a reason |
+| Trivy filesystem scan (step "Scan Trivy") | weekly CI and changes to dependency lockfiles, Gradle files or the scan configuration | HIGH or CRITICAL vulnerabilities that have a fix |
 
-Dependabot ([`dependabot.yml`](../../.github/dependabot.yml)) opens weekly update PRs for `uv` (`/backend`), `npm` (`/web` and the root), `gradle` (`/android`), `docker` (`/backend`, both Dockerfiles) and `github-actions`. Minor and patch updates are grouped per ecosystem; major updates get one PR each. Security advisories open PRs on their own schedule.
+Dependabot ([`dependabot.yml`](../../.github/dependabot.yml)) opens monthly update PRs for `uv` (`/backend`), `npm` (`/web` and the root), `gradle` (`/android`), `docker` (`/backend`, both Dockerfiles) and `github-actions`. Minor and patch updates are grouped per ecosystem; major updates get one PR each. Security advisories open PRs on their own schedule.
 
 Check the proof that gitleaks fires: push a throwaway branch with a fake key in a test file (a key shape from gitleaks' own test data), watch the gitleaks step of `prepare` fail and `ci-gate` go red, then `git push origin --delete <branch>`. The run ids for the proof are in [ci-minutes.md](ci-minutes.md).
 

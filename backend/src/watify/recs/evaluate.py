@@ -15,7 +15,7 @@ left as it was. For each of `--users` synthetic listeners:
 4. `refresh_taste`, then the For you shelf (top 10) and the popularity baseline (the 10
    most played tracks the listener has not played) are scored by hit-rate@10: the share of
    listeners with at least one target in their top 10. For you without MMR (lambda 1, same
-   candidates and blend) is reported beside them, to show what the diversity costs here.
+   candidates and blend) is reported by default. Pass `--no-ablation` to skip that row.
 
 The report is Markdown; the exit code is 1 when For you does not beat the baseline, so CI
 fails (`tests/integration/test_recs_evaluate.py`). It also lists the logged impressions
@@ -40,6 +40,9 @@ import numpy as np
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+# Initialise the API package before loading recommendation services that reach its routers
+# through tracks.service and api.problems.
+import watify.api  # pyright: ignore[reportUnusedImport]  # noqa: F401
 from watify.analysis.reads import EMBEDDING_TABLE
 from watify.domain.listens import EndReason
 from watify.domain.recs import HitRate, Listen, hit_rate, split_session, synthetic_session
@@ -228,6 +231,7 @@ async def evaluate(
     *,
     users: int = USERS,
     seed: int = SEED,
+    ablation: bool = True,
 ) -> Report:
     """Run the evaluation in one transaction and roll it back (see the module)."""
     rng = random.Random(seed)
@@ -241,9 +245,10 @@ async def evaluate(
                     f"{len(embedded)} tracks with embeddings of version {params.model_version}; "
                     f"seed at least {MIN_CATALOGUE} (python -m watify.seed --tracks 10000)"
                 )
-            no_mmr = replace(params, lam=1.0)
-            recommended: dict[str, list[list[UUID]]] = {key: [] for key, _ in METHODS}
-            times: dict[str, list[float]] = {key: [] for key, _ in METHODS}
+            no_mmr = replace(params, lam=1.0) if ablation else None
+            enabled_methods = METHODS if ablation else (METHODS[0], METHODS[-1])
+            recommended: dict[str, list[list[UUID]]] = {key: [] for key, _ in enabled_methods}
+            times: dict[str, list[float]] = {key: [] for key, _ in enabled_methods}
             targets: list[set[UUID]] = []
             shown: set[UUID] = set()
             for _ in range(users):
@@ -290,10 +295,11 @@ async def evaluate(
                 shown.update(picks)
 
                 # Ablation: the same candidates and blend without MMR's diversity.
-                started = time.perf_counter()
-                plain = await for_you.for_you(session, user_id, no_mmr, limit=K)
-                times["no_mmr"].append((time.perf_counter() - started) * 1000)
-                recommended["no_mmr"].append([item.track_id for item in plain.items])
+                if no_mmr is not None:
+                    started = time.perf_counter()
+                    plain = await for_you.for_you(session, user_id, no_mmr, limit=K)
+                    times["no_mmr"].append((time.perf_counter() - started) * 1000)
+                    recommended["no_mmr"].append([item.track_id for item in plain.items])
 
                 started = time.perf_counter()
                 baseline = await for_you.popular_tracks(
@@ -315,7 +321,7 @@ async def evaluate(
             hit_rate(recommended[key], targets, K),
             *_ms(times[key]),
         )
-        for key, label in METHODS
+        for key, label in enabled_methods
     ]
     return Report(
         catalogue=len(embedded),
@@ -326,7 +332,7 @@ async def evaluate(
     )
 
 
-async def run(settings: Settings, *, users: int, seed: int) -> Report:
+async def run(settings: Settings, *, users: int, seed: int, ablation: bool = True) -> Report:
     engine = create_async_engine(settings.database_url.get_secret_value())
     try:
         params = for_you.RecParams(
@@ -335,7 +341,9 @@ async def run(settings: Settings, *, users: int, seed: int) -> Report:
             ef_search=settings.similar_ef_search,
             lam=settings.similar_mmr_lambda,
         )
-        return await evaluate(async_sessionmaker(engine), params, users=users, seed=seed)
+        return await evaluate(
+            async_sessionmaker(engine), params, users=users, seed=seed, ablation=ablation
+        )
     finally:
         await engine.dispose()
 
@@ -344,6 +352,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m watify.recs.evaluate")
     parser.add_argument("--users", type=int, default=USERS, help="synthetic listeners")
     parser.add_argument("--seed", type=int, default=SEED, help="random seed of the sessions")
+    parser.add_argument(
+        "--no-ablation", action="store_true", help="skip the For you without MMR row"
+    )
     parser.add_argument("--force", action="store_true", help="skip the production check")
     args = parser.parse_args(argv)
     settings = Settings()
@@ -351,7 +362,8 @@ def main(argv: list[str] | None = None) -> int:
     loop_factory = asyncio.SelectorEventLoop if sys.platform == "win32" else None
     try:
         report = asyncio.run(
-            run(settings, users=args.users, seed=args.seed), loop_factory=loop_factory
+            run(settings, users=args.users, seed=args.seed, ablation=not args.no_ablation),
+            loop_factory=loop_factory,
         )
     except CatalogueTooSmallError as exc:
         print(f"cannot evaluate: {exc}", file=sys.stderr)

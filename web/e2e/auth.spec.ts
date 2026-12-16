@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { findLink } from './helpers.ts'
 
@@ -7,7 +8,7 @@ test('register, verify through the emailed link, log in through the /api proxy',
   const logFile = process.env.API_LOG_FILE
   if (!logFile) throw new Error('Set API_LOG_FILE to the API log (JSON lines).')
 
-  const email = `smoke-${String(Date.now())}@example.com`
+  const email = `smoke-${randomUUID()}@example.com`
   const password = 'Smoke-Test-1!'
 
   await page.goto('/register')
@@ -27,7 +28,7 @@ test('register, verify through the emailed link, log in through the /api proxy',
   await page.goto(link)
   await expect(page.getByText('Your email is confirmed.')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Log in', exact: true }).first().click()
+  await page.getByRole('status').getByRole('link', { name: 'Log in', exact: true }).click()
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
   const loginResponse = page.waitForResponse(

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { bearer, postComment, promoteToAdmin, publishTrack } from './fixtures.ts'
 import { json, signUpAs, TEST_PASSWORD } from './helpers.ts'
@@ -46,7 +47,7 @@ test.describe('report, moderate and block', () => {
   test.describe.configure({ mode: 'serial' })
   test.setTimeout(240_000)
 
-  const stamp = String(Date.now())
+  const stamp = randomUUID()
   const spam = `Buy my mixtape ${stamp}`
   let trackId = ''
   let authorToken = ''
@@ -89,8 +90,9 @@ test.describe('report, moderate and block', () => {
       await expect(
         adminPage.getByRole('heading', { name: 'Moderation', exact: true }),
       ).toBeVisible()
-      const report = adminPage.getByRole('article', { name: /^Report on comment:/ }).filter({
-        hasText: spam,
+      const report = adminPage.getByRole('article', {
+        name: `Report on comment: ${spam}`,
+        exact: true,
       })
       await expect(report).toContainText('spam')
       await expect(report).toContainText('Advertising in the comments')

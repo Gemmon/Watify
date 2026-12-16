@@ -130,6 +130,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-068](adr/0068-android-from-watsound.md) | The Android app starts from WatSound's, moved to the Watify API; manual DI and hand-written fakes (amends D-025) |
 | [D-069](adr/0069-listening-history.md) | Listening history from the listen events: one entry per start, repeats in a row folded, 180 days, read only |
 | [D-070](adr/0070-android-top-bar-navigation.md) | Android: main screens have the menu only, profiles a back arrow only |
+| [D-079](adr/0079-ci-minutes-under-1000.md) | CI and deploy run the changed parts, with weekly CI, daily Cron and monthly Dependabot. |
 
 All decisions are accepted except D-068 (proposed); D-030 is superseded by D-031.
 
