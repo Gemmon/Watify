@@ -16,6 +16,7 @@ export function TermsPrompt({ onAccepted }: { onAccepted: () => void }) {
     <div className="space-y-2 text-sm">
       <p className="text-danger">Accept the current terms of use before posting.</p>
       <Button
+        type="button"
         variant="outline"
         disabled={accept.isPending}
         onClick={() => {

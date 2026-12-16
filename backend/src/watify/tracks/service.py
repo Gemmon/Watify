@@ -115,6 +115,34 @@ TRACK_COLUMNS: Final = _TRACK_COLUMNS
 track_from_row = _track
 
 
+async def list_owned_tracks(
+    session: AsyncSession,
+    owner_id: UUID,
+    *,
+    status: TrackStatus | None,
+    after: tuple[datetime, UUID] | None,
+    limit: int,
+) -> list[Track]:
+    """Newest retained tracks of this owner. Discarded and deleted tracks have no row."""
+    status_filter = "AND t.status = :status" if status is not None else ""
+    keyset = "AND (t.created_at, t.id) < (:after_at, :after_id)" if after else ""
+    params: dict[str, Any] = {"owner": owner_id, "limit": limit}
+    if status is not None:
+        params["status"] = status.value
+    if after:
+        params.update(after_at=after[0], after_id=after[1])
+    rows = await session.execute(
+        # Only constants and fixed clauses are interpolated; all values are bound.
+        # nosemgrep: avoid-sqlalchemy-text
+        text(
+            f"SELECT {TRACK_COLUMNS} FROM tracks t WHERE t.owner_id = :owner "
+            f"{status_filter} {keyset} ORDER BY t.created_at DESC, t.id DESC LIMIT :limit"
+        ),
+        params,
+    )
+    return [_track(row) for row in rows]
+
+
 class StatusChangedError(RuntimeError):
     """The row was no longer in the state the caller read (a concurrent change)."""
 

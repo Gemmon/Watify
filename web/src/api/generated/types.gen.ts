@@ -3639,6 +3639,58 @@ export type AcceptTermsResponses = {
 
 export type AcceptTermsResponse = AcceptTermsResponses[keyof AcceptTermsResponses];
 
+export type ListMyTracksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Status
+         *
+         * Filter by track status
+         */
+        status?: TrackStatus | null;
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/me/tracks';
+};
+
+export type ListMyTracksErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ListMyTracksError = ListMyTracksErrors[keyof ListMyTracksErrors];
+
+export type ListMyTracksResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageTrack;
+};
+
+export type ListMyTracksResponse = ListMyTracksResponses[keyof ListMyTracksResponses];
+
 export type CreatePlaylistData = {
     body: PlaylistCreate;
     path?: never;

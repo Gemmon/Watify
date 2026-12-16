@@ -72,7 +72,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - U7. 403 `terms-not-accepted` shows the terms; accepting them (`POST /me/terms`) goes on with the same form. Anything else the API refuses that way (a comment, a change of a playlist) shows the terms too, and the user sends it again.
 - U8. Status is read after 1 s, growing by half each time up to 5 s, for at most 10 minutes. `ready`, `published`, `rejected`, `failed`, `held_for_review` and `removed` are settled.
 - U9. A track created with `publish_when_ready` is published by the server once it is ready (D-070); the API default is `false`. A `ready` track has a Publish button: it was created without it, its owner could not upload at that moment, or a moderator cleared it.
-- U10. Uploads made on this device are remembered until published or dismissed, because the API does not list drafts.
+- U10. The Kotlin app remembers uploads made on this device until published or dismissed. The web My uploads page uses `GET /me/tracks` to list drafts and other retained tracks from any device (#108).
 - U11. A draft made before the user has pressed Upload is created with `details_pending`; `PATCH /tracks/{id}` sends the final details and clears it. If the user picks another file, the PUT is stopped and the draft discarded with `DELETE /tracks/{id}` (D-075).
 
 ## Y. Playlists

@@ -133,6 +133,8 @@ Refresh tokens are random values stored hashed, not signed with these keys, so u
 
 Autostart of a stopped machine through Flycast and staying inside the $5 allowance are **unconfirmed** until the spike (#3).
 
+Submitted drafts awaiting their file keep the Fly worker running via delayed jobs. The first check is after 60 seconds, followed by checks every 120 seconds until the upload arrives or the link has been expired for 30 minutes. With a 15-minute link and the idle shutdown delay, a submitted upload abandoned mid-transfer can keep the worker up for about 50 minutes, estimated at $0.008 using the worker rate above. Overlapping drafts share that uptime. [D-074](../adr/0074-worker-looks-for-arrived-uploads.md)
+
 ### Neon
 
 | Setting | Value | Source |

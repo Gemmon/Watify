@@ -125,6 +125,9 @@ export function SideMenu() {
               <MenuLink to="/library" icon="library">
                 Library
               </MenuLink>
+              <MenuLink to="/uploads" icon="upload">
+                My uploads
+              </MenuLink>
               <MenuLink to="/likes" icon="heart">
                 Liked tracks
               </MenuLink>

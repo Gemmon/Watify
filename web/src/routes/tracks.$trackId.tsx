@@ -21,6 +21,7 @@ import { BlockButton } from '../safety/BlockDialog'
 import { ReportButton } from '../safety/ReportDialog'
 import { formatBpm } from '../upload/bpm'
 import { isAnalysing, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
+import { TrackEditButton } from '../upload/TrackEditButton'
 
 export const Route = createFileRoute('/tracks/$trackId')({ component: TrackPage })
 
@@ -85,6 +86,7 @@ function TrackPage() {
           <AnalysisNote status={data.analysis_status} analysing={isAnalysing(data)} />
         )}
         {data.description && <p className="break-words whitespace-pre-line">{data.description}</p>}
+        <TrackEditButton key={data.id} track={data} />
         <Actions
           trackId={data.id}
           ownerId={data.owner_id}

@@ -24,6 +24,9 @@ export function UploadIndicator() {
         <Link to="/upload" aria-label={label} className="min-w-0 text-primary underline">
           <span role="status">{label}</span>
         </Link>
+        <Link to="/uploads" className="shrink-0 text-primary underline">
+          My uploads
+        </Link>
         {sending && (
           <>
             <progress

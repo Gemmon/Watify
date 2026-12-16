@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import {
   completeTrackUpload,
   createTrack,
+  discardTrackUpload,
   updateTrack,
   type TrackChanges,
   type UploadParts,
@@ -30,6 +31,7 @@ interface Task {
   durable: boolean
   resumed?: boolean
   controller: AbortController
+  lockController: AbortController
   submission?: Submission
   saved: boolean
   audioDone: boolean
@@ -48,6 +50,23 @@ interface UploadView {
   saving: boolean
   error?: unknown
   notice?: string
+  activeDrafts: ActiveDraft[]
+  handoffs: UploadHandoff[]
+}
+
+export interface UploadHandoff {
+  id: string
+  owner: string
+  at: number
+}
+
+export interface ActiveDraft {
+  id: string
+  owner: string
+  title: string
+  sending: boolean
+  saving: boolean
+  error?: unknown
 }
 
 const empty: UploadView = {
@@ -56,6 +75,8 @@ const empty: UploadView = {
   sending: false,
   submitted: false,
   saving: false,
+  activeDrafts: [],
+  handoffs: [],
 }
 export const useUpload = create<UploadView>(() => empty)
 
@@ -63,7 +84,25 @@ let task: Task | undefined
 const getSessionOwner = () => userIdFromToken(accessTokenNow())
 
 function render(current: Task, changes: Partial<UploadView>) {
-  if (task === current) useUpload.setState(changes)
+  if (task !== current) return
+  useUpload.setState((state) => {
+    const { sending, saving, error } = { ...state, ...changes }
+    return {
+      ...changes,
+      activeDrafts: current.draft
+        ? [
+            {
+              id: current.draft.track.id,
+              owner: current.owner,
+              title: current.submission?.details.title ?? current.file.name,
+              sending,
+              saving,
+              error,
+            },
+          ]
+        : [],
+    }
+  })
 }
 
 function stillCurrent(current: Task) {
@@ -123,7 +162,40 @@ export function cancelUpload() {
     if (old.durable) void removeSavedUpload(old.draft.track.id).catch(() => undefined)
   }
   old.controller.abort()
+  old.lockController.abort()
   useUpload.setState(empty, true)
+}
+
+/** Stop the local sender before deleting. Reserve durable drafts against other tabs, too. */
+export async function discardDraft(id: string, owner: string) {
+  const checkOwner = () => {
+    if (getSessionOwner() !== owner) throw new Error('Sign in to discard this upload.')
+  }
+  checkOwner()
+  const current = task?.draft?.track.id === id && task.owner === owner ? task : undefined
+  const lockController = current?.lockController ?? new AbortController()
+  try {
+    if (current) {
+      task = undefined
+      current.controller.abort()
+      useUpload.setState(empty, true)
+      // The server can still discard it if browser storage is unavailable.
+      if (current.durable) await removeSavedUpload(id).catch(() => undefined)
+    } else if (canResumeUploads() && !(await lockUpload(id, lockController.signal))) {
+      throw new Error('This upload is active in another tab. Discard it there.')
+    }
+    checkOwner()
+    try {
+      await discardTrackUpload({ path: { track_id: id }, throwOnError: true })
+    } catch (error) {
+      if (!hasStatus(error, 404)) throw error
+    }
+    if (!current?.durable && typeof indexedDB !== 'undefined') {
+      await removeSavedUpload(id).catch(() => undefined)
+    }
+  } finally {
+    lockController.abort()
+  }
 }
 
 export function pickAudio(file: File) {
@@ -136,6 +208,7 @@ export function pickAudio(file: File) {
     file,
     durable: false,
     controller: new AbortController(),
+    lockController: new AbortController(),
     saved: false,
     audioDone: false,
     coverDone: false,
@@ -173,10 +246,13 @@ function ensureDraft(current: Task) {
     const signal = current.controller.signal
     if (wantsResume) {
       try {
-        if (!(await lockUpload(data.track.id, signal))) throw new Error('Upload lock unavailable.')
+        if (!(await lockUpload(data.track.id, current.lockController.signal))) {
+          throw new Error('Upload lock unavailable.')
+        }
         await saveUpload({ id: data.track.id, owner: current.owner, file: current.file }, signal)
         current.durable = true
       } catch {
+        current.lockController.abort()
         if (getSessionOwner() === current.owner) await discard(data.track.id)
         if (!stillCurrent(current)) return
         data = await createDraft(current.file, false)
@@ -189,6 +265,7 @@ function ensureDraft(current: Task) {
       return
     }
     current.draft = data
+    render(current, {})
   })().finally(() => {
     current.creating = undefined
   })
@@ -290,7 +367,10 @@ function finish(current: Task, submission: Submission) {
         throwOnError: true,
       })
       current.saved = true
-      render(current, { saving: false })
+      render(current, {
+        saving: false,
+        handoffs: [{ id: draft.track.id, owner: current.owner, at: Date.now() }],
+      })
     }
     await audio?.catch(() => undefined)
     if (!stillCurrent(current)) return
@@ -303,7 +383,10 @@ function finish(current: Task, submission: Submission) {
       await sendAudio(current)
       await complete()
     }
-    await stopTask(current, { resultId: draft.track.id })
+    await stopTask(current, {
+      resultId: draft.track.id,
+      handoffs: [{ id: draft.track.id, owner: current.owner, at: Date.now() }],
+    })
   })()
     .catch((error: unknown) => {
       if (!closeUnavailable(current, error)) render(current, { error })
@@ -321,7 +404,12 @@ async function stopTask(current: Task, changes: Partial<UploadView>) {
   if (!stillCurrent(current)) return
   task = undefined
   current.controller.abort()
+  current.lockController.abort()
   useUpload.setState({ ...empty, ...changes }, true)
+}
+
+function hasStatus(error: unknown, status: number) {
+  return typeof error === 'object' && error !== null && 'status' in error && error.status === status
 }
 
 function closeUnavailable(current: Task, error: unknown) {
@@ -336,12 +424,7 @@ function closeUnavailable(current: Task, error: unknown) {
     }
   } else if (problemType(error, 'upload-draft-expired')) {
     changes = { notice: 'This upload expired. Choose the file again to start a new upload.' }
-  } else if (
-    typeof error === 'object' &&
-    error !== null &&
-    'status' in error &&
-    error.status === 404
-  ) {
+  } else if (hasStatus(error, 404)) {
     changes = {
       notice: 'This upload no longer exists. Choose the file again to start a new upload.',
     }
@@ -361,10 +444,10 @@ async function restoreUploads(owner: string) {
   for (const id of await ownerUploadIds(owner)) {
     if (typeof id !== 'string') continue
     if (task || getSessionOwner() !== owner) return
-    const controller = new AbortController()
+    const lockController = new AbortController()
     let adopted = false
     try {
-      if (!(await lockUpload(id, controller.signal))) continue
+      if (!(await lockUpload(id, lockController.signal))) continue
       // Another tab may have finished it after the first read.
       const saved = await readSavedUpload(id)
       if (!saved || saved.owner !== owner || hasActiveUpload() || getSessionOwner() !== owner)
@@ -380,7 +463,8 @@ async function restoreUploads(owner: string) {
         draft: { track: { id } },
         durable: true,
         resumed: true,
-        controller,
+        controller: new AbortController(),
+        lockController,
         saved: false,
         audioDone: false,
         coverDone: false,
@@ -392,7 +476,7 @@ async function restoreUploads(owner: string) {
       finish(restored, saved.submission)
       return
     } finally {
-      if (!adopted) controller.abort()
+      if (!adopted) lockController.abort()
     }
   }
 }
@@ -416,6 +500,7 @@ export function monitorUploads() {
     if (owner === next) return
     owner = next
     task?.controller.abort()
+    task?.lockController.abort()
     task = undefined
     useUpload.setState(empty, true)
     if (next) resume(next)
@@ -429,6 +514,7 @@ export function monitorUploads() {
       if (!task.submission && getSessionOwner() === id) abandonUnsubmitted()
       else {
         task.controller.abort()
+        task.lockController.abort()
         task = undefined
       }
     }

@@ -23,6 +23,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UploadRouteImport } from './routes/upload'
+import { Route as UploadsRouteImport } from './routes/uploads'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AdminModerationRouteImport } from './routes/admin.moderation'
 import { Route as LegalDocRouteImport } from './routes/legal.$doc'
@@ -100,6 +101,11 @@ const UploadRoute = UploadRouteImport.update({
   path: '/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UploadsRoute = UploadsRouteImport.update({
+  id: '/uploads',
+  path: '/uploads',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifyEmailRoute = VerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/upload': typeof UploadRoute
+  '/uploads': typeof UploadsRoute
   '/verify-email': typeof VerifyEmailRoute
   '/admin/moderation': typeof AdminModerationRoute
   '/legal/$doc': typeof LegalDocRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/upload': typeof UploadRoute
+  '/uploads': typeof UploadsRoute
   '/verify-email': typeof VerifyEmailRoute
   '/admin/moderation': typeof AdminModerationRoute
   '/legal/$doc': typeof LegalDocRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/upload': typeof UploadRoute
+  '/uploads': typeof UploadsRoute
   '/verify-email': typeof VerifyEmailRoute
   '/admin/moderation': typeof AdminModerationRoute
   '/legal/$doc': typeof LegalDocRoute
@@ -215,6 +224,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/upload'
+    | '/uploads'
     | '/verify-email'
     | '/admin/moderation'
     | '/legal/$doc'
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/upload'
+    | '/uploads'
     | '/verify-email'
     | '/admin/moderation'
     | '/legal/$doc'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/upload'
+    | '/uploads'
     | '/verify-email'
     | '/admin/moderation'
     | '/legal/$doc'
@@ -282,6 +294,7 @@ export interface RootRouteChildren {
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
   UploadRoute: typeof UploadRoute
+  UploadsRoute: typeof UploadsRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   AdminModerationRoute: typeof AdminModerationRoute
   LegalDocRoute: typeof LegalDocRoute
@@ -390,6 +403,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/uploads': {
+      id: '/uploads'
+      path: '/uploads'
+      fullPath: '/uploads'
+      preLoaderRoute: typeof UploadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify-email': {
       id: '/verify-email'
       path: '/verify-email'
@@ -450,6 +470,7 @@ const rootRouteChildren: RootRouteChildren = {
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
   UploadRoute: UploadRoute,
+  UploadsRoute: UploadsRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   AdminModerationRoute: AdminModerationRoute,
   LegalDocRoute: LegalDocRoute,

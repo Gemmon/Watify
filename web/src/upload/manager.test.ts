@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setSession, signOut } from '../lib/session'
 import {
   abandonUnsubmitted,
+  discardDraft,
   monitorUploads,
   pickAudio,
   retryUpload,
@@ -11,6 +12,7 @@ import {
 
 const api = vi.hoisted(() => ({
   createTrack: vi.fn(),
+  discardTrackUpload: vi.fn(),
   completeTrackUpload: vi.fn(),
   updateTrack: vi.fn(),
   logout: vi.fn(),
@@ -18,6 +20,14 @@ const api = vi.hoisted(() => ({
 vi.mock('../api/generated', () => api)
 const send = vi.hoisted(() => vi.fn())
 vi.mock('./transfer', () => ({ sendSingle: send }))
+const saved = vi.hoisted(() => ({
+  canResumeUploads: vi.fn(),
+  lockUpload: vi.fn(),
+  ownerUploadIds: vi.fn(),
+  removeOwnerUploads: vi.fn(),
+  removeSavedUpload: vi.fn(),
+}))
+vi.mock('./saved-uploads', () => saved)
 
 const ownerToken = () => 'header.' + btoa(JSON.stringify({ sub: 'owner' })) + '.signature'
 const file = (name = 'audio.wav') => new File(['audio'], name, { type: 'audio/wav' })
@@ -45,6 +55,8 @@ describe('web upload manager', () => {
     api.updateTrack.mockResolvedValue({})
     api.completeTrackUpload.mockResolvedValue({})
     send.mockResolvedValue(undefined)
+    saved.removeSavedUpload.mockResolvedValue(undefined)
+    saved.removeOwnerUploads.mockResolvedValue(undefined)
   })
 
   afterEach(async () => {
@@ -63,6 +75,7 @@ describe('web upload manager', () => {
     submitUpload(submission)
     await vi.waitFor(() => {
       expect(api.updateTrack).toHaveBeenCalledOnce()
+      expect(useUpload.getState().handoffs[0]?.id).toBe('draft')
     })
     expect(api.completeTrackUpload).not.toHaveBeenCalled()
     abandonUnsubmitted()
@@ -70,6 +83,9 @@ describe('web upload manager', () => {
     await vi.waitFor(() => {
       expect(useUpload.getState().resultId).toBe('draft')
     })
+    const [handoff] = useUpload.getState().handoffs
+    expect(handoff).toMatchObject({ id: 'draft', owner: 'owner' })
+    expect(typeof handoff?.at).toBe('number')
   })
 
   it('waits for Upload even when all bytes have arrived', async () => {
@@ -153,5 +169,61 @@ describe('web upload manager', () => {
     expect(signal.aborted).toBe(true)
     expect(useUpload.getState().file).toBeNull()
     transfer.release()
+  })
+
+  it('discards the matching local draft only after stopping its transfer', async () => {
+    const transfer = heldTransfer()
+    send.mockReturnValueOnce(transfer.pending)
+    pickAudio(file())
+    submitUpload(submission)
+    await vi.waitFor(() => {
+      expect(api.updateTrack).toHaveBeenCalledOnce()
+    })
+    const signal = (send.mock.calls[0]?.[0] as { signal: AbortSignal }).signal
+    api.discardTrackUpload.mockImplementation(() => {
+      expect(signal.aborted).toBe(true)
+      return Promise.resolve()
+    })
+    expect(useUpload.getState().activeDrafts).toMatchObject([{ id: 'draft', owner: 'owner' }])
+    await discardDraft('draft', 'owner')
+    expect(useUpload.getState().activeDrafts).toEqual([])
+    expect(api.discardTrackUpload).toHaveBeenCalledWith({
+      path: { track_id: 'draft' },
+      throwOnError: true,
+    })
+    transfer.release()
+    await transfer.pending
+    expect(api.completeTrackUpload).not.toHaveBeenCalled()
+  })
+
+  it.each([204, 404])(
+    'clears a saved non-current draft after DELETE returns %s',
+    async (status) => {
+      vi.stubGlobal('indexedDB', {})
+      saved.canResumeUploads.mockReturnValue(true)
+      saved.lockUpload.mockResolvedValue(true)
+      api.discardTrackUpload.mockImplementation(() => {
+        expect(saved.removeSavedUpload).not.toHaveBeenCalled()
+        return Promise.resolve()
+      })
+      if (status === 404) api.discardTrackUpload.mockRejectedValueOnce({ status })
+      await expect(discardDraft('saved-draft', 'owner')).resolves.toBeUndefined()
+      expect(saved.removeSavedUpload).toHaveBeenCalledExactlyOnceWith('saved-draft')
+    },
+  )
+
+  it('keeps a saved non-current draft when DELETE fails', async () => {
+    vi.stubGlobal('indexedDB', {})
+    const error = { status: 409 }
+    api.discardTrackUpload.mockRejectedValueOnce(error)
+    await expect(discardDraft('saved-draft', 'owner')).rejects.toBe(error)
+    expect(saved.removeSavedUpload).not.toHaveBeenCalled()
+  })
+
+  it('reports a successful discard even if browser storage fails', async () => {
+    vi.stubGlobal('indexedDB', {})
+    saved.removeSavedUpload.mockRejectedValueOnce(new Error('IndexedDB unavailable'))
+    await expect(discardDraft('saved-draft', 'owner')).resolves.toBeUndefined()
+    expect(saved.removeSavedUpload).toHaveBeenCalledExactlyOnceWith('saved-draft')
   })
 })
