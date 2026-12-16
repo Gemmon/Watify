@@ -1,3 +1,5 @@
+import { rangeAround, tempoOf } from './bpm-range'
+
 export const SEARCH_SORTS = ['relevance', 'new', 'popular'] as const
 export type SearchSort = (typeof SEARCH_SORTS)[number]
 
@@ -23,8 +25,8 @@ function bpm(value: unknown): number | undefined {
     : undefined
 }
 
-/** The address's query string as search filters; anything unreadable is dropped. */
-export function parseSearch(raw: Record<string, unknown>): SearchParams {
+/** The filters as the address has them; anything unreadable is dropped. */
+function readFilters(raw: Record<string, unknown>): SearchParams {
   const params: SearchParams = {}
   const q = text(raw.q)
   const genre = text(raw.genre)
@@ -41,13 +43,25 @@ export function parseSearch(raw: Record<string, unknown>): SearchParams {
   return params
 }
 
+/**
+ * The address's query string as search filters. Limits of another width, from an older link,
+ * become the range the tempo slider makes around their middle (D-067).
+ */
+export function parseSearch(raw: Record<string, unknown>): SearchParams {
+  const params = readFilters(raw)
+  const tempo = tempoOf(params.bpm_min, params.bpm_max)
+  if (tempo === null) return params
+  const { min, max } = rangeAround(tempo)
+  return { ...params, bpm_min: min, bpm_max: max }
+}
+
 export type BrowseParams = Pick<SearchParams, 'genre' | 'bpm_min' | 'bpm_max'> & {
   style?: string
   sort?: 'new' | 'popular'
 }
 
 export function parseBrowse(raw: Record<string, unknown>): BrowseParams {
-  const base = parseSearch(raw)
+  const base = readFilters(raw)
   const params: BrowseParams = {}
   if (base.genre) params.genre = base.genre
   const style = text(raw.style)
