@@ -43,7 +43,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-066 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-069 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
@@ -127,6 +127,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-065](adr/0065-web-look-from-watsound.md) | The web client takes its look from WatSound |
 | [D-066](adr/0066-folded-search-filters.md) | Search filters fold away and show as chips |
 | [D-068](adr/0068-android-from-watsound.md) | The Android app starts from WatSound's, moved to the Watify API; manual DI and hand-written fakes (amends D-025) |
+| [D-069](adr/0069-listening-history.md) | Listening history from the listen events: one entry per start, repeats in a row folded, 180 days, read only |
 
 All decisions are accepted except D-068 (proposed); D-030 is superseded by D-031.
 

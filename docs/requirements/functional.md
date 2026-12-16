@@ -127,6 +127,7 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 | FR-064 | Clients send a `start` and an `end` event per play, each with position, source and a client event id; `end` carries listened ms and is sent on completion, skip, stop or app close. No periodic progress events. | Must | `POST /listens` stores each event once, and resending the same events adds no rows; a `start` without an `end` after 24 hours is closed by the nightly job. | plan.md § 7, D-021, #18 |
 | FR-108 | Raw listen events older than 180 days roll up into a daily per-user-per-track aggregate and are then deleted. | Should | After the nightly job runs over seeded events dated 181 days ago, `listen_daily` holds their per-day totals and no raw `listen_events` row older than 180 days remains; taste and stats computed from the aggregate match the raw values. | plan.md § 7, D-006, #18 |
 | FR-065 | A play counts only when at least 30 seconds were listened, and `track_stats` is updated by a job. | Must | After the stats job runs, a 29-second listen leaves the play count unchanged and a 30-second listen increments it by one. | plan.md § 7, #18 |
+| FR-110 | Users see their own listening history, newest first: one entry per started listen, repeats of a track in a row as one, for the last 180 days. | Should | `GET /me/history` lists another user's listens never, a hidden track never, and three starts of one track in a row once, at the latest; a cursor stays valid while new listens arrive. | #112, D-069 |
 
 ## Playlists
 
