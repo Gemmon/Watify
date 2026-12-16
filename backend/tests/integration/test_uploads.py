@@ -140,7 +140,7 @@ class FakeProcessor:
             for size in (512, 256):
                 self._write(cover_key(key, size), b"RIFF0000WEBP", "image/webp")
                 files.append(StoredFile("cover", cover_key(key, size), variant=str(size)))
-        return Ready(duration_ms=180_000, files=files, original_sha256="ab" * 32)
+        return Ready(duration_ms=180_000, files=files)
 
 
 async def run_processing(

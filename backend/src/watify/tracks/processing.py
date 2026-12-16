@@ -10,7 +10,7 @@ which calls `process_track` here:
    #10 implements it (ffprobe, loudnorm, AAC, peaks, cover) and returns it from
    `make_processor`. There is no duplicate check (D-062).
 3. The outcome is written in one transaction: `Ready` → its file rows (the original's row
-   gets its hash and its pass-1 loudness), then `ready` (or `held_for_review` when it
+   gets its pass-1 loudness), then `ready` (or `held_for_review` when it
    carries a hold), and the job `tracks.analyze_track` is queued in that same transaction,
    so a committed `ready` always has its analysis job (D-051, `watify.tracks.analyze`);
    `Rejected` → every object deleted and `rejected`. An exception is retried by the
@@ -78,11 +78,10 @@ class Ready:
 
     duration_ms: int
     files: Sequence[StoredFile] = field(default_factory=tuple[StoredFile, ...])
-    original_sha256: str | None = None
     original_fingerprint: Sequence[int] | None = None
     hold_reason: str | None = None
     matched_track_id: UUID | None = None
-    # The whole original's integrated loudness (loudnorm pass 1, LUFS); stored on the
+    # The whole original's integrated loudness (pass 1, LUFS); stored on the
     # original's row, the analysis job records it as the track's loudness (D-045).
     original_loudness_lufs: float | None = None
     # Milliseconds per processor stage, logged with the job's total (D-051).
@@ -205,7 +204,7 @@ async def process_track(
 # `delete_after` is set when the analysis ends (`watify.tracks.analyze`), not here: the
 # analysis job still reads the original (D-051).
 _ORIGINAL_DONE = text(
-    "UPDATE track_files SET sha256 = coalesce(:sha256, sha256), "
+    "UPDATE track_files SET "
     "fingerprint = coalesce(:fingerprint, fingerprint), loudness_lufs = :loudness "
     "WHERE track_id = :id AND kind = 'original'"
 ).bindparams(bindparam("fingerprint", type_=ARRAY(Integer)))
@@ -225,7 +224,6 @@ async def _record_ready(session: AsyncSession, track_id: UUID, ready: Ready) -> 
         _ORIGINAL_DONE,
         {
             "id": track_id,
-            "sha256": ready.original_sha256,
             "fingerprint": fingerprint,
             "loudness": ready.original_loudness_lufs,
         },

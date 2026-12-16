@@ -71,7 +71,12 @@ async def process_track_job(context: queue.JobContext, track_id: str) -> str | N
     return status.value if status is not None else None
 
 
-@queue.task(ANALYZE_TRACK, retries=ANALYZE_RETRIES, base_seconds=ANALYZE_RETRY_BASE_SECONDS)
+@queue.task(
+    ANALYZE_TRACK,
+    retries=ANALYZE_RETRIES,
+    base_seconds=ANALYZE_RETRY_BASE_SECONDS,
+    priority=queue.BACKGROUND_PRIORITY,
+)
 async def analyze_track_job(context: queue.JobContext, track_id: str) -> str | None:
     """Job: analyse one ready track (idempotent; see `watify.tracks.analyze`)."""
     resources = queue.resources(context)

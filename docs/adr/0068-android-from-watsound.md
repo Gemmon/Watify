@@ -1,6 +1,6 @@
 # D-068. The Android client starts from WatSound's app
 
-- Status: proposed
+- Status: superseded by D-071 (2026-12-16, the user: Expo)
 - Date: 2026-12-14
 - Decided by: the user (base app, Kotlin, English interface, no backend change); the kept structure on the main agent's recommendation
 - Log: [decisions log](../decisions-log.md)

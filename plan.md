@@ -88,9 +88,10 @@ Goal: files go straight between clients and object storage; the API only signs U
 
 - Storage adapter over the S3 API (boto3); one private bucket `watify-media`; key layout `tracks/{track_id}/original`, `tracks/{track_id}/stream.m4a`, `tracks/{track_id}/peaks.json`, `tracks/{track_id}/cover-{size}.webp`, `backups/` (D-016).
 - Upload flow (D-017): `POST /tracks` creates a draft and returns a presigned PUT (content type pinned, 15 min). Client uploads, then calls `POST /tracks/{id}/complete`. API checks size with HEAD (≤ 200 MB), sets `uploaded`, enqueues `process_track`. States: `draft → uploaded → processing → ready → published` with `rejected`, `failed`, `held_for_review`, `removed`. Per-user daily upload quota.
-- Worker `process_track` (D-018): ffprobe validation (audio stream, ≤ 20 min), two-pass loudnorm to -14 LUFS, AAC-LC 160 kbps 48 kHz `.m4a` with faststart, peaks JSON (1,000 bins, numpy), cover resized to WebP 512 and 256 (Pillow), then analysis (§ 5). Originals deleted 7 days after success.
+- Worker `process_track` (D-018): ffprobe validation (audio stream, ≤ 20 min), loudness to -14 LUFS (D-069), AAC-LC 160 kbps 48 kHz `.m4a` with faststart, peaks JSON (1,000 bins, numpy), cover resized to WebP 512 and 256 (Pillow), then analysis (§ 5). Originals deleted 7 days after success.
 - `GET /tracks/{id}/stream` returns JSON `{url, expires_at}` with a presigned GET valid for 1 hour (no redirect: an `<audio>` element cannot send the Bearer header, and the Pages proxy never follows redirects, so audio bytes never pass through it); clients set the audio source to that URL and seek with Range requests. Access goes through the shared visibility helper: the track is published, its visibility allows the caller and no block exists either way; owners always. Covers and peaks URLs are returned presigned in track JSON.
 - R2 bucket CORS rule allows PUT and GET from the Pages origin; lifecycle rule aborts stale uploads and expires `backups/` after 14 days.
+- Faster uploads that do not need the page (D-069, D-070): a track is playable within about 10 s of its last byte; the file is sent while the user fills in the form; after the last byte the server finishes and, with "publish when ready", publishes; a cut-off transfer resumes when Watify is opened again. Issues: [docs/plan/uploads-split.md](docs/plan/uploads-split.md).
 
 ## 5. Audio analysis pipeline
 
@@ -170,6 +171,8 @@ Goal: a React SPA with a player that never stops on navigation, and screens for 
 - Accessibility: keyboard-operable player and dialogs, labelled controls, prefers-reduced-motion.
 
 ## 12. Mobile app (Android)
+
+The Android app will be built with Expo and replace the Kotlin app described here (D-071, 2026-12-16); it gets its own plan.
 
 Goal: a native Android app with background playback, uploads from the device and the same features as the web (D-004, D-025).
 

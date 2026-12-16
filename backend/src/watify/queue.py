@@ -38,6 +38,8 @@ from watify.settings import Settings
 logger = structlog.stdlib.get_logger("watify.queue")
 
 QUEUE: Final = "default"
+# Below the default 0: the analysis of tracks, which can already be played (D-051, D-069).
+BACKGROUND_PRIORITY: Final = -10
 
 # Modules that register tasks. The worker imports them before it fetches a job, and
 # `enqueue` imports them before it looks a kind up.
@@ -99,9 +101,13 @@ type TaskFunction[**P, R] = Callable[Concatenate[JobContext, P], Awaitable[R]]
 
 
 def task[**P, R](
-    kind: str, *, retries: int = 3, base_seconds: float = 5.0
+    kind: str, *, retries: int = 3, base_seconds: float = 5.0, priority: int = 0
 ) -> Callable[[TaskFunction[P, R]], Task[Concatenate[JobContext, P], Awaitable[R], P]]:
     """Register an async task under `kind`; it receives the JobContext first.
+
+    The worker runs one job at a time, higher `priority` first, then the oldest. Someone
+    waits for an upload to become playable, so slow work nobody waits for goes below 0
+    (D-069): `BACKGROUND_PRIORITY`.
 
     Use `resources(context)` inside it for the settings and a database session.
     """
@@ -111,6 +117,7 @@ def task[**P, R](
             name=kind,
             queue=QUEUE,
             pass_context=True,
+            priority=priority,
             retry=Backoff(retries=retries, base_seconds=base_seconds),
         )(function)
 

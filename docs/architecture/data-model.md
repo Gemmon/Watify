@@ -196,12 +196,12 @@ Every published version of the terms of use (D-029). The current version is the 
 | variant | text | yes | Cover size `512` or `256`; null for the other kinds |
 | storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4); cleared when the object is deleted (originals after 7 days). The `original` row is created with the draft (#9); the uploaded cover `cover-original` gets no row: the worker turns it into the two `cover` rows and deletes it (#10) |
 | size_bytes | bigint | yes | Set after the HEAD check at `complete` (D-017); not negative |
-| sha256 | text | yes | Lower-case hex SHA-256 of the file; on the `original` row; no longer a duplicate key since D-062 |
+| sha256 | text | yes | Lower-case hex SHA-256 of the file; no longer a duplicate key since D-062, and null on new `original` rows since D-069 |
 | fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis; never written since D-062 (no duplicate check) |
 | object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays with `sha256` |
 | delete_after | timestamptz | yes | Originals: 7 days after the analysis job ends, done or failed (D-016, D-051), since it reads the original; the periodic `tracks.delete_expired_originals` job then deletes the object (#10) |
 | created_at | timestamptz | no | |
-| loudness_lufs | real | yes | Only on the `original` row: integrated loudness of the whole original (loudnorm pass 1, LUFS), stored when the track becomes ready; the analysis job records it in `track_analysis.loudness_lufs` (D-045, D-051, 0007) |
+| loudness_lufs | real | yes | Only on the `original` row: integrated loudness of the whole original (pass 1, LUFS), stored when the track becomes ready; the analysis job records it in `track_analysis.loudness_lufs` (D-045, D-051, 0007) |
 
 - Keys and indexes: unique `storage_key` (several nulls allowed); unique (`track_id`, `kind`, `variant`) with NULLS NOT DISTINCT, so one row per kind and cover size; `track_files_sha256_idx` on `sha256` where `kind = 'original'`.
 
@@ -592,6 +592,6 @@ Running workers and their heartbeats (every 10 s).
 | Moderator removes a track, comment or playlist | Status `removed` or `removed_at` set; restorable; hidden by the visibility helper | plan.md § 10, #26 |
 | Moderator clears a profile | `bio` and `avatar_key` set to null, avatar object deleted, `profile_cleared_at` set, action in `audit_log` | plan.md § 10, #26 |
 | Listen events turn 180 days old | Rolled up into `listen_daily`, then deleted | plan.md § 7, #18 |
-| Track processing succeeds | `original` object deleted after 7 days; its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set, keeping `sha256` and `fingerprint` for duplicate detection | D-016, D-019, #10 |
+| Track processing succeeds | `original` object deleted after 7 days; its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set, without a duplicate check (D-062) | D-016, D-062, #10 |
 | Draft never completed | Draft row and objects removed after 24 hours by the periodic job `tracks.delete_stale_drafts` | #9, D-037 |
 | Upload rejected (at `complete` or by the worker) | Every object of the track deleted; status `rejected`; the `original` row stays with `storage_key` cleared and `object_deleted_at` set, other file rows deleted | #9, D-037 |

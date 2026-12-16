@@ -44,7 +44,7 @@ Terms used across the Watify documentation, the [plan](../plan.md), the [decisio
 | Impression | A record that a recommended track was shown on a shelf at a position (`rec_impressions`); clicks are matched through the listen source. | D-021, #25 |
 | Keyset pagination | Paging with an opaque cursor built from the last row's sort key instead of an offset, so pages stay fast and stable as rows are added. | plan.md § 2 |
 | Listen event | A client report of a play's `start` or `end` with position and source; the `end` carries listened ms and is sent on completion, skip, stop or app close; a play counts at 30 s or more. Raw events are kept 180 days, then rolled up into `listen_daily`. | plan.md § 7 |
-| Loudness normalisation | Adjusting each track to the same perceived loudness (-14 LUFS integrated, -1 dBTP) with ffmpeg's two-pass `loudnorm`, so tracks play at similar volume. | D-018, #10 |
+| Loudness normalisation | Adjusting each track to the same perceived loudness (-14 LUFS integrated, -1 dBTP) with ffmpeg: `ebur128` measures, `loudnorm` applies (D-069), so tracks play at similar volume. | D-018, #10 |
 | LUFS | Loudness Units relative to Full Scale, the EBU R128 measure of perceived loudness. | D-018 |
 | Console mailer | The mail sender for local runs and tests (`MAIL_BACKEND=console`): it logs each email with its links instead of sending it. | plan.md § 1, D-031 |
 | Media3 | The AndroidX media library (ExoPlayer, MediaSession); Watify's Android player and service are built on it. | D-004, D-025 |

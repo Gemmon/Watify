@@ -1,6 +1,6 @@
 # Watify documentation
 
-Start here. Watify is a non-commercial app for sharing and listening to music (web and Android over a FastAPI backend), built by a small team with AI coding agents for under 1,000 users on free tiers first (D-001, D-006). No application code exists yet (2026-11-22); the issues create it. Repository rules are in [AGENTS.md](../AGENTS.md).
+Start here. Watify is a non-commercial app for sharing and listening to music (web and Android over a FastAPI backend), built by a small team with AI coding agents for under 1,000 users on free tiers first (D-001, D-006). Repository rules are in [AGENTS.md](../AGENTS.md).
 
 ## Read in this order
 
@@ -43,9 +43,10 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-066 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-071 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
+| [Upload split](plan/uploads-split.md) | The draft issues for faster uploads that do not need the page (D-069, D-070), waiting for review. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
 | [split-plan skill](../.agents/skills/split-plan/SKILL.md) | How a plan becomes reviewed issues (D-008, D-011). |
 | [rook-loop skill](../.agents/skills/rook-loop/SKILL.md) | Recall from earlier agent sessions, and the done-check behind `./verify`. |
@@ -126,9 +127,12 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-064](adr/0064-k6-load-test-workflow.md) | The k6 load test runs in a manual workflow on the API started in the job |
 | [D-065](adr/0065-web-look-from-watsound.md) | The web client takes its look from WatSound |
 | [D-066](adr/0066-folded-search-filters.md) | Search filters fold away and show as chips |
-| [D-068](adr/0068-android-from-watsound.md) | The Android app starts from WatSound's, moved to the Watify API; manual DI and hand-written fakes (amends D-025) |
+| [D-068](adr/0068-android-from-watsound.md) | The Android app starts from WatSound's, moved to the Watify API; manual DI and hand-written fakes (superseded by D-071) |
+| [D-069](adr/0069-faster-processing.md) | Faster processing: one measuring decode, uploads before analysis (amends D-041) |
+| [D-070](adr/0070-uploads-finish-without-the-page.md) | Uploads finish and publish without the page |
+| [D-071](adr/0071-android-with-expo.md) | The Android app is built with Expo (supersedes D-004, D-025, D-068) |
 
-All decisions are accepted except D-068 (proposed); D-030 is superseded by D-031.
+All decisions are accepted. Superseded: D-004, D-025 and D-068 by D-071, D-019 by D-062, D-030 by D-031.
 
 ## Research
 
