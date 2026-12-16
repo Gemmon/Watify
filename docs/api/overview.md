@@ -136,6 +136,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | GET | `/me/onboarding-genres` | The caller's onboarding genres, in taxonomy order (empty until picked) | User | #25 |
 | PUT | `/me/onboarding-genres` | Replace the onboarding genres: at least 3 different top-level genres, else 422 (D-058) | User | #25 |
 | GET | `/me/likes` | Liked tracks | User | #18 |
+| GET | `/me/history` | Listening history: one entry per started listen, repeats in a row folded, newest first, last 180 days (D-069) | User | #112 |
 | GET | `/me/feed` | New uploads of followed users, keyset paginated | User | #20 |
 | GET | `/me/recommendations?shelf=&limit=` | Shelves `for_you` (taste kNN, followed uploads, popular in onboarding genres, blended, MMR), `because_you_listened` (neighbours of the last completed track, named in `because`), `popular_in_genres`; never own, hidden, blocked, recently played or liked tracks; at most 2 per uploader; `limit` 1 to 50, default 20; logged in `rec_impressions` (D-058) | User | #25 |
 

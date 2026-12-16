@@ -93,6 +93,6 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 
 ## M. Navigation
 
-- M1. The menu and its swipe gesture exist only on main screens: Home, Search, Browse, Library, Likes and the profile. Detail and form screens have a back arrow only.
+- M1. The menu and its swipe gesture exist only on main screens: Home, Search, Browse, Library, Likes and History. A main screen has the menu button only, no back arrow: back from it always leads Home, which the system back and the menu already do. Detail and form screens, profiles among them (the user's own too), have a back arrow only.
 - M2. A guest who starts something that needs an account goes to the login screen and returns to the same place.
 - M3. Interface text is English.

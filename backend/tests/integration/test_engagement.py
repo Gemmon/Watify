@@ -247,6 +247,86 @@ def test_listen_events_are_validated(api: tuple[FastAPI, TestClient], db: Engine
     assert scalar(db, "SELECT count(*) FROM listen_events WHERE track_id = :t", t=track) == 0
 
 
+# Listening history
+
+
+def at(minute: int) -> str:
+    return datetime(2026, 12, 1, 12, minute, tzinfo=UTC).isoformat()
+
+
+def history(client: TestClient, headers: dict[str, str], query: str = "") -> dict[str, Any]:
+    response = client.get(f"/me/history{query}", headers=headers)
+    assert response.status_code == 200, response.text
+    page: dict[str, Any] = response.json()
+    return page
+
+
+def test_history_lists_starts_newest_first_and_folds_repeats(
+    api: tuple[FastAPI, TestClient], db: Engine
+) -> None:
+    app, client = api
+    owner = create_user(db)
+    listener = create_user(db)
+    fan = bearer(app, listener)
+    first, second, third = (create_track(db, owner) for _ in range(3))
+
+    post_listens(
+        client,
+        fan,
+        event(first, occurred_at=at(0)),
+        event(first, "end", occurred_at=at(1)),
+        event(second, occurred_at=at(2)),
+        # A pause and a replay of the same track are one entry, at the latest start.
+        event(second, occurred_at=at(3)),
+        event(second, occurred_at=at(4)),
+        event(first, occurred_at=at(5)),
+        event(third, occurred_at=at(6)),
+    )
+    # Another listener's history is not mixed in.
+    post_listens(client, bearer(app, create_user(db)), event(first, occurred_at=at(7)))
+
+    page = history(client, fan, "?limit=2")
+    assert [item["track"]["id"] for item in page["items"]] == [str(third), str(first)]
+    assert page["items"][0]["played_at"] == at(6).replace("+00:00", "Z")
+    assert page["next_cursor"] is not None
+    rest = history(client, fan, f"?limit=2&cursor={page['next_cursor']}")
+    assert [item["track"]["id"] for item in rest["items"]] == [str(second), str(first)]
+    assert rest["items"][0]["played_at"] == at(4).replace("+00:00", "Z")
+    assert rest["next_cursor"] is None
+
+    # A new listen arriving between pages leaves the cursor valid.
+    post_listens(client, fan, event(third, occurred_at=at(8)))
+    again = history(client, fan, f"?limit=2&cursor={page['next_cursor']}")
+    assert again["items"] == rest["items"]
+
+
+def test_history_follows_visibility_and_needs_a_session(
+    api: tuple[FastAPI, TestClient], db: Engine
+) -> None:
+    app, client = api
+    owner = create_user(db)
+    fan = bearer(app, create_user(db))
+    shown, later_private = create_track(db, owner), create_track(db, owner)
+
+    post_listens(
+        client,
+        fan,
+        event(shown, occurred_at=at(0)),
+        event(later_private, occurred_at=at(1)),
+        event(shown, occurred_at=at(2)),
+    )
+    with db.begin() as connection:
+        connection.execute(
+            text("UPDATE tracks SET visibility = 'private' WHERE id = :t"), {"t": later_private}
+        )
+
+    # The hidden track goes, and the starts around it fold into one entry.
+    items = history(client, fan)["items"]
+    assert [item["track"]["id"] for item in items] == [str(shown)]
+    assert client.get("/me/history").status_code == 401
+    assert client.get("/me/history?cursor=nope", headers=fan).status_code == 400
+
+
 # Play counts
 
 

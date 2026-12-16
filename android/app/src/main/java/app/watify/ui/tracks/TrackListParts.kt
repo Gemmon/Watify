@@ -210,6 +210,8 @@ internal fun TrackListItem(
     menuItems: List<RowMenuItem> = emptyList(),
     isFirst: Boolean = true,
     isLast: Boolean = true,
+    /** Shown in place of the publication date, such as when the user played it. */
+    detail: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = trackListShape(isFirst, isLast)
@@ -245,7 +247,7 @@ internal fun TrackListItem(
                 ) {
                     AuthorName(track, onAuthorClick)
                     Text(
-                        formatDate(track.publishedAtMillis ?: track.createdAtMillis),
+                        detail ?: formatDate(track.publishedAtMillis ?: track.createdAtMillis),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 4.dp),
@@ -277,6 +279,7 @@ internal fun PlayableTrackRow(
     onAddToPlaylist: ((String) -> Unit)?,
     /** For the listen events (E4). */
     listenSource: String,
+    detail: String? = null,
 ) {
     val track = items[index]
     val isCurrent = currentId == track.id
@@ -297,6 +300,7 @@ internal fun PlayableTrackRow(
         ),
         isFirst = index == 0,
         isLast = index == items.lastIndex,
+        detail = detail,
     )
 }
 
