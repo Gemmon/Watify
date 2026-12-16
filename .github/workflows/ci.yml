@@ -1,25 +1,25 @@
-# CI: runs on every push (D-027, D-031). Jobs run only for the parts a push changed,
-# compared with main; ci-gate always runs and is the one check to require (D-040).
-# Developers need no Docker: Postgres and the image builds run here.
+# CI: runs on every push (D-027, D-031). Jobs run only for the parts that changed; ci-gate
+# always runs and is the one check to read (D-040). Developers need no Docker: Postgres and
+# the image builds run here.
 #
-# Billed minutes (D-057): every job bills at least one minute, so the light work (which
-# parts changed, the verified-merge check, the three security scans) shares one job,
-# `prepare`. On main a merge commit whose tree equals its second parent's tree, and whose
-# second parent has a green CI run, skips every job that passed in that run; ci-gate cites
-# it. Anything else on main runs everything.
+# What runs (D-069, .github/scripts/ci-decide.sh): a branch is compared with where it left
+# main; main is compared with its last commit whose CI passed, so a failed push is checked
+# again by the next one; any doubt runs everything. A weekly `schedule` run on main runs every
+# part, or only the security scans when that HEAD already passed a weekly run. It does not
+# deploy (deploy.yml reacts to push runs only).
 #
-# Nightly: a `schedule` run on main (default branch) runs every part like a direct push to
-# main, so the E2E suite and the rest are checked daily even when nothing was pushed. It
-# does not deploy (deploy.yml reacts to push runs only), and it skips itself when `main`'s
-# HEAD already has a green scheduled run.
+# Billed minutes (D-057): every job bills at least one minute, so the light work (deciding
+# what runs, the verified-merge check, the security scans) shares one job, `prepare`. On main
+# a merge commit whose tree equals its second parent's tree, and whose second parent has a
+# green CI run, skips every part that passed in that run; ci-gate cites it.
 name: CI
 
 on:
   push:
     branches: ["**"]
   schedule:
-    # 02:17 UTC, off the hour and outside working hours.
-    - cron: "17 2 * * *"
+    # Weekly, Monday 02:17 UTC, off the hour and outside working hours (D-069).
+    - cron: "17 2 * * 1"
   workflow_dispatch:
 
 # One group per branch. On branches a newer push cancels the running one; on main runs are
@@ -46,73 +46,30 @@ jobs:
       web-e2e: ${{ steps.decide.outputs.web-e2e }}
       images: ${{ steps.decide.outputs.images }}
       android: ${{ steps.decide.outputs.android }}
-      scans: ${{ steps.decide.outputs.scans }}
+      gitleaks: ${{ steps.decide.outputs.gitleaks }}
+      semgrep: ${{ steps.decide.outputs.semgrep }}
+      trivy: ${{ steps.decide.outputs.trivy }}
       verified-run: ${{ steps.verify.outputs.url }}
       verified-sha: ${{ steps.verify.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The full history: gitleaks scans the commits of this push, the filters compare
+          # The full history: gitleaks scans the commits of this push, ci-decide.sh compares
           # with main and the verified-merge check reads both parents.
           fetch-depth: 0
-
-      - name: Which parts changed (compared with main)
-        # On main every part runs, unless the verified-merge check below skips it.
-        if: github.ref != 'refs/heads/main'
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
-        with:
-          filters: |
-            backend:
-              - 'backend/**'
-              - 'infra/fly.*.toml'
-              - 'docs/architecture/data-model.md'
-              - '.github/workflows/ci.yml'
-            # The 10,000-track benchmarks (pytest marker `benchmark`): the code they measure,
-            # the seed that builds their catalogue and the tests themselves.
-            benchmarks:
-              - 'backend/src/watify/search/**'
-              - 'backend/src/watify/search_index.py'
-              - 'backend/src/watify/recs/**'
-              - 'backend/src/watify/seed.py'
-              - 'backend/tests/integration/test_search_benchmark.py'
-              - 'backend/tests/integration/test_similar.py'
-              - 'backend/tests/integration/test_recs_evaluate.py'
-              - '.github/workflows/ci.yml'
-            web:
-              - 'web/**'
-              - 'backend/openapi.json'
-              - 'infra/contract/**'
-              - '.github/workflows/ci.yml'
-            # The images and the optional compose stack (D-056): the Dockerfiles, the locks
-            # they install from and the compose files. Code changes are covered by the jobs
-            # above; main builds the images on every push.
-            images:
-              - 'backend/Dockerfile.*'
-              - 'backend/.dockerignore'
-              - 'backend/uv.lock'
-              - 'compose*.yaml'
-              - '.env.compose'
-              - 'infra/compose/**'
-              - 'web/pnpm-lock.yaml'
-              - '.github/workflows/ci.yml'
-            # The Android app and the contract its client is generated from.
-            android:
-              - 'android/**'
-              - 'backend/openapi.json'
-              - '.github/workflows/ci.yml'
 
       - name: Verified merge (push to main only)
         # A merge commit (two parents) whose tree equals its second parent's tree, where the
         # second parent has a successful run of this workflow: the jobs that passed there
-        # tested exactly these files. Any other case, or any error here, means full CI.
+        # tested exactly these files. Any other case, or any error here, leaves the decision to
+        # ci-decide.sh below.
         id: verify
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           full() {
-            echo "::notice title=Full CI on main::$1"
+            echo "::notice title=Not a verified merge::$1"
             exit 0
           }
           read -r _ _ p2 extra <<< "$(git rev-list --parents -n 1 HEAD)"
@@ -143,7 +100,9 @@ jobs:
             "passed-web-e2e=\(passed("web-e2e"))",
             "passed-images=\(passed("images"))",
             "passed-android=\(passed("android"))",
-            "passed-scans=\(steps_passed("prepare"; "Scan "))"') \
+            "passed-gitleaks=\(steps_passed("prepare"; "Scan gitleaks"))",
+            "passed-semgrep=\(steps_passed("prepare"; "Scan Semgrep"))",
+            "passed-trivy=\(steps_passed("prepare"; "Scan Trivy"))"') \
             || full "Could not read the jobs of run $url."
           echo "$passed"
           {
@@ -153,66 +112,44 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "::notice title=Verified merge::The tree of $GITHUB_SHA equals that of $p2, whose CI passed: $url"
 
-      - name: Nightly already green (scheduled runs only)
-        # Same commit, already checked by an earlier scheduled run: nothing to repeat.
-        # Any error here means a full run.
-        id: nightly
-        if: github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          prev=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=schedule&per_page=20" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success" and .id != (env.GITHUB_RUN_ID | tonumber))] | first | .html_url // empty') || prev=
-          if [ -n "$prev" ]; then
-            echo "::notice title=Nightly skipped::$GITHUB_SHA already passed a scheduled run: $prev"
-            echo "done=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Decide what runs
+        # .github/scripts/ci-decide.sh (D-069): a branch is compared with where it left main;
+        # main with its last commit whose CI passed; the weekly run runs everything, or only
+        # the scans when this HEAD already passed a weekly run; a run started by hand runs
+        # everything. Parts the verified merge above found passed are skipped.
         id: decide
         env:
-          NIGHTLY_DONE: ${{ steps.nightly.outputs.done }}
-          MAIN: ${{ github.ref == 'refs/heads/main' }}
-          CHANGED_BACKEND: ${{ steps.filter.outputs.backend }}
-          CHANGED_BENCHMARKS: ${{ steps.filter.outputs.benchmarks }}
-          CHANGED_WEB: ${{ steps.filter.outputs.web }}
-          CHANGED_IMAGES: ${{ steps.filter.outputs.images }}
-          CHANGED_ANDROID: ${{ steps.filter.outputs.android }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
           PASSED_BACKEND: ${{ steps.verify.outputs.passed-backend }}
           PASSED_BENCHMARKS: ${{ steps.verify.outputs.passed-benchmarks }}
           PASSED_WEB: ${{ steps.verify.outputs.passed-web }}
           PASSED_WEB_E2E: ${{ steps.verify.outputs.passed-web-e2e }}
           PASSED_IMAGES: ${{ steps.verify.outputs.passed-images }}
           PASSED_ANDROID: ${{ steps.verify.outputs.passed-android }}
-          PASSED_SCANS: ${{ steps.verify.outputs.passed-scans }}
+          PASSED_GITLEAKS: ${{ steps.verify.outputs.passed-gitleaks }}
+          PASSED_SEMGREP: ${{ steps.verify.outputs.passed-semgrep }}
+          PASSED_TRIVY: ${{ steps.verify.outputs.passed-trivy }}
         run: |
-          # run <changed> <passed in the verified run>: true when the part changed (always on
-          # main) and the verified run did not already pass it.
-          run() {
-            if [ "$NIGHTLY_DONE" = true ]; then echo false
-            elif [ "$2" = true ]; then echo false
-            elif [ "$MAIN" = true ] || [ "$1" = true ]; then echo true
-            else echo false; fi
-          }
-          e2e_changed=false
-          if [ "$CHANGED_WEB" = true ] || [ "$CHANGED_BACKEND" = true ]; then e2e_changed=true; fi
-          scans=true
-          if [ "$PASSED_SCANS" = true ] || [ "$NIGHTLY_DONE" = true ]; then scans=false; fi
-          {
-            echo "backend=$(run "$CHANGED_BACKEND" "$PASSED_BACKEND")"
-            echo "benchmarks=$(run "$CHANGED_BENCHMARKS" "$PASSED_BENCHMARKS")"
-            echo "web=$(run "$CHANGED_WEB" "$PASSED_WEB")"
-            echo "web-e2e=$(run "$e2e_changed" "$PASSED_WEB_E2E")"
-            echo "images=$(run "$CHANGED_IMAGES" "$PASSED_IMAGES")"
-            echo "android=$(run "$CHANGED_ANDROID" "$PASSED_ANDROID")"
-            echo "scans=$scans"
-          } | tee -a "$GITHUB_OUTPUT"
+          bash .github/scripts/ci-decide.sh | tee -a "$GITHUB_OUTPUT"
+          echo "::notice title=What runs::$(grep '^reason=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2-)"
 
-      # Security scans (D-044): not path-filtered, a secret or a vulnerable lockfile can sit
-      # anywhere. Steps of this job, not jobs of their own (D-057); each runs even when an
-      # earlier one failed, so a run reports all three. A verified merge skips them.
+      - name: The decision scripts pass their tests
+        # When the scripts or the workflows that call them change (D-069).
+        if: steps.decide.outputs.decide-tests == 'true'
+        run: bash .github/scripts/test-decide.sh
+
+      # Security scans (D-044, D-069): gitleaks on every push, as a secret can sit anywhere;
+      # Semgrep when the app code changes and Trivy when a lockfile or Gradle file changes;
+      # all three in the weekly run, which finds new vulnerabilities in unchanged lockfiles.
+      # Steps of this job, not jobs of their own (D-057); each runs even when an earlier one
+      # failed, so a run reports all three. A verified merge skips those that passed.
       - name: Scan gitleaks (secrets in the pushed commits)
-        if: steps.decide.outputs.scans == 'true'
+        if: steps.decide.outputs.gitleaks == 'true'
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           # Authenticated owner lookup: without it the action's unauthenticated API call can
@@ -221,7 +158,7 @@ jobs:
 
       - name: Scan Semgrep Free rules on the app code (any finding fails)
         # Semgrep 1.x installs from PyPI; the rule packs come from the free public registry.
-        if: ${{ !cancelled() && steps.decide.outputs.scans == 'true' }}
+        if: ${{ !cancelled() && steps.decide.outputs.semgrep == 'true' }}
         run: |
           python -m pip install --quiet semgrep==1.188.0
           semgrep scan --config p/python --config p/typescript --config p/react \
@@ -230,7 +167,7 @@ jobs:
       - name: Scan Trivy, HIGH and CRITICAL vulnerabilities with a fix, in the lockfiles
         # Filesystem scan of uv.lock, pnpm and npm lockfiles and Gradle files; no image is built
         # or pushed here, the API image is built and checked by the images job.
-        if: ${{ !cancelled() && steps.decide.outputs.scans == 'true' }}
+        if: ${{ !cancelled() && steps.decide.outputs.trivy == 'true' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
@@ -363,17 +300,17 @@ jobs:
           uv run python -m watify.seed
       - name: Unit tests, 80% coverage gate on watify/domain
         if: env.CHECKS == 'true'
-        run: uv run pytest tests/unit -rs --cov=watify.domain --cov-report=term-missing --cov-fail-under=80
+        run: uv run pytest tests/unit -rs --cov=watify.domain --cov-report=term-missing --cov-fail-under=80 --durations=15
       - name: Integration tests (Postgres, SeaweedFS, ffmpeg and Essentia; none may skip)
         # Includes the analyzer's fixture accuracy tests (test_analyzer_fixtures.py, #11).
         # The verified-merge check in `prepare` reads this step's name.
         if: env.CHECKS == 'true'
-        run: uv run pytest tests/integration -rs -m "not benchmark"
+        run: uv run pytest tests/integration -rs -m "not benchmark" --durations=15
       - name: Benchmarks, search and similar on 10,000 seeded tracks
-        # Only when their paths change and on main (D-057); the report goes to the job
+        # Only when their paths change and in the weekly run (D-057, D-069); the report goes to the job
         # summary. The verified-merge check in `prepare` reads this step's name.
         if: ${{ !cancelled() && env.BENCHMARKS == 'true' }}
-        run: uv run pytest tests/integration -rs -m benchmark
+        run: uv run pytest tests/integration -rs -m benchmark --durations=15
       - name: SeaweedFS logs on failure
         if: failure() && env.CHECKS == 'true'
         working-directory: .
@@ -550,7 +487,7 @@ jobs:
   images:
     # The API and worker images, then the optional local stack (D-056) started from them:
     # one job, so the images are built once (D-057). Runs when the Dockerfiles, the locks
-    # or the compose files change, and on main. infra/compose/smoke.py uploads a fixture
+    # or the compose files change, and in the weekly run (D-069). infra/compose/smoke.py uploads a fixture
     # and waits for ready and analysed.
     needs: prepare
     if: ${{ !cancelled() && needs.prepare.outputs.images == 'true' }}
@@ -655,7 +592,9 @@ jobs:
           WEB_E2E: ${{ needs.prepare.outputs.web-e2e }}
           IMAGES: ${{ needs.prepare.outputs.images }}
           ANDROID: ${{ needs.prepare.outputs.android }}
-          SCANS: ${{ needs.prepare.outputs.scans }}
+          GITLEAKS: ${{ needs.prepare.outputs.gitleaks }}
+          SEMGREP: ${{ needs.prepare.outputs.semgrep }}
+          TRIVY: ${{ needs.prepare.outputs.trivy }}
         run: |
           echo "$RESULTS"
           if echo "$RESULTS" | grep -qE '"(failure|cancelled)"'; then exit 1; fi
@@ -676,6 +615,8 @@ jobs:
               echo "| web-e2e | $WEB_E2E |"
               echo "| images and compose | $IMAGES |"
               echo "| android | $ANDROID |"
-              echo "| security scans | $SCANS |"
+              echo "| gitleaks | $GITLEAKS |"
+              echo "| Semgrep | $SEMGREP |"
+              echo "| Trivy | $TRIVY |"
             } >> "$GITHUB_STEP_SUMMARY"
           fi

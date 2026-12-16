@@ -1,6 +1,8 @@
 # CD: after CI passes on main, deploy the API to Fly.io, then the worker (D-047), and the
-# web client to Cloudflare Pages, then check that /api/healthz on the new Pages deployment
-# reports the deployed commit (D-027, D-031). Run it by hand with an older SHA to roll back.
+# web client to Cloudflare Pages, then check that /api/healthz on Pages reports the expected
+# commit (D-027, D-031). Only the parts that changed since what is live deploy (D-069,
+# .github/scripts/deploy-decide.sh); a push that changes none of them runs preflight only.
+# Run it by hand to deploy every part, or with an older SHA to roll back.
 #
 # Until the repository secrets below exist, the deploy jobs are skipped with a notice,
 # so CI on main stays green; the worker job creates the Fly app watify-worker on its first
@@ -36,10 +38,16 @@ jobs:
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       ready: ${{ steps.secrets.outputs.ready }}
+      api: ${{ steps.decide.outputs.api }}
+      worker: ${{ steps.decide.outputs.worker }}
+      web: ${{ steps.decide.outputs.web }}
+      api-expected: ${{ steps.decide.outputs.api-expected }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha || inputs.ref }}
+          # The full history: the live commits are compared with this one.
+          fetch-depth: 0
       - id: sha
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - id: secrets
@@ -60,10 +68,56 @@ jobs:
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+        if: steps.secrets.outputs.ready == 'true' && github.event_name != 'workflow_dispatch'
+      - id: live
+        name: What is live now (an empty answer deploys that part)
+        if: steps.secrets.outputs.ready == 'true' && github.event_name != 'workflow_dispatch'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          sha_or_empty() { grep -xE '[0-9a-f]{40}' || true; }
+          # API: the X-Release header of /healthz. It may be stopped (scale to zero).
+          api=
+          for _ in $(seq 1 10); do
+            api=$(curl -fsS -D - -o /dev/null https://watify-api.fly.dev/healthz 2>/dev/null \
+              | tr -d '\r' | awk 'tolower($1) == "x-release:" { print $2 }' | sha_or_empty) && [ -n "$api" ] && break
+            sleep 3
+          done
+          # Worker: the label of its image (deployed with --image-label <sha>).
+          worker=$(flyctl image show --app watify-worker --json 2>/dev/null \
+            | jq -r 'if type == "array" then .[0].Tag else .Tag end // empty' 2>/dev/null | sha_or_empty) || worker=
+          # Web: the commit of the deployment Pages serves in production.
+          web=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/watify" 2>/dev/null \
+            | jq -r '.result.canonical_deployment.deployment_trigger.metadata.commit_hash // empty' 2>/dev/null | sha_or_empty) || web=
+          echo "Live: api=${api:-unknown} worker=${worker:-unknown} web=${web:-unknown}"
+          {
+            echo "api=$api"
+            echo "worker=$worker"
+            echo "web=$web"
+          } >> "$GITHUB_OUTPUT"
+      - id: decide
+        name: Decide what deploys
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ steps.sha.outputs.sha }}
+          API_BASE: ${{ steps.live.outputs.api }}
+          WORKER_BASE: ${{ steps.live.outputs.worker }}
+          WEB_BASE: ${{ steps.live.outputs.web }}
+        run: |
+          bash .github/scripts/deploy-decide.sh | tee -a "$GITHUB_OUTPUT"
+          if grep -q '^api=false' "$GITHUB_OUTPUT" && grep -q '^worker=false' "$GITHUB_OUTPUT" \
+            && grep -q '^web=false' "$GITHUB_OUTPUT"; then
+            echo "::notice title=Nothing to deploy::$(grep '^reason=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2-)"
+          fi
 
   api:
     needs: preflight
-    if: needs.preflight.outputs.ready == 'true'
+    if: needs.preflight.outputs.ready == 'true' && needs.preflight.outputs.api == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -106,9 +160,14 @@ jobs:
   # The worker deploys after the API, because the API's release_command migrates the
   # database the new worker code expects. A skipped or failed worker deploy blocks nothing:
   # the API, the web and the smoke test do not wait for it, and jobs simply stay queued
-  # until a worker runs (D-047). The job creates the Fly app on its first run.
+  # until a worker runs (D-047). The job creates the Fly app on its first run. It runs when
+  # its own files changed, also when the API had nothing to deploy (D-069).
   worker:
     needs: [preflight, api]
+    if: >-
+      ${{ !cancelled() && needs.preflight.result == 'success'
+      && needs.preflight.outputs.ready == 'true' && needs.preflight.outputs.worker == 'true'
+      && (needs.api.result == 'success' || needs.api.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -218,7 +277,7 @@ jobs:
 
   web:
     needs: preflight
-    if: needs.preflight.outputs.ready == 'true'
+    if: needs.preflight.outputs.ready == 'true' && needs.preflight.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -249,23 +308,36 @@ jobs:
           workingDirectory: web
           command: pages deploy --branch main --commit-hash ${{ needs.preflight.outputs.sha }}
 
+  # Runs when the API or the web deployed and nothing failed. It checks the production
+  # address, and the new Pages deployment when there is one, through the /api proxy: the
+  # API must report the commit it was deployed at (the live one when only the web changed).
   smoke:
     needs: [preflight, api, web]
+    if: >-
+      ${{ !cancelled() && needs.preflight.outputs.ready == 'true'
+      && (needs.api.result == 'success' || needs.web.result == 'success')
+      && needs.api.result != 'failure' && needs.web.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: /api/healthz reports the deployed commit
+      - name: /api/healthz reports the expected commit
         env:
-          URL: ${{ needs.web.outputs.url }}
-          SHA: ${{ needs.preflight.outputs.sha }}
+          NEW_URL: ${{ needs.web.outputs.url }}
+          PRODUCTION_URL: https://watify.pages.dev
+          SHA: ${{ needs.preflight.outputs.api-expected }}
         run: |
-          # The API may be stopped (scale to zero): give it time to start.
-          for attempt in $(seq 1 20); do
-            if curl -fsS -D headers.txt "$URL/api/healthz" -o body.json \
-              && grep -qi "^x-release: $SHA" headers.txt; then
-              cat body.json; echo; echo "healthy: $SHA"; exit 0
+          for url in $PRODUCTION_URL $NEW_URL; do
+            ok=false
+            # The API may be stopped (scale to zero): give it time to start.
+            for attempt in $(seq 1 20); do
+              if curl -fsS -D headers.txt "$url/api/healthz" -o body.json \
+                && grep -qi "^x-release: $SHA" headers.txt; then
+                cat body.json; echo; echo "healthy: $url reports $SHA"; ok=true; break
+              fi
+              echo "attempt $attempt on $url: not ready yet"; sleep 6
+            done
+            if [ "$ok" != true ]; then
+              cat headers.txt body.json 2>/dev/null || true
+              exit 1
             fi
-            echo "attempt $attempt: not ready yet"; sleep 6
           done
-          cat headers.txt body.json 2>/dev/null || true
-          exit 1

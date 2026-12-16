@@ -1,12 +1,13 @@
-# Dependabot version updates (D-044, #46): one weekly update per ecosystem and directory,
-# minor and patch updates grouped into one PR so the team reviews a few PRs a week, not dozens.
+# Dependabot version updates (D-044, #46): one monthly update per ecosystem and directory
+# (monthly since D-069: every update PR is a CI run), minor and patch updates grouped into one
+# PR so the team reviews a few PRs a month, not dozens.
 # Major updates stay one PR each. Security updates are opened by Dependabot as they appear.
 version: 2
 updates:
   - package-ecosystem: "uv"
     directory: "/backend"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     groups:
       python-minor-and-patch:
         update-types: ["minor", "patch"]
@@ -14,7 +15,7 @@ updates:
   - package-ecosystem: "npm"
     directory: "/web"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     groups:
       web-minor-and-patch:
         update-types: ["minor", "patch"]
@@ -27,7 +28,7 @@ updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     groups:
       root-minor-and-patch:
         update-types: ["minor", "patch"]
@@ -35,7 +36,7 @@ updates:
   - package-ecosystem: "gradle"
     directory: "/android"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     groups:
       android-minor-and-patch:
         update-types: ["minor", "patch"]
@@ -43,7 +44,7 @@ updates:
   - package-ecosystem: "docker"
     directory: "/backend"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     groups:
       base-images-minor-and-patch:
         update-types: ["minor", "patch"]
@@ -56,7 +57,7 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     groups:
       actions-minor-and-patch:
         update-types: ["minor", "patch"]
