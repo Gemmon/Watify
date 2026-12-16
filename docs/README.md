@@ -137,6 +137,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-076](adr/0076-multipart-uploads.md) | Resumable multipart uploads over S3. |
 | [D-077](adr/0077-web-upload-manager.md) | Send audio on pick and keep uploads running across web routes. |
 | [D-078](adr/0078-resume-web-uploads.md) | Resume submitted web uploads from a local browser copy. |
+| [D-079](adr/0079-ci-minutes-under-1000.md) | CI and deploy run the changed parts, with weekly CI, daily Cron and monthly Dependabot. |
 | [D-080](adr/0080-several-uploads-at-once.md) | Several files in one web upload, two at a time, with the remaining quota shown. |
 | [D-081](adr/0081-faster-processing.md) | Faster processing: one measuring decode, uploads before analysis (amends D-041) |
 | [D-082](adr/0082-uploads-finish-without-the-page.md) | Uploads finish and publish without the page |
