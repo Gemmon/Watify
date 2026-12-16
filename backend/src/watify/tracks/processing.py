@@ -14,7 +14,7 @@ which calls `process_track` here:
    carries a hold), and the job `tracks.analyze_track` is queued in that same transaction,
    so a committed `ready` always has its analysis job (D-051, `watify.tracks.analyze`).
    A track that became `ready` and was uploaded with `publish_when_ready` goes on to
-   `published` there too, if its owner may still upload (D-070); a held one never does.
+   `published` there too, if its owner may still upload (D-082); a held one never does.
    `Rejected` → every object deleted and `rejected`. An exception is retried by the
    queue; on the last attempt the track becomes `failed`.
 

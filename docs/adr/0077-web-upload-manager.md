@@ -21,5 +21,5 @@ Starting on form submission would spend the time the uploader takes to fill in t
 
 ## Sources
 
-- [D-070](0070-uploads-finish-without-the-page.md)
+- [D-082](0082-uploads-finish-without-the-page.md)
 - [D-075](0075-edit-renew-and-discard-uploads.md)

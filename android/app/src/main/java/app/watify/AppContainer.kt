@@ -14,11 +14,15 @@ import app.watify.core.session.KeystoreTokenCipher
 import app.watify.core.session.SessionStore
 import app.watify.core.session.sessionDataStore
 import app.watify.core.settings.DataStoreSettingsStore
+import app.watify.core.settings.DataStoreTempoTickStore
 import app.watify.core.settings.SettingsStore
+import app.watify.core.settings.TempoTickStore
 import app.watify.core.settings.settingsDataStore
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.DefaultAccountRepository
 import app.watify.data.account.SessionState
+import app.watify.data.history.DefaultHistoryRepository
+import app.watify.data.history.HistoryRepository
 import app.watify.data.home.DefaultHomeRepository
 import app.watify.data.home.HomeRepository
 import app.watify.data.legal.DefaultLegalRepository
@@ -119,6 +123,7 @@ class AppContainer(context: Context) {
     val peaksRepository: PeaksRepository = DefaultPeaksRepository(network.storageClient)
     val homeRepository: HomeRepository = DefaultHomeRepository(api, userNames)
     val likesRepository: LikesRepository = DefaultLikesRepository(api.engagement, userNames, userId, appScope)
+    val historyRepository: HistoryRepository = DefaultHistoryRepository(api.engagement, userNames)
     val commentsRepository: CommentsRepository = DefaultCommentsRepository(api.comments)
     val usersRepository: UsersRepository = DefaultUsersRepository(api, cachedNames)
     val playlistsRepository: PlaylistsRepository = DefaultPlaylistsRepository(api.playlists, userNames)
@@ -127,6 +132,9 @@ class AppContainer(context: Context) {
 
     /** The theme; plain, as it is no secret. */
     val settingsStore: SettingsStore = DataStoreSettingsStore(appContext.settingsDataStore)
+
+    /** Whether the tempo slider ticks; in the same file as the theme. */
+    val tempoTickStore: TempoTickStore = DataStoreTempoTickStore(appContext.settingsDataStore)
 
     // --- Uploads ---
 

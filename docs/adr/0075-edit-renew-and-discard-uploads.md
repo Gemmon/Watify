@@ -7,7 +7,7 @@
 
 ## Context
 
-The web client will send a file as soon as it is picked, while the user still types the title (D-070, U7). The API had no way to change a track after `POST /tracks`. An upload whose 15-minute link expired needed a new draft, and each draft counts towards the 20 a day. Since D-074 the server also finishes every draft whose file has arrived, so it must know when the user has not pressed Upload yet.
+The web client will send a file as soon as it is picked, while the user still types the title (D-082, U7). The API had no way to change a track after `POST /tracks`. An upload whose 15-minute link expired needed a new draft, and each draft counts towards the 20 a day. Since D-074 the server also finishes every draft whose file has arrived, so it must know when the user has not pressed Upload yet.
 
 ## Decision
 
@@ -45,5 +45,5 @@ The web client will send a file as soon as it is picked, while the user still ty
 
 ## Sources
 
-- D-017, D-037, D-052, D-055, D-070, D-074
+- D-017, D-037, D-052, D-055, D-082, D-074
 - [Issue split](../plan/uploads-split.md), U6 and U7

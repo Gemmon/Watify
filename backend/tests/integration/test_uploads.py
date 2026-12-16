@@ -3,7 +3,7 @@
 Covers draft → uploaded → processing → ready → published through the API and the
 processing hook, the rejected paths (over 200 MB, not audio, expired upload URL), the
 per-user daily quota, the terms gate, visibility, idempotent repeats, processing
-outcomes, publishing without a further request (D-070), and the stale-draft cleanup.
+outcomes, publishing without a further request (D-082), and the stale-draft cleanup.
 """
 
 import asyncio

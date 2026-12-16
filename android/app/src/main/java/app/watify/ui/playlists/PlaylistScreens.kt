@@ -51,8 +51,8 @@ import app.watify.ui.common.PLAYLIST_TITLE_MAX
 import app.watify.ui.common.PlaylistListItem
 import app.watify.ui.common.VisibilityChooser
 import app.watify.ui.common.codePointLength
-import app.watify.ui.menu.BackAndMenuButtons
 import app.watify.ui.menu.BackButton
+import app.watify.ui.menu.MenuButton
 import app.watify.ui.tracks.FlashSnackbarEffect
 import app.watify.ui.tracks.ListFooter
 import app.watify.ui.tracks.LoadMoreEffect
@@ -65,7 +65,6 @@ fun MyPlaylistsScreen(
     onOpenPlaylist: (String) -> Unit,
     onNewPlaylist: () -> Unit,
     onLogin: () -> Unit,
-    onBack: () -> Unit,
     flash: String?,
     onFlashShown: () -> Unit,
 ) {
@@ -79,7 +78,7 @@ fun MyPlaylistsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Library") }, navigationIcon = { BackAndMenuButtons(onBack) })
+            TopAppBar(title = { Text("Library") }, navigationIcon = { MenuButton() })
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {

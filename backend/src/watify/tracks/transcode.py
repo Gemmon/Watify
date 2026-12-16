@@ -5,7 +5,7 @@ runs one job at a time on its event loop. In a temporary directory it:
 
 1. downloads the original;
 2. probes it with ffprobe: no audio stream, or longer than 20 minutes → `Rejected`;
-3. decodes it once for two things (D-069): the loudness (ffmpeg `ebur128`, pass 1) and,
+3. decodes it once for two things (D-081): the loudness (ffmpeg `ebur128`, pass 1) and,
    through a pipe, one maximum per `PEAK_BLOCK` samples for the waveform (numpy, bounded
    memory);
 4. encodes AAC-LC 160 kbps, 48 kHz stereo `.m4a` with faststart, brought to -14 LUFS by
@@ -325,7 +325,7 @@ def measure(path: Path) -> Measurement:
     """Pass 1: decode the first audio stream once, for its loudness and its waveform.
 
     ebur128 measures what loudnorm's own first pass does in about a fifth of the time
-    (D-069). The waveform is 8 kHz mono through a pipe; stderr goes to a file, so a chatty
+    (D-081). The waveform is 8 kHz mono through a pipe; stderr goes to a file, so a chatty
     decoder cannot fill a second pipe and block.
     """
     graph = (

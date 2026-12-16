@@ -38,7 +38,7 @@ from watify.settings import Settings
 logger = structlog.stdlib.get_logger("watify.queue")
 
 QUEUE: Final = "default"
-# Below the default 0: the analysis of tracks, which can already be played (D-051, D-069).
+# Below the default 0: the analysis of tracks, which can already be played (D-051, D-081).
 BACKGROUND_PRIORITY: Final = -10
 # Above it: the short check whether an upload has arrived, which must not wait behind a batch
 # of uploads being processed (D-074).
@@ -110,7 +110,7 @@ def task[**P, R](
 
     The worker runs one job at a time, higher `priority` first, then the oldest. Someone
     waits for an upload to become playable, so slow work nobody waits for goes below 0
-    (D-069): `BACKGROUND_PRIORITY`.
+    (D-081): `BACKGROUND_PRIORITY`.
 
     Use `resources(context)` inside it for the settings and a database session.
     """

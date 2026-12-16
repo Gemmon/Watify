@@ -1,4 +1,4 @@
-"""Finishing an upload whose client is gone (U5, D-070, D-074).
+"""Finishing an upload whose client is gone (U5, D-082, D-074).
 
 Storage tells nobody that a PUT ended, so the worker looks. Every draft gets a delayed job
 `tracks.finish_upload` (`watify.tracks.service.watch_upload`), and queueing it wakes the

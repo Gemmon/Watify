@@ -1,4 +1,4 @@
-"""Add `tracks.publish_when_ready`, publish without a further request (U4, D-070).
+"""Add `tracks.publish_when_ready`, publish without a further request (U4, D-082).
 
 Revision ID: 0010
 Revises: 0009

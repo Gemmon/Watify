@@ -1500,6 +1500,25 @@
         "title": "Health",
         "type": "object"
       },
+      "HistoryEntry": {
+        "properties": {
+          "played_at": {
+            "description": "Client time of the listen's `start`",
+            "format": "date-time",
+            "title": "Played At",
+            "type": "string"
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        },
+        "required": [
+          "track",
+          "played_at"
+        ],
+        "title": "HistoryEntry",
+        "type": "object"
+      },
       "LegalDocument": {
         "properties": {
           "content": {
@@ -2213,6 +2232,34 @@
           "items"
         ],
         "title": "Page[FollowedUser]",
+        "type": "object"
+      },
+      "Page_HistoryEntry_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null at the end",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[HistoryEntry]",
         "type": "object"
       },
       "Page_LikedTrack_": {
@@ -5940,6 +5987,98 @@
         "summary": "New tracks of the users the caller follows, newest first",
         "tags": [
           "follows"
+        ]
+      }
+    },
+    "/me/history": {
+      "get": {
+        "description": "One entry per listen the caller started; starts of the same track in a row are one entry, at the latest. Covers the last 180 days, after which raw listen events are rolled up. Private to the caller. Tracks the caller may no longer see are left out.",
+        "operationId": "listMyHistory",
+        "parameters": [
+          {
+            "description": "`next_cursor` from the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_HistoryEntry_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The caller's listening history, newest first",
+        "tags": [
+          "engagement"
         ]
       }
     },

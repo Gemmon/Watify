@@ -1,4 +1,4 @@
-# D-070. Uploads finish and publish without the page
+# D-082. Uploads finish and publish without the page
 
 - Status: accepted
 - Date: 2026-12-16

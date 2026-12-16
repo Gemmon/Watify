@@ -71,7 +71,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - U6. No network, 408, 429 without `upload-quota-exceeded`, and 5xx are retried with backoff. Every other 4xx ends the upload with its message.
 - U7. 403 `terms-not-accepted` shows the terms; accepting them (`POST /me/terms`) goes on with the same form. Anything else the API refuses that way (a comment, a change of a playlist) shows the terms too, and the user sends it again.
 - U8. Status is read after 1 s, growing by half each time up to 5 s, for at most 10 minutes. `ready`, `published`, `rejected`, `failed`, `held_for_review` and `removed` are settled.
-- U9. A track created with `publish_when_ready` is published by the server once it is ready (D-070); the API default is `false`. A `ready` track has a Publish button: it was created without it, its owner could not upload at that moment, or a moderator cleared it.
+- U9. A track created with `publish_when_ready` is published by the server once it is ready (D-082); the API default is `false`. A `ready` track has a Publish button: it was created without it, its owner could not upload at that moment, or a moderator cleared it.
 - U10. The Kotlin app remembers uploads made on this device until published or dismissed. The web My uploads page uses `GET /me/tracks` to list drafts and other retained tracks from any device (#108).
 - U11. A draft made before the user has pressed Upload is created with `details_pending`; `PATCH /tracks/{id}` sends the final details and clears it. If the user picks another file, the PUT is stopped and the draft discarded with `DELETE /tracks/{id}` (D-075).
 
@@ -94,6 +94,6 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 
 ## M. Navigation
 
-- M1. The menu and its swipe gesture exist only on main screens: Home, Search, Browse, Library, Likes and the profile. Detail and form screens have a back arrow only.
+- M1. The menu and its swipe gesture exist only on main screens: Home, Search, Browse, Library, Likes and History. A main screen has the menu button only, no back arrow: back from it always leads Home, which the system back and the menu already do. Detail and form screens, profiles among them (the user's own too), have a back arrow only.
 - M2. A guest who starts something that needs an account goes to the login screen and returns to the same place.
 - M3. Interface text is English.

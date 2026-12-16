@@ -1,6 +1,6 @@
 # Issue split: faster uploads that do not need the page
 
-- Plan: [plan.md § 4](../../plan.md), D-069 and D-070. Split with `split-plan`.
+- Plan: [plan.md § 4](../../plan.md), D-081 and D-082. Split with `split-plan`.
 - **The user approved building U4 to U9 (2026-12-16)**, on local branches. Nothing is published. U-numbers are placeholders until the issues exist.
 - Uploads in the Android app are not here: the Kotlin uploader (#37) can use U4, U5, U6 and U8.
 

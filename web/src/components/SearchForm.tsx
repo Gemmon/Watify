@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type SyntheticEvent } from 'react'
-import { BPM_DOMAIN, bpmLabel } from '../lib/bpm-range'
+import { rangeAround, rangeLabel, tempoOf } from '../lib/bpm-range'
 import { SEARCH_SORTS, type SearchParams } from '../lib/search-params'
 import { cn } from '../lib/utils'
-import { BpmRange, SelectField } from './filters'
+import { SelectField, TempoField } from './filters'
 import { Icon } from './icons'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -17,8 +17,8 @@ interface Draft {
   genre: string
   note: string
   scale: string
-  min: number
-  max: number
+  /** null is any tempo. */
+  tempo: number | null
 }
 
 function toDraft(params: SearchParams): Draft {
@@ -28,8 +28,7 @@ function toDraft(params: SearchParams): Draft {
     genre: params.genre ?? '',
     note: note.toUpperCase(),
     scale: scale.toLowerCase(),
-    min: params.bpm_min ?? BPM_DOMAIN.min,
-    max: params.bpm_max ?? BPM_DOMAIN.max,
+    tempo: tempoOf(params.bpm_min, params.bpm_max),
   }
 }
 
@@ -38,8 +37,11 @@ function toParams(draft: Draft, sort: SearchParams['sort']): SearchParams {
   if (draft.q.trim()) params.q = draft.q.trim()
   if (draft.genre) params.genre = draft.genre
   if (draft.note) params.key = draft.scale ? `${draft.note} ${draft.scale}` : draft.note
-  if (draft.min > BPM_DOMAIN.min) params.bpm_min = draft.min
-  if (draft.max < BPM_DOMAIN.max) params.bpm_max = draft.max
+  if (draft.tempo !== null) {
+    const { min, max } = rangeAround(draft.tempo)
+    params.bpm_min = min
+    params.bpm_max = max
+  }
   if (sort) params.sort = sort
   return params
 }
@@ -48,12 +50,8 @@ function toParams(draft: Draft, sort: SearchParams['sort']): SearchParams {
 function activeFilters(params: SearchParams) {
   const filters: { label: string; names: (keyof SearchParams)[] }[] = []
   if (params.genre) filters.push({ label: params.genre, names: ['genre'] })
-  if (params.bpm_min !== undefined || params.bpm_max !== undefined) {
-    filters.push({
-      label: bpmLabel(params.bpm_min, params.bpm_max),
-      names: ['bpm_min', 'bpm_max'],
-    })
-  }
+  const tempo = tempoOf(params.bpm_min, params.bpm_max)
+  if (tempo !== null) filters.push({ label: rangeLabel(tempo), names: ['bpm_min', 'bpm_max'] })
   if (params.key) filters.push({ label: `Key: ${params.key}`, names: ['key'] })
   return filters
 }
@@ -95,8 +93,7 @@ export function SearchForm({
       genre: before.genre === after.genre ? draft.genre : after.genre,
       note: before.note === after.note ? draft.note : after.note,
       scale: before.scale === after.scale ? draft.scale : after.scale,
-      min: before.min === after.min ? draft.min : after.min,
-      max: before.max === after.max ? draft.max : after.max,
+      tempo: before.tempo === after.tempo ? draft.tempo : after.tempo,
     })
   }
 
@@ -208,14 +205,10 @@ export function SearchForm({
             ...genres.map((name) => ({ value: name, label: name })),
           ]}
         />
-        <BpmRange
-          min={draft.min}
-          max={draft.max}
-          onMin={(min) => {
-            change({ min })
-          }}
-          onMax={(max) => {
-            change({ max })
+        <TempoField
+          tempo={draft.tempo}
+          onChange={(tempo) => {
+            change({ tempo })
           }}
         />
         <div className="grid grid-cols-2 gap-3">

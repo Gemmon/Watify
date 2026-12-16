@@ -9,6 +9,7 @@ import app.watify.data.tracks.SearchSort
 import app.watify.data.tracks.TrackFilters
 import app.watify.ui.common.SEARCH_MAX_LENGTH
 import app.watify.ui.testing.FakeErrorTranslator
+import app.watify.ui.testing.FakeTempoTickStore
 import app.watify.ui.testing.FakeTracksRepository
 import app.watify.ui.testing.MainDispatcherRule
 import app.watify.ui.testing.collectAll
@@ -19,8 +20,10 @@ import app.watify.ui.testing.t
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -28,8 +31,9 @@ class SearchViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
     private val tracks = FakeTracksRepository()
+    private val tick = FakeTempoTickStore()
 
-    private fun TestScope.vm() = SearchViewModel(tracks, FakeErrorTranslator()).also { collectAll(it.uiState) }
+    private fun TestScope.vm() = SearchViewModel(tracks, FakeErrorTranslator(), tick).also { collectAll(it.uiState) }
 
     private fun found(vararg ids: String, next: String? = null, users: List<FoundUser> = emptyList()) =
         SearchPage(Page(ids.map { rec(it) }, next), users)
@@ -129,12 +133,59 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `an end of the tempo slider means no limit on that side`() {
+    fun `any BPM is on until the slider moves, and then it looks 10 BPM to both sides`() {
         assertEquals(TrackFilters(), SearchForm().filters)
-        val fast = SearchForm(bpm = 100f..BPM_DOMAIN.endInclusive).filters
-        assertEquals(TrackFilters(bpmMin = 100.0), fast)
-        val slow = SearchForm(bpm = BPM_DOMAIN.start..100f).filters
-        assertEquals(TrackFilters(bpmMax = 100.0), slow)
+        val moved = SearchForm().withTempo(128)
+        assertFalse(moved.anyBpm)
+        assertEquals(TrackFilters(bpmMin = 118.0, bpmMax = 138.0), moved.filters)
+        assertEquals("128 BPM ±10", tempoLabel(moved.chosenTempo))
+        assertEquals("118 to 138 BPM", rangeLabel(128))
+        assertEquals("Any BPM", tempoLabel(SearchForm().chosenTempo))
+    }
+
+    @Test
+    fun `the ends of the slider are tempos, not open limits`() {
+        assertEquals(TrackFilters(bpmMin = 30.0, bpmMax = 50.0), SearchForm().withTempo(40).filters)
+        assertEquals(TrackFilters(bpmMin = 210.0, bpmMax = 230.0), SearchForm().withTempo(220).filters)
+        assertEquals(220, SearchForm().withTempo(400).tempo)
+    }
+
+    @Test
+    fun `turning any BPM off by hand takes the tempo the slider rests on`() {
+        val off = SearchForm(tempo = 96).copy(anyBpm = false)
+        assertEquals(TrackFilters(bpmMin = 86.0, bpmMax = 106.0), off.filters)
+        assertEquals(1, off.filterCount)
+        val backOn = off.copy(anyBpm = true)
+        assertEquals(TrackFilters(), backOn.filters)
+        assertEquals("the slider stays where it was", 96, backOn.tempo)
+    }
+
+    @Test
+    fun `a search sends the limits around the tempo`() = runTest {
+        tracks.searchResponses.succeed(found("a"))
+        val vm = vm()
+        vm.onFormChange { it.withTempo(100) }
+        vm.submit()
+        assertEquals(TrackFilters(bpmMin = 90.0, bpmMax = 110.0), tracks.searchCalls.single().filters)
+    }
+
+    @Test
+    fun `clearing the filters turns any BPM on and leaves the slider where it is`() = runTest {
+        val vm = vm()
+        vm.onFormChange { it.withTempo(140) }
+        vm.clearFilters()
+        assertTrue(vm.uiState.value.form.anyBpm)
+        assertEquals(140, vm.uiState.value.form.tempo)
+    }
+
+    @Test
+    fun `the ticking is on by default and the stored choice is kept`() = runTest {
+        tick.stored = false
+        val vm = vm()
+        assertFalse(vm.uiState.value.tick)
+        vm.setTick(true)
+        assertTrue(vm.uiState.value.tick)
+        assertEquals(listOf(true), tick.setCalls)
     }
 
     @Test

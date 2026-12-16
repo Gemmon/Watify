@@ -21,6 +21,6 @@ Asking the user to select the file again breaks the resume workflow. Continuing 
 
 ## Sources
 
-- [D-070](0070-uploads-finish-without-the-page.md)
+- [D-082](0082-uploads-finish-without-the-page.md)
 - [D-076](0076-multipart-uploads.md)
 - [D-077](0077-web-upload-manager.md)

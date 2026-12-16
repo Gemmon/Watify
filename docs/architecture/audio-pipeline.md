@@ -34,13 +34,13 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | Fetch | Download the original from `tracks/{track_id}/original` to a temp dir | Local file | Retry with backoff; `failed` after max attempts (admin retry) | D-015, #5, #10 |
 | 2 | Validation | ffprobe checks for an audio stream and a duration of at most 20 minutes; the 200 MB size limit was already checked by the API with HEAD | Duration, codec info | `rejected` with a reason; object deleted | D-017, #9, #10 |
-| 3 | Loudness normalisation | Pass 1 measures with ffmpeg `ebur128` and reads the waveform in the same decode (D-069); pass 2 is one gain to -14 LUFS integrated and a limiter at about -1.5 dBFS (D-072) | Normalised audio stream | Retry, then `failed` | D-018, #10 |
+| 3 | Loudness normalisation | Pass 1 measures with ffmpeg `ebur128` and reads the waveform in the same decode (D-081); pass 2 is one gain to -14 LUFS integrated and a limiter at about -1.5 dBFS (D-072) | Normalised audio stream | Retry, then `failed` | D-018, #10 |
 | 4 | Transcoding | AAC-LC 160 kbps, 48 kHz stereo `.m4a` with `-movflags +faststart` | `tracks/{track_id}/stream.m4a` | Retry, then `failed` | D-018, #10 |
 | 5 | Peaks | 1,000 max-abs bins of the original, scaled by pass 2's gain, computed with numpy (not the GPL `audiowaveform` binary) | `tracks/{track_id}/peaks.json` | Retry, then `failed` | D-018, #10 |
 | 6 | Covers | Uploaded cover resized to WebP 512 and 256 with Pillow | `cover-512.webp`, `cover-256.webp` | Retry, then `failed` | plan.md § 4, #10 |
 | 7 | Analysis (own job `tracks.analyze_track`, after `ready`) | `Analyzer.analyze()` on the original; bounded windows on long tracks; loudness is stage 3's pass 1, kept on the original's row | `track_analysis` row and an embedding row, search document refreshed | Its own retries (30, 60, 120 s), then a `track_analysis_failures` row; the track's status never changes; `tracks.requeue_unanalysed` re-queues a lost job | D-005, #11, D-051 |
 | 8 | Duplicate detection | None: dropped by D-062 (supersedes D-019); copies are not checked | n/a | n/a | D-062 |
-| 9 | Publication | Track moves to `ready`. With `publish_when_ready` the worker publishes it in the same transaction, if the owner may still upload; otherwise the uploader calls `POST /tracks/{id}/publish`. A held, rejected or failed track is never published automatically, and one a moderator cleared waits for its owner | `published`, `published_at` | Illegal transitions are refused by the state machine | plan.md § 4, D-019, D-070, #9 |
+| 9 | Publication | Track moves to `ready`. With `publish_when_ready` the worker publishes it in the same transaction, if the owner may still upload; otherwise the uploader calls `POST /tracks/{id}/publish`. A held, rejected or failed track is never published automatically, and one a moderator cleared waits for its owner | `published`, `published_at` | Illegal transitions are refused by the state machine | plan.md § 4, D-019, D-082, #9 |
 | after | Clean-up | Original deleted 7 days after its analysis ended (done or failed); the stream file is the kept master for re-analysis | Storage freed | Cleanup job retries | D-016, #10, D-051 |
 
 The ffmpeg calls of stages 3 and 4, shortened (`watify.tracks.transcode` has the exact ones):
@@ -136,7 +136,7 @@ Recommendations depend on the active embedding, so a model swap always needs a f
 
 ## Duplicate and known-recording detection
 
-None. The owner decided on 2026-12-11 that copies do not matter (D-062, superseding D-019): no fingerprint, no comparison with other tracks, no AcoustID lookup. Copyright complaints go through reports and takedowns (D-029). The original is not hashed either since D-069.
+None. The owner decided on 2026-12-11 that copies do not matter (D-062, superseding D-019): no fingerprint, no comparison with other tracks, no AcoustID lookup. Copyright complaints go through reports and takedowns (D-029). The original is not hashed either since D-081.
 
 ## Licensing constraints and the swap path
 

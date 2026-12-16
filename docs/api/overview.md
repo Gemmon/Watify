@@ -136,6 +136,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | GET | `/me/onboarding-genres` | The caller's onboarding genres, in taxonomy order (empty until picked) | User | #25 |
 | PUT | `/me/onboarding-genres` | Replace the onboarding genres: at least 3 different top-level genres, else 422 (D-058) | User | #25 |
 | GET | `/me/likes` | Liked tracks | User | #18 |
+| GET | `/me/history` | Listening history: one entry per started listen, repeats in a row folded, newest first, last 180 days (D-069) | User | #112 |
 | GET | `/me/feed` | New uploads of followed users, keyset paginated | User | #20 |
 | GET | `/me/recommendations?shelf=&limit=` | Shelves `for_you` (taste kNN, followed uploads, popular in onboarding genres, blended, MMR), `because_you_listened` (neighbours of the last completed track, named in `because`), `popular_in_genres`; never own, hidden, blocked, recently played or liked tracks; at most 2 per uploader; `limit` 1 to 50, default 20; logged in `rec_impressions` (D-058) | User | #25 |
 
@@ -143,7 +144,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
-| POST | `/tracks` | Create a draft; returns a presigned PUT for the original and optionally the cover. With `publish_when_ready` (default `false`) the worker publishes the track once it is ready (D-070). With `details_pending` nobody finishes the upload until a PATCH clears it (D-075) | User (terms, quota, not upload-banned) | #9 |
+| POST | `/tracks` | Create a draft; returns a presigned PUT for the original and optionally the cover. With `publish_when_ready` (default `false`) the worker publishes the track once it is ready (D-082). With `details_pending` nobody finishes the upload until a PATCH clears it (D-075) | User (terms, quota, not upload-banned) | #9 |
 | POST | `/tracks/multipart` | Create a draft whose original is sent in parts: the fields of `POST /tracks` and the exact `size_bytes`; answers no link for the whole file, `upload-parts` gives them (D-076) | User (terms, not upload-banned) | U8 |
 | POST | `/tracks/{id}/complete` | Check the object, set `uploaded`, enqueue `process_track`. Optional: the server does the same within a few minutes of the last byte (D-074) | Owner | #9 |
 | POST | `/tracks/{id}/renew-upload` | New presigned PUTs for the same draft, also for a cover not asked for before; not counted by the quota; 410 once the draft is 24 hours old (D-075) | Owner | U6 |

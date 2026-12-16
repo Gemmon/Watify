@@ -1,4 +1,4 @@
-# D-069. Faster processing: one measuring decode, and uploads before analysis
+# D-081. Faster processing: one measuring decode, and uploads before analysis
 
 - Status: accepted
 - Date: 2026-12-16

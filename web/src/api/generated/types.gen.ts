@@ -961,6 +961,19 @@ export type Health = {
 };
 
 /**
+ * HistoryEntry
+ */
+export type HistoryEntry = {
+    /**
+     * Played At
+     *
+     * Client time of the listen's `start`
+     */
+    played_at: string;
+    track: Track;
+};
+
+/**
  * LegalDocument
  */
 export type LegalDocument = {
@@ -1383,6 +1396,22 @@ export type PageFollowedUser = {
      * Items
      */
     items: Array<FollowedUser>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * Page[HistoryEntry]
+ */
+export type PageHistoryEntry = {
+    /**
+     * Items
+     */
+    items: Array<HistoryEntry>;
     /**
      * Next Cursor
      *
@@ -3482,6 +3511,52 @@ export type GetMyFeedResponses = {
 };
 
 export type GetMyFeedResponse = GetMyFeedResponses[keyof GetMyFeedResponses];
+
+export type ListMyHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/me/history';
+};
+
+export type ListMyHistoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListMyHistoryError = ListMyHistoryErrors[keyof ListMyHistoryErrors];
+
+export type ListMyHistoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageHistoryEntry;
+};
+
+export type ListMyHistoryResponse = ListMyHistoryResponses[keyof ListMyHistoryResponses];
 
 export type ListMyLikesData = {
     body?: never;

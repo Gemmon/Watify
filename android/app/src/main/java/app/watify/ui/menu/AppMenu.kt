@@ -73,7 +73,7 @@ import app.watify.ui.theme.isDark
 
 /** Entries of the drawer; WatifyNavHost does the navigation. */
 enum class MenuDestination {
-    Home, Search, Browse, Upload, Library, Likes, NewPlaylist, MyProfile, Settings, Login, Register
+    Home, Search, Browse, Upload, Library, Likes, History, NewPlaylist, MyProfile, Settings, Login, Register
 }
 
 /** One row of the drawer. Entries that open a panel, such as the queue, have no [MenuDestination]. */
@@ -129,6 +129,7 @@ fun AppMenu(
                     MenuDivider()
                     MenuItem(entry("Library", WatIcons.Playlists, MenuDestination.Library))
                     MenuItem(entry("Likes", WatIcons.Heart, MenuDestination.Likes))
+                    MenuItem(entry("History", WatIcons.Latest, MenuDestination.History))
                     MenuItem(entry("New playlist", WatIcons.NewPlaylist, MenuDestination.NewPlaylist))
                     MenuDivider()
                     MenuItem(
