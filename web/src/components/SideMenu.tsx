@@ -128,6 +128,9 @@ export function SideMenu() {
               <MenuLink to="/likes" icon="heart">
                 Liked tracks
               </MenuLink>
+              <MenuLink to="/history" icon="history">
+                History
+              </MenuLink>
             </div>
           )}
         </nav>

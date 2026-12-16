@@ -13,7 +13,14 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from watify.accounts.deps import CurrentUser, current_user
-from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
+from watify.api.pagination import (
+    Page,
+    PageParams,
+    build_page,
+    decode_cursor,
+    encode_cursor,
+    page_params,
+)
 from watify.api.problems import problem_responses
 from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answer
 from watify.domain.listens import (
@@ -101,6 +108,47 @@ async def list_my_likes(
         for row in rows
     ]
     return build_page(items, params.limit, key=lambda item: (item.liked_at, item.track.id))
+
+
+class HistoryEntry(BaseModel):
+    track: Track
+    played_at: datetime = Field(description="Client time of the listen's `start`")
+
+
+@router.get(
+    "/me/history",
+    summary="The caller's listening history, newest first",
+    description="One entry per listen the caller started; starts of the same track in a "
+    "row are one entry, at the latest. Covers the last 180 days, after which raw listen "
+    "events are rolled up. Private to the caller. Tracks the caller may no longer see are "
+    "left out.",
+    operation_id="listMyHistory",
+    responses=problem_responses(400, 401),
+)
+async def list_my_history(
+    session: Session,
+    storage: AppStorage,
+    settings: AppSettings,
+    user: User,
+    params: Annotated[PageParams, Depends(page_params)],
+) -> Page[HistoryEntry]:
+    after = decode_cursor(params.cursor, [datetime, int]) if params.cursor else None
+    rows = await service.list_history(
+        session, user.id, limit=params.limit + 1, after=(after[0], after[1]) if after else None
+    )
+    shown = rows[: params.limit]
+    last = shown[-1] if len(rows) > params.limit and shown else None
+    items = [
+        HistoryEntry(
+            track=await track_answer(session, storage, settings, row.track, user.id),
+            played_at=row.played_at,
+        )
+        for row in shown
+    ]
+    return Page[HistoryEntry](
+        items=items,
+        next_cursor=encode_cursor((last.played_at, last.listen_id)) if last else None,
+    )
 
 
 class ListenEvent(BaseModel):
