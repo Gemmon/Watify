@@ -6,6 +6,7 @@ import androidx.media3.common.C
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.core.map
+import app.watify.core.settings.TempoTickStore
 import app.watify.data.Page
 import app.watify.data.tracks.FoundUser
 import app.watify.data.tracks.SearchSort
@@ -16,7 +17,6 @@ import app.watify.ui.common.FieldCheck
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.Pager
 import app.watify.ui.common.checkSearchQuery
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,28 +25,48 @@ import kotlinx.coroutines.launch
 
 val NOTES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
-/** The ends of the tempo slider; a thumb at an end means no limit on that side. */
-val BPM_DOMAIN = 40f..220f
+/** The tempos the slider offers (D-067). */
+val BPM_DOMAIN = 40..220
+
+/** The slider finds tracks this far below and above the chosen tempo (D-067). */
+const val BPM_SPREAD = 10
+
+/** Where the slider rests until a tempo is chosen. */
+const val DEFAULT_TEMPO = 120
+
+/** The tempo in words, for the text by the slider. */
+fun tempoLabel(tempo: Int?): String = if (tempo == null) "Any BPM" else "$tempo BPM ±$BPM_SPREAD"
+
+/** The limits around [tempo] in words. */
+fun rangeLabel(tempo: Int): String = "${tempo - BPM_SPREAD} to ${tempo + BPM_SPREAD} BPM"
 
 data class SearchForm(
     val query: String = "",
     val genre: String? = null,
-    val bpm: ClosedFloatingPointRange<Float> = BPM_DOMAIN,
+    /** Where the slider rests; it filters only while [anyBpm] is off, and stays put while it is on. */
+    val tempo: Int = DEFAULT_TEMPO,
+    val anyBpm: Boolean = true,
     val note: String? = null,
     /** "major" or "minor"; only together with [note]. */
     val scale: String? = null,
     val sort: SearchSort = SearchSort.Relevance,
 ) {
+    /** The tempo searched for; null for any. */
+    val chosenTempo: Int? get() = tempo.takeUnless { anyBpm }
+
+    /** The slider moved: the tempo, within [BPM_DOMAIN], and "Any BPM" off. */
+    fun withTempo(value: Int): SearchForm = copy(tempo = value.coerceIn(BPM_DOMAIN), anyBpm = false)
+
     val filters: TrackFilters
         get() = TrackFilters(
             genre = genre,
-            bpmMin = bpm.start.takeIf { it > BPM_DOMAIN.start }?.roundToInt()?.toDouble(),
-            bpmMax = bpm.endInclusive.takeIf { it < BPM_DOMAIN.endInclusive }?.roundToInt()?.toDouble(),
+            bpmMin = chosenTempo?.let { (it - BPM_SPREAD).toDouble() },
+            bpmMax = chosenTempo?.let { (it + BPM_SPREAD).toDouble() },
             key = note?.let { listOfNotNull(it, scale).joinToString(" ") },
         )
 
     val filterCount: Int
-        get() = filters.let { f -> listOf(f.genre, f.bpmMin ?: f.bpmMax, f.key).count { it != null } }
+        get() = filters.let { f -> listOf(f.genre, chosenTempo, f.key).count { it != null } }
 }
 
 data class SearchUiState(
@@ -57,11 +77,14 @@ data class SearchUiState(
     val submitted: SearchForm? = null,
     val users: List<FoundUser> = emptyList(),
     val results: PagedState<Track> = PagedState(),
+    /** Whether the slider ticks in its tempo while it moves. */
+    val tick: Boolean = true,
 )
 
 class SearchViewModel(
     private val tracks: TracksRepository,
     private val translator: ErrorTranslator,
+    private val tickStore: TempoTickStore,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
@@ -74,6 +97,10 @@ class SearchViewModel(
 
     init {
         viewModelScope.launch {
+            tickStore.load()
+            tickStore.on.collect { on -> _uiState.update { it.copy(tick = on) } }
+        }
+        viewModelScope.launch {
             (tracks.genres() as? ApiResult.Success)?.let { result ->
                 _uiState.update { state -> state.copy(genres = result.value.map { it.name }) }
             }
@@ -83,7 +110,12 @@ class SearchViewModel(
     fun onFormChange(change: (SearchForm) -> SearchForm) =
         _uiState.update { it.copy(form = change(it.form), queryError = null) }
 
-    fun clearFilters() = onFormChange { SearchForm(query = it.query, sort = it.sort) }
+    /** Clears the filters; the slider stays where it rests, as "Any BPM" turns on. */
+    fun clearFilters() = onFormChange { SearchForm(query = it.query, sort = it.sort, tempo = it.tempo) }
+
+    fun setTick(on: Boolean) {
+        viewModelScope.launch { tickStore.set(on) }
+    }
 
     fun submit() {
         val form = _uiState.value.form

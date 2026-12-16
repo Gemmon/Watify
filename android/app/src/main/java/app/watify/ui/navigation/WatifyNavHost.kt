@@ -351,7 +351,7 @@ private fun Screens(
             )
         }
         composable<SearchRoute> {
-            SearchScreen(vm { SearchViewModel(container.tracksRepository, translator) }, actions, back)
+            SearchScreen(vm { SearchViewModel(container.tracksRepository, translator, container.tempoTickStore) }, actions, back)
         }
         composable<BrowseRoute> {
             BrowseScreen(vm { BrowseViewModel(container.tracksRepository, translator) }, actions, back)

@@ -14,7 +14,9 @@ import app.watify.core.session.KeystoreTokenCipher
 import app.watify.core.session.SessionStore
 import app.watify.core.session.sessionDataStore
 import app.watify.core.settings.DataStoreSettingsStore
+import app.watify.core.settings.DataStoreTempoTickStore
 import app.watify.core.settings.SettingsStore
+import app.watify.core.settings.TempoTickStore
 import app.watify.core.settings.settingsDataStore
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.DefaultAccountRepository
@@ -127,6 +129,9 @@ class AppContainer(context: Context) {
 
     /** The theme; plain, as it is no secret. */
     val settingsStore: SettingsStore = DataStoreSettingsStore(appContext.settingsDataStore)
+
+    /** Whether the tempo slider ticks; in the same file as the theme. */
+    val tempoTickStore: TempoTickStore = DataStoreTempoTickStore(appContext.settingsDataStore)
 
     // --- Uploads ---
 
