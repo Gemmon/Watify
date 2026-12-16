@@ -268,9 +268,13 @@ private fun TempoFilter(state: SearchUiState, viewModel: SearchViewModel, musicP
 
     Column {
         Text("Tempo: ${tempoLabel(form.chosenTempo)}", style = MaterialTheme.typography.labelLarge)
-        form.chosenTempo?.let {
-            Text(rangeLabel(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        // The line is there also without a tempo, so the slider does not jump under the finger
+        // when its first move turns "Any BPM" off.
+        Text(
+            form.chosenTempo?.let(::rangeLabel) ?: "All tempos",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Slider(
             value = form.tempo.toFloat(),
             onValueChange = { value ->
