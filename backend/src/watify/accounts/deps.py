@@ -8,7 +8,8 @@
   Otherwise it answers 403 with the problem type `terms-not-accepted`.
 - `require_uploader`: as `require_current_terms`, and the account is not upload-banned (three
   upheld copyright strikes, D-029); every track upload step uses it. Otherwise 403 with the
-  problem type `upload-banned`.
+  problem type `upload-banned`. The worker asks the same of a track's owner with
+  `watify.accounts.service.may_upload`; change both together.
 - `require_admin`: as `current_user`, and the account has the `admin` role (#26).
 - `account_owner`: as `current_user`, but a banned account passes too, so a banned person can
   still delete their account (D-029, D-059). Used by `DELETE /me` only.

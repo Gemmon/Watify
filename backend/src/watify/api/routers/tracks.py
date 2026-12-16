@@ -83,6 +83,10 @@ class Track(BaseModel):
     status_reason: str | None = Field(
         description="Why the track was rejected, failed or held; shown to the owner only"
     )
+    publish_when_ready: bool | None = Field(
+        description="Whether the track is published by itself once it is ready; shown to the "
+        "owner only"
+    )
     duration_ms: int | None
     published_at: datetime | None
     created_at: datetime
@@ -159,6 +163,7 @@ async def track_answer(
         visibility=track.visibility,
         status=track.status,
         status_reason=track.status_reason if viewer_id == track.owner_id else None,
+        publish_when_ready=track.publish_when_ready if viewer_id == track.owner_id else None,
         duration_ms=track.duration_ms,
         published_at=track.published_at,
         created_at=track.created_at,

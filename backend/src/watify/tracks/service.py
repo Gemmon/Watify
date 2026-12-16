@@ -54,7 +54,7 @@ ILLEGAL_TRANSITION: Final = PROBLEM_TYPE_BASE + "illegal-transition"
 
 _TRACK_COLUMNS: Final = (
     "t.id, t.owner_id, t.title, t.description, t.tags, t.status, t.status_reason, "
-    "t.visibility, t.duration_ms, t.published_at, t.created_at, t.updated_at"
+    "t.visibility, t.publish_when_ready, t.duration_ms, t.published_at, t.created_at, t.updated_at"
 )
 
 
@@ -68,6 +68,7 @@ class Track:
     status: TrackStatus
     status_reason: str | None
     visibility: Visibility
+    publish_when_ready: bool
     duration_ms: int | None
     published_at: datetime | None
     created_at: datetime
@@ -84,6 +85,7 @@ def _track(row: Any) -> Track:
         status=TrackStatus(row.status),
         status_reason=row.status_reason,
         visibility=Visibility(row.visibility),
+        publish_when_ready=row.publish_when_ready,
         duration_ms=row.duration_ms,
         published_at=row.published_at,
         created_at=row.created_at,
@@ -241,6 +243,7 @@ class NewTrack:
     description: str | None
     tags: Sequence[str]
     visibility: Visibility
+    publish_when_ready: bool = False
 
 
 async def create_draft(
@@ -271,8 +274,9 @@ async def create_draft(
             # Only the constant column list is interpolated; values are bound.
             # nosemgrep: avoid-sqlalchemy-text
             text(
-                "INSERT INTO tracks AS t (owner_id, title, description, tags, visibility) "
-                "VALUES (:owner, :title, :description, :tags, :visibility) "
+                "INSERT INTO tracks AS t "
+                "(owner_id, title, description, tags, visibility, publish_when_ready) "
+                "VALUES (:owner, :title, :description, :tags, :visibility, :publish_when_ready) "
                 f"RETURNING {_TRACK_COLUMNS}"
             ),
             {
@@ -281,6 +285,7 @@ async def create_draft(
                 "description": new.description,
                 "tags": list(new.tags),
                 "visibility": new.visibility.value,
+                "publish_when_ready": new.publish_when_ready,
             },
         )
     ).one()
@@ -459,6 +464,31 @@ async def publish(session: AsyncSession, track_id: UUID, owner_id: UUID) -> Trac
             ) from exc
         await session.commit()
     return await _owned_track(session, track.id)
+
+
+async def publish_if_asked(session: AsyncSession, track_id: UUID) -> bool:
+    """`ready` → `published` for a track uploaded with `publish_when_ready` (D-070).
+
+    For the worker, in the transaction that made the track ready. False, and the track
+    stays `ready`, when the owner did not ask or may not publish now (`may_upload`, the
+    rule of `POST /tracks/{id}/publish`); they can still publish it themselves later.
+    """
+    # Imported here: importing watify.accounts.service before watify.api is circular.
+    from watify.accounts.service import may_upload
+
+    owner_id: UUID | None = (
+        await session.execute(
+            text("SELECT owner_id FROM tracks WHERE id = :id AND publish_when_ready"),
+            {"id": track_id},
+        )
+    ).scalar_one_or_none()
+    if owner_id is None:
+        return False
+    if not await may_upload(session, owner_id):
+        logger.info("track not published, its owner may not publish", track_id=str(track_id))
+        return False
+    await change_status(session, track_id, TrackStatus.READY, TrackStatus.PUBLISHED)
+    return True
 
 
 # --- problems -----------------------------------------------------------------------------

@@ -12,7 +12,9 @@ which calls `process_track` here:
 3. The outcome is written in one transaction: `Ready` → its file rows (the original's row
    gets its pass-1 loudness), then `ready` (or `held_for_review` when it
    carries a hold), and the job `tracks.analyze_track` is queued in that same transaction,
-   so a committed `ready` always has its analysis job (D-051, `watify.tracks.analyze`);
+   so a committed `ready` always has its analysis job (D-051, `watify.tracks.analyze`).
+   A track that became `ready` and was uploaded with `publish_when_ready` goes on to
+   `published` there too, if its owner may still upload (D-070); a held one never does.
    `Rejected` → every object deleted and `rejected`. An exception is retried by the
    queue; on the last attempt the track becomes `failed`.
 
@@ -42,7 +44,12 @@ from watify import queue
 from watify.domain.tracks import PROCESSED, RejectReason, TrackStatus
 from watify.settings import Settings
 from watify.storage import Storage, cover_upload_key, original_key
-from watify.tracks.service import ANALYZE_TRACK, change_status, reject_and_delete
+from watify.tracks.service import (
+    ANALYZE_TRACK,
+    change_status,
+    publish_if_asked,
+    reject_and_delete,
+)
 
 logger = structlog.stdlib.get_logger("watify.tracks")
 
@@ -248,6 +255,8 @@ async def _record_ready(session: AsyncSession, track_id: UUID, ready: Ready) -> 
     )
     target = TrackStatus.HELD_FOR_REVIEW if ready.hold_reason else TrackStatus.READY
     await change_status(session, track_id, TrackStatus.PROCESSING, target, reason=ready.hold_reason)
+    if target is TrackStatus.READY and await publish_if_asked(session, track_id):
+        target = TrackStatus.PUBLISHED
     # In this transaction: a committed `ready` always has its analysis job (D-051). The
     # worker running this job takes the next one itself, so no wake is sent.
     await queue.enqueue(

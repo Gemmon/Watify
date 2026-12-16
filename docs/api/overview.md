@@ -143,7 +143,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
-| POST | `/tracks` | Create a draft; returns presigned PUT for the original and optionally the cover | User (terms, quota, not upload-banned) | #9 |
+| POST | `/tracks` | Create a draft; returns presigned PUT for the original and optionally the cover. With `publish_when_ready` (default `false`) the worker publishes the track once it is ready (D-070) | User (terms, quota, not upload-banned) | #9 |
 | POST | `/tracks/{id}/complete` | HEAD the object, set `uploaded`, enqueue `process_track` | Owner | #9 |
 | GET | `/tracks/{id}` | Status, metadata, `analysis_status` (`pending`, `done`, `failed`; D-051) and analysis, presigned cover and peaks URLs | User (visibility rules) | #9, #86 |
 | POST | `/tracks/{id}/publish` | Move a `ready` track to `published` | Owner | #9 |

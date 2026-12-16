@@ -67,6 +67,12 @@ class NewTrack(BaseModel):
         default_factory=list[str]
     )
     visibility: Visibility = Visibility.PUBLIC
+    publish_when_ready: bool = Field(
+        default=False,
+        description="Publish the track as soon as it is processed, without a call to "
+        "`POST /tracks/{id}/publish`. It stays `ready` if the account may no longer upload "
+        "by then, or if a moderator had to clear it first.",
+    )
     content_type: AudioContentType
     cover_content_type: Literal["image/jpeg", "image/png", "image/webp"] | None = Field(
         default=None, description="Ask for a cover upload URL too (at most 10 MB)"
@@ -112,6 +118,7 @@ async def create_track(
             description=body.description or None,
             tags=body.tags,
             visibility=body.visibility,
+            publish_when_ready=body.publish_when_ready,
         ),
         daily_quota=settings.upload_daily_quota,
         active_model_version=settings.active_analyzer_version,

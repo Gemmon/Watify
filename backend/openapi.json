@@ -1904,6 +1904,12 @@
             ],
             "title": "Description"
           },
+          "publish_when_ready": {
+            "default": false,
+            "description": "Publish the track as soon as it is processed, without a call to `POST /tracks/{id}/publish`. It stays `ready` if the account may no longer upload by then, or if a moderator had to clear it first.",
+            "title": "Publish When Ready",
+            "type": "boolean"
+          },
           "tags": {
             "items": {
               "maxLength": 40,
@@ -3161,6 +3167,18 @@
             "title": "Owner Id",
             "type": "string"
           },
+          "publish_when_ready": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the track is published by itself once it is ready; shown to the owner only",
+            "title": "Publish When Ready"
+          },
           "published_at": {
             "anyOf": [
               {
@@ -3218,6 +3236,7 @@
           "visibility",
           "status",
           "status_reason",
+          "publish_when_ready",
           "duration_ms",
           "published_at",
           "created_at",

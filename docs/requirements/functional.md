@@ -62,7 +62,7 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 | FR-029 | Originals are deleted 7 days after successful processing and the stream file is kept as the master copy. | Must | A test that advances the clock 7 days past success finds the `original` object deleted and `stream.m4a` still present. | plan.md § 4, D-016, #10 |
 | FR-030 | Drafts that are never completed are removed after 24 hours together with their objects. | Should | The periodic cleanup job deletes a draft older than 24 hours and every storage object under its prefix. | #9 |
 | FR-031 | The uploader sees processing status and, once ready, the analysis results and media URLs. | Must | `GET /tracks/{id}` returns the status and, for a `ready` track, BPM, key, genre and presigned cover and peaks URLs that return 200. | plan.md § 4, #9 |
-| FR-032 | The uploader publishes a ready track. | Must | `POST /tracks/{id}/publish` on a `ready` track moves it to `published` and sets `published_at`. | plan.md § 4, #9 |
+| FR-032 | The uploader publishes a ready track, or asks at upload for it to be published when ready. | Must | `POST /tracks/{id}/publish` on a `ready` track moves it to `published` and sets `published_at`; a track created with `publish_when_ready` gets there after processing with no further request, unless it is held, rejected or failed or its owner may no longer upload. | plan.md § 4, D-070, #9 |
 
 ## Playback and streaming
 

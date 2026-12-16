@@ -108,10 +108,10 @@ sequenceDiagram
   WK->>R2: GET original
   WK->>WK: ffprobe, loudness to -14 LUFS, AAC 160 kbps, peaks, covers
   WK->>R2: PUT stream.m4a, peaks.json, cover-512.webp, cover-256.webp
-  WK->>DB: status ready or rejected, insert analyze_track job
+  WK->>DB: status ready (published with publish_when_ready) or rejected, insert analyze_track job
   C->>API: GET /tracks/{id} (polling with backoff)
-  API-->>C: status ready, analysis_status pending
-  C->>API: POST /tracks/{id}/publish (any time from here)
+  API-->>C: status ready or published, analysis_status pending
+  C->>API: POST /tracks/{id}/publish (any time from here, not needed with publish_when_ready)
   WK->>R2: GET original
   WK->>WK: analysis (BPM, key, genre, styles, embedding)
   WK->>DB: track_analysis, embedding, search document

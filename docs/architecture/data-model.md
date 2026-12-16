@@ -175,6 +175,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | status | text | no | `draft` (default), `uploaded`, `processing`, `ready`, `published`, `rejected`, `failed`, `held_for_review`, `removed`; legal moves in `watify.domain.tracks.ALLOWED`, written only by `watify.tracks.service.change_status` (D-037) |
 | status_reason | text | yes | Rejection, failure or hold reason: `too_large`, `not_audio` (#9), `too_long` (#10), `processing_error`, a hold reason (#12); shown to the owner only |
 | visibility | text | no | `public` (default) or `private`; others see a track only when it is `published` and `public` (`watify.visibility`, D-037) |
+| publish_when_ready | boolean | no | Default `false`; the worker publishes the track in the transaction that makes it ready, if its owner may still upload (0010, D-070); shown to the owner only |
 | duration_ms | integer | yes | From ffprobe; not negative |
 | published_at | timestamptz | yes | Feed and "new" sort key |
 | matched_track_id | uuid | yes | Duplicate evidence; unused since D-062 (no duplicate check), kept until a contract migration; FK `tracks`, ON DELETE SET NULL |

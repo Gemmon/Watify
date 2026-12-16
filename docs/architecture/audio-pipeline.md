@@ -21,7 +21,7 @@ flowchart TD
   G --> H["6 Covers: WebP 512 and 256 with Pillow"]
   H --> I["Upload outputs to R2, record track_files"]
   I --> RD["status ready, enqueue analyze_track in the same transaction"]
-  RD --> P["9 Uploader publishes: status published (any time)"]
+  RD --> P["9 status published: at once with publish_when_ready, else when the uploader publishes"]
   RD --> J["7 analyze_track job: download the original, Analyzer.analyze"]
   HR --> J
   J -- "done" --> JD["track_analysis and embedding rows, search document refreshed"]
@@ -40,7 +40,7 @@ flowchart TD
 | 6 | Covers | Uploaded cover resized to WebP 512 and 256 with Pillow | `cover-512.webp`, `cover-256.webp` | Retry, then `failed` | plan.md § 4, #10 |
 | 7 | Analysis (own job `tracks.analyze_track`, after `ready`) | `Analyzer.analyze()` on the original; bounded windows on long tracks; loudness is stage 3's pass 1, kept on the original's row | `track_analysis` row and an embedding row, search document refreshed | Its own retries (30, 60, 120 s), then a `track_analysis_failures` row; the track's status never changes; `tracks.requeue_unanalysed` re-queues a lost job | D-005, #11, D-051 |
 | 8 | Duplicate detection | None: dropped by D-062 (supersedes D-019); copies are not checked | n/a | n/a | D-062 |
-| 9 | Publication | Track moves to `ready`; the uploader calls `POST /tracks/{id}/publish`; nothing flagged is published automatically | `published`, `published_at` | Illegal transitions are refused by the state machine | plan.md § 4, D-019, #9 |
+| 9 | Publication | Track moves to `ready`. With `publish_when_ready` the worker publishes it in the same transaction, if the owner may still upload; otherwise the uploader calls `POST /tracks/{id}/publish`. A held, rejected or failed track is never published automatically, and one a moderator cleared waits for its owner | `published`, `published_at` | Illegal transitions are refused by the state machine | plan.md § 4, D-019, D-070, #9 |
 | after | Clean-up | Original deleted 7 days after its analysis ended (done or failed); the stream file is the kept master for re-analysis | Storage freed | Cleanup job retries | D-016, #10, D-051 |
 
 The ffmpeg calls of stages 3 and 4, shortened (`watify.tracks.transcode` has the exact ones):

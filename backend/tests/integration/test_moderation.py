@@ -386,6 +386,8 @@ def test_restore_returns_held_and_never_published_tracks_to_ready(
     admin = bearer(app, make_admin(db))
     owner = create_user(db)
     held = make_track(db, owner, status="held_for_review")
+    # Not published by the restore, whatever the uploader asked for (D-070).
+    set_row(db, "UPDATE tracks SET publish_when_ready = true WHERE id = :id", id=held)
     assert act(client, admin, "track", held, "restore").status_code == 200
     assert track_state(db, held)[0] == "ready"
 
