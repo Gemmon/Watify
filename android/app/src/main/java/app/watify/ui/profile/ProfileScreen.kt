@@ -44,7 +44,7 @@ import app.watify.ui.common.PlaylistListItem
 import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.countLabel
-import app.watify.ui.menu.BackAndMenuButtons
+import app.watify.ui.menu.BackButton
 import app.watify.ui.player.currentTrackId
 import app.watify.ui.tracks.LoadMoreEffect
 import app.watify.ui.tracks.RowActions
@@ -73,7 +73,7 @@ internal fun ProfileScreen(
         topBar = {
             TopAppBar(
                 title = { Text(profile?.displayName ?: "Profile", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { BackAndMenuButtons(onBack) },
+                navigationIcon = { BackButton(onBack) },
                 actions = {
                     if (profile != null && !state.isOwn && onReport != null) {
                         RowMoreMenu(

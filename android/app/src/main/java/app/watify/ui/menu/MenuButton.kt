@@ -1,6 +1,5 @@
 package app.watify.ui.menu
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
@@ -27,14 +26,5 @@ fun MenuButton() {
 fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-    }
-}
-
-/** For a main screen other than Home. */
-@Composable
-fun BackAndMenuButtons(onBack: () -> Unit) {
-    Row {
-        BackButton(onBack)
-        MenuButton()
     }
 }

@@ -21,7 +21,7 @@ import app.watify.data.tracks.Track
 import app.watify.player.queue.ListenSource
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.OwnListViewModel
-import app.watify.ui.menu.BackAndMenuButtons
+import app.watify.ui.menu.MenuButton
 import app.watify.ui.player.currentTrackId
 
 /** The tracks the signed-in user likes. */
@@ -31,7 +31,6 @@ internal fun LikesScreen(
     viewModel: OwnListViewModel<Track>,
     actions: RowActions,
     onLogin: () -> Unit,
-    onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val list = withoutBlocked(state.list)
@@ -40,7 +39,7 @@ internal fun LikesScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     LoadMoreEffect(listState, list, onLoadMore = viewModel::loadMore)
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Likes") }, navigationIcon = { BackAndMenuButtons(onBack) }) },
+        topBar = { TopAppBar(title = { Text("Likes") }, navigationIcon = { MenuButton() }) },
     ) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
         if (state.isGuest) {
