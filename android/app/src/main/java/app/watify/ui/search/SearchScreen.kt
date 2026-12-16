@@ -47,6 +47,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.data.tracks.FoundUser
 import app.watify.data.tracks.SearchSort
 import app.watify.player.queue.ListenSource
@@ -275,20 +277,27 @@ private fun TempoFilter(state: SearchUiState, viewModel: SearchViewModel, musicP
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Slider(
-            value = form.tempo.toFloat(),
-            onValueChange = { value ->
-                val tempo = value.roundToInt()
-                if (tempo != form.tempo || form.anyBpm) viewModel.onFormChange { it.withTempo(tempo) }
-                if (state.tick) ticker.tickAt(tempo.coerceIn(BPM_DOMAIN), held = dragged || pressed)
-            },
-            onValueChangeFinished = ticker::letGo,
-            valueRange = BPM_DOMAIN.first.toFloat()..BPM_DOMAIN.last.toFloat(),
-            interactionSource = interaction,
-            modifier = Modifier.semantics { contentDescription = "Tempo" },
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Slider(
+                value = form.tempo.toFloat(),
+                onValueChange = { value ->
+                    val tempo = value.roundToInt()
+                    if (tempo != form.tempo || form.anyBpm) viewModel.onFormChange { it.withTempo(tempo) }
+                    if (state.tick) ticker.tickAt(tempo.coerceIn(BPM_DOMAIN), held = dragged || pressed)
+                },
+                onValueChangeFinished = ticker::letGo,
+                valueRange = BPM_DOMAIN.first.toFloat()..BPM_DOMAIN.last.toFloat(),
+                interactionSource = interaction,
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Tempo" },
+            )
+            IconButton(onClick = { viewModel.setTick(!state.tick) }) {
+                Icon(
+                    painterResource(if (state.tick) R.drawable.ic_volume else R.drawable.ic_muted),
+                    contentDescription = if (state.tick) "Turn tempo ticking off" else "Turn tempo ticking on",
+                )
+            }
+        }
         CheckRow("Any BPM", form.anyBpm) { any -> viewModel.onFormChange { it.copy(anyBpm = any) } }
-        CheckRow("Tick in the tempo while I move the slider", state.tick, viewModel::setTick)
     }
 }
 

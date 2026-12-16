@@ -18,7 +18,7 @@ The search panel had two sliders, for the lowest and the highest BPM. A listener
 - While the slider is dragged it ticks quietly in the chosen tempo, and stops when let go; after a change with the keyboard it ticks for two more seconds. It keeps quiet while music plays.
 - A button by the slider turns the ticking off. The choice is kept in `localStorage` (`watify.bpm-tick`), never sent to the API. The ticking is on by default.
 - The panel still applies on "Show results" (D-066). Browse keeps its BPM buckets.
-- The Android app does the same in its search filters: one slider, "Any BPM" and a "Tick in the tempo" checkbox, both on by default. The ticking is a short tone the system makes, at a low volume; it stops when the finger leaves the slider and, after a change without dragging (TalkBack), two seconds later. The choice is kept in the app's settings file (DataStore key `bpm_tick`), never sent to the API. The Android search has no address, so there is no older range to read.
+- The Android app does the same in its search filters: one slider, "Any BPM", and the same button with a speaker by the slider to turn the ticking off. The ticking is the web's wooden knock, drawn in code, louder than in a browser for a phone speaker; it stops when the finger leaves the slider and, after a change without dragging (TalkBack), two seconds later. The choice is kept in the app's settings file (DataStore key `bpm_tick`), never sent to the API. The Android search has no address, so there is no older range to read.
 
 ## Reason
 

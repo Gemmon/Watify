@@ -1,7 +1,8 @@
 package app.watify.ui.search
 
-import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -17,17 +18,34 @@ import kotlinx.coroutines.launch
 /** How long it ticks after a change made without dragging, such as with TalkBack. */
 private const val LINGER_MS = 2_000L
 
-/** Quiet: a hint of the tempo, not a metronome (0 to 100). */
-private const val VOLUME = 30
+private const val SAMPLE_RATE = 44_100
 
-private const val CLICK_MS = 25
+/** Louder than on the web (0.24): a phone speaker is small. */
+private const val LOUDNESS = 0.55
 
 /**
- * Ticks quietly in the tempo of the slider while it moves (D-067). A tone made by the system,
- * so there is no sound file to ship. It keeps quiet while [musicPlaying] says music plays.
+ * One short knock, as on wood, the same as `click` in web/src/player/tempo-tick.ts: a triangle
+ * wave whose pitch falls from 450 to 320 Hz in 25 ms while the sound dies away in 70 ms.
+ */
+internal fun knock(sampleRate: Int = SAMPLE_RATE, loudness: Double = LOUDNESS): ShortArray {
+    val length = sampleRate * 80 / 1000
+    var phase = 0.0
+    return ShortArray(length) { i ->
+        val t = i.toDouble() / sampleRate
+        val frequency = 450.0 * Math.pow(320.0 / 450.0, (t / 0.025).coerceAtMost(1.0))
+        val gain = loudness * Math.pow(0.0001 / loudness, (t / 0.07).coerceAtMost(1.0))
+        phase = (phase + frequency / sampleRate) % 1.0
+        val triangle = 4 * Math.abs(phase - 0.5) - 1
+        (triangle * gain * Short.MAX_VALUE).toInt().toShort()
+    }
+}
+
+/**
+ * Ticks in the tempo of the slider while it moves (D-067), with a [knock] drawn in code, so there
+ * is no sound file to ship. It keeps quiet while [musicPlaying] says music plays.
  */
 internal class TempoTicker(private val scope: CoroutineScope, private val musicPlaying: () -> Boolean) {
-    private var tone: ToneGenerator? = null
+    private var track: AudioTrack? = null
     private var intervalMs = 0L
     private var lastTick = 0L
     private var held = false
@@ -71,17 +89,43 @@ internal class TempoTicker(private val scope: CoroutineScope, private val musicP
 
     fun release() {
         stop()
-        tone?.release()
-        tone = null
+        track?.release()
+        track = null
     }
 
     private fun click() {
-        val generator = tone ?: try {
-            ToneGenerator(AudioManager.STREAM_MUSIC, VOLUME).also { tone = it }
+        val player = track ?: try {
+            open().also { track = it }
         } catch (_: RuntimeException) {
             return // No sound on this device: the slider works without it.
         }
-        generator.startTone(ToneGenerator.TONE_PROP_BEEP, CLICK_MS)
+        // A static track plays its one knock again from the start.
+        player.stop()
+        player.reloadStaticData()
+        player.play()
+    }
+
+    private fun open(): AudioTrack {
+        val samples = knock()
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(SAMPLE_RATE)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(samples.size * 2)
+            .build()
+        track.write(samples, 0, samples.size)
+        return track
     }
 }
 
