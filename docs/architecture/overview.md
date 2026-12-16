@@ -106,7 +106,7 @@ sequenceDiagram
   API->>WK: POST /wake (after commit, failures ignored)
   WK->>DB: lock job (SKIP LOCKED or Procrastinate)
   WK->>R2: GET original
-  WK->>WK: ffprobe, loudnorm to -14 LUFS, AAC 160 kbps, peaks, covers
+  WK->>WK: ffprobe, loudness to -14 LUFS, AAC 160 kbps, peaks, covers
   WK->>R2: PUT stream.m4a, peaks.json, cover-512.webp, cover-256.webp
   WK->>DB: status ready or rejected, insert analyze_track job
   C->>API: GET /tracks/{id} (polling with backoff)

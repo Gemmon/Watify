@@ -181,7 +181,7 @@ def test_the_analysis_records_the_analyzer_and_the_whole_originals_loudness(
 ) -> None:
     fake = FakeAnalyzer()
     original = tmp_path / "original"
-    measured = Loudness(-11.25, true_peak=-0.5, lra=6.0, threshold=-21.0)
+    measured = Loudness(-11.25, true_peak=-0.5)
     record = analysis_record(fake, original, whole_loudness(measured), {"download": 7})
     assert fake.seen == [original]
     assert (record.analyzer, record.model_id, record.model_version) == (
@@ -192,7 +192,7 @@ def test_the_analysis_records_the_analyzer_and_the_whole_originals_loudness(
     assert record.result.loudness_lufs == -11.25
     assert record.stage_ms == {"download": 7}
     # Silence measures -inf: nothing stored, so the analyzer's own estimate stays.
-    silent = Loudness(float("-inf"), float("-inf"), 0.0, -70.0)
+    silent = Loudness(float("-inf"), float("-inf"))
     assert whole_loudness(silent) is None
     record = analysis_record(fake, original, whole_loudness(silent))
     assert record.result.loudness_lufs == fake_result().loudness_lufs

@@ -1,4 +1,4 @@
-"""The track processor (#10, D-018, D-041): ffprobe, two-pass loudnorm, AAC, peaks, cover.
+"""The track processor (#10, D-018, D-041): ffprobe, loudness, AAC, peaks, cover.
 
 `Transcoder.process` runs in a worker thread (`asyncio.to_thread`), because the worker
 runs one job at a time on its event loop. In a temporary directory it:
@@ -8,9 +8,9 @@ runs one job at a time on its event loop. In a temporary directory it:
 3. decodes it once for two things (D-069): the loudness (ffmpeg `ebur128`, pass 1) and,
    through a pipe, one maximum per `PEAK_BLOCK` samples for the waveform (numpy, bounded
    memory);
-4. encodes AAC-LC 160 kbps, 48 kHz stereo `.m4a` with faststart, normalised to -14 LUFS /
-   -1 dBTP (`loudnorm`, pass 2, linear gain whenever the peaks allow it), and writes
-   `PEAK_BINS` peaks scaled by the same gain;
+4. encodes AAC-LC 160 kbps, 48 kHz stereo `.m4a` with faststart, brought to -14 LUFS by
+   one gain for the whole track and a limiter that holds down only the loudest peaks
+   (pass 2, D-072), and writes `PEAK_BINS` peaks scaled by the same gain;
 5. resizes an uploaded cover to WebP 512 and 256 (Pillow) and deletes `cover-original`;
 6. uploads the stream, peaks and covers and returns them as `Ready`, with pass 1's
    integrated loudness of the whole original, which the analysis job stores (D-045) and
@@ -56,9 +56,9 @@ from watify.tracks.processing import (
 logger = structlog.stdlib.get_logger("watify.tracks")
 
 TARGET_LUFS: Final = -14.0
-TARGET_TRUE_PEAK: Final = -1.0
-# Loudness range allowed in linear mode: wide, so most music only gets a gain change.
-TARGET_LRA: Final = 20.0
+# Sample-peak ceiling of the limiter, about -1.5 dBFS: room for what resampling on playback
+# and the AAC encoder add. It is not a true-peak guarantee (D-072).
+LIMITER_CEILING: Final = 0.84
 # Below this the file is (near) silence: it is encoded as it is, not amplified.
 QUIETEST_NORMALISED_LUFS: Final = -60.0
 STREAM_BITRATE: Final = "160k"
@@ -186,19 +186,16 @@ def probe(path: Path) -> Probe:
 
 @dataclass(frozen=True)
 class Loudness:
-    """The pass-1 measurement (EBU R128), as `loudnorm` wants it for pass 2."""
+    """The pass-1 measurement (EBU R128)."""
 
     integrated: float  # LUFS; -inf for digital silence
     true_peak: float  # dBTP
-    lra: float  # LU
-    threshold: float  # LUFS
 
 
 # ebur128 reports its absolute gate when nothing was louder than it: silence.
 _ABSOLUTE_GATE_LUFS: Final = -70.0
 _SUMMARY = re.compile(
-    r"I:\s+(?P<i>\S+) LUFS\s+Threshold:\s+(?P<threshold>\S+) LUFS"
-    r".*?LRA:\s+(?P<lra>\S+) LU\b.*?Peak:\s+(?P<peak>\S+) dBFS",
+    r"I:\s+(?P<i>\S+) LUFS\s+Threshold:.*?Peak:\s+(?P<peak>\S+) dBFS",
     re.DOTALL,
 )
 
@@ -212,8 +209,6 @@ def parse_ebur128(stderr: str) -> Loudness:
     return Loudness(
         integrated=integrated if integrated > _ABSOLUTE_GATE_LUFS else -math.inf,
         true_peak=float(found["peak"]),  # float() reads "-inf" too
-        lra=float(found["lra"]),
-        threshold=float(found["threshold"]),
     )
 
 
@@ -222,32 +217,35 @@ def parse_ebur128(stderr: str) -> Loudness:
 STEREO: Final = "aformat=channel_layouts=stereo"
 
 
-def _loudnorm(extra: str = "") -> str:
-    return f"loudnorm=I={TARGET_LUFS}:TP={TARGET_TRUE_PEAK}:LRA={TARGET_LRA}{extra}"
-
-
-def normalise_filter(measured: Loudness) -> str | None:
-    """Pass-2 loudnorm with the measurement; None for silence, which is not amplified."""
+def normalise_gain_db(measured: Loudness) -> float | None:
+    """The gain that brings the track to the target; None for silence, left as it is."""
     if not math.isfinite(measured.integrated) or measured.integrated < QUIETEST_NORMALISED_LUFS:
         return None
-    return _loudnorm(
-        f":measured_I={measured.integrated:.2f}:measured_TP={measured.true_peak:.2f}"
-        f":measured_LRA={measured.lra:.2f}:measured_thresh={measured.threshold:.2f}"
-        ":linear=true"
-    )
+    return TARGET_LUFS - measured.integrated
 
 
 def normalise_gain(measured: Loudness) -> float:
-    """The factor pass 2 turns samples up or down by, for the waveform (1 for silence)."""
-    if normalise_filter(measured) is None:
-        return 1.0
-    return 10 ** ((TARGET_LUFS - measured.integrated) / 20)
+    """The same gain as a factor, for the waveform (1 for silence)."""
+    gain = normalise_gain_db(measured)
+    return 1.0 if gain is None else 10 ** (gain / 20)
+
+
+def encode_filters(measured: Loudness) -> str:
+    """Pass 2's filters: stereo, the gain, 48 kHz, then the limiter on what gets encoded.
+
+    `level=disabled` keeps the limiter from raising the volume again, and `latency=1` takes
+    its look-ahead delay back out, so the stream stays in step with the waveform.
+    """
+    gain = normalise_gain_db(measured)
+    resample = f"aresample={STREAM_SAMPLE_RATE}"
+    if gain is None:
+        return f"{STEREO},{resample}"
+    limiter = f"alimiter=limit={LIMITER_CEILING}:level=disabled:latency=1"
+    return f"{STEREO},volume={gain:.2f}dB,{resample},{limiter}"
 
 
 def encode_stream(source: Path, target: Path, measured: Loudness) -> None:
     """Pass 2: AAC-LC 160 kbps, 48 kHz stereo, faststart, metadata stripped."""
-    normalise = normalise_filter(measured)
-    filters = [STEREO, *([normalise] if normalise else []), f"aresample={STREAM_SAMPLE_RATE}"]
     result = _run(
         [
             tool("ffmpeg"),
@@ -261,7 +259,7 @@ def encode_stream(source: Path, target: Path, measured: Loudness) -> None:
             "-map_metadata",
             "-1",
             "-af",
-            ",".join(filters),
+            encode_filters(measured),
             "-ar",
             str(STREAM_SAMPLE_RATE),
             "-ac",

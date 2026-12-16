@@ -43,7 +43,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-071 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-072 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [Upload split](plan/uploads-split.md) | The draft issues for faster uploads that do not need the page (D-069, D-070), waiting for review. |
@@ -131,6 +131,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-069](adr/0069-faster-processing.md) | Faster processing: one measuring decode, uploads before analysis (amends D-041) |
 | [D-070](adr/0070-uploads-finish-without-the-page.md) | Uploads finish and publish without the page |
 | [D-071](adr/0071-android-with-expo.md) | The Android app is built with Expo (supersedes D-004, D-025, D-068) |
+| [D-072](adr/0072-limiter-sound.md) | Loudness by one gain and a limiter (amends D-018, D-041, D-069) |
 
 All decisions are accepted. Superseded: D-004, D-025 and D-068 by D-071, D-019 by D-062, D-030 by D-031.
 

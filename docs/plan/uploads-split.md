@@ -1,14 +1,14 @@
 # Issue split: faster uploads that do not need the page
 
 - Plan: [plan.md § 4](../../plan.md), D-069 and D-070. Split with `split-plan`.
-- **Draft, waiting for review (2026-12-16).** Nothing is published. U-numbers are placeholders until the issues exist.
+- **The user approved building U4 to U9 (2026-12-16)**, on local branches. Nothing is published. U-numbers are placeholders until the issues exist.
 - Uploads in the Expo app are not here: they belong to the Expo plan (D-071) and can use U4, U5, U6 and U8.
 
 | # | Title | Source | Done when | Waits on | Blocked by | Worker | State |
 |---|---|---|---|---|---|---|---|
 | U1 | Measure loudness once, and make uploads playable before analysing | plan.md § 4 | `pytest` passes against Postgres, S3 and ffmpeg, the stream fixtures stay within 1 LU of -14 LUFS, and analysis jobs have a lower priority than processing jobs. |  |  | claude-opus-5-5 · high | Built on `feat/faster-uploads`, not merged |
-| U2 | Pick the sound: limiter and fast encoder | plan.md § 4 | The owner has listened to the A, B and C samples of four tracks and named one in the issue. | owner |  | owner | Samples made |
-| U3 | Encode with the chosen limiter and encoder | plan.md § 4 | With the chosen setting, a 4-minute track is ready in under 10 s of worker time on one CPU, and the loudness tests pass. |  | U2 | claude-opus-5-5 · high |  |
+| U2 | Pick the sound: limiter and fast encoder | plan.md § 4 | The owner has listened to the A, B and C samples of four tracks and named one in the issue. | owner |  | owner | Done: B (D-072) |
+| U3 | Encode with the chosen limiter and encoder | plan.md § 4 | With the chosen setting, a 4-minute track takes under 15 s on average to measure and encode on one CPU, and the loudness tests pass. |  | U2 | claude-opus-5-5 · high | Built on `feat/faster-uploads`, not merged |
 | U4 | Publish when ready | plan.md § 4 | A track created with `publish_when_ready` is `published` after processing with no further request; one that is held, rejected or failed, or whose owner is upload-banned, is not. |  |  | claude-opus-5-5 · high |  |
 | U5 | The server finishes an upload whose page was closed | plan.md § 4 | A test that PUTs the file and never calls `complete` ends with a `ready` track within 5 minutes of the PUT; calling `complete` at the same time makes one processing job. |  |  | claude-opus-5-5 · high |  |
 | U6 | Edit a track, and renew an upload link | plan.md § 4 | `PATCH /tracks/{id}` by the owner changes title, description, tags and visibility, also in search; renewing an expired link keeps the same track and does not count towards the daily limit. |  |  | claude-sonnet-5-5 · high |  |

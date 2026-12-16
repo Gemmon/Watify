@@ -7,7 +7,7 @@ which calls `process_track` here:
    again on a track already `processing` (a retry, a dead worker) just goes on, and one
    on a track past processing returns at once, so the job is idempotent.
 2. `TrackProcessor.process(track)` does the work, with no database transaction open.
-   #10 implements it (ffprobe, loudnorm, AAC, peaks, cover) and returns it from
+   #10 implements it (ffprobe, loudness, AAC, peaks, cover) and returns it from
    `make_processor`. There is no duplicate check (D-062).
 3. The outcome is written in one transaction: `Ready` → its file rows (the original's row
    gets its pass-1 loudness), then `ready` (or `held_for_review` when it

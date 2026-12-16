@@ -42,24 +42,22 @@ def test_probe_rejection() -> None:
 
 def test_parse_ebur128_reads_the_summary() -> None:
     measured = transcode.parse_ebur128(EBUR128_STDERR)
-    assert measured == transcode.Loudness(
-        integrated=-23.7, true_peak=-4.4, lra=2.3, threshold=-33.9
-    )
+    assert measured == transcode.Loudness(integrated=-23.7, true_peak=-4.4)
     with pytest.raises(transcode.UnusableAudioError):
         transcode.parse_ebur128("no summary here")
 
 
-def test_normalise_filter_uses_the_measurement_and_skips_silence() -> None:
+def test_one_gain_and_a_limiter_reach_the_target_and_silence_is_left_alone() -> None:
     measured = transcode.parse_ebur128(EBUR128_STDERR)
-    loudnorm = transcode.normalise_filter(measured)
-    assert loudnorm is not None
-    assert loudnorm.startswith("loudnorm=I=-14.0:TP=-1.0:")
-    assert "measured_I=-23.70" in loudnorm and "linear=true" in loudnorm
+    assert transcode.encode_filters(measured) == (
+        "aformat=channel_layouts=stereo,volume=9.70dB,aresample=48000,"
+        "alimiter=limit=0.84:level=disabled:latency=1"
+    )
     assert transcode.normalise_gain(measured) == pytest.approx(10 ** (9.7 / 20))
     silent = transcode.parse_ebur128(SILENT_STDERR)
     assert math.isinf(silent.integrated)
     assert transcode.whole_loudness(silent) is None
-    assert transcode.normalise_filter(silent) is None
+    assert transcode.encode_filters(silent) == "aformat=channel_layouts=stereo,aresample=48000"
     assert transcode.normalise_gain(silent) == 1.0
 
 

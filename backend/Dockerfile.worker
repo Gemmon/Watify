@@ -20,7 +20,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --group 
 FROM python:3.14-slim
 # ffmpeg and ffprobe from Debian: the transcoder and the analyzer's decoding run them (D-018, D-041).
 # libatomic1: essentia's _essentia.so links it and the slim image lacks it (docs/spikes/001-free-tier.md).
-RUN apt-get update     && apt-get install -y --no-install-recommends ffmpeg libatomic1     && rm -rf /var/lib/apt/lists/*     && ffmpeg -hide_banner -encoders | grep -q " aac "     && ffmpeg -hide_banner -filters | grep -q " loudnorm "
+RUN apt-get update     && apt-get install -y --no-install-recommends ffmpeg libatomic1     && rm -rf /var/lib/apt/lists/*     && ffmpeg -hide_banner -encoders | grep -q " aac "     && ffmpeg -hide_banner -filters | grep -q " alimiter "
 RUN useradd --create-home --uid 10001 watify
 COPY --from=build --chown=watify:watify /app/.venv /app/.venv
 COPY --from=build /models /models

@@ -16,7 +16,7 @@ flowchart TD
   C --> D{"2 ffprobe: audio stream and at most 20 min?"}
   D -- no --> R["status rejected with reason, original deleted"]
   D -- yes --> E["3 One decode: loudness (ebur128) and waveform maxima"]
-  E --> F["4 loudnorm to -14 LUFS, -1 dBTP, and AAC-LC 160 kbps 48 kHz stereo .m4a, faststart"]
+  E --> F["4 gain and limiter to -14 LUFS, and AAC-LC 160 kbps 48 kHz stereo .m4a, faststart"]
   F --> G["5 Peaks: 1,000 bins from the maxima, scaled by the gain"]
   G --> H["6 Covers: WebP 512 and 256 with Pillow"]
   H --> I["Upload outputs to R2, record track_files"]
@@ -34,7 +34,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | Fetch | Download the original from `tracks/{track_id}/original` to a temp dir | Local file | Retry with backoff; `failed` after max attempts (admin retry) | D-015, #5, #10 |
 | 2 | Validation | ffprobe checks for an audio stream and a duration of at most 20 minutes; the 200 MB size limit was already checked by the API with HEAD | Duration, codec info | `rejected` with a reason; object deleted | D-017, #9, #10 |
-| 3 | Loudness normalisation | Pass 1 measures with ffmpeg `ebur128` and reads the waveform in the same decode (D-069); pass 2 is `loudnorm` to -14 LUFS integrated and -1 dBTP | Normalised audio stream | Retry, then `failed` | D-018, #10 |
+| 3 | Loudness normalisation | Pass 1 measures with ffmpeg `ebur128` and reads the waveform in the same decode (D-069); pass 2 is one gain to -14 LUFS integrated and a limiter at about -1.5 dBFS (D-072) | Normalised audio stream | Retry, then `failed` | D-018, #10 |
 | 4 | Transcoding | AAC-LC 160 kbps, 48 kHz stereo `.m4a` with `-movflags +faststart` | `tracks/{track_id}/stream.m4a` | Retry, then `failed` | D-018, #10 |
 | 5 | Peaks | 1,000 max-abs bins of the original, scaled by pass 2's gain, computed with numpy (not the GPL `audiowaveform` binary) | `tracks/{track_id}/peaks.json` | Retry, then `failed` | D-018, #10 |
 | 6 | Covers | Uploaded cover resized to WebP 512 and 256 with Pillow | `cover-512.webp`, `cover-256.webp` | Retry, then `failed` | plan.md § 4, #10 |
@@ -49,9 +49,9 @@ The ffmpeg calls of stages 3 and 4, shortened (`watify.tracks.transcode` has the
 # pass 1: measure, and the waveform as 8 kHz mono on stdout
 ffmpeg -i original -filter_complex "[0:a:0]asplit=2[loud][wave];[loud]ebur128=peak=true[m]" \
   -map "[m]" -f null - -map "[wave]" -ac 1 -ar 8000 -f f32le pipe:1
-# pass 2: apply the measured values and encode
+# pass 2: one gain, then the limiter, and encode
 ffmpeg -i original \
-  -af loudnorm=I=-14:TP=-1:LRA=20:measured_I=<m_I>:measured_TP=<m_TP>:measured_LRA=<m_LRA>:measured_thresh=<m_thresh>:linear=true \
+  -af volume=<-14 minus measured LUFS>dB,aresample=48000,alimiter=limit=0.84:level=disabled:latency=1 \
   -c:a aac -b:a 160k -ar 48000 -ac 2 -movflags +faststart stream.m4a
 ```
 
@@ -156,7 +156,7 @@ Swap path to permissive models (D-005, plan.md § 5):
 |---|---|---|
 | Tempo | Beat This! (MIT code and weights) or librosa `tempo` (ISC) | Beat This! README notes some training files are copyrighted or limited CC; librosa accuracy and octave errors **unconfirmed** |
 | Key | librosa chroma heuristics | No accuracy evidence found (**unconfirmed**) |
-| Loudness | ffmpeg `ebur128` / `loudnorm` | ffmpeg licence **unconfirmed** |
+| Loudness | ffmpeg `ebur128` / `alimiter` | ffmpeg licence **unconfirmed** |
 | Embeddings | LAION-CLAP music checkpoint (CC0); candidates HeartCLAP (Apache 2.0, weight licence **unconfirmed**) and EmbeddingGemma 2 (Apache 2.0, general audio) | CLAP training-data provenance **unconfirmed**; old torch pins |
 | Genre | LAION-CLAP zero-shot (GTZAN 51-71%) or an own head trained on uploader corrections | Weak accuracy; needs licensed labelled data |
 | All of the above | Buy the UPF licence instead | Price and terms **unconfirmed** |

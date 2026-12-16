@@ -327,7 +327,7 @@ def test_fixtures_reach_the_loudness_target(
 def test_spiky_tracks_stop_at_the_true_peak_ceiling(
     name: str, fixtures: dict[str, Path], tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """Clicks need far more gain than -1 dBTP allows: the ceiling wins, -14 is not reached."""
+    """Clicks need far more gain than the limiter lets through: -14 is not reached (D-072)."""
     source = fixtures[name]
     target = tmp_path / "stream.m4a"
     measured = transcode.measure(source).loudness
@@ -338,7 +338,7 @@ def test_spiky_tracks_stop_at_the_true_peak_ceiling(
         f"{name}: input={measured.integrated:.2f} LUFS -> {loudness.integrated:.2f} LUFS, "
         f"true_peak={loudness.true_peak:.2f} dBTP",
     )
-    assert loudness.true_peak <= transcode.TARGET_TRUE_PEAK + 0.5
+    assert loudness.true_peak <= -0.5
     assert measured.integrated < loudness.integrated <= transcode.TARGET_LUFS + 1.0
 
 
