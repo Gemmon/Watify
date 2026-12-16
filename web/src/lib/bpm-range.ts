@@ -1,15 +1,32 @@
-/** The slider covers this BPM range; a thumb at its end means "no limit" on that side. */
+/** The tempos the slider offers. */
 export const BPM_DOMAIN = { min: 40, max: 220 } as const
 
-/** Human text for BPM limits; a missing one is no limit on that side. */
-export function bpmLabel(min: number | undefined, max: number | undefined): string {
-  if (min !== undefined && max !== undefined) return `${String(min)} to ${String(max)} BPM`
-  if (min !== undefined) return `${String(min)} BPM and up`
-  if (max !== undefined) return `up to ${String(max)} BPM`
-  return 'any BPM'
+/** The slider finds tracks this far below and above the chosen tempo (D-067). */
+export const BPM_SPREAD = 10
+
+/** Where the slider rests until a tempo is chosen. */
+export const DEFAULT_TEMPO = 120
+
+export function rangeAround(tempo: number): { min: number; max: number } {
+  return { min: tempo - BPM_SPREAD, max: tempo + BPM_SPREAD }
 }
 
-/** Human text for a range chosen on the slider. */
-export function describeBpmRange(min: number, max: number): string {
-  return bpmLabel(min > BPM_DOMAIN.min ? min : undefined, max < BPM_DOMAIN.max ? max : undefined)
+/** The tempo in the middle of two limits, or at the only one; null without limits. */
+export function tempoOf(min: number | undefined, max: number | undefined): number | null {
+  const low = min ?? max
+  const high = max ?? min
+  if (low === undefined || high === undefined) return null
+  const middle = Math.round((low + high) / 2)
+  return Math.min(BPM_DOMAIN.max, Math.max(BPM_DOMAIN.min, middle))
+}
+
+/** The tempo in words, for the text by the slider. */
+export function tempoLabel(tempo: number | null): string {
+  return tempo === null ? 'Any BPM' : `${String(tempo)} BPM ±${String(BPM_SPREAD)}`
+}
+
+/** The limits around a tempo in words, for the chip. */
+export function rangeLabel(tempo: number): string {
+  const { min, max } = rangeAround(tempo)
+  return `${String(min)} to ${String(max)} BPM`
 }
