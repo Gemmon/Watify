@@ -56,7 +56,7 @@ import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatCard
-import app.watify.ui.menu.BackAndMenuButtons
+import app.watify.ui.menu.MenuButton
 import app.watify.ui.player.currentTrackId
 import app.watify.ui.tracks.LoadMoreEffect
 import app.watify.ui.tracks.LocalBlockedUsers
@@ -67,7 +67,7 @@ import kotlinx.coroutines.flow.filter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions, onBack: () -> Unit) {
+internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val results = withoutBlocked(state.results)
     val blocked = LocalBlockedUsers.current
@@ -90,7 +90,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions, onBac
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { BackAndMenuButtons(onBack) },
+                navigationIcon = { MenuButton() },
                 title = {
                     TextField(
                         value = state.form.query,

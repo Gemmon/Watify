@@ -34,7 +34,7 @@ Every start is what a listener remembers playing, including the one they skipped
 
 - The window that folds repeats runs over all of the caller's visible starts in the last 180 days on every page: fine for this MVP's size, to be revisited if a listener has hundreds of thousands of events.
 - `played_at` is client time, as `occurred_at` is everywhere: a device with a wrong clock files its listens on the wrong day.
-- The Android client has the generated call but no screen yet.
+- The Android app shows the same list on a History screen in the menu, grouped by local day with the time of each listen and played with source `playlist`.
 
 ## Sources
 

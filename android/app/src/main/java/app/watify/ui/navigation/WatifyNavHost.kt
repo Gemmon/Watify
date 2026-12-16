@@ -63,6 +63,7 @@ import androidx.navigation.toRoute
 import app.watify.AppContainer
 import app.watify.core.session.User
 import app.watify.data.account.SessionState
+import app.watify.data.history.HistoryEntry
 import app.watify.data.legal.LegalDoc
 import app.watify.data.playlists.Playlist
 import app.watify.data.safety.ReportTarget
@@ -84,6 +85,7 @@ import app.watify.ui.browse.BrowseScreen
 import app.watify.ui.browse.BrowseViewModel
 import app.watify.ui.common.OwnListViewModel
 import app.watify.ui.common.WatIcons
+import app.watify.ui.history.HistoryScreen
 import app.watify.ui.home.HomeScreen
 import app.watify.ui.home.HomeViewModel
 import app.watify.ui.legal.LegalScreen
@@ -351,10 +353,10 @@ private fun Screens(
             )
         }
         composable<SearchRoute> {
-            SearchScreen(vm { SearchViewModel(container.tracksRepository, translator) }, actions, back)
+            SearchScreen(vm { SearchViewModel(container.tracksRepository, translator) }, actions)
         }
         composable<BrowseRoute> {
-            BrowseScreen(vm { BrowseViewModel(container.tracksRepository, translator) }, actions, back)
+            BrowseScreen(vm { BrowseViewModel(container.tracksRepository, translator) }, actions)
         }
         composable<LibraryRoute> { entry ->
             val listVm = vm {
@@ -367,7 +369,6 @@ private fun Screens(
                 onOpenPlaylist = openPlaylist,
                 onNewPlaylist = { navController.navigate(NewPlaylistRoute) },
                 onLogin = openLogin,
-                onBack = back,
                 flash = flashOf(entry, onFlash = listVm::refresh),
                 onFlashShown = { entry.savedStateHandle[FLASH_KEY] = null },
             )
@@ -378,7 +379,15 @@ private fun Screens(
                     container.likesRepository.list(cursor = cursor)
                 }
             }
-            LikesScreen(listVm, actions, onLogin = openLogin, onBack = back)
+            LikesScreen(listVm, actions, onLogin = openLogin)
+        }
+        composable<HistoryRoute> {
+            val listVm = vm {
+                OwnListViewModel(container.accountRepository, translator, HistoryEntry::key) { cursor ->
+                    container.historyRepository.list(cursor = cursor)
+                }
+            }
+            HistoryScreen(listVm, actions, onLogin = openLogin)
         }
         composable<ProfileRoute> { entry ->
             val userId = entry.toRoute<ProfileRoute>().userId
@@ -749,6 +758,7 @@ private fun NavHostController.navigateFromMenu(destination: MenuDestination, use
         MenuDestination.Upload -> UploadRoute
         MenuDestination.Library -> LibraryRoute
         MenuDestination.Likes -> LikesRoute
+        MenuDestination.History -> HistoryRoute
         MenuDestination.NewPlaylist -> NewPlaylistRoute
         MenuDestination.MyProfile -> ProfileRoute(userId ?: return)
         MenuDestination.Settings -> SettingsRoute
@@ -778,6 +788,7 @@ private fun menuDestinationOf(entry: NavBackStackEntry, userId: String?): MenuDe
         d.hasRoute<BrowseRoute>() -> MenuDestination.Browse
         d.hasRoute<LibraryRoute>() -> MenuDestination.Library
         d.hasRoute<LikesRoute>() -> MenuDestination.Likes
+        d.hasRoute<HistoryRoute>() -> MenuDestination.History
         d.hasRoute<ProfileRoute>() ->
             MenuDestination.MyProfile.takeIf { entry.toRoute<ProfileRoute>().userId == userId }
         else -> null
@@ -787,4 +798,4 @@ private fun menuDestinationOf(entry: NavBackStackEntry, userId: String?): MenuDe
 /** M1: only these have the menu and its gesture. */
 private fun isMainScreen(d: NavDestination): Boolean =
     d.hasRoute<HomeRoute>() || d.hasRoute<SearchRoute>() || d.hasRoute<BrowseRoute>() ||
-        d.hasRoute<LibraryRoute>() || d.hasRoute<LikesRoute>() || d.hasRoute<ProfileRoute>()
+        d.hasRoute<LibraryRoute>() || d.hasRoute<LikesRoute>() || d.hasRoute<HistoryRoute>()
