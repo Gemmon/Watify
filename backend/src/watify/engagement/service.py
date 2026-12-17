@@ -305,17 +305,31 @@ async def roll_up_old_events(session: AsyncSession) -> int:
 
 # Plays are the raw ends of 30 s or more plus the rolled-up days; both are read in one
 # statement (one snapshot), and the roll-up moves rows in one statement, so no play is
-# missed or counted twice. Tracks with no activity and no row are left out; a row whose
-# counts fell to zero (an unlike) is updated.
+# missed or counted twice. Likes never touch these tables, so the plays are counted before
+# the write lock: likes wait only for the short like count and upsert below.
+_COUNT_PLAYS = text(
+    """
+    CREATE TEMPORARY TABLE recount_plays ON COMMIT DROP AS
+    SELECT track_id, sum(plays) AS plays
+    FROM (
+      SELECT track_id, count(*) AS plays FROM listen_events
+        WHERE event = 'end' AND listened_ms >= :threshold GROUP BY track_id
+      UNION ALL
+      SELECT track_id, sum(plays) FROM listen_daily GROUP BY track_id
+    ) p
+    GROUP BY track_id
+    """
+)
+
+# Tracks with no activity and no row are left out; a row whose counts fell to zero (an
+# unlike) is updated. Every row gets the time the plays were counted, which the API shows as
+# the age of its play count.
 _REFRESH_STATS = text(
     """
     WITH counts AS (
       SELECT c.track_id, sum(c.plays) AS plays, sum(c.likes) AS likes
       FROM (
-        SELECT track_id, count(*) AS plays, 0 AS likes FROM listen_events
-          WHERE event = 'end' AND listened_ms >= :threshold GROUP BY track_id
-        UNION ALL
-        SELECT track_id, sum(plays), 0 FROM listen_daily GROUP BY track_id
+        SELECT track_id, plays, 0 AS likes FROM recount_plays
         UNION ALL
         SELECT track_id, 0, count(*) FROM likes GROUP BY track_id
         UNION ALL
@@ -327,7 +341,7 @@ _REFRESH_STATS = text(
       ORDER BY t.id FOR KEY SHARE OF t
     )
     INSERT INTO track_stats (track_id, play_count, like_count, plays_counted_at, updated_at)
-    SELECT id, plays, likes, statement_timestamp(), statement_timestamp() FROM pinned
+    SELECT id, plays, likes, CAST(:counted_at AS timestamptz), statement_timestamp() FROM pinned
     ON CONFLICT (track_id) DO UPDATE SET play_count = EXCLUDED.play_count,
       like_count = EXCLUDED.like_count, plays_counted_at = EXCLUDED.plays_counted_at,
       updated_at = EXCLUDED.updated_at
@@ -337,6 +351,8 @@ _REFRESH_STATS = text(
 
 async def refresh_track_stats(session: AsyncSession) -> None:
     """Recompute `track_stats` (plays of 30 s or more, likes) for every track with any."""
+    counted_at = (await session.execute(text("SELECT statement_timestamp()"))).scalar_one()
+    await session.execute(_COUNT_PLAYS, {"threshold": PLAY_THRESHOLD_MS})
     await stats.lock_writes(session)
-    await session.execute(_REFRESH_STATS, {"threshold": PLAY_THRESHOLD_MS})
+    await session.execute(_REFRESH_STATS, {"counted_at": counted_at})
     await session.commit()

@@ -151,4 +151,4 @@ async def get_my_feed(
     )
     page = build_page(rows, params.limit, key=lambda row: (row.published_at, row.id))
     answers = await track_answers(session, storage, settings, page.items, user.id)
-    return Page[Track](items=list(answers.values()), next_cursor=page.next_cursor)
+    return Page[Track](items=[answers[row.id] for row in page.items], next_cursor=page.next_cursor)

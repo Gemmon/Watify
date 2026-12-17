@@ -182,7 +182,7 @@ async def list_tracks(
     answers = await track_answers(
         session, storage, settings, (hit.track for hit in page_hits), viewer_id
     )
-    items = list(answers.values())
+    items = [answers[hit.track.id] for hit in page_hits]
     next_cursor = (
         encode_cursor((page_hits[-1].sort_key, page_hits[-1].track.id))
         if len(hits) > params.limit
@@ -229,7 +229,7 @@ async def list_user_tracks(
     answers = await track_answers(
         session, storage, settings, (hit.track for hit in page_hits), viewer_id
     )
-    items = list(answers.values())
+    items = [answers[hit.track.id] for hit in page_hits]
     next_cursor = (
         encode_cursor((page_hits[-1].sort_key, page_hits[-1].track.id))
         if len(hits) > params.limit

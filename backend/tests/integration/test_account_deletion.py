@@ -973,3 +973,43 @@ def test_requesting_deletion_twice_queues_one_job(db: Engine, migrated_database_
         )
         == 1
     )
+
+
+def test_erasure_waits_for_a_draft_discard_instead_of_deadlocking(
+    app: FastAPI, db: Engine, migrated_database_url: str
+) -> None:
+    """A discard holds KEY SHARE on its owner, then locks the draft: erasure must queue first."""
+    storage = storage_of(app)
+    user = create_user(db)
+    draft = make_track(db, user, status="draft")
+    set_row(db, "UPDATE users SET status = 'deleted' WHERE id = :id", id=user)
+
+    async def race() -> str:
+        engine = create_async_engine(migrated_database_url)
+        sessions = async_sessionmaker[AsyncSession](engine, expire_on_commit=False)
+        try:
+            async with sessions() as discard, asyncio.timeout(20):
+                me = (await discard.execute(text("SELECT pg_backend_pid()"))).scalar_one()
+                await discard.execute(
+                    text("SELECT id FROM users WHERE id = :id FOR KEY SHARE"), {"id": user}
+                )
+                erasure = asyncio.create_task(delete_account(sessions, storage, user))
+                waiting = text(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
+                    "WHERE :me = ANY(pg_blocking_pids(pid)))"
+                )
+                while not (await discard.execute(waiting, {"me": me})).scalar_one():
+                    assert not erasure.done(), "erasure must wait for the discard's owner lock"
+                    await asyncio.sleep(0.01)
+                # Before the fix erasure already held the draft here, and this failed.
+                await discard.execute(
+                    text("SELECT id FROM tracks WHERE id = :id FOR UPDATE NOWAIT"), {"id": draft}
+                )
+                await discard.commit()
+                return await erasure
+        finally:
+            await engine.dispose()
+
+    assert run(race()) == "deleted"
+    assert scalar(db, "SELECT count(*) FROM users WHERE id = :id", id=user) == 0
+    assert scalar(db, "SELECT count(*) FROM tracks WHERE id = :id", id=draft) == 0

@@ -87,6 +87,11 @@ _IS_ADMIN = text("SELECT role = 'admin' FROM users WHERE id = :id")
 _USER_ROW = text(
     "SELECT email, status, avatar_key, banned_until FROM users WHERE id = :id FOR NO KEY UPDATE"
 )
+# Erasure takes the user row FOR UPDATE before any owned track. A draft discard holds KEY SHARE
+# on the user before it locks the track, so it waits here instead of deadlocking at the delete.
+_ERASED_USER_ROW = text(
+    "SELECT email, status, avatar_key, banned_until FROM users WHERE id = :id FOR UPDATE"
+)
 _STRIKES = text("SELECT count(*) FROM strikes WHERE user_id = :id AND kind = 'copyright'")
 # A lasting row (no `expires_at`) is never shortened by a suspension; two suspensions keep the
 # later end.
@@ -477,7 +482,7 @@ async def _erase(
     )
     async with sessionmaker() as session:
         await stats.lock_writes(session)
-        user = (await session.execute(_USER_ROW, {"id": user_id})).first()
+        user = (await session.execute(_ERASED_USER_ROW, {"id": user_id})).first()
         if user is None:
             return False
         await _remove_rows(session, user_id, user.email, keep_evidence=keep_evidence, audit=audit)

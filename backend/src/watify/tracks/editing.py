@@ -211,8 +211,8 @@ async def discard_draft(
     session: AsyncSession, storage: Storage, track_id: UUID, owner_id: UUID
 ) -> None:
     """Delete a draft with its objects and parts; 409 once the upload has ended. Commits."""
-    # discarded_uploads references the owner. Acquire that lock before locking the track,
-    # matching account erasure, which locks the user before cascading to owned tracks.
+    # discarded_uploads references the owner. Acquire that lock before locking the track:
+    # account erasure locks the user FOR UPDATE before its owned tracks, so the two queue.
     await session.execute(
         text("SELECT id FROM users WHERE id = :owner FOR KEY SHARE"), {"owner": owner_id}
     )
