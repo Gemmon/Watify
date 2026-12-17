@@ -2,6 +2,7 @@ package app.watify.ui.testing
 
 import app.watify.core.ApiResult
 import app.watify.core.settings.SettingsStore
+import app.watify.core.settings.TempoTickStore
 import app.watify.core.settings.ThemeChoice
 import app.watify.data.Page
 import app.watify.data.home.HomeRepository
@@ -271,5 +272,19 @@ class FakeSettingsStore(var loadResult: ThemeChoice = ThemeChoice.System) : Sett
     override suspend fun setTheme(choice: ThemeChoice) {
         setThemeCalls += choice
         theme.value = choice
+    }
+}
+
+/** Remembers what was set, as the DataStore one would; [stored] is what [load] finds. */
+class FakeTempoTickStore(var stored: Boolean = true) : TempoTickStore {
+    override val on = MutableStateFlow(true)
+    val setCalls = mutableListOf<Boolean>()
+
+    override suspend fun load(): Boolean = stored.also { on.value = it }
+
+    override suspend fun set(on: Boolean) {
+        setCalls += on
+        stored = on
+        this.on.value = on
     }
 }

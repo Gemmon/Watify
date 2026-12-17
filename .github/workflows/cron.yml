@@ -9,8 +9,10 @@ name: Cron
 
 on:
   schedule:
-    # Every six hours, off the hour (GitHub delays runs at :00 most).
-    - cron: "17 */6 * * *"
+    # Once a day at 03:17 UTC, off the hour (GitHub delays runs at :00 most). Daily, not
+    # every six hours, to save Actions minutes (D-079): a stuck upload or analysis is picked
+    # up again within a day.
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 concurrency:

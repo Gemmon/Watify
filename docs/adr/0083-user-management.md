@@ -1,4 +1,4 @@
-# D-081. User management and timed suspensions
+# D-083. User management and timed suspensions
 
 - Status: accepted scope, implementation choices for owner review
 - Date: 2026-12-16

@@ -546,7 +546,7 @@ Worker: claude-sonnet-5-5 · high
 - Admin role; `GET /admin/moderation` (reports and held tracks), `POST /admin/moderation/{id}/actions` (remove, restore, warn, ban, uphold copyright strike), `audit_log` for every action.
 - Strikes: 3 upheld copyright strikes set `upload_banned`; strikes and bans survive account deletion through `banned_identities` (#16).
 - Playlists: `removed_at`, `removed_by`, admin remove and restore. Profiles: admin clears bio and avatar (`profile_cleared_at`), logged in `audit_log`.
-- The first admin comes only from `python -m watify.admin promote <email>` (logged). [D-081](../adr/0081-user-management.md) adds an API for existing admins to manage later assignments.
+- The first admin comes only from `python -m watify.admin promote <email>` (logged). [D-083](../adr/0083-user-management.md) adds an API for existing admins to manage later assignments.
 - Extend the visibility helper from #9 with blocks (both ways) and removals, so every read path applies them.
 
 **Decisions:** D-019, D-029

@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import app.watify.api.models.HTTPValidationError
 import app.watify.api.models.ListenBatch
 import app.watify.api.models.ListenBatchResult
+import app.watify.api.models.PageHistoryEntry
 import app.watify.api.models.PageLikedTrack
 import app.watify.api.models.Problem
 
@@ -29,6 +30,23 @@ interface EngagementApi {
      */
     @PUT("tracks/{track_id}/like")
     suspend fun likeTrack(@Path("track_id") trackId: java.util.UUID): Response<Unit>
+
+    /**
+     * GET me/history
+     * The caller&#39;s listening history, newest first
+     * One entry per listen the caller started; starts of the same track in a row are one entry, at the latest. Covers the last 180 days, after which raw listen events are rolled up. Private to the caller. Tracks the caller may no longer see are left out.
+     * Responses:
+     *  - 200: Successful Response
+     *  - 400: Bad Request
+     *  - 401: Unauthorized
+     *  - 422: Validation Error
+     *
+     * @param cursor &#x60;next_cursor&#x60; from the previous page (optional)
+     * @param limit Items per page (optional, default to 20)
+     * @return [PageHistoryEntry]
+     */
+    @GET("me/history")
+    suspend fun listMyHistory(@Query("cursor") cursor: kotlin.String? = null, @Query("limit") limit: kotlin.Int? = 20): Response<PageHistoryEntry>
 
     /**
      * GET me/likes

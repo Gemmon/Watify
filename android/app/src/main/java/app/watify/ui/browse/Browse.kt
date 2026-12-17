@@ -37,7 +37,7 @@ import app.watify.data.tracks.TracksRepository
 import app.watify.player.queue.ListenSource
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.Pager
-import app.watify.ui.menu.BackAndMenuButtons
+import app.watify.ui.menu.MenuButton
 import app.watify.ui.player.currentTrackId
 import app.watify.ui.tracks.LoadMoreEffect
 import app.watify.ui.tracks.RowActions
@@ -143,14 +143,14 @@ class BrowseViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions, onBack: () -> Unit) {
+internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val list = withoutBlocked(state.tracks)
     val currentId = currentTrackId(actions.player)
     val listState = rememberLazyListState()
     LoadMoreEffect(listState, list, onLoadMore = viewModel::loadMore)
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Browse") }, navigationIcon = { BackAndMenuButtons(onBack) }) },
+        topBar = { TopAppBar(title = { Text("Browse") }, navigationIcon = { MenuButton() }) },
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = list.isRefreshing,

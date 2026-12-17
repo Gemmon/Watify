@@ -1,4 +1,4 @@
-"""Finishing an upload whose client is gone (U5, D-070, D-074).
+"""Finishing an upload whose client is gone (U5, D-082, D-074).
 
 Storage tells nobody that a PUT ended, so the worker looks. Every draft gets a delayed job
 `tracks.finish_upload` (`watify.tracks.service.watch_upload`), and queueing it wakes the
@@ -102,14 +102,32 @@ async def look_for_upload(
 
 
 async def finish_arrived_uploads(
-    sessions: async_sessionmaker[AsyncSession], storage: Storage
+    sessions: async_sessionmaker[AsyncSession],
+    storage: Storage,
+    unchecked: set[UUID] | None = None,
 ) -> int:
-    """`check_upload` for every open draft; returns how many were finished or rejected."""
+    """`check_upload` for every open draft; returns how many were finished or rejected.
+
+    A storage error on one draft is logged and that draft is added to `unchecked`, so the
+    caller keeps it; the other drafts are still checked.
+    """
     async with sessions() as session:
         ids = list((await session.execute(_OPEN_DRAFTS)).scalars())
     ended = 0
     for track_id in ids:
         async with sessions() as session:
-            found = await check_upload(session, storage, track_id)
+            try:
+                found = await check_upload(session, storage, track_id)
+            except (BotoCoreError, ClientError) as error:
+                # The type alone: the message may name a URL.
+                logger.warning(
+                    "storage error while finishing an arrived upload",
+                    track_id=str(track_id),
+                    error=type(error).__name__,
+                )
+                await session.rollback()
+                if unchecked is not None:
+                    unchecked.add(track_id)
+                continue
         ended += found in (Arrival.FINISHED, Arrival.REJECTED)
     return ended

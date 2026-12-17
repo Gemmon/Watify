@@ -85,9 +85,9 @@ erDiagram
 | display_name | text | no | Shown as artist name; trigram-indexed; part of the search document |
 | bio | text | yes | Profile field (plan.md § 6) |
 | avatar_key | text | yes | Storage key of the avatar |
-| role | text | no | `user` (default) or `admin`; admin gates `/admin/*` (#26) and is set by the admin role endpoint or `python -m watify.admin promote <email>`, both audit-logged (D-081) |
+| role | text | no | `user` (default) or `admin`; admin gates `/admin/*` (#26) and is set by the admin role endpoint or `python -m watify.admin promote <email>`, both audit-logged (D-083) |
 | status | text | no | `active` (default), `banned` or `deleted`; `deleted` blocks login while `delete_account` runs (#16) |
-| banned_until | timestamptz | yes | Deadline for a temporary suspension. Null with `status = banned` means permanent (0015, D-081). |
+| banned_until | timestamptz | yes | Deadline for a temporary suspension. Null with `status = banned` means permanent (0015, D-083). |
 | upload_banned | boolean | no | Default false; set by the third upheld copyright strike (#26) |
 | profile_cleared_at | timestamptz | yes | Set when an admin clears the bio and avatar (#26) |
 | created_at | timestamptz | no | Default `now()` |
@@ -177,7 +177,7 @@ Every published version of the terms of use (D-029). The current version is the 
 | status | text | no | `draft` (default), `uploaded`, `processing`, `ready`, `published`, `rejected`, `failed`, `held_for_review`, `removed`; legal moves in `watify.domain.tracks.ALLOWED`, written only by `watify.tracks.service.change_status` (D-037) |
 | status_reason | text | yes | Rejection, failure or hold reason: `too_large`, `not_audio` (#9), `too_long` (#10), `processing_error`, a hold reason (#12); shown to the owner only |
 | visibility | text | no | `public` (default) or `private`; others see a track only when it is `published` and `public` (`watify.visibility`, D-037) |
-| publish_when_ready | boolean | no | Default `false`; the worker publishes the track in the transaction that makes it ready, if its owner may still upload (0010, D-070); shown to the owner only |
+| publish_when_ready | boolean | no | Default `false`; the worker publishes the track in the transaction that makes it ready, if its owner may still upload (0010, D-082); shown to the owner only |
 | duration_ms | integer | yes | From ffprobe; not negative |
 | published_at | timestamptz | yes | Feed and "new" sort key |
 | matched_track_id | uuid | yes | Duplicate evidence; unused since D-062 (no duplicate check), kept until a contract migration; FK `tracks`, ON DELETE SET NULL |
@@ -228,7 +228,7 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 | variant | text | yes | Cover size `512` or `256`; null for the other kinds |
 | storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4); cleared when the object is deleted (originals after 7 days). The `original` row is created with the draft (#9); the uploaded cover `cover-original` gets no row: the worker turns it into the two `cover` rows and deletes it (#10) |
 | size_bytes | bigint | yes | Set after the HEAD check at `complete` (D-017); not negative |
-| sha256 | text | yes | Lower-case hex SHA-256 of the file; no longer a duplicate key since D-062, and null on new `original` rows since D-069 |
+| sha256 | text | yes | Lower-case hex SHA-256 of the file; no longer a duplicate key since D-062, and null on new `original` rows since D-081 |
 | fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis; never written since D-062 (no duplicate check) |
 | object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays with `sha256` |
 | delete_after | timestamptz | yes | Originals: 7 days after the analysis job ends, done or failed (D-016, D-051), since it reads the original; the periodic `tracks.delete_expired_originals` job then deletes the object (#10) |
@@ -480,7 +480,7 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 | status | text | no | `open` (default) or `resolved` |
 | created_at | timestamptz | no | |
 | resolved_at | timestamptz | yes | |
-| outcome | text | yes | `action_taken` or `no_action` when resolved. Older resolutions may have no stored outcome (D-081). |
+| outcome | text | yes | `action_taken` or `no_action` when resolved. Older resolutions may have no stored outcome (D-083). |
 
 - Keys and indexes: index (`status`, `created_at`); index (`target_type`, `target_id`); index `reporter_id`; index (`reporter_id`, `created_at`, `id`) for My reports.
 
@@ -495,7 +495,7 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 | target_id | uuid | no | Polymorphic, no foreign key |
 | action | text | no | `remove`, `restore`, `clear_profile`, `warn`, `ban`, `suspend` or `uphold_copyright_strike`; `remove` and `restore` apply to tracks, comments and playlists, `clear_profile` clears a user's bio and avatar (#26) |
 | note | text | yes | Internal moderation note |
-| reason_for_user | character varying(500) | yes | Plain text for the subject of a ban or suspension. Cleared on account deletion (D-081). |
+| reason_for_user | character varying(500) | yes | Plain text for the subject of a ban or suspension. Cleared on account deletion (D-083). |
 | created_at | timestamptz | no | |
 
 - Keys and indexes: index (`target_type`, `target_id`); index `moderator_id`; index `report_id`.

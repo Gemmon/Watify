@@ -23,6 +23,7 @@
 """
 
 import asyncio
+from collections.abc import Collection
 from datetime import timedelta
 from typing import Final
 from uuid import UUID
@@ -59,8 +60,9 @@ _STALE_DRAFTS = text(
     "SELECT id FROM tracks WHERE status = 'draft' AND created_at < now() - :ttl "
     "AND upload_expires_at < now() - :in_flight "
     "AND (details_pending OR updated_at < now() - :in_flight) "
+    "AND NOT (id = ANY(:keep)) "
     "ORDER BY created_at LIMIT :limit FOR UPDATE SKIP LOCKED"
-)
+).bindparams(bindparam("keep", type_=ARRAY(PG_UUID(as_uuid=True))))
 _DELETE_DRAFTS = text("DELETE FROM tracks WHERE id = ANY(:ids) AND status = 'draft'").bindparams(
     bindparam("ids", type_=ARRAY(PG_UUID(as_uuid=True)))
 )
@@ -113,8 +115,12 @@ async def finish_upload_job(context: queue.JobContext, track_id: str) -> str | N
     return found.value if found is not None else None
 
 
-async def delete_stale_drafts(session: AsyncSession, storage: Storage) -> int:
+async def delete_stale_drafts(
+    session: AsyncSession, storage: Storage, keep: Collection[UUID] = ()
+) -> int:
     """Delete drafts older than DRAFT_TTL and their objects, in batches; returns how many.
+
+    Drafts in `keep` stay: their arrival could not be checked, so they may hold a finished upload.
 
     Each batch locks its rows, deletes the objects, then the rows, and commits, so a
     `complete` racing with it waits for the batch, and a crash repeats only that batch.
@@ -125,7 +131,12 @@ async def delete_stale_drafts(session: AsyncSession, storage: Storage) -> int:
             (
                 await session.execute(
                     _STALE_DRAFTS,
-                    {"ttl": DRAFT_TTL, "in_flight": UPLOAD_IN_FLIGHT, "limit": STALE_DRAFTS_BATCH},
+                    {
+                        "ttl": DRAFT_TTL,
+                        "in_flight": UPLOAD_IN_FLIGHT,
+                        "limit": STALE_DRAFTS_BATCH,
+                        "keep": list(keep),
+                    },
                 )
             ).scalars()
         )
@@ -143,14 +154,15 @@ async def delete_stale_drafts(session: AsyncSession, storage: Storage) -> int:
 async def delete_stale_drafts_job(context: queue.JobContext) -> int:
     """Periodic job: finish what has arrived, then delete drafts older than 24 hours.
 
-    One job, so that an upload is never deleted because finishing it failed: an error in the
-    first step ends the job before the second.
+    One job, so that an upload is never deleted because finishing it failed: a draft whose
+    storage check failed is kept until a later run, and the other drafts are still cleaned up.
     """
     resources = queue.resources(context)
     storage = Storage(resources.settings)
-    await finish_arrived_uploads(resources.sessionmaker, storage)
+    unchecked: set[UUID] = set()
+    await finish_arrived_uploads(resources.sessionmaker, storage, unchecked)
     async with resources.sessionmaker() as session:
-        deleted = await delete_stale_drafts(session, storage)
+        deleted = await delete_stale_drafts(session, storage, keep=unchecked)
         await delete_discarded(session, storage)
     return deleted
 

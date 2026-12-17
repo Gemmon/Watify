@@ -41,7 +41,7 @@ ALLOWED: Final[Mapping[TrackStatus, frozenset[TrackStatus]]] = {
     # Processing ends: playable, not audio or over the limits, out of retries, or a
     # duplicate held for a moderator (#12).
     S.PROCESSING: frozenset({S.READY, S.REJECTED, S.FAILED, S.HELD_FOR_REVIEW}),
-    # The owner publishes, or the worker for them (`publish_when_ready`, D-070); a later check (#12)
+    # The owner publishes, or the worker for them (`publish_when_ready`, D-082); a later check (#12)
     # or a moderator (#26) can still step in.
     S.READY: frozenset({S.PUBLISHED, S.HELD_FOR_REVIEW, S.REMOVED}),
     S.PUBLISHED: frozenset({S.HELD_FOR_REVIEW, S.REMOVED}),

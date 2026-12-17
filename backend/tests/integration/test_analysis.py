@@ -209,7 +209,7 @@ def test_ready_comes_before_analysis_and_queues_the_analysis_job(
 
     # Ready and playable, with nothing analysed yet and the job waiting.
     assert analyze_jobs(db, track_id) == ["todo"]
-    # Behind any upload that still has to become playable (D-069).
+    # Behind any upload that still has to become playable (D-081).
     queued = one(
         db,
         "SELECT priority FROM procrastinate_jobs WHERE task_name = 'tracks.analyze_track' "

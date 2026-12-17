@@ -7,11 +7,11 @@
 
 ## Context
 
-After D-069 most of the time to make a track playable went into `loudnorm`, which applies the loudness. On most real music it left its linear mode and adjusted the volume through the song. Three versions of four tracks were made to listen to: A, the sound so far; B, one gain and a limiter; C, the same with ffmpeg's fast AAC coder.
+After D-081 most of the time to make a track playable went into `loudnorm`, which applies the loudness. On most real music it left its linear mode and adjusted the volume through the song. Three versions of four tracks were made to listen to: A, the sound so far; B, one gain and a limiter; C, the same with ffmpeg's fast AAC coder.
 
 ## Decision
 
-- Option B. Pass 2 is one gain for the whole track to -14 LUFS, `aresample=48000`, then `alimiter` with a ceiling of 0.84 (about -1.5 dBFS). It replaces `loudnorm` (amends D-018, D-041 and D-069).
+- Option B. Pass 2 is one gain for the whole track to -14 LUFS, `aresample=48000`, then `alimiter` with a ceiling of 0.84 (about -1.5 dBFS). It replaces `loudnorm` (amends D-018, D-041 and D-081).
 - The AAC coder stays ffmpeg's default, not the fast one.
 - Silence (below -60 LUFS) still gets neither gain nor limiter.
 
@@ -30,9 +30,10 @@ Measuring and encoding a 4-minute track now takes about 12 s on one CPU (mean of
 - Very spiky tracks lose some attack and may end up quieter than the target.
 - Busy electronic music encodes slowest: one track took 20 s.
 - Tracks processed earlier keep their sound.
+- The waveform is an estimate: the original's peaks times the gain, capped at the limiter's ceiling (0.84), since the stream is not decoded again (D-081).
 
 ## Sources
 
-- D-018, D-041, D-069
+- D-018, D-041, D-081
 - [ffmpeg `alimiter`](https://ffmpeg.org/ffmpeg-filters.html#alimiter)
 - [Audio pipeline](../architecture/audio-pipeline.md)

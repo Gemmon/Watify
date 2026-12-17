@@ -5,7 +5,7 @@ runs one job at a time on its event loop. In a temporary directory it:
 
 1. downloads the original;
 2. probes it with ffprobe: no audio stream, or longer than 20 minutes → `Rejected`;
-3. decodes it once for two things (D-069): the loudness (ffmpeg `ebur128`, pass 1) and,
+3. decodes it once for two things (D-081): the loudness (ffmpeg `ebur128`, pass 1) and,
    through a pipe, one maximum per `PEAK_BLOCK` samples for the waveform (numpy, bounded
    memory);
 4. encodes AAC-LC 160 kbps, 48 kHz stereo `.m4a` with faststart, brought to -14 LUFS by
@@ -286,13 +286,19 @@ def encode_stream(source: Path, target: Path, measured: Loudness) -> None:
 type Blocks = np.ndarray[Any, np.dtype[np.float32]]
 
 
-def reduce_peaks(blocks: Blocks, bins: int = PEAK_BINS, gain: float = 1.0) -> list[float]:
-    """`bins` max-abs values in [0, 1] from per-block maxima (short files repeat blocks)."""
+def reduce_peaks(
+    blocks: Blocks, bins: int = PEAK_BINS, gain: float = 1.0, ceiling: float = 1.0
+) -> list[float]:
+    """`bins` max-abs values in [0, `ceiling`] from per-block maxima (short files repeat blocks).
+
+    The stream's waveform is the original's maxima times the gain, capped at the limiter's
+    ceiling (D-072): an estimate of the stream, which is not decoded again.
+    """
     if blocks.size == 0:
         return [0.0] * bins
     edges = np.linspace(0, blocks.size, bins + 1).astype(np.int64)[:-1]
     peaks = np.maximum.reduceat(blocks, np.minimum(edges, blocks.size - 1))
-    return [round(float(v), PEAK_DECIMALS) for v in np.clip(peaks * gain, 0.0, 1.0)]
+    return [round(float(v), PEAK_DECIMALS) for v in np.clip(peaks * gain, 0.0, ceiling)]
 
 
 @dataclass(frozen=True)
@@ -325,7 +331,7 @@ def measure(path: Path) -> Measurement:
     """Pass 1: decode the first audio stream once, for its loudness and its waveform.
 
     ebur128 measures what loudnorm's own first pass does in about a fifth of the time
-    (D-069). The waveform is 8 kHz mono through a pipe; stderr goes to a file, so a chatty
+    (D-081). The waveform is 8 kHz mono through a pipe; stderr goes to a file, so a chatty
     decoder cannot fill a second pipe and block.
     """
     graph = (
@@ -457,7 +463,9 @@ class Transcoder:
 
         peaks = work / "peaks.json"
         with stage("peaks"):
-            bins = reduce_peaks(measurement.blocks, gain=normalise_gain(measured))
+            bins = reduce_peaks(
+                measurement.blocks, gain=normalise_gain(measured), ceiling=LIMITER_CEILING
+            )
             peaks.write_text(json.dumps(bins, separators=(",", ":")), "utf-8")
 
         with stage("upload"):

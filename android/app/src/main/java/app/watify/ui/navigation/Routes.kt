@@ -24,6 +24,10 @@ data object LibraryRoute
 @Serializable
 data object LikesRoute
 
+/** The signed-in user's listening history (#112). */
+@Serializable
+data object HistoryRoute
+
 @Serializable
 data class ProfileRoute(val userId: String)
 

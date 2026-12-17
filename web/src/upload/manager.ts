@@ -66,6 +66,8 @@ export interface TaskView {
   refusal?: string
   notice?: string
   closed?: boolean
+  /** Details are saved: the server may finish the upload now, so it is no longer cancelled here. */
+  detailsSaved?: boolean
 }
 
 export interface UploadHandoff {
@@ -188,7 +190,9 @@ function canResend(error: unknown) {
   return problemType(error, 'upload-not-found') || problemType(error, 'upload-url-expired')
 }
 
-function discard(id: string, token: string) {
+const alreadyFinished = 'This upload already finished. View track status.'
+
+function discard(id: string, token: string): Promise<Response | undefined> {
   // Keep the request alive if an unsubmitted form is abandoned by closing the page.
   return fetch('/api/tracks/' + encodeURIComponent(id), {
     method: 'DELETE',
@@ -229,11 +233,27 @@ export async function cancelUpload(id: string) {
     sync(useUpload.getState().tasks.filter((row) => row.id !== id))
     return
   }
+  const index = useUpload.getState().tasks.findIndex((row) => row.id === id)
   removeTask(current)
   try {
     if (current.draft) {
-      await discard(current.draft.track.id, current.token)
-      if (current.durable) await removeSavedUpload(current.draft.track.id).catch(() => undefined)
+      const draftId = current.draft.track.id
+      const answer = await discard(draftId, current.token)
+      if (current.durable) await removeSavedUpload(draftId).catch(() => undefined)
+      if (answer?.status === 409) {
+        // The server already took the track (it left `draft`): it was not cancelled.
+        const rows = [...useUpload.getState().tasks]
+        rows.splice(index < 0 ? rows.length : index, 0, {
+          ...current.view,
+          submitted: true,
+          closed: true,
+          saving: false,
+          sending: false,
+          resultId: draftId,
+          notice: alreadyFinished,
+        })
+        sync(rows)
+      }
     }
   } finally {
     current.lockController.abort()
@@ -538,7 +558,7 @@ function finish(current: Task, submission: Submission) {
           throwOnError: true,
         })
         current.saved = true
-        render(current, { saving: false }, true)
+        render(current, { saving: false, detailsSaved: true }, true)
       }
       if (sending) await sending.catch(() => undefined)
       else if (listed) await sendAudio(current, listed)
@@ -604,11 +624,7 @@ async function fail(current: Task, error: unknown) {
   ) {
     await closeTask(current, { resultId: id, notice: uploadError(error) }, true)
   } else if (id && problemType(error, 'illegal-transition')) {
-    await closeTask(
-      current,
-      { resultId: id, notice: 'This upload already finished. View track status.' },
-      true,
-    )
+    await closeTask(current, { resultId: id, notice: alreadyFinished }, true)
   } else if (id && (problemType(error, 'upload-draft-expired') || hasStatus(error, 404))) {
     await closeTask(current, {
       notice: 'This upload is unavailable. Choose the file again to start a new upload.',
@@ -723,14 +739,37 @@ export function monitorUploads() {
       return removeOwnerUploads(id).catch(() => undefined)
     }
   }
+  /**
+   * A session can end without a sign-out: a refresh that fails offline clears it. Stop the
+   * transfers but keep the saved copies and the drafts, so that signing in again as the same
+   * user resumes them (D-078). Only a sign-out, or another user signing in, forgets them.
+   */
+  let paused: string | null = null
+  function pauseOwner(id: string) {
+    restoring?.abort()
+    for (const current of tasks.values()) {
+      if (current.owner !== id) continue
+      tasks.delete(current.view.id)
+      current.controller.abort()
+      current.lockController.abort()
+      copies.delete(current)
+    }
+    useUpload.setState(empty, true)
+  }
   resume()
   const unsubscribe = subscribeSession(() => {
     const next = getSessionOwner()
     const nextToken = accessTokenNow()
     if (owner === next) {
       if (nextToken) for (const current of tasks.values()) current.token = nextToken
+    } else if (owner && !next) {
+      pauseOwner(owner)
+      paused = owner
+      owner = null
     } else {
       if (owner) void forgetOwner(owner, token)
+      else if (paused && paused !== next) void forgetOwner(paused, null)
+      paused = null
       owner = next
       token = nextToken
       resume()
@@ -744,14 +783,20 @@ export function monitorUploads() {
   if (channel) {
     channel.onmessage = (event: MessageEvent<unknown>) => {
       if (typeof event.data === 'string') {
+        if (paused === event.data) paused = null
         void forgetOwner(event.data, owner === event.data ? token : null)
       }
     }
   }
   const onSignOut = subscribeSignOut(async () => {
-    if (!owner) return
-    channel?.postMessage(owner)
-    await forgetOwner(owner, token)
+    const id = owner ?? paused
+    if (!id) return
+    channel?.postMessage(id)
+    const forgetting = forgetOwner(id, owner === id ? token : null)
+    // The session is cleared after this: that is a sign-out, not a pause.
+    owner = null
+    paused = null
+    await forgetting
   })
   const warn = (event: BeforeUnloadEvent) => {
     if (

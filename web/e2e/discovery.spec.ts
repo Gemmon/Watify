@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { clickTrackWav, json, signUp } from './helpers.ts'
 
 /**
- * The discovery journey (#33): a listener searches, narrows the results by BPM range, opens
+ * The discovery journey (#33): a listener searches, narrows the results by tempo, opens
  * a track, sees More like this, likes it, adds it to a playlist, follows its uploader and
  * then finds the uploader's next upload on the home page's feed shelf.
  *
@@ -87,7 +88,8 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   const logFile = process.env.API_LOG_FILE
   if (!logFile) throw new Error('Set API_LOG_FILE to the API log (JSON lines).')
 
-  const stamp = String(Date.now())
+  const stamp = randomUUID().replaceAll('-', '')
+  const uploaderName = `Uploader ${stamp}`
   const word = `Neon${stamp}`
   const alpha = `${word} Alpha`
   const beta = `${word} Beta`
@@ -97,7 +99,7 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
 
   // The uploader, in a context of their own so the listener's session stays the page's.
   const uploader = await playwright.request.newContext({ baseURL: baseURL ?? '' })
-  const uploaderToken = await signUp(uploader, logFile, 'uploader', `Uploader ${stamp}`)
+  const uploaderToken = await signUp(uploader, logFile, 'uploader', uploaderName)
   const alphaId = await uploadTrack(uploader, uploaderToken, alpha, 1)
   const betaId = await uploadTrack(uploader, uploaderToken, beta, 1.02)
   const slowId = await uploadTrack(uploader, uploaderToken, slow, 1.04)
@@ -123,29 +125,34 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   await expect(results.getByRole('link', { name: beta })).toBeVisible()
   await expect(results.getByRole('link', { name: slow })).toBeVisible()
 
-  // Narrow by BPM range: the slow track drops out.
+  // Narrow by tempo: the slow track drops out.
   // The filters are folded until asked for (D-066), and fold again over the results.
-  await expect(page.getByLabel('Minimum BPM')).toBeHidden()
+  await expect(page.getByLabel('Tempo', { exact: true })).toBeHidden()
   await page.getByRole('button', { name: 'Filters', exact: true }).click()
-  await page.getByLabel('Minimum BPM').fill('100')
-  await page.getByLabel('Maximum BPM').fill('140')
-  await expect(page.getByTestId('bpm-range-text')).toHaveText('100 to 140 BPM')
+  // Not 120, where the slider rests: setting the value it has is no change.
+  await page.getByRole('slider', { name: 'Tempo' }).fill('122')
+  await expect(page.getByTestId('tempo-text')).toHaveText('122 BPM ±10')
   await page.getByRole('button', { name: 'Show results' }).click()
-  await expect(page.getByLabel('Minimum BPM')).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Remove filter: 100 to 140 BPM' })).toBeVisible()
-  await expect(page).toHaveURL(/bpm_min=100/)
+  await expect(page.getByLabel('Tempo', { exact: true })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Remove filter: 112 to 132 BPM' })).toBeVisible()
+  await expect(page).toHaveURL(/bpm_min=112/)
   await expect(results.getByRole('link', { name: slow })).toHaveCount(0)
   await expect(results.getByRole('link', { name: alpha })).toBeVisible()
   await expect(results.getByRole('link', { name: beta })).toBeVisible()
 
   // The result list takes the arrow keys.
-  await results.getByRole('link').first().focus()
-  const first = await results.getByRole('link').first().innerText()
+  const alphaLink = results.getByRole('link', { name: alpha, exact: true })
+  const betaLink = results.getByRole('link', { name: beta, exact: true })
+  await alphaLink.focus()
+  await page.keyboard.press('Home')
+  const focused = page.locator(':focus')
+  await expect(alphaLink.or(betaLink).and(focused)).toBeFocused()
+  const next = (await alphaLink.and(focused).count()) === 1 ? betaLink : alphaLink
   await page.keyboard.press('ArrowDown')
-  await expect(results.getByRole('link').filter({ hasNotText: first }).first()).toBeFocused()
+  await expect(next).toBeFocused()
 
   // Open a track: More like this lists the uploader's other track.
-  await results.getByRole('link', { name: alpha }).click()
+  await alphaLink.click()
   await expect(page.getByRole('heading', { name: alpha, exact: true })).toBeVisible()
   await expect(page.getByTestId('track-bpm')).toHaveText('128')
   await expect(page.getByRole('heading', { name: 'More like this' })).toBeVisible()
@@ -198,9 +205,12 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   ).toBeVisible()
 
   // The uploader's profile lists the uploads and the follower.
-  await page.goto(`/search?q=${encodeURIComponent(`Uploader ${stamp}`)}`)
-  await page.getByRole('list', { name: 'People' }).getByRole('link').first().click()
-  await expect(page.getByRole('heading', { name: `Uploader ${stamp}` })).toBeVisible()
+  await page.goto(`/search?q=${encodeURIComponent(uploaderName)}`)
+  await page
+    .getByRole('list', { name: 'People' })
+    .getByRole('link', { name: uploaderName, exact: true })
+    .click()
+  await expect(page.getByRole('heading', { name: uploaderName })).toBeVisible()
   await expect(page.getByTestId('profile-counts')).toContainText('1 follower')
   await expect(
     page.getByRole('list', { name: 'Uploads' }).getByRole('link', { name: fresh }),

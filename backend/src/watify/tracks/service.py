@@ -664,7 +664,7 @@ async def publish(session: AsyncSession, track_id: UUID, owner_id: UUID) -> Trac
 
 
 async def publish_if_asked(session: AsyncSession, track_id: UUID) -> bool:
-    """`ready` → `published` for a track uploaded with `publish_when_ready` (D-070).
+    """`ready` → `published` for a track uploaded with `publish_when_ready` (D-082).
 
     For the worker, in the transaction that made the track ready. False, and the track
     stays `ready`, when the owner did not ask or may not publish now (`may_upload`, the

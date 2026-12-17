@@ -43,10 +43,10 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-080 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-083 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
-| [Upload split](plan/uploads-split.md) | Faster uploads that continue away from the upload page (D-069, D-070), approved for local implementation. |
+| [Upload split](plan/uploads-split.md) | Faster uploads that continue away from the upload page (D-081, D-082), approved for local implementation. |
 | [ROSTER.md](../ROSTER.md) | Roster of delegated research and writing jobs (D-011). |
 | [split-plan skill](../.agents/skills/split-plan/SKILL.md) | How a plan becomes reviewed issues (D-008, D-011). |
 | [rook-loop skill](../.agents/skills/rook-loop/SKILL.md) | Recall from earlier agent sessions, and the done-check behind `./verify`. |
@@ -127,16 +127,21 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-064](adr/0064-k6-load-test-workflow.md) | The k6 load test runs in a manual workflow on the API started in the job |
 | [D-065](adr/0065-web-look-from-watsound.md) | The web client takes its look from WatSound |
 | [D-066](adr/0066-folded-search-filters.md) | Search filters fold away and show as chips |
+| [D-067](adr/0067-one-tempo-slider.md) | One tempo slider that looks 10 BPM to both sides |
 | [D-068](adr/0068-android-from-watsound.md) | The Android app starts from WatSound's, moved to the Watify API; manual DI and hand-written fakes (amends D-025) |
-| [D-069](adr/0069-faster-processing.md) | Faster processing: one measuring decode, uploads before analysis (amends D-041) |
-| [D-070](adr/0070-uploads-finish-without-the-page.md) | Uploads finish and publish without the page |
-| [D-072](adr/0072-limiter-sound.md) | Loudness by one gain and a limiter (amends D-018, D-041, D-069) |
+| [D-069](adr/0069-listening-history.md) | Listening history from the listen events: one entry per start, repeats in a row folded, 180 days, read only |
+| [D-070](adr/0070-android-top-bar-navigation.md) | Android: main screens have the menu only, profiles a back arrow only |
+| [D-072](adr/0072-limiter-sound.md) | Loudness by one gain and a limiter (amends D-018, D-041, D-081) |
 | [D-074](adr/0074-worker-looks-for-arrived-uploads.md) | The worker looks for uploads that have arrived |
 | [D-075](adr/0075-edit-renew-and-discard-uploads.md) | Editing a track, renewing an upload and discarding a draft |
 | [D-076](adr/0076-multipart-uploads.md) | Resumable multipart uploads over S3. |
 | [D-077](adr/0077-web-upload-manager.md) | Send audio on pick and keep uploads running across web routes. |
 | [D-078](adr/0078-resume-web-uploads.md) | Resume submitted web uploads from a local browser copy. |
+| [D-079](adr/0079-ci-minutes-under-1000.md) | CI and deploy run the changed parts, with weekly CI, daily Cron and monthly Dependabot. |
 | [D-080](adr/0080-several-uploads-at-once.md) | Several files in one web upload, two at a time, with the remaining quota shown. |
+| [D-081](adr/0081-faster-processing.md) | Faster processing: one measuring decode, uploads before analysis (amends D-041) |
+| [D-082](adr/0082-uploads-finish-without-the-page.md) | Uploads finish and publish without the page |
+| [D-083](adr/0083-user-management.md) | User management and timed suspensions (amends D-029, D-043) |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 

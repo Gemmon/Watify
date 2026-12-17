@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, type APIRequestContext } from '@playwright/test'
 
@@ -53,7 +54,7 @@ export async function signUpAs(
   prefix = 'player',
   displayName = 'Player Test',
 ): Promise<{ email: string; token: string }> {
-  const email = `${prefix}-${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}@example.com`
+  const email = `${prefix}-${randomUUID()}@example.com`
   const terms = await json<{ version: string }>(await request.get('/api/auth/terms'))
   await json(
     await request.post('/api/auth/register', {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { json, signUp } from './helpers.ts'
 
@@ -135,7 +136,7 @@ test('the player keeps playing across pages, moves through the queue and sends l
   const logFile = process.env.API_LOG_FILE
   if (!logFile) throw new Error('Set API_LOG_FILE to the API log (JSON lines).')
 
-  const stamp = String(Date.now())
+  const stamp = randomUUID()
   const alpha = `E2E Alpha ${stamp}`
   const beta = `E2E Beta ${stamp}`
   const token = await signUp(page.request, logFile)
@@ -146,7 +147,8 @@ test('the player keeps playing across pages, moves through the queue and sends l
   const sent = recordListenEvents(page)
   await page.goto('/likes')
   const likes = page.getByRole('list', { name: 'Liked tracks' })
-  await expect(likes.getByRole('listitem')).toHaveCount(2)
+  await expect(likes.getByRole('link', { name: alpha, exact: true })).toBeVisible()
+  await expect(likes.getByRole('link', { name: beta, exact: true })).toBeVisible()
 
   const audio = page.getByTestId('player-audio')
   await audio.evaluate((element: MediaLike) => {

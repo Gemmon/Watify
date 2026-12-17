@@ -7,7 +7,7 @@
 
 ## Context
 
-D-070 says the server finishes an upload by itself once all bytes have arrived. Object storage does not tell our code that a PUT ended, and in production neither the API nor the worker runs all the time (D-015, D-047). U5 asks for a `ready` track within 5 minutes of the last byte.
+D-082 says the server finishes an upload by itself once all bytes have arrived. Object storage does not tell our code that a PUT ended, and in production neither the API nor the worker runs all the time (D-015, D-047). U5 asks for a `ready` track within 5 minutes of the last byte.
 
 ## Decision
 
@@ -43,6 +43,6 @@ D-070 says the server finishes an upload by itself once all bytes have arrived. 
 
 ## Sources
 
-- D-015, D-017, D-035, D-037, D-047, D-070
+- D-015, D-017, D-035, D-037, D-047, D-082
 - [Issue split](../plan/uploads-split.md), U5
 - [GitHub schedule events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)

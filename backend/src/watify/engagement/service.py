@@ -76,6 +76,61 @@ async def list_likes(
 
 
 @dataclass(frozen=True)
+class HistoryEntry:
+    listen_id: int
+    track: tracks.Track
+    played_at: datetime
+
+
+async def list_history(
+    session: AsyncSession,
+    user_id: UUID,
+    *,
+    limit: int,
+    after: tuple[datetime, int] | None,
+) -> list[HistoryEntry]:
+    """The user's listening history, newest first (#112, D-068): one entry per `start`
+    event of a track the user may still see; starts of the same track in a row are one
+    entry, at the latest of them. Raw events older than 180 days are rolled up (FR-108),
+    so the history reaches that far back. `limit` rows.
+
+    The window runs over all of the user's visible starts, so a run of repeats is folded
+    the same way on every page and a cursor stays valid while new listens arrive.
+    """
+    keyset = "AND (h.played_at, h.listen_id) < (:after_at, :after_id)" if after else ""
+    params: dict[str, Any] = {"user": user_id, "limit": limit, **visibility_params(user_id)}
+    if after:
+        params |= {"after_at": after[0], "after_id": after[1]}
+    rows = (
+        await session.execute(
+            # Only constants and fixed code choices are interpolated; user values are bound.
+            # nosemgrep: avoid-sqlalchemy-text
+            text(
+                "WITH starts AS ("
+                "  SELECT le.id, le.track_id, le.occurred_at, lead(le.track_id) OVER ("
+                "    ORDER BY le.occurred_at, le.id) AS next_track_id "
+                "  FROM listen_events le JOIN tracks t ON t.id = le.track_id "
+                f"  WHERE le.user_id = :user AND le.event = 'start' AND {track_visible('t')}"
+                "), h AS ("
+                "  SELECT id AS listen_id, track_id, occurred_at AS played_at FROM starts "
+                "  WHERE next_track_id IS DISTINCT FROM track_id"
+                ") "
+                f"SELECT {tracks.TRACK_COLUMNS}, h.listen_id, h.played_at "
+                f"FROM h JOIN tracks t ON t.id = h.track_id WHERE true {keyset} "
+                "ORDER BY h.played_at DESC, h.listen_id DESC LIMIT :limit"
+            ),
+            params,
+        )
+    ).all()
+    return [
+        HistoryEntry(
+            listen_id=row.listen_id, track=tracks.track_from_row(row), played_at=row.played_at
+        )
+        for row in rows
+    ]
+
+
+@dataclass(frozen=True)
 class ListenInput:
     client_event_id: UUID
     track_id: UUID
