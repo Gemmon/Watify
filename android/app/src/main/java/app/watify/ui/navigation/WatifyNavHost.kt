@@ -653,8 +653,9 @@ private fun TrackDestination(
     val editState by editVm.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(editVm) {
         editVm.effects.collect { effect ->
-            if (effect == TrackEditEffect.Deleted && navController.currentBackStackEntry == entry) {
-                navController.popBackStack()
+            if (effect == TrackEditEffect.Deleted) {
+                playerVm.removeTrack(shownId)
+                if (navController.currentBackStackEntry == entry) navController.popBackStack()
             }
         }
     }

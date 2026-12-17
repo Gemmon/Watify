@@ -6,6 +6,7 @@ import {
   playQueue,
   previous,
   refreshCover,
+  removeFromQueue,
   scrub,
   seek,
   stopPlayback,
@@ -110,6 +111,30 @@ describe('player controller', () => {
     ])
     refreshCover({ id: 'a', title: 'A', coverUrl: null, coverVersion: null })
     expect(currentTrack(usePlayer.getState())?.coverUrl).toBeNull()
+  })
+
+  it('takes a deleted track out of the queue and plays the next one in its place', async () => {
+    playQueue(
+      [
+        { id: 'a', title: 'A' },
+        { id: 'gone', title: 'Gone' },
+        { id: 'b', title: 'B' },
+        { id: 'gone', title: 'Gone' },
+      ],
+      1,
+      'playlist',
+    )
+    removeFromQueue('b')
+    expect(currentTrack(usePlayer.getState())?.id).toBe('gone')
+    removeFromQueue('gone')
+    const state = usePlayer.getState()
+    expect(state.tracks.map((track) => track.id)).toEqual(['a'])
+    expect(currentTrack(state)?.id).toBe('a')
+    await vi.waitFor(() => {
+      expect(audio.src).toBe('https://media.test/a')
+    })
+    removeFromQueue('a')
+    expect(usePlayer.getState().tracks).toEqual([])
   })
 
   it('shows a drag without moving the audio, and the new place at once after the seek', async () => {

@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.heading
@@ -40,6 +41,7 @@ import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,7 +86,7 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
         if (uri != null) {
             scope.launch {
                 val image = withContext(Dispatchers.IO) { files.describe(uri)?.let(files::open) }
-                viewModel.setCover(image)
+                viewModel.setCover(image, preview = uri)
             }
         }
     }
@@ -108,26 +110,40 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
         ) {
             Text("Edit details", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             if (state.canChangeCover) {
+                val change = state.coverChange
+                val hasCover = change is CoverChange.Replace || (change == null && track.coverSmallUrl != null)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TrackCover(
-                        track.id,
-                        track.coverSmallUrl,
-                        modifier = Modifier.size(72.dp).clip(MaterialTheme.shapes.medium),
-                        version = track.coverVersion,
-                    )
+                    val shape = Modifier.size(72.dp).clip(MaterialTheme.shapes.medium)
+                    when (change) {
+                        is CoverChange.Replace -> AsyncImage(
+                            model = change.preview,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = shape,
+                        )
+                        CoverChange.Remove -> TrackCover(track.id, null, shape)
+                        null -> TrackCover(track.id, track.coverSmallUrl, shape, version = track.coverVersion)
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         SecondaryButton(
                             onClick = { picker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
                             enabled = enabled && !state.isCoverProcessing,
-                        ) { Text(if (track.coverSmallUrl == null) "Add cover" else "Change cover") }
-                        if (track.coverSmallUrl != null) {
+                        ) { Text(if (hasCover) "Change cover" else "Add cover") }
+                        if (hasCover) {
                             LinkButton(onClick = viewModel::removeCover, enabled = enabled && !state.isCoverProcessing) {
                                 Text("Remove cover")
                             }
                         }
+                        if (change != null) {
+                            LinkButton(onClick = viewModel::keepCover, enabled = enabled) { Text("Keep the current cover") }
+                        }
                     }
                 }
-                if (state.isCoverProcessing) Text("Preparing the new cover…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when {
+                    change is CoverChange.Replace -> Hint("The new cover is used when you save.")
+                    change == CoverChange.Remove -> Hint("The cover goes when you save.")
+                    state.isCoverProcessing -> Hint("Preparing the new cover…")
+                }
             }
             OutlinedTextField(
                 value = state.title,
@@ -173,4 +189,9 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
             }
         }
     }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 }

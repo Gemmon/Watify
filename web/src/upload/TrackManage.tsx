@@ -1,87 +1,36 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
-import {
-  completeTrackCover,
-  createTrackCoverUpload,
-  deleteTrackCover,
-  discardTrackUpload,
-  type Track,
-} from '../api/generated'
+import { discardTrackUpload, type Track } from '../api/generated'
 import { Cover } from '../components/Cover'
 import { FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Dialog } from '../components/ui/dialog'
 import { problemMessage } from '../lib/problem'
+import { removeFromQueue } from '../player/controller'
 import { myTracksKey } from './my-uploads'
-
-const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
-type CoverType = (typeof COVER_TYPES)[number]
-const MAX_COVER_BYTES = 10 * 1024 * 1024
-
-/** A problem found here, before or after the image is sent, worded for the person. */
-class CoverError extends Error {}
-
-function isCoverType(type: string): type is CoverType {
-  return (COVER_TYPES as readonly string[]).includes(type)
-}
+import { COVER_ACCEPT, coverProblem, type CoverChange } from './track-manage'
 
 /**
- * The cover of a processed track: pick a new image or remove it. It changes at once, not
- * with "Save changes"; the worker resizes a new one and the track answers
- * `cover_processing` until it is done.
+ * The cover in the track editor: pick a new image or remove it. Nothing is sent here; the
+ * editor sends the change with "Save changes", and "Cancel" drops it (#122).
  */
-export function CoverEditor({ track }: { track: Track }) {
-  const queryClient = useQueryClient()
+export function CoverEditor({
+  track,
+  change,
+  onChange,
+  disabled,
+}: {
+  track: Track
+  change: CoverChange | null
+  onChange: (change: CoverChange | null) => void
+  disabled?: boolean
+}) {
   const inputId = useId()
-  const [local, setLocal] = useState<string | null>(null)
-  const setTrack = (updated: Track) => {
-    queryClient.setQueryData(['track', updated.id], updated)
-  }
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['track', track.id], exact: true })
-    await queryClient.invalidateQueries({ queryKey: myTracksKey(track.owner_id) })
-  }
-
-  const replace = useMutation({
-    mutationFn: async (file: File) => {
-      if (!isCoverType(file.type)) throw new CoverError('Pick a JPEG, PNG or WebP image.')
-      if (file.size > MAX_COVER_BYTES) throw new CoverError('The image is larger than 10 MB.')
-      const target = (
-        await createTrackCoverUpload({
-          path: { track_id: track.id },
-          body: { content_type: file.type },
-          throwOnError: true,
-        })
-      ).data
-      const sent = await fetch(target.url, {
-        method: target.method,
-        headers: target.headers,
-        body: file,
-      })
-      if (!sent.ok) throw new CoverError('The image could not be sent. Try again.')
-      return (await completeTrackCover({ path: { track_id: track.id }, throwOnError: true })).data
-    },
-    onSuccess: async (updated) => {
-      setTrack(updated)
-      await refresh()
-    },
-    onError: () => {
-      setLocal(null)
-    },
-  })
-  const remove = useMutation({
-    mutationFn: async () => {
-      await deleteTrackCover({ path: { track_id: track.id }, throwOnError: true })
-    },
-    onSuccess: async () => {
-      setLocal(null)
-      await refresh()
-    },
-  })
-  const busy = replace.isPending || remove.isPending
-  const error = replace.error ?? remove.error
-  const hasCover = local !== null || Boolean(track.media?.cover_256_url)
+  const [problem, setProblem] = useState<string | null>(null)
+  const preview = change?.kind === 'replace' ? change.preview : null
+  const hasCover =
+    change?.kind === 'replace' || (change?.kind !== 'remove' && Boolean(track.media?.cover_256_url))
 
   return (
     <section aria-labelledby={`${inputId}-heading`} className="space-y-2">
@@ -89,12 +38,12 @@ export function CoverEditor({ track }: { track: Track }) {
         Cover
       </h3>
       <div className="flex items-center gap-4">
-        {local ? (
-          <img src={local} alt="" className="size-20 rounded-lg object-cover" />
+        {preview ? (
+          <img src={preview} alt="" className="size-20 rounded-lg object-cover" />
         ) : (
           <Cover
             trackId={track.id}
-            url={track.media?.cover_256_url}
+            url={change?.kind === 'remove' ? null : track.media?.cover_256_url}
             className="size-20 rounded-lg"
           />
         )}
@@ -107,16 +56,17 @@ export function CoverEditor({ track }: { track: Track }) {
             <input
               id={inputId}
               type="file"
-              accept={COVER_TYPES.join(',')}
+              accept={COVER_ACCEPT}
               className="sr-only"
-              disabled={busy}
+              disabled={disabled}
               onChange={(event) => {
                 const file = event.target.files?.[0]
                 event.target.value = ''
                 if (!file) return
-                setLocal(URL.createObjectURL(file))
-                remove.reset()
-                replace.mutate(file)
+                const found = coverProblem(file)
+                setProblem(found)
+                if (found) return
+                onChange({ kind: 'replace', file, preview: URL.createObjectURL(file) })
               }}
             />
           </label>
@@ -125,30 +75,47 @@ export function CoverEditor({ track }: { track: Track }) {
               type="button"
               variant="outline"
               className="px-3 py-1.5"
-              disabled={busy}
+              disabled={disabled}
               onClick={() => {
-                replace.reset()
-                remove.mutate()
+                setProblem(null)
+                onChange({ kind: 'remove' })
               }}
             >
               Remove cover
             </Button>
           )}
+          {change && (
+            <Button
+              type="button"
+              variant="link"
+              className="py-1.5"
+              disabled={disabled}
+              onClick={() => {
+                onChange(null)
+              }}
+            >
+              Keep the current cover
+            </Button>
+          )}
         </div>
       </div>
-      {(replace.isPending || track.cover_processing) && (
+      {change && (
+        <p className="text-sm text-muted-foreground">
+          {change.kind === 'remove'
+            ? 'The cover goes when you save.'
+            : 'The new cover is used when you save.'}
+        </p>
+      )}
+      {track.cover_processing && (
         <p role="status" className="text-sm text-muted-foreground">
           Preparing the new cover…
         </p>
       )}
-      <FormError
-        message={error instanceof CoverError ? error.message : error ? problemMessage(error) : null}
-      />
+      <FormError message={problem} />
     </section>
   )
 }
 
-/** Delete the track for good, after a second click that names it. */
 /** "Delete track" from the track menu: asks first, then deletes and goes to My uploads (D-088). */
 export function DeleteTrackDialog({ track, onClose }: { track: Track; onClose: () => void }) {
   const queryClient = useQueryClient()
@@ -159,6 +126,7 @@ export function DeleteTrackDialog({ track, onClose }: { track: Track; onClose: (
     },
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: ['track', track.id], exact: true })
+      removeFromQueue(track.id)
       onClose()
       await queryClient.invalidateQueries({ queryKey: myTracksKey(track.owner_id) })
       await navigate({ to: '/uploads' })

@@ -4,13 +4,15 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Track } from '../api/generated'
-import { CoverEditor, DeleteTrackDialog } from './TrackManage'
+import { TrackEditDialog } from './TrackEditButton'
+import { DeleteTrackDialog } from './TrackManage'
 
 const api = vi.hoisted(() => ({
   createTrackCoverUpload: vi.fn(),
   completeTrackCover: vi.fn(),
   deleteTrackCover: vi.fn(),
   discardTrackUpload: vi.fn(),
+  updateTrack: vi.fn(),
 }))
 const navigate = vi.hoisted(() => vi.fn())
 vi.mock('../api/generated', () => api)
@@ -22,6 +24,9 @@ const TRACK = {
   title: 'Night tram',
   status: 'published',
   cover_processing: false,
+  description: null,
+  tags: [],
+  visibility: 'public',
   media: { cover_256_url: 'https://cdn/cover-256', cover_512_url: 'https://cdn/cover-512' },
 } as unknown as Track
 
@@ -30,52 +35,85 @@ function wrap(children: ReactNode) {
   return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>)
 }
 
-describe('CoverEditor', () => {
+describe('the cover in the track editor', () => {
   beforeEach(() => {
     Object.values(api).forEach((mock) => mock.mockReset())
     URL.createObjectURL = vi.fn(() => 'blob:local')
+    URL.revokeObjectURL = vi.fn()
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve({ ok: true })),
     )
   })
 
-  it('sends a new image to the upload URL and asks the server to use it', async () => {
+  it('sends a picked image only with Save changes', async () => {
     api.createTrackCoverUpload.mockResolvedValue({
       data: { url: 'https://s3/put', method: 'PUT', headers: { 'Content-Type': 'image/png' } },
     })
     api.completeTrackCover.mockResolvedValue({ data: { ...TRACK, cover_processing: true } })
-    wrap(<CoverEditor track={TRACK} />)
+    const onClose = vi.fn()
+    wrap(<TrackEditDialog track={TRACK} onClose={onClose} />)
     const file = new File(['png'], 'cover.png', { type: 'image/png' })
     await userEvent.upload(screen.getByLabelText('Change cover'), file)
+    expect(screen.getByText('The new cover is used when you save.')).toBeInTheDocument()
+    expect(api.createTrackCoverUpload).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => {
-      expect(api.completeTrackCover).toHaveBeenCalledWith(
-        expect.objectContaining({ path: { track_id: 't1' } }),
-      )
+      expect(onClose).toHaveBeenCalled()
     })
+    expect(api.updateTrack).not.toHaveBeenCalled()
     expect(api.createTrackCoverUpload).toHaveBeenCalledWith(
       expect.objectContaining({ body: { content_type: 'image/png' } }),
     )
     expect(fetch).toHaveBeenCalledWith('https://s3/put', expect.objectContaining({ body: file }))
+    expect(api.completeTrackCover).toHaveBeenCalledWith(
+      expect.objectContaining({ path: { track_id: 't1' } }),
+    )
   })
 
-  it('refuses a file that is not an image before sending anything', async () => {
-    wrap(<CoverEditor track={TRACK} />)
+  it('drops a picked image and a removal on Cancel', async () => {
+    const onClose = vi.fn()
+    wrap(<TrackEditDialog track={TRACK} onClose={onClose} />)
+    await userEvent.upload(
+      screen.getByLabelText('Change cover'),
+      new File(['png'], 'cover.png', { type: 'image/png' }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Remove cover' }))
+    expect(screen.getByText('The cover goes when you save.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalled()
+    expect(api.createTrackCoverUpload).not.toHaveBeenCalled()
+    expect(api.deleteTrackCover).not.toHaveBeenCalled()
+  })
+
+  it('removes the cover with Save changes, after the details', async () => {
+    api.updateTrack.mockResolvedValue({ data: { ...TRACK, title: 'Day tram' } })
+    api.deleteTrackCover.mockResolvedValue({ data: undefined })
+    const onClose = vi.fn()
+    wrap(<TrackEditDialog track={TRACK} onClose={onClose} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Remove cover' }))
+    const title = screen.getByLabelText('Title')
+    await userEvent.clear(title)
+    await userEvent.type(title, 'Day tram')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled()
+    })
+    expect(api.updateTrack).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { title: 'Day tram' } }),
+    )
+    expect(api.deleteTrackCover).toHaveBeenCalledWith(
+      expect.objectContaining({ path: { track_id: 't1' } }),
+    )
+  })
+
+  it('refuses a file that is not an image before anything is sent', async () => {
+    wrap(<TrackEditDialog track={TRACK} onClose={vi.fn()} />)
     const file = new File(['gif'], 'cover.gif', { type: 'image/gif' })
     await userEvent.upload(screen.getByLabelText('Change cover'), file, { applyAccept: false })
     expect(await screen.findByText('Pick a JPEG, PNG or WebP image.')).toBeInTheDocument()
-    expect(api.createTrackCoverUpload).not.toHaveBeenCalled()
-  })
-
-  it('removes the cover', async () => {
-    api.deleteTrackCover.mockResolvedValue({ data: undefined })
-    wrap(<CoverEditor track={TRACK} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Remove cover' }))
-    await waitFor(() => {
-      expect(api.deleteTrackCover).toHaveBeenCalledWith(
-        expect.objectContaining({ path: { track_id: 't1' } }),
-      )
-    })
+    expect(screen.queryByText('The new cover is used when you save.')).not.toBeInTheDocument()
   })
 })
 

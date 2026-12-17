@@ -121,21 +121,47 @@ class TrackEditViewModelTest {
     }
 
     @Test
-    fun `a new cover is sent and watched until it is resized`() = runTest {
+    fun `a picked cover waits for Save, then is sent and watched until it is resized`() = runTest {
+        editing.updateResponses.succeed(track)
         editing.coverResponses.succeed(track.copy(isCoverProcessing = true))
         tracks.getResponses.succeed(track.copy(isCoverProcessing = true))
         tracks.getResponses.succeed(track.copy(isCoverProcessing = false, coverSmallUrl = "https://cdn/new"))
         val vm = vm()
-        vm.setCover(image())
+        vm.open()
+        vm.setCover(image(), preview = "content://picked")
+        assertTrue(vm.uiState.value.coverChange is CoverChange.Replace)
+        assertTrue(editing.calls.isEmpty())
+        vm.save()
         advanceUntilIdle()
-        assertEquals(listOf("cover(t1,image/png)"), editing.calls)
+        assertEquals(listOf("update(t1)", "cover(t1,image/png)"), editing.calls)
         assertEquals(listOf("t1", "t1"), tracks.getCalls)
+        assertFalse(vm.uiState.value.isOpen)
+        assertNull(vm.uiState.value.coverChange)
         assertFalse(vm.uiState.value.isCoverProcessing)
         assertEquals("https://cdn/new", changed.last().coverSmallUrl)
     }
 
     @Test
-    fun `a file that is not a small image is refused before sending`() = runTest {
+    fun `Cancel drops a picked or removed cover`() = runTest {
+        val vm = vm()
+        vm.open()
+        vm.setCover(image())
+        vm.close()
+        assertNull(vm.uiState.value.coverChange)
+        vm.open()
+        vm.removeCover()
+        assertEquals(CoverChange.Remove, vm.uiState.value.coverChange)
+        vm.keepCover()
+        assertNull(vm.uiState.value.coverChange)
+        vm.removeCover()
+        vm.close()
+        vm.open()
+        assertNull(vm.uiState.value.coverChange)
+        assertTrue(editing.calls.isEmpty())
+    }
+
+    @Test
+    fun `a file that is not a small image is refused before anything is kept`() = runTest {
         val vm = vm()
         vm.setCover(image(type = "image/gif"))
         assertEquals("Pick a JPEG, PNG or WebP image.", vm.uiState.value.error)
@@ -143,17 +169,36 @@ class TrackEditViewModelTest {
         assertEquals("The image is larger than 10 MB.", vm.uiState.value.error)
         vm.setCover(null)
         assertEquals("That file could not be read.", vm.uiState.value.error)
-        assertTrue(editing.calls.isEmpty())
+        assertNull(vm.uiState.value.coverChange)
     }
 
     @Test
-    fun `removing the cover reads the track again`() = runTest {
+    fun `a removed cover goes with Save, after the details, and the track is read again`() = runTest {
+        editing.updateResponses.succeed(track)
         editing.removeCoverResponses.succeed(Unit)
         tracks.getResponses.succeed(track.copy(coverSmallUrl = null))
         val vm = vm()
+        vm.open()
         vm.removeCover()
-        assertEquals(listOf("removeCover(t1)"), editing.calls)
-        assertNull(changed.single().coverSmallUrl)
+        vm.save()
+        assertEquals(listOf("update(t1)", "removeCover(t1)"), editing.calls)
+        assertNull(changed.last().coverSmallUrl)
+        assertFalse(vm.uiState.value.isOpen)
+    }
+
+    @Test
+    fun `a refused cover keeps the sheet open with the saved details`() = runTest {
+        val renamed = track.copy(title = "Day tram")
+        editing.updateResponses.succeed(renamed)
+        editing.coverResponses.fail()
+        val vm = vm()
+        vm.open()
+        vm.onTitleChange("Day tram")
+        vm.setCover(image())
+        vm.save()
+        assertTrue(vm.uiState.value.isOpen)
+        assertEquals(t(ApiFailure.Network), vm.uiState.value.error)
+        assertEquals(renamed, changed.single())
     }
 
     @Test

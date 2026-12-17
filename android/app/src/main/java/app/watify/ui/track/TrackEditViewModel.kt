@@ -34,6 +34,8 @@ data class TrackEditUiState(
     val isBusy: Boolean = false,
     val error: String? = null,
     val confirmDelete: Boolean = false,
+    /** A cover picked or removed in the sheet; it is sent only with "Save changes" (#122). */
+    val coverChange: CoverChange? = null,
 ) {
     val canEdit: Boolean get() = track != null && track.status != TrackStatus.Rejected && track.status != TrackStatus.Removed
     val canChangeCover: Boolean get() = track?.status in COVER_STATES
@@ -43,6 +45,13 @@ data class TrackEditUiState(
     private companion object {
         val COVER_STATES = setOf(TrackStatus.Ready, TrackStatus.Published, TrackStatus.HeldForReview)
     }
+}
+
+/** A cover change waiting in the edit sheet. */
+sealed interface CoverChange {
+    /** [preview] is what the sheet shows meanwhile: the picked file's address. */
+    data class Replace(val image: UploadContent, val preview: Any?) : CoverChange
+    data object Remove : CoverChange
 }
 
 sealed interface TrackEditEffect {
@@ -80,11 +89,13 @@ class TrackEditViewModel(
                 visibility = track.visibility,
                 titleError = null,
                 error = null,
+                coverChange = null,
             )
         }
     }
 
-    fun close() = _uiState.update { it.copy(isOpen = false, confirmDelete = false) }
+    /** "Cancel" or closing the sheet: nothing picked in it is kept. */
+    fun close() = _uiState.update { it.copy(isOpen = false, confirmDelete = false, coverChange = null) }
 
     fun onTitleChange(text: String) = _uiState.update { it.copy(title = text, titleError = null, error = null) }
     fun onDescriptionChange(text: String) = _uiState.update { it.copy(description = text, error = null) }
@@ -106,12 +117,25 @@ class TrackEditViewModel(
             tags = s.tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
             visibility = s.visibility,
         )
-        run(closeOnSuccess = true) { editing.updateDetails(track.id, details) }
+        val cover = s.coverChange
+        // Details first, then the cover: a refused cover leaves saved details, and the sheet says why.
+        run(closeOnSuccess = true) {
+            val saved = editing.updateDetails(track.id, details)
+            if (saved !is ApiResult.Success || cover == null) return@run saved
+            changed(saved.value)
+            when (cover) {
+                is CoverChange.Replace -> editing.replaceCover(track.id, cover.image)
+                CoverChange.Remove -> when (val removed = editing.removeCover(track.id)) {
+                    is ApiResult.Failure -> removed
+                    is ApiResult.Success -> tracks.get(track.id)
+                }
+            }
+        }
     }
 
-    /** A new cover from the picker; null when the file could not be read. */
-    fun setCover(image: UploadContent?) {
-        val track = _uiState.value.track ?: return
+    /** A new cover from the picker, kept until "Save changes"; null when the file could not be read. */
+    fun setCover(image: UploadContent?, preview: Any? = null) {
+        if (_uiState.value.track == null) return
         if (image == null) {
             _uiState.update { it.copy(error = "That file could not be read.") }
             return
@@ -124,18 +148,14 @@ class TrackEditViewModel(
             _uiState.update { it.copy(error = "The image is larger than 10 MB.") }
             return
         }
-        run(closeOnSuccess = false) { editing.replaceCover(track.id, image) }
+        _uiState.update { it.copy(coverChange = CoverChange.Replace(image, preview), error = null) }
     }
 
-    fun removeCover() {
-        val track = _uiState.value.track ?: return
-        run(closeOnSuccess = false) {
-            when (val removed = editing.removeCover(track.id)) {
-                is ApiResult.Failure -> removed
-                is ApiResult.Success -> tracks.get(track.id)
-            }
-        }
-    }
+    /** Removes the cover with "Save changes". */
+    fun removeCover() = _uiState.update { it.copy(coverChange = CoverChange.Remove, error = null) }
+
+    /** Forgets a picked or removed cover. */
+    fun keepCover() = _uiState.update { it.copy(coverChange = null, error = null) }
 
     fun requestDelete() = _uiState.update { it.copy(confirmDelete = true, error = null) }
 
@@ -166,7 +186,13 @@ class TrackEditViewModel(
             when (val result = action()) {
                 is ApiResult.Success -> {
                     changed(result.value)
-                    _uiState.update { it.copy(isBusy = false, isOpen = it.isOpen && !closeOnSuccess) }
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            isOpen = it.isOpen && !closeOnSuccess,
+                            coverChange = if (closeOnSuccess) null else it.coverChange,
+                        )
+                    }
                 }
                 is ApiResult.Failure -> _uiState.update {
                     it.copy(isBusy = false, error = translator.translate(result.failure))
