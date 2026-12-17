@@ -12,6 +12,7 @@ export function Hero({
   cover,
   backdrop,
   facts,
+  menu,
   children,
 }: {
   title: string
@@ -21,6 +22,8 @@ export function Hero({
   /** The picture to blur behind the panel; decorative. */
   backdrop: ReactNode
   facts?: ReactNode
+  /** Secondary actions in the top right corner, such as a `Menu`. */
+  menu?: ReactNode
   children: ReactNode
 }) {
   const titleId = useId()
@@ -36,6 +39,7 @@ export function Hero({
         {backdrop}
       </div>
       <div className="absolute inset-0 -z-10 bg-linear-to-b from-surface/40 to-surface" />
+      {menu && <div className="absolute top-3 right-3 z-10 sm:top-4 sm:right-4">{menu}</div>}
       <div className="space-y-6 p-5 sm:p-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-6">
           {cover}

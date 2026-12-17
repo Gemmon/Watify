@@ -3,14 +3,13 @@ import { useId, useState, type SyntheticEvent } from 'react'
 import {
   addPlaylistTrack,
   createPlaylist,
-  followUser,
   likeTrack,
   listMyPlaylists,
-  unfollowUser,
   unlikeTrack,
 } from '../api/generated'
 import { problemMessage } from '../lib/problem'
-import { useLikedIds, useProfile } from '../lib/queries'
+import { useFollowToggle } from '../lib/follow'
+import { useLikedIds } from '../lib/queries'
 import { isTermsProblem } from '../lib/terms'
 import { cachedTrackLikes, likeRefetchKeys, setTrackLikes, trackQueries } from '../lib/track-likes'
 import { TermsPrompt } from './TermsPrompt'
@@ -110,22 +109,7 @@ export function LikeButton({
 }
 
 export function FollowButton({ userId }: { userId: string }) {
-  const queryClient = useQueryClient()
-  const profile = useProfile(userId)
-  const following = profile.data?.followed_by_me ?? false
-  const toggle = useMutation({
-    mutationFn: async () => {
-      if (following) await unfollowUser({ path: { user_id: userId }, throwOnError: true })
-      else await followUser({ path: { user_id: userId }, throwOnError: true })
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['user', userId] }),
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-        queryClient.invalidateQueries({ queryKey: ['recs'] }),
-      ])
-    },
-  })
+  const { profile, following, toggle } = useFollowToggle(userId)
   return (
     <div>
       <IconButton

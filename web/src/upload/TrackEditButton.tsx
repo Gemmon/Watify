@@ -8,19 +8,14 @@ import { Dialog } from '../components/ui/dialog'
 import { Label } from '../components/ui/label'
 import { Select } from '../components/ui/select'
 import { Textarea } from '../components/ui/textarea'
-import { useCurrentUserId } from '../lib/current-user'
 import { isTermsProblem } from '../lib/terms'
-import { problemType, useUpload } from './manager'
-import { myTracksKey, trackActions, trackEditError } from './my-uploads'
+import { useCanEditTrack } from './can-edit'
+import { problemType } from './manager'
+import { myTracksKey, trackEditError } from './my-uploads'
 
 export function TrackEditButton({ track }: { track: Track }) {
   const [open, setOpen] = useState(false)
-  const owner = useCurrentUserId()
-  const managed = useUpload((view) =>
-    view.activeDrafts.some((draft) => draft.id === track.id && draft.owner === owner),
-  )
-  if (owner !== track.owner_id) return null
-  const canEdit = trackActions(track.status, managed).edit
+  const canEdit = useCanEditTrack(track)
   if (!canEdit && !open) return null
 
   return (
@@ -49,7 +44,7 @@ export function TrackEditButton({ track }: { track: Track }) {
   )
 }
 
-function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void }) {
+export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void }) {
   const queryClient = useQueryClient()
   const id = useId()
   const [original] = useState(track)
