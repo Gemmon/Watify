@@ -130,6 +130,9 @@ import app.watify.ui.track.AddToPlaylistSheet
 import app.watify.ui.track.AddToPlaylistViewModel
 import app.watify.ui.track.FollowState
 import app.watify.ui.track.PlayerMenuAction
+import app.watify.ui.track.TrackEditEffect
+import app.watify.ui.track.TrackEditSection
+import app.watify.ui.track.TrackEditViewModel
 import app.watify.ui.track.TrackOwnerSection
 import app.watify.ui.track.TrackOwnerViewModel
 import app.watify.ui.track.TrackScreen
@@ -640,6 +643,18 @@ private fun TrackDestination(
             }
         }
     }
+    val editVm = vm("edit-$shownId") {
+        TrackEditViewModel(container.trackEditingRepository, container.tracksRepository, translator) { changed ->
+            trackVm.onTrackChanged(changed)
+        }
+    }
+    LaunchedEffect(editVm) {
+        editVm.effects.collect { effect ->
+            if (effect == TrackEditEffect.Deleted && navController.currentBackStackEntry == entry) {
+                navController.popBackStack()
+            }
+        }
+    }
     LaunchedEffect(trackVm, session) { if (session !is SessionState.Loading) trackVm.onSessionChanged(userId) }
     LaunchedEffect(likeVm, commentsVm) {
         merge(likeVm.effects, commentsVm.effects).collect { navController.navigate(LoginRoute()) }
@@ -661,6 +676,7 @@ private fun TrackDestination(
     LaunchedEffect(track, ownerVm, commentsVm) {
         if (track != null) {
             ownerVm.onTrack(track)
+            editVm.onTrack(track)
             commentsVm.onTrackOwner(track.ownerId)
         }
     }
@@ -704,7 +720,10 @@ private fun TrackDestination(
         ),
         like = { LikeButton(likeVm) },
         manage = { shown ->
-            if (shown.ownerId == userId) TrackOwnerSection(ownerVm)
+            if (shown.ownerId == userId) {
+                TrackOwnerSection(ownerVm)
+                TrackEditSection(editVm, container.files)
+            }
             AddToPlaylistSheet(addVm)
         },
         social = { shown ->

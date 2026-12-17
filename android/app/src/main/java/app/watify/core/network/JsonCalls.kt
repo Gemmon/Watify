@@ -20,7 +20,7 @@ import retrofit2.http.Path
 import retrofit2.http.Streaming
 
 /**
- * The two calls where a JSON null has a meaning of its own (it clears the field, C5). The generated
+ * The calls where a JSON null has a meaning of its own (it clears the field, C5). The generated
  * request classes cannot tell "clear" from "not sent", so these send a [JsonObject] instead.
  */
 interface NullableFieldsApi {
@@ -29,6 +29,10 @@ interface NullableFieldsApi {
 
     @PATCH("me")
     suspend fun patchMe(@Body body: JsonObject): Response<Me>
+
+    /** Title, description (null clears it), tags and visibility of the caller's track (D-075, #122). */
+    @PATCH("tracks/{track_id}")
+    suspend fun patchTrack(@Path("track_id") trackId: UUID, @Body body: JsonObject): Response<ApiTrack>
 
     /** The export as the bytes the API sent: the app saves it and does not read it. */
     @Streaming

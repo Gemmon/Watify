@@ -51,6 +51,8 @@ data class Track(
     val coverSmallUrl: String? = null,
     val coverLargeUrl: String? = null,
     val peaksUrl: String? = null,
+    /** A new cover is being resized; the cover links still show the previous one (owner only, #122). */
+    val isCoverProcessing: Boolean = false,
 ) {
     /** It can be played, but its genre and tempo are still being worked out (T6). */
     val isAnalysing: Boolean
@@ -178,6 +180,7 @@ internal fun ApiTrack.toDomain(authorName: String = ""): Track = Track(
     coverSmallUrl = media?.cover256Url,
     coverLargeUrl = media?.cover512Url,
     peaksUrl = media?.peaksUrl,
+    isCoverProcessing = coverProcessing == true,
 )
 
 /** Maps API tracks and fills in their owners' names in one go. */

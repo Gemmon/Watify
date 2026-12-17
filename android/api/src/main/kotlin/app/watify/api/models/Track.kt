@@ -58,6 +58,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param updatedAt
  * @param visibility
  * @param analysis Set once the track is analysed
+ * @param coverProcessing A new cover is being resized; `media` still has the previous one (owner only, #122)
  * @param media
  * @param overrides The uploader's corrections of genre, style and BPM (D-055)
  */
@@ -120,6 +121,10 @@ data class Track (
     /* Set once the track is analysed */
     @SerialName(value = "analysis")
     val analysis: TrackAnalysis? = null,
+
+    /* A new cover is being resized; `media` still has the previous one (owner only, #122) */
+    @SerialName(value = "cover_processing")
+    val coverProcessing: kotlin.Boolean? = false,
 
     @SerialName(value = "media")
     val media: TrackMedia? = null,
