@@ -303,7 +303,7 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
 });
 
 /**
- * Change your display name, bio or avatar
+ * Change your display name, bio, avatar or account language
  *
  * Send only what changes. To change the avatar, `POST /me/avatar`, PUT the image to the returned URL, then send the `avatar_id` here; `null` removes it. 422 for a word the filter refuses (D-054) or an avatar that is not a JPEG, PNG or WebP of at most 5 MB; 409 `avatar-not-uploaded` while the image is missing.
  */

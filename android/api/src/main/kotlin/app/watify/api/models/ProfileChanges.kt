@@ -27,13 +27,18 @@ package app.watify.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
- * Fields you send change; fields you leave out stay. `null` clears `bio` and `avatar_id`; the display name cannot be cleared.
+ * Fields you send change; fields you leave out stay. `null` clears `bio` and `avatar_id` as well as `locale`; the display name cannot be cleared.
  *
  * @param avatarId The `avatar_id` from `POST /me/avatar`, after the image was PUT
  * @param bio
  * @param displayName
+ * @param locale Send null to clear the language
  */
 @Serializable
 
@@ -47,10 +52,27 @@ data class ProfileChanges (
     val bio: kotlin.String? = null,
 
     @SerialName(value = "display_name")
-    val displayName: kotlin.String? = null
+    val displayName: kotlin.String? = null,
+
+    /* Send null to clear the language */
+    @SerialName(value = "locale")
+    val locale: ProfileChanges.Locale? = null
 
 ) {
 
+    /**
+     * Send null to clear the language
+     *
+     * Values: EN,PL,FR,DE,ES
+     */
+    @Serializable
+    enum class Locale(val value: kotlin.String) {
+        @SerialName(value = "en") EN("en"),
+        @SerialName(value = "pl") PL("pl"),
+        @SerialName(value = "fr") FR("fr"),
+        @SerialName(value = "de") DE("de"),
+        @SerialName(value = "es") ES("es");
+    }
 
 }
 

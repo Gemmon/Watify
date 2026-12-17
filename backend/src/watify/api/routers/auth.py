@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.accounts import profile, ratelimit, service
 from watify.accounts.deps import get_rate_limiter, get_signer
+from watify.accounts.locales import Locale, locale_from_accept_language
 from watify.accounts.passwords import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
@@ -61,6 +62,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: Password
     display_name: DisplayName
+    locale: Locale | None = Field(default=None, description="Preferred account language")
     terms_version: str = Field(
         max_length=100,
         description="The terms version the user accepted; must be the current one "
@@ -123,6 +125,10 @@ def _mailer(request: Request) -> MailSender:
     return sender
 
 
+def _request_locale(request: Request) -> Locale:
+    return locale_from_accept_language(",".join(request.headers.getlist("accept-language")))
+
+
 def is_android(request: Request) -> bool:
     return request.headers.get(CLIENT_HEADER, "").strip().lower() == ANDROID
 
@@ -178,6 +184,7 @@ Limiter = Annotated[RateLimiter, Depends(get_rate_limiter)]
 Signer = Annotated[AccessTokenSigner, Depends(get_signer)]
 AppSettings = Annotated[Settings, Depends(_settings)]
 Mailer = Annotated[MailSender, Depends(_mailer)]
+RequestLocale = Annotated[Locale, Depends(_request_locale)]
 
 
 @router.get(
@@ -208,6 +215,7 @@ async def register(
     limiter: Limiter,
     settings: AppSettings,
     mailer: Mailer,
+    request_locale: RequestLocale,
 ) -> Accepted:
     limiter.check(ratelimit.register_per_ip(settings), client_ip(request, settings))
     limiter.check(ratelimit.REGISTER_PER_EMAIL, body.email.lower())
@@ -218,6 +226,8 @@ async def register(
         display_name=body.display_name,
         terms_version=body.terms_version,
         web_url=settings.public_web_url,
+        locale=body.locale,
+        request_locale=request_locale,
     )
     send_later(tasks, mailer, email)
     return Accepted()
@@ -332,11 +342,12 @@ async def forgot_password(
     limiter: Limiter,
     settings: AppSettings,
     mailer: Mailer,
+    request_locale: RequestLocale,
 ) -> Accepted:
     limiter.check(ratelimit.FORGOT_PER_IP, client_ip(request, settings))
     limiter.check(ratelimit.FORGOT_PER_EMAIL, body.email.lower())
     email = await service.forgot_password(
-        session, email=body.email, web_url=settings.public_web_url
+        session, email=body.email, web_url=settings.public_web_url, request_locale=request_locale
     )
     send_later(tasks, mailer, email)
     return Accepted()
@@ -377,7 +388,8 @@ async def confirm_email_change(
     limiter: Limiter,
     settings: AppSettings,
     mailer: Mailer,
+    request_locale: RequestLocale,
 ) -> None:
     limiter.check(ratelimit.VERIFY_PER_IP, client_ip(request, settings))
-    notice = await profile.confirm_email_change(session, body.token)
+    notice = await profile.confirm_email_change(session, body.token, request_locale=request_locale)
     send_later(tasks, mailer, notice)

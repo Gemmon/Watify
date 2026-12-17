@@ -1298,6 +1298,12 @@ export type Me = {
      */
     id: string;
     /**
+     * Locale
+     *
+     * Saved account language, null when unset
+     */
+    locale: 'en' | 'pl' | 'fr' | 'de' | 'es' | null;
+    /**
      * Role
      */
     role: 'user' | 'admin';
@@ -1936,7 +1942,7 @@ export type Profile = {
  * ProfileChanges
  *
  * Fields you send change; fields you leave out stay. `null` clears `bio` and
- * `avatar_id`; the display name cannot be cleared.
+ * `avatar_id` as well as `locale`; the display name cannot be cleared.
  */
 export type ProfileChanges = {
     /**
@@ -1953,6 +1959,12 @@ export type ProfileChanges = {
      * Display Name
      */
     display_name?: string | null;
+    /**
+     * Locale
+     *
+     * Send null to clear the language
+     */
+    locale?: 'en' | 'pl' | 'fr' | 'de' | 'es' | null;
 };
 
 /**
@@ -2089,6 +2101,12 @@ export type RegisterRequest = {
      * Email
      */
     email: string;
+    /**
+     * Locale
+     *
+     * Preferred account language
+     */
+    locale?: 'en' | 'pl' | 'fr' | 'de' | 'es' | null;
     /**
      * Password
      *

@@ -17,6 +17,7 @@ from pydantic import BaseModel, EmailStr, Field
 from watify.accounts import deletion, profile, ratelimit, service
 from watify.accounts.deps import CurrentUser, account_owner, current_user
 from watify.accounts.export import DataExport, build_export
+from watify.accounts.locales import Locale
 from watify.accounts.passwords import MAX_PASSWORD_LENGTH
 from watify.accounts.ratelimit import RateLimiter
 from watify.api.problems import problem_responses
@@ -28,6 +29,7 @@ from watify.api.routers.auth import (
     Limiter,
     Mailer,
     Password,
+    RequestLocale,
     Session,
     Signer,
     Tokens,
@@ -53,6 +55,7 @@ class Me(BaseModel):
     email: str
     email_verified: bool
     display_name: str
+    locale: Locale | None = Field(description="Saved account language, null when unset")
     bio: str | None
     avatar_url: str | None = Field(description="Presigned link to the avatar, null without one")
     avatar_url_expires_at: datetime | None
@@ -68,10 +71,11 @@ class Me(BaseModel):
 
 class ProfileChanges(BaseModel):
     """Fields you send change; fields you leave out stay. `null` clears `bio` and
-    `avatar_id`; the display name cannot be cleared."""
+    `avatar_id` as well as `locale`; the display name cannot be cleared."""
 
     display_name: str | None = Field(default=None, max_length=profile.MAX_DISPLAY_NAME_LENGTH * 2)
     bio: str | None = Field(default=None, max_length=profile.MAX_BIO_LENGTH * 2)
+    locale: Locale | None = Field(default=None, description="Send null to clear the language")
     avatar_id: str | None = Field(
         default=None,
         max_length=64,
@@ -123,6 +127,7 @@ def _me(user: profile.Profile, link: str | None, expires_at: datetime | None) ->
         email=user.email,
         email_verified=user.email_verified,
         display_name=user.display_name,
+        locale=user.locale,
         bio=user.bio,
         avatar_url=link,
         avatar_url_expires_at=expires_at,
@@ -159,7 +164,7 @@ async def get_me(user: SignedIn, session: Session, storage: AppStorage, response
 
 @router.patch(
     "/me",
-    summary="Change your display name, bio or avatar",
+    summary="Change your display name, bio, avatar or account language",
     description="Send only what changes. To change the avatar, `POST /me/avatar`, PUT the "
     "image to the returned URL, then send the `avatar_id` here; `null` removes it. "
     "422 for a word the filter refuses (D-054) or an avatar that is not a JPEG, PNG or "
@@ -232,6 +237,7 @@ async def change_email(
     limiter: Limiter,
     settings: AppSettings,
     mailer: Mailer,
+    request_locale: RequestLocale,
 ) -> Accepted:
     _sensitive(limiter, user)
     email = await profile.request_email_change(
@@ -240,6 +246,7 @@ async def change_email(
         password=body.password,
         new_email=body.new_email,
         web_url=settings.public_web_url,
+        request_locale=request_locale,
     )
     send_later(tasks, mailer, email)
     return Accepted()

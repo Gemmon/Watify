@@ -20,6 +20,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.accounts import emails
+from watify.accounts.locales import Locale
 from watify.accounts.passwords import hash_password, verify_password
 from watify.accounts.suspensions import lift_if_expired
 from watify.accounts.tokens import (
@@ -266,6 +267,8 @@ async def register(
     display_name: str,
     terms_version: str,
     web_url: str,
+    locale: Locale | None,
+    request_locale: Locale,
 ) -> Email | None:
     """Create an unverified account that has accepted `terms_version`; returns the email to send.
 
@@ -293,11 +296,16 @@ async def register(
     created = (
         await session.execute(
             text(
-                "INSERT INTO users (email, password_hash, display_name) "
-                "VALUES (:email, :password_hash, :display_name) "
+                "INSERT INTO users (email, password_hash, display_name, locale) "
+                "VALUES (:email, :password_hash, :display_name, :locale) "
                 "ON CONFLICT (email) DO NOTHING RETURNING id, email"
             ),
-            {"email": email, "password_hash": password_hash, "display_name": display_name},
+            {
+                "email": email,
+                "password_hash": password_hash,
+                "display_name": display_name,
+                "locale": locale,
+            },
         )
     ).first()
 
@@ -305,7 +313,7 @@ async def register(
         existing = (
             await session.execute(
                 text(
-                    "SELECT id, email, email_verified_at, status FROM users "
+                    "SELECT id, email, email_verified_at, status, locale FROM users "
                     "WHERE email = CAST(:email AS citext) FOR UPDATE"
                 ),
                 {"email": email},
@@ -315,13 +323,21 @@ async def register(
             return None
         if existing.email_verified_at is not None:
             await session.commit()
-            return emails.account_exists_email(existing.email, web_url)
+            return emails.account_exists_email(
+                existing.email, web_url, locale=existing.locale or request_locale
+            )
+        locale = locale or existing.locale
         await session.execute(
             text(
                 "UPDATE users SET password_hash = :password_hash, display_name = :display_name, "
-                "updated_at = now() WHERE id = :id"
+                "locale = :locale, updated_at = now() WHERE id = :id"
             ),
-            {"id": existing.id, "password_hash": password_hash, "display_name": display_name},
+            {
+                "id": existing.id,
+                "password_hash": password_hash,
+                "display_name": display_name,
+                "locale": locale,
+            },
         )
         await session.execute(
             text(
@@ -343,7 +359,9 @@ async def register(
     )
     token = await _create_email_token(session, user_id, "verify", VERIFY_TOKEN_TTL)
     await session.commit()
-    return emails.verification_email(address, display_name, emails.verify_link(web_url, token))
+    return emails.verification_email(
+        address, display_name, emails.verify_link(web_url, token), locale=locale or request_locale
+    )
 
 
 async def verify_email(session: AsyncSession, token: str) -> None:
@@ -489,11 +507,13 @@ async def logout(session: AsyncSession, token: str) -> None:
     await session.commit()
 
 
-async def forgot_password(session: AsyncSession, *, email: str, web_url: str) -> Email | None:
+async def forgot_password(
+    session: AsyncSession, *, email: str, web_url: str, request_locale: Locale
+) -> Email | None:
     user = (
         await session.execute(
             text(
-                "SELECT id, email, status FROM users "
+                "SELECT id, email, status, locale FROM users "
                 "WHERE email = CAST(:email AS citext) AND status <> 'deleted' FOR NO KEY UPDATE"
             ),
             {"email": email},
@@ -505,7 +525,9 @@ async def forgot_password(session: AsyncSession, *, email: str, web_url: str) ->
         return None
     token = await _create_email_token(session, user.id, "reset", RESET_TOKEN_TTL)
     await session.commit()
-    return emails.reset_email(user.email, emails.reset_link(web_url, token))
+    return emails.reset_email(
+        user.email, emails.reset_link(web_url, token), locale=user.locale or request_locale
+    )
 
 
 async def reset_password(session: AsyncSession, *, token: str, password: str) -> None:

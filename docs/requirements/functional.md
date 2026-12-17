@@ -182,6 +182,12 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 | FR-085 | The licensing review closes before Watify opens beyond the team or earns money. | Must | The decisions log holds the review row from #29 before any invitation outside the team is sent. | plan.md § 10, D-005, D-007, #29, #53 |
 | FR-086 | Monetisation. | Won't | No payment, subscription or advertising feature exists in the MVP. | plan.md (Not in the MVP), D-005 |
 
+## Interface languages
+
+| ID | Requirement | Priority | Acceptance criteria | Source |
+|---|---|---|---|---|
+| FR-118 | Watify supports English, Polish, French, German and Spanish on the web, on Android and in account emails. | Must | Users can pick each language on both clients. The account choice follows them across clients. A visitor sees their supported browser or phone language, with English as the final fallback. Verification, password reset and email change messages use the account language when set. Legal texts and genre and style names stay English. | D-086, #117 |
+
 ## Web client
 
 | ID | Requirement | Priority | Acceptance criteria | Source |
