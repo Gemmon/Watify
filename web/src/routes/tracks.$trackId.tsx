@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getTrack, listSimilarTracks, type Track } from '../api/generated'
 import { Comments } from '../components/Comments'
 import { Cover } from '../components/Cover'
@@ -16,7 +16,7 @@ import { useFollowToggle } from '../lib/follow'
 import { problemMessage } from '../lib/problem'
 import { useSignedIn } from '../lib/session'
 import { toQueueTrack } from '../lib/tracks'
-import { playQueue, togglePlay } from '../player/controller'
+import { playQueue, refreshCover, togglePlay } from '../player/controller'
 import { formatTime } from '../player/format'
 import { bpmAtSpeed, formatSpeed, usePlaybackSpeed } from '../player/speed'
 import { currentTrack, shownMs, usePlayer } from '../player/store'
@@ -49,6 +49,11 @@ function TrackPage() {
       return pollDelayMs(query.state.dataUpdateCount)
     },
   })
+  // The player keeps its own copy of a queued track: give it a cover that changed here (#122).
+  const shown = track.data
+  useEffect(() => {
+    if (shown) refreshCover(toQueueTrack(shown))
+  }, [shown])
 
   if (track.isPending) return <p role="status">Loading…</p>
   if (track.isError) {

@@ -2583,6 +2583,12 @@ export type TrackMedia = {
      */
     cover_512_url?: string | null;
     /**
+     * Cover Version
+     *
+     * Changes whenever the cover does; clients cache covers by it, not by the URL
+     */
+    cover_version?: string | null;
+    /**
      * Expires At
      *
      * When the URLs stop working

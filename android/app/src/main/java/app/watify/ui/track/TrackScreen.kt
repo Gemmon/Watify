@@ -298,6 +298,7 @@ private fun PlayerContent(
                                 track.id,
                                 track.coverLargeUrl,
                                 isLarge = true,
+                                version = track.coverVersion,
                                 modifier = Modifier
                                     .widthIn(max = 420.dp)
                                     .aspectRatio(1f, matchHeightConstraintsFirst = true)

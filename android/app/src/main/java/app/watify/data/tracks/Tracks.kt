@@ -50,6 +50,8 @@ data class Track(
     /** Presigned links: they stop working after an hour, so they are never a cache key (T4). */
     val coverSmallUrl: String? = null,
     val coverLargeUrl: String? = null,
+    /** Changes with the cover itself, which keeps its links' object keys: the covers' cache key (#122). */
+    val coverVersion: String? = null,
     val peaksUrl: String? = null,
     /** A new cover is being resized; the cover links still show the previous one (owner only, #122). */
     val isCoverProcessing: Boolean = false,
@@ -179,6 +181,7 @@ internal fun ApiTrack.toDomain(authorName: String = ""): Track = Track(
     isCorrected = overrides?.let { it.genre != null || it.style != null || it.bpm != null } ?: false,
     coverSmallUrl = media?.cover256Url,
     coverLargeUrl = media?.cover512Url,
+    coverVersion = media?.coverVersion,
     peaksUrl = media?.peaksUrl,
     isCoverProcessing = coverProcessing == true,
 )

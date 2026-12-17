@@ -129,7 +129,12 @@ private fun ResultRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TrackCover(track.id, track.coverSmallUrl, Modifier.size(40.dp).clip(MaterialTheme.shapes.small))
+        TrackCover(
+            track.id,
+            track.coverSmallUrl,
+            Modifier.size(40.dp).clip(MaterialTheme.shapes.small),
+            version = track.coverVersion,
+        )
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,

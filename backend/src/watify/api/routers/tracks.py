@@ -74,6 +74,10 @@ class TrackMedia(BaseModel):
     cover_512_url: str | None = None
     cover_256_url: str | None = None
     peaks_url: str | None = None
+    cover_version: str | None = Field(
+        default=None,
+        description="Changes whenever the cover does; clients cache covers by it, not by the URL",
+    )
     expires_at: datetime | None = Field(default=None, description="When the URLs stop working")
 
 
@@ -185,7 +189,8 @@ def _track_details_query() -> TextClause:
           SELECT genre, style, bpm FROM track_overrides WHERE track_id = ids.id
         ) o ON true
         LEFT JOIN LATERAL (
-          SELECT json_agg(json_build_object('kind', kind, 'variant', variant, 'key', storage_key))
+          SELECT json_agg(json_build_object(
+            'kind', kind, 'variant', variant, 'key', storage_key, 'sha256', sha256))
             AS media
           FROM track_files
           WHERE track_id = ids.id AND kind IN ('cover', 'peaks') AND storage_key IS NOT NULL
@@ -270,6 +275,7 @@ def _track_answer(
                 media.peaks_url = url
             elif file["variant"] == "512":
                 media.cover_512_url = url
+                media.cover_version = (file.get("sha256") or file["key"])[:16]
             elif file["variant"] == "256":
                 media.cover_256_url = url
         answer.media = media

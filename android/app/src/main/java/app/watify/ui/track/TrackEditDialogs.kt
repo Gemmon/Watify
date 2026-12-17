@@ -102,6 +102,7 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
                         track.id,
                         track.coverSmallUrl,
                         modifier = Modifier.size(72.dp).clip(MaterialTheme.shapes.medium),
+                        version = track.coverVersion,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         SecondaryButton(

@@ -315,7 +315,7 @@ internal fun RowCover(track: Track, isCurrent: Boolean) {
             .then(if (isCurrent) Modifier.border(2.dp, MaterialTheme.colorScheme.tertiary, shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        TrackCover(track.id, track.coverSmallUrl, Modifier.matchParentSize())
+        TrackCover(track.id, track.coverSmallUrl, Modifier.matchParentSize(), version = track.coverVersion)
         if (isCurrent) {
             Box(Modifier.matchParentSize().background(Ink950.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
                 Icon(WatIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))

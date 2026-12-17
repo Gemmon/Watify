@@ -289,6 +289,28 @@ export async function play() {
   }
 }
 
+/**
+ * A newer answer for a track that may be in the queue: when its cover changed (#122), every copy
+ * of it in the queue takes the new cover, and so does the system's media notification.
+ */
+export function refreshCover(track: QueueTrack) {
+  const state = usePlayer.getState()
+  const stale = state.tracks.some(
+    (queued) =>
+      queued.id === track.id && (queued.coverVersion ?? null) !== (track.coverVersion ?? null),
+  )
+  if (!stale) return
+  set({
+    tracks: state.tracks.map((queued) =>
+      queued.id === track.id
+        ? { ...queued, coverUrl: track.coverUrl ?? null, coverVersion: track.coverVersion ?? null }
+        : queued,
+    ),
+  })
+  const current = currentTrack(usePlayer.getState())
+  if (current?.id === track.id) updateMetadata(current)
+}
+
 export function pause() {
   wantPlay = false
   audio?.pause()

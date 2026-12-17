@@ -197,6 +197,18 @@ def test_the_owner_replaces_the_cover_and_the_audio_stays(
     assert storage.head(cover_upload_key(str(track))) is None
     assert storage.read_start(stream_key(str(track)), 10) == b"audio"
 
+    # A second cover keeps the same object keys, so clients cache by its version (D-088).
+    first = answer["media"]["cover_version"]
+    assert first
+    target = client.post(
+        f"/tracks/{track}/cover", json={"content_type": "image/png"}, headers=headers
+    )
+    assert put(target.json(), image("blue")).status_code == 200
+    assert client.post(f"/tracks/{track}/cover/complete", headers=headers).status_code == 200
+    assert with_sessions(migrated_database_url, lambda s: process_cover(s, storage, track))
+    again = client.get(f"/tracks/{track}", headers=headers).json()
+    assert again["media"]["cover_version"] not in (None, first)
+
 
 def test_a_cover_that_is_not_an_image_is_refused(
     app: FastAPI, client: TestClient, db: Engine

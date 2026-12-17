@@ -79,7 +79,7 @@ export function StageLights() {
   const durationMs = usePlayer((state) => state.durationMs)
   const positionMs = usePlayer(shownMs)
   const reducedMotion = usePrefersReducedMotion()
-  const hue = useCoverHue(track?.id ?? '', track?.coverUrl)
+  const hue = useCoverHue(track?.id ?? '', track?.coverUrl, track?.coverVersion)
   const peaks = usePeaks(track?.id)
   const loudness = useMemo(() => loudnessOf(peaks.data ?? null), [peaks.data])
   const back = useRef<HTMLCanvasElement>(null)

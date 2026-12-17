@@ -5,6 +5,8 @@ export interface QueueTrack {
   id: string
   title: string
   coverUrl?: string | null
+  /** Changes with the cover itself; the URL changes with every answer (#122). */
+  coverVersion?: string | null
   /** The track's own tempo, for the tempo heard at another speed (D-085). */
   bpm?: number | null
 }

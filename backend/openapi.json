@@ -4360,6 +4360,18 @@
             ],
             "title": "Cover 512 Url"
           },
+          "cover_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Changes whenever the cover does; clients cache covers by it, not by the URL",
+            "title": "Cover Version"
+          },
           "expires_at": {
             "anyOf": [
               {

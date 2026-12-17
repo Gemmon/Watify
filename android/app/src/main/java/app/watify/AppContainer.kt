@@ -200,7 +200,7 @@ class AppContainer(context: Context) {
         .build()
 
     private suspend fun coverLinks(trackId: String): CoverLinks? =
-        (tracksRepository.get(trackId) as? ApiResult.Success)?.value?.let { CoverLinks(it.coverSmallUrl, it.coverLargeUrl) }
+        (tracksRepository.get(trackId) as? ApiResult.Success)?.value?.let { CoverLinks(it.coverSmallUrl, it.coverLargeUrl, it.coverVersion) }
 
     // --- The life of the app ---
 
