@@ -994,9 +994,10 @@ def test_erasure_waits_for_a_draft_discard_instead_of_deadlocking(
                     text("SELECT id FROM users WHERE id = :id FOR KEY SHARE"), {"id": user}
                 )
                 erasure = asyncio.create_task(delete_account(sessions, storage, user))
+                # pg_locks is read live; pg_stat_activity would be frozen for this transaction.
                 waiting = text(
-                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
-                    "WHERE :me = ANY(pg_blocking_pids(pid)))"
+                    "SELECT EXISTS (SELECT 1 FROM pg_locks "
+                    "WHERE NOT granted AND :me = ANY(pg_blocking_pids(pid)))"
                 )
                 while not (await discard.execute(waiting, {"me": me})).scalar_one():
                     assert not erasure.done(), "erasure must wait for the discard's owner lock"
