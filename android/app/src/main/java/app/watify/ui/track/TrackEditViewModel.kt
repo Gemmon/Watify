@@ -141,6 +141,8 @@ class TrackEditViewModel(
 
     fun cancelDelete() = _uiState.update { it.copy(confirmDelete = false) }
 
+    fun dismissError() = _uiState.update { it.copy(error = null) }
+
     fun confirmDelete() {
         val s = _uiState.value
         val track = s.track ?: return

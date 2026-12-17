@@ -27,6 +27,8 @@ import { formatBpm } from '../upload/bpm'
 import { isAnalysing, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
 import { useCanEditTrack } from '../upload/can-edit'
 import { TrackEditDialog } from '../upload/TrackEditButton'
+import { canDelete } from '../upload/track-manage'
+import { DeleteTrackDialog } from '../upload/TrackManage'
 
 export const Route = createFileRoute('/tracks/$trackId')({ component: TrackPage })
 
@@ -188,11 +190,11 @@ function SignInPrompt({ published }: { published: boolean }) {
   )
 }
 
-type TrackDialog = 'edit' | 'report' | 'block'
+type TrackDialog = 'edit' | 'delete' | 'report' | 'block'
 
 /**
- * The "⋮" menu in the corner of the track: Edit for its owner; following, reporting and
- * blocking the uploader for everyone else who is signed in.
+ * The "⋮" menu in the corner of the track: editing and deleting for its owner (D-088);
+ * following, reporting and blocking the uploader for everyone else who is signed in.
  */
 function TrackMenu({ track }: { track: Track }) {
   const signedIn = useSignedIn()
@@ -203,6 +205,26 @@ function TrackMenu({ track }: { track: Track }) {
     setDialog(null)
   }
   const others = signedIn && me !== null && me !== track.owner_id
+  const ownerItems: MenuItem[] = []
+  if (canEdit) {
+    ownerItems.push({
+      label: 'Edit details',
+      icon: 'edit',
+      onSelect: () => {
+        setDialog('edit')
+      },
+    })
+  }
+  if (me === track.owner_id && canDelete(track.status)) {
+    ownerItems.push({
+      label: 'Delete track',
+      icon: 'remove',
+      destructive: true,
+      onSelect: () => {
+        setDialog('delete')
+      },
+    })
+  }
   return (
     <>
       {others ? (
@@ -212,22 +234,10 @@ function TrackMenu({ track }: { track: Track }) {
           onOpen={setDialog}
         />
       ) : (
-        canEdit && (
-          <Menu
-            label="Track options"
-            items={[
-              {
-                label: 'Edit',
-                icon: 'edit',
-                onSelect: () => {
-                  setDialog('edit')
-                },
-              },
-            ]}
-          />
-        )
+        ownerItems.length > 0 && <Menu label="Track options" items={ownerItems} />
       )}
       {dialog === 'edit' && <TrackEditDialog track={track} onClose={close} />}
+      {dialog === 'delete' && <DeleteTrackDialog track={track} onClose={close} />}
       {dialog === 'report' && (
         <ReportDialog targetType="track" targetId={track.id} onClose={close} />
       )}

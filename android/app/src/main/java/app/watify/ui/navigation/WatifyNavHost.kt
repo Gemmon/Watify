@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
@@ -131,7 +133,7 @@ import app.watify.ui.track.AddToPlaylistViewModel
 import app.watify.ui.track.FollowState
 import app.watify.ui.track.PlayerMenuAction
 import app.watify.ui.track.TrackEditEffect
-import app.watify.ui.track.TrackEditSection
+import app.watify.ui.track.TrackEditDialogs
 import app.watify.ui.track.TrackEditViewModel
 import app.watify.ui.track.TrackOwnerSection
 import app.watify.ui.track.TrackOwnerViewModel
@@ -648,6 +650,7 @@ private fun TrackDestination(
             trackVm.onTrackChanged(changed)
         }
     }
+    val editState by editVm.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(editVm) {
         editVm.effects.collect { effect ->
             if (effect == TrackEditEffect.Deleted && navController.currentBackStackEntry == entry) {
@@ -695,6 +698,18 @@ private fun TrackDestination(
         queue = { QueueSection(playerVm) },
         menuActions = listOfNotNull(
             PlayerMenuAction("Add to playlist", WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
+            editState.takeIf { track != null && track.ownerId == userId && it.canEdit }?.let { edit ->
+                PlayerMenuAction("Edit details", Icons.Default.Edit, enabled = !edit.isBusy, onClick = editVm::open)
+            },
+            editState.takeIf { track != null && track.ownerId == userId && it.canDelete }?.let { edit ->
+                PlayerMenuAction(
+                    "Delete track",
+                    Icons.Default.Delete,
+                    destructive = true,
+                    enabled = !edit.isBusy,
+                    onClick = editVm::requestDelete,
+                )
+            },
             uploaderVm?.takeIf { track?.status == TrackStatus.Published }?.let { up ->
                 val following = uploader?.profile?.followedByMe == true
                 val name = uploader?.profile?.displayName ?: track?.authorName?.ifEmpty { null } ?: "the uploader"
@@ -720,10 +735,7 @@ private fun TrackDestination(
         ),
         like = { LikeButton(likeVm) },
         manage = { shown ->
-            if (shown.ownerId == userId) {
-                TrackOwnerSection(ownerVm)
-                TrackEditSection(editVm, container.files)
-            }
+            if (shown.ownerId == userId) TrackOwnerSection(ownerVm)
             AddToPlaylistSheet(addVm)
         },
         social = { shown ->
@@ -741,6 +753,7 @@ private fun TrackDestination(
         },
     )
     if (uploaderVm != null && uploader != null) UploaderDialogs(uploaderVm, uploader)
+    if (track != null && track.ownerId == userId) TrackEditDialogs(editVm, container.files)
 }
 
 /** Asks before blocking the uploader, and says why following or blocking failed. */

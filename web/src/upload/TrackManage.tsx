@@ -11,6 +11,7 @@ import {
 import { Cover } from '../components/Cover'
 import { FormError } from '../components/form'
 import { Button } from '../components/ui/button'
+import { Dialog } from '../components/ui/dialog'
 import { problemMessage } from '../lib/problem'
 import { myTracksKey } from './my-uploads'
 
@@ -148,66 +149,40 @@ export function CoverEditor({ track }: { track: Track }) {
 }
 
 /** Delete the track for good, after a second click that names it. */
-export function DeleteTrack({ track, onDeleted }: { track: Track; onDeleted: () => void }) {
+/** "Delete track" from the track menu: asks first, then deletes and goes to My uploads (D-088). */
+export function DeleteTrackDialog({ track, onClose }: { track: Track; onClose: () => void }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const [confirming, setConfirming] = useState(false)
   const remove = useMutation({
     mutationFn: async () => {
       await discardTrackUpload({ path: { track_id: track.id }, throwOnError: true })
     },
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: ['track', track.id], exact: true })
-      onDeleted()
+      onClose()
       await queryClient.invalidateQueries({ queryKey: myTracksKey(track.owner_id) })
       await navigate({ to: '/uploads' })
     },
   })
   return (
-    <section aria-label="Delete track" className="space-y-2 border-t border-border pt-3">
-      {confirming ? (
-        <>
-          <p role="alert">
-            Delete “{track.title}”? Its likes, comments and places in playlists go too. This cannot
-            be undone.
-          </p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              className="bg-danger text-white hover:bg-danger/90"
-              disabled={remove.isPending}
-              onClick={() => {
-                remove.mutate()
-              }}
-            >
-              {remove.isPending ? 'Deleting…' : 'Delete for good'}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={remove.isPending}
-              onClick={() => {
-                setConfirming(false)
-                remove.reset()
-              }}
-            >
-              Keep it
-            </Button>
-          </div>
-        </>
-      ) : (
+    <Dialog title={`Delete “${track.title}”?`} onClose={onClose}>
+      <p>Its likes, comments and places in playlists go too. This cannot be undone.</p>
+      <FormError message={remove.isError ? problemMessage(remove.error) : null} />
+      <div className="flex gap-2">
         <Button
           type="button"
-          variant="outline"
-          className="text-danger"
+          className="bg-danger text-white hover:bg-danger/90"
+          disabled={remove.isPending}
           onClick={() => {
-            setConfirming(true)
+            remove.mutate()
           }}
         >
-          Delete track
+          {remove.isPending ? 'Deleting…' : 'Delete for good'}
         </Button>
-      )}
-      <FormError message={remove.isError ? problemMessage(remove.error) : null} />
-    </section>
+        <Button type="button" variant="outline" disabled={remove.isPending} onClick={onClose}>
+          Keep it
+        </Button>
+      </div>
+    </Dialog>
   )
 }

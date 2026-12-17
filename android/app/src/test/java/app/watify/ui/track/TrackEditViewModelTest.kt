@@ -176,6 +176,8 @@ class TrackEditViewModelTest {
         vm.confirmDelete()
         assertFalse(vm.uiState.value.isBusy)
         assertEquals(t(ApiFailure.Network), vm.uiState.value.error)
+        vm.dismissError()
+        assertNull(vm.uiState.value.error)
     }
 
     @Test

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Track } from '../api/generated'
-import { CoverEditor, DeleteTrack } from './TrackManage'
+import { CoverEditor, DeleteTrackDialog } from './TrackManage'
 
 const api = vi.hoisted(() => ({
   createTrackCoverUpload: vi.fn(),
@@ -79,31 +79,31 @@ describe('CoverEditor', () => {
   })
 })
 
-describe('DeleteTrack', () => {
+describe('DeleteTrackDialog', () => {
   beforeEach(() => {
     Object.values(api).forEach((mock) => mock.mockReset())
     navigate.mockReset()
   })
 
-  it('asks first, then deletes and goes to My uploads', async () => {
+  it('deletes only after the confirmation, then goes to My uploads', async () => {
     api.discardTrackUpload.mockResolvedValue({ data: undefined })
-    const onDeleted = vi.fn()
-    wrap(<DeleteTrack track={TRACK} onDeleted={onDeleted} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Delete track' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Delete “Night tram”?')
+    const onClose = vi.fn()
+    wrap(<DeleteTrackDialog track={TRACK} onClose={onClose} />)
+    expect(screen.getByRole('dialog', { name: 'Delete “Night tram”?' })).toBeInTheDocument()
     expect(api.discardTrackUpload).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Delete for good' }))
     await waitFor(() => {
       expect(navigate).toHaveBeenCalledWith({ to: '/uploads' })
     })
-    expect(onDeleted).toHaveBeenCalled()
+    expect(api.discardTrackUpload).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalled()
   })
 
   it('keeps the track when the person changes their mind', async () => {
-    wrap(<DeleteTrack track={TRACK} onDeleted={vi.fn()} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Delete track' }))
+    const onClose = vi.fn()
+    wrap(<DeleteTrackDialog track={TRACK} onClose={onClose} />)
     await userEvent.click(screen.getByRole('button', { name: 'Keep it' }))
-    expect(screen.getByRole('button', { name: 'Delete track' })).toBeInTheDocument()
+    expect(onClose).toHaveBeenCalled()
     expect(api.discardTrackUpload).not.toHaveBeenCalled()
   })
 })

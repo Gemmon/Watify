@@ -84,7 +84,7 @@ test('the owner can edit a title from My uploads and the track page', async ({ p
   await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
 
   await page.getByRole('button', { name: 'Track options' }).click()
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Edit details' }).click()
   const finalTitle = `${title} from track page`
   await form.getByLabel('Title').fill(finalTitle)
   await form.getByRole('button', { name: 'Save changes' }).click()

@@ -5,8 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -14,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -21,15 +20,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,39 +38,18 @@ import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
-import app.watify.ui.common.WatCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The owner's "Edit details" and "Delete track", with the sheet and the confirmation they open (#122). */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * What the owner's "Edit details" and "Delete track" in the player's "⋮" menu open (#122): the edit
+ * sheet, the delete confirmation, and an error from either once the sheet is closed.
+ */
 @Composable
-fun TrackEditSection(viewModel: TrackEditViewModel, files: ContentResolverFiles, modifier: Modifier = Modifier) {
+fun TrackEditDialogs(viewModel: TrackEditViewModel, files: ContentResolverFiles) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val track = state.track ?: return
-    if (!state.canEdit && !state.canDelete) return
-    WatCard(modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Details and cover", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            if (state.isCoverProcessing) {
-                Text(
-                    "Preparing the new cover…",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (state.canEdit) SecondaryButton(onClick = viewModel::open, enabled = !state.isBusy) { Text("Edit details") }
-                if (state.canDelete) {
-                    LinkButton(onClick = viewModel::requestDelete, enabled = !state.isBusy) {
-                        Text("Delete track", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            }
-            if (!state.isOpen) state.error?.let { ErrorMessage(it) }
-        }
-    }
     if (state.isOpen) EditSheet(viewModel, files)
     if (state.confirmDelete) {
         ConfirmDialog(
@@ -82,6 +59,15 @@ fun TrackEditSection(viewModel: TrackEditViewModel, files: ContentResolverFiles,
             onConfirm = viewModel::confirmDelete,
             onDismiss = viewModel::cancelDelete,
         )
+    }
+    if (!state.isOpen) {
+        state.error?.let { message ->
+            AlertDialog(
+                onDismissRequest = viewModel::dismissError,
+                text = { Text(message) },
+                confirmButton = { TextButton(onClick = viewModel::dismissError) { Text("OK") } },
+            )
+        }
     }
 }
 
