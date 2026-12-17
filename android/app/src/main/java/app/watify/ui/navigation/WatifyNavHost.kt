@@ -23,10 +23,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -83,6 +86,7 @@ import app.watify.ui.account.TermsDialog
 import app.watify.ui.account.TermsViewModel
 import app.watify.ui.browse.BrowseScreen
 import app.watify.ui.browse.BrowseViewModel
+import app.watify.ui.common.ConfirmDialog
 import app.watify.ui.common.OwnListViewModel
 import app.watify.ui.common.WatIcons
 import app.watify.ui.history.HistoryScreen
@@ -130,6 +134,9 @@ import app.watify.ui.track.TrackOwnerSection
 import app.watify.ui.track.TrackOwnerViewModel
 import app.watify.ui.track.TrackScreen
 import app.watify.ui.track.TrackViewModel
+import app.watify.ui.track.UploaderEffect
+import app.watify.ui.track.UploaderUiState
+import app.watify.ui.track.UploaderViewModel
 import app.watify.ui.track.followStart
 import app.watify.ui.track.followUpdate
 import app.watify.ui.tracks.LikesScreen
@@ -638,6 +645,19 @@ private fun TrackDestination(
         merge(likeVm.effects, commentsVm.effects).collect { navController.navigate(LoginRoute()) }
     }
     val track = trackVm.uiState.collectAsStateWithLifecycle().value.track
+    // Following and blocking the uploader, for someone else's track.
+    val uploaderId = track?.ownerId?.takeIf { userId != null && it.isNotEmpty() && it != userId }
+    val uploaderVm = uploaderId?.let { id ->
+        vm("uploader-$id") { UploaderViewModel(id, container.usersRepository, container.safetyRepository, translator) }
+    }
+    val uploader = uploaderVm?.uiState?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(uploaderVm) {
+        uploaderVm?.effects?.collect { effect ->
+            if (effect == UploaderEffect.Blocked && navController.currentBackStackEntry == entry) {
+                navController.popBackStack()
+            }
+        }
+    }
     LaunchedEffect(track, ownerVm, commentsVm) {
         if (track != null) {
             ownerVm.onTrack(track)
@@ -659,8 +679,27 @@ private fun TrackDestination(
         queue = { QueueSection(playerVm) },
         menuActions = listOfNotNull(
             PlayerMenuAction("Add to playlist", WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
+            uploaderVm?.takeIf { track?.status == TrackStatus.Published }?.let { up ->
+                val following = uploader?.profile?.followedByMe == true
+                val name = uploader?.profile?.displayName ?: track?.authorName?.ifEmpty { null } ?: "the uploader"
+                PlayerMenuAction(
+                    if (following) "Unfollow $name" else "Follow $name",
+                    if (following) WatIcons.Following else WatIcons.Follow,
+                    enabled = uploader?.profile != null && uploader.isBusy.not(),
+                    onClick = up::toggleFollow,
+                )
+            },
             onReport?.takeIf { track != null && track.ownerId != userId }?.let { open ->
                 PlayerMenuAction("Report", Icons.Default.Warning) { open(ReportTarget.Track, shownId) }
+            },
+            uploaderVm?.let { up ->
+                PlayerMenuAction(
+                    "Block the uploader",
+                    WatIcons.Block,
+                    destructive = true,
+                    enabled = uploader?.isBusy != true,
+                    onClick = up::requestBlock,
+                )
             },
         ),
         like = { LikeButton(likeVm) },
@@ -682,6 +721,29 @@ private fun TrackDestination(
             similar.getOrNull(index)?.let { follow = FollowState(it.id, following = true) }
         },
     )
+    if (uploaderVm != null && uploader != null) UploaderDialogs(uploaderVm, uploader)
+}
+
+/** Asks before blocking the uploader, and says why following or blocking failed. */
+@Composable
+private fun UploaderDialogs(viewModel: UploaderViewModel, state: UploaderUiState) {
+    if (state.confirmBlock) {
+        ConfirmDialog(
+            title = "Block ${state.profile?.displayName ?: "the uploader"}?",
+            text = "You will not see each other’s tracks, playlists and comments, and any follows between you end. " +
+                "You can unblock later in Settings.",
+            confirmLabel = "Block",
+            onConfirm = viewModel::confirmBlock,
+            onDismiss = viewModel::cancelBlock,
+        )
+    }
+    state.error?.let { message ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissError,
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = viewModel::dismissError) { Text("OK") } },
+        )
+    }
 }
 
 /** "Add to playlist" from the menu of a row in a list. */

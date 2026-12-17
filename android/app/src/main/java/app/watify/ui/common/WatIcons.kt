@@ -46,6 +46,17 @@ object WatIcons {
     val QueueAdd = stroke("QueueAdd", "M4 6h16M4 12h9M4 18h9M18 13v8m-4-4h8")
     val Check = stroke("Check", "m5 12.5 4.5 4.5L19 7.5")
 
+    // The uploader, from the player's menu (as on the web).
+    val Follow = stroke(
+        "Follow",
+        "M13.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM3.5 19.5c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5M19 8v6M16 11h6",
+    )
+    val Following = stroke(
+        "Following",
+        "M13.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM3.5 19.5c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5M16 11l2 2 4-4.5",
+    )
+    val Block = stroke("Block", "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM6 6l12 12")
+
     // Likes and comments.
     val Heart = stroke(
         "Heart",
