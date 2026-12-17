@@ -7,6 +7,7 @@ import { Cover } from '../components/Cover'
 import { Fact, Hero, Owner } from '../components/Hero'
 import { AnalysisNote } from '../components/analysis-note'
 import { AddToPlaylistButton, FollowButton, LikeButton } from '../components/TrackActions'
+import { TrackCounts } from '../components/TrackCounts'
 import { TrackList } from '../components/TrackList'
 import { IconButton } from '../components/ui/icon-button'
 import { useCurrentUserId } from '../lib/current-user'
@@ -81,6 +82,7 @@ function TrackPage() {
           </>
         }
       >
+        <TrackCounts stats={data.stats} />
         {playable && <Playback track={data} />}
         {playable && data.analysis_status !== 'done' && (
           <AnalysisNote status={data.analysis_status} analysing={isAnalysing(data)} />
@@ -90,6 +92,7 @@ function TrackPage() {
         <Actions
           trackId={data.id}
           ownerId={data.owner_id}
+          likes={data.stats.likes}
           published={data.status === 'published'}
         />
       </Hero>
@@ -137,10 +140,12 @@ function Actions({
   trackId,
   ownerId,
   published,
+  likes,
 }: {
   trackId: string
   ownerId: string
   published: boolean
+  likes: number
 }) {
   const signedIn = useSignedIn()
   const me = useCurrentUserId()
@@ -161,7 +166,7 @@ function Actions({
     <section aria-label="Actions" className="flex flex-wrap items-start gap-2">
       {published && (
         <>
-          <LikeButton trackId={trackId} />
+          <LikeButton trackId={trackId} likes={likes} />
           {others && <FollowButton userId={ownerId} />}
           <AddToPlaylistButton trackId={trackId} />
         </>

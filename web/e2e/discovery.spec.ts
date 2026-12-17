@@ -160,12 +160,29 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
     page.getByRole('list', { name: 'More like this' }).getByRole('link', { name: beta }),
   ).toBeVisible({ timeout: 30_000 })
 
-  // Like it.
+  const counts = page.getByTestId('track-counts').first()
+  await expect(counts).toContainText('0 plays')
+  await expect(counts).toContainText('0 likes')
+  await counts.locator('summary').press('Enter')
+  await expect(counts.getByText('Counted once a day')).toBeVisible()
+
+  // Like it, then check the search row when returning via history.
+  const liked = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/tracks/${alphaId}/like`) && response.request().method() === 'PUT',
+  )
   await page.getByRole('button', { name: 'Like', exact: true }).click()
+  await expect(counts).toContainText('1 like')
+  expect((await liked).status()).toBe(204)
   await expect(page.getByRole('button', { name: 'Liked', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
+  await page.goBack()
+  await expect(
+    results.getByRole('listitem').filter({ hasText: alpha }).getByTestId('track-counts'),
+  ).toContainText('1 like')
+  await results.getByRole('link', { name: alpha }).click()
 
   // Add it to a new playlist.
   await page.getByRole('button', { name: 'Add to playlist' }).click()
@@ -200,9 +217,11 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
     page.getByRole('list', { name: 'Playlist tracks' }).getByRole('link', { name: alpha }),
   ).toBeVisible()
   await page.goto('/likes')
-  await expect(
-    page.getByRole('list', { name: 'Liked tracks' }).getByRole('link', { name: alpha }),
-  ).toBeVisible()
+  const likedRow = page
+    .getByRole('list', { name: 'Liked tracks' })
+    .getByRole('listitem')
+    .filter({ hasText: alpha })
+  await expect(likedRow.getByTestId('track-counts')).toContainText('1 like')
 
   // The uploader's profile lists the uploads and the follower.
   await page.goto(`/search?q=${encodeURIComponent(uploaderName)}`)
@@ -215,5 +234,21 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   await expect(
     page.getByRole('list', { name: 'Uploads' }).getByRole('link', { name: fresh }),
   ).toBeVisible()
+  const alphaUpload = page
+    .getByRole('list', { name: 'Uploads' })
+    .getByRole('listitem')
+    .filter({ hasText: alpha })
+  await expect(alphaUpload.getByTestId('track-counts')).toContainText('1 like')
+  await alphaUpload.getByRole('link', { name: alpha }).click()
+  const unliked = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/tracks/${alphaId}/like`) &&
+      response.request().method() === 'DELETE',
+  )
+  await page.getByRole('button', { name: 'Liked', exact: true }).click()
+  await expect(page.getByTestId('track-counts').first()).toContainText('0 likes')
+  expect((await unliked).status()).toBe(204)
+  await page.goto('/likes')
+  await expect(page.getByText('No liked tracks yet.', { exact: false })).toBeVisible()
   await uploader.dispose()
 })

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type SyntheticEvent } from 'react'
 import {
   addPlaylistTrack,
@@ -12,6 +12,7 @@ import {
 import { problemMessage } from '../lib/problem'
 import { useLikedIds, useProfile } from '../lib/queries'
 import { isTermsProblem } from '../lib/terms'
+import { likeRefetchKeys, setTrackLikes, trackQueries } from '../lib/track-likes'
 import { TermsPrompt } from './TermsPrompt'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
@@ -20,20 +21,50 @@ import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { Select } from './ui/select'
 
-export function LikeButton({ trackId }: { trackId: string }) {
+const likedIdsKey = ['me', 'liked-ids'] as const
+
+export function LikeButton({ trackId, likes }: { trackId: string; likes: number }) {
   const queryClient = useQueryClient()
   const liked = useLikedIds()
   const isLiked = liked.data?.has(trackId) ?? false
+  const filter = { mutationKey: ['toggle-like', trackId], exact: true }
+  const pending = useIsMutating(filter) > 0
+  const tracks = trackQueries(trackId)
+
+  function setLiked(next: boolean) {
+    queryClient.setQueryData<Set<string>>(likedIdsKey, (ids) => {
+      if (!ids) return ids
+      const updated = new Set(ids)
+      if (next) updated.add(trackId)
+      else updated.delete(trackId)
+      return updated
+    })
+  }
+
   const toggle = useMutation({
-    mutationFn: async () => {
-      if (isLiked) await unlikeTrack({ path: { track_id: trackId }, throwOnError: true })
-      else await likeTrack({ path: { track_id: trackId }, throwOnError: true })
+    mutationKey: filter.mutationKey,
+    mutationFn: async ({ next }: { next: boolean; previousCount: number }) => {
+      if (next) await likeTrack({ path: { track_id: trackId }, throwOnError: true })
+      else await unlikeTrack({ path: { track_id: trackId }, throwOnError: true })
     },
-    onSuccess: async () => {
+    onMutate: async ({ next, previousCount }) => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['me', 'liked-ids'] }),
-        queryClient.invalidateQueries({ queryKey: ['me', 'likes'] }),
+        queryClient.cancelQueries(tracks),
+        queryClient.cancelQueries({ queryKey: likedIdsKey }),
       ])
+      setLiked(next)
+      setTrackLikes(queryClient, trackId, Math.max(0, previousCount + (next ? 1 : -1)))
+    },
+    onError: (_error, { next, previousCount }) => {
+      setLiked(!next)
+      setTrackLikes(queryClient, trackId, previousCount)
+    },
+    onSettled: async () => {
+      await Promise.all(
+        [...likeRefetchKeys(trackId), likedIdsKey].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey, exact: true }),
+        ),
+      )
     },
   })
   return (
@@ -42,9 +73,10 @@ export function LikeButton({ trackId }: { trackId: string }) {
         icon="heart"
         label={isLiked ? 'Liked' : 'Like'}
         aria-pressed={isLiked}
-        disabled={liked.isPending || toggle.isPending}
+        disabled={liked.isPending || pending}
         onClick={() => {
-          toggle.mutate()
+          if (queryClient.isMutating(filter) === 0)
+            toggle.mutate({ next: !isLiked, previousCount: likes })
         }}
       />
       {toggle.isError && (

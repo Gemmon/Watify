@@ -2410,6 +2410,7 @@ export type Track = {
      * Published At
      */
     published_at: string | null;
+    stats: TrackStats;
     /**
      * draft → uploaded → processing → ready → published; or rejected, failed, held_for_review, removed
      */
@@ -2593,6 +2594,26 @@ export type TrackOverrides = {
      * Style
      */
     style: string | null;
+};
+
+/**
+ * TrackStats
+ */
+export type TrackStats = {
+    /**
+     * Likes
+     */
+    likes: number;
+    /**
+     * Plays
+     */
+    plays: number;
+    /**
+     * Updated At
+     *
+     * When plays were last counted
+     */
+    updated_at: string | null;
 };
 
 /**

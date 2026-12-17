@@ -8,6 +8,7 @@ import { currentTrack, usePlayer } from '../player/store'
 import { toQueueTrack, trackMeta } from '../lib/tracks'
 import { cn } from '../lib/utils'
 import { Cover } from './Cover'
+import { TrackCounts } from './TrackCounts'
 import { Icon, PlayingBars } from './icons'
 
 /** Up, Down, Home and End move between the rows' title links (Tab still reaches every control). */
@@ -76,28 +77,29 @@ export function TrackList({ tracks, label, source, rowKey, details, canPlay, act
               url={track.media?.cover_256_url}
               className="size-12 shrink-0 rounded-lg"
             />
-            <div className="min-w-0 flex-1">
-              {/* The link's ::after covers the row; the other controls sit above it (z-10). */}
-              <Link
-                to="/tracks/$trackId"
-                params={{ trackId: track.id }}
-                data-row-link=""
-                aria-current={isCurrent ? 'true' : undefined}
-                className={cn(
-                  'block truncate font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary',
-                  isCurrent && 'text-primary',
-                )}
-              >
-                {track.title}
-              </Link>
-              {meta && <p className="truncate text-sm text-muted-foreground">{meta}</p>}
-              {details?.(track)}
+            <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+              <div className="min-w-0 flex-1">
+                {/* The link's ::after covers the row; the other controls sit above it (z-10). */}
+                <Link
+                  to="/tracks/$trackId"
+                  params={{ trackId: track.id }}
+                  data-row-link=""
+                  aria-current={isCurrent ? 'true' : undefined}
+                  className={cn(
+                    'block truncate font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary',
+                    isCurrent && 'text-primary',
+                  )}
+                >
+                  {track.title}
+                </Link>
+                {meta && <p className="truncate text-sm text-muted-foreground">{meta}</p>}
+                {details?.(track)}
+              </div>
+              <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground tabular-nums sm:justify-end sm:text-sm">
+                <TrackCounts stats={track.stats} compact />
+                {track.duration_ms != null && <span>{formatTime(track.duration_ms)}</span>}
+              </div>
             </div>
-            {track.duration_ms != null && (
-              <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                {formatTime(track.duration_ms)}
-              </span>
-            )}
             {/* After the link in the DOM, so Tab reaches the title first; drawn over the cover. */}
             {position !== undefined && (
               <button

@@ -14,8 +14,10 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from watify.api.problems import ProblemError
 from watify.domain.listens import OPEN_START_TTL, PLAY_THRESHOLD_MS, RETENTION
 from watify.tracks import service as tracks
+from watify.tracks import stats
 from watify.visibility import track_visible, visibility_params
 
 ROLL_UP_BATCH: Final = 10_000
@@ -23,22 +25,42 @@ ROLL_UP_BATCH: Final = 10_000
 
 async def like(session: AsyncSession, user_id: UUID, track_id: UUID) -> None:
     """Like a visible track; liking twice changes nothing (404 for an unseen track)."""
-    await tracks.visible_track(session, track_id, user_id)
-    await session.execute(
+    await stats.lock_writes(session)
+    # Authentication may have read the caller before an account deletion committed.
+    caller = await session.execute(
+        text("SELECT id FROM users WHERE id = :user AND status = 'active' FOR KEY SHARE"),
+        {"user": user_id},
+    )
+    if caller.scalar_one_or_none() is None:
+        raise ProblemError(
+            401, "The account is not active.", headers={"WWW-Authenticate": "Bearer"}
+        )
+    await tracks.visible_track(session, track_id, user_id, pin=True)
+    inserted = await session.execute(
         text(
             "INSERT INTO likes (user_id, track_id) VALUES (:user, :track) "
-            "ON CONFLICT (user_id, track_id) DO NOTHING"
+            "ON CONFLICT (user_id, track_id) DO NOTHING RETURNING track_id"
         ),
         {"user": user_id, "track": track_id},
     )
+    if inserted.scalar_one_or_none() is not None:
+        await stats.apply_like_delta(session, [track_id], 1)
 
 
 async def unlike(session: AsyncSession, user_id: UUID, track_id: UUID) -> None:
     """Remove a like; never fails for a missing like, and works on a track gone from view."""
-    await session.execute(
-        text("DELETE FROM likes WHERE user_id = :user AND track_id = :track"),
+    await stats.lock_writes(session)
+    track = await session.execute(
+        text("SELECT id FROM tracks WHERE id = :track FOR KEY SHARE"), {"track": track_id}
+    )
+    if track.scalar_one_or_none() is None:
+        return
+    removed = await session.execute(
+        text("DELETE FROM likes WHERE user_id = :user AND track_id = :track RETURNING track_id"),
         {"user": user_id, "track": track_id},
     )
+    if removed.scalar_one_or_none() is not None:
+        await stats.apply_like_delta(session, [track_id], -1)
 
 
 @dataclass(frozen=True)
@@ -283,32 +305,54 @@ async def roll_up_old_events(session: AsyncSession) -> int:
 
 # Plays are the raw ends of 30 s or more plus the rolled-up days; both are read in one
 # statement (one snapshot), and the roll-up moves rows in one statement, so no play is
-# missed or counted twice. Tracks with no activity and no row are left out; a row whose
-# counts fell to zero (an unlike) is updated.
-_REFRESH_STATS = text(
+# missed or counted twice. Likes never touch these tables, so the plays are counted before
+# the write lock: likes wait only for the short like count and upsert below.
+_COUNT_PLAYS = text(
     """
-    INSERT INTO track_stats (track_id, play_count, like_count, updated_at)
-    SELECT c.track_id, sum(c.plays), sum(c.likes), now()
+    CREATE TEMPORARY TABLE recount_plays ON COMMIT DROP AS
+    SELECT track_id, sum(plays) AS plays
     FROM (
-      SELECT track_id, count(*) AS plays, 0 AS likes FROM listen_events
+      SELECT track_id, count(*) AS plays FROM listen_events
         WHERE event = 'end' AND listened_ms >= :threshold GROUP BY track_id
       UNION ALL
-      SELECT track_id, sum(plays), 0 FROM listen_daily GROUP BY track_id
-      UNION ALL
-      SELECT track_id, 0, count(*) FROM likes GROUP BY track_id
-      UNION ALL
-      SELECT track_id, 0, 0 FROM track_stats
-    ) c
-    GROUP BY c.track_id
-    ON CONFLICT (track_id) DO UPDATE SET
-      play_count = EXCLUDED.play_count, like_count = EXCLUDED.like_count, updated_at = now()
-    WHERE (track_stats.play_count, track_stats.like_count)
-          IS DISTINCT FROM (EXCLUDED.play_count, EXCLUDED.like_count)
+      SELECT track_id, sum(plays) FROM listen_daily GROUP BY track_id
+    ) p
+    GROUP BY track_id
+    """
+)
+
+# Tracks with no activity and no row are left out; a row whose counts fell to zero (an
+# unlike) is updated. Every row gets the time the plays were counted, which the API shows as
+# the age of its play count.
+_REFRESH_STATS = text(
+    """
+    WITH counts AS (
+      SELECT c.track_id, sum(c.plays) AS plays, sum(c.likes) AS likes
+      FROM (
+        SELECT track_id, plays, 0 AS likes FROM recount_plays
+        UNION ALL
+        SELECT track_id, 0, count(*) FROM likes GROUP BY track_id
+        UNION ALL
+        SELECT track_id, 0, 0 FROM track_stats
+      ) c
+      GROUP BY c.track_id
+    ), pinned AS MATERIALIZED (
+      SELECT t.id, c.plays, c.likes FROM counts c JOIN tracks t ON t.id = c.track_id
+      ORDER BY t.id FOR KEY SHARE OF t
+    )
+    INSERT INTO track_stats (track_id, play_count, like_count, plays_counted_at, updated_at)
+    SELECT id, plays, likes, CAST(:counted_at AS timestamptz), statement_timestamp() FROM pinned
+    ON CONFLICT (track_id) DO UPDATE SET play_count = EXCLUDED.play_count,
+      like_count = EXCLUDED.like_count, plays_counted_at = EXCLUDED.plays_counted_at,
+      updated_at = EXCLUDED.updated_at
     """
 )
 
 
 async def refresh_track_stats(session: AsyncSession) -> None:
     """Recompute `track_stats` (plays of 30 s or more, likes) for every track with any."""
-    await session.execute(_REFRESH_STATS, {"threshold": PLAY_THRESHOLD_MS})
+    counted_at = (await session.execute(text("SELECT statement_timestamp()"))).scalar_one()
+    await session.execute(_COUNT_PLAYS, {"threshold": PLAY_THRESHOLD_MS})
+    await stats.lock_writes(session)
+    await session.execute(_REFRESH_STATS, {"counted_at": counted_at})
     await session.commit()

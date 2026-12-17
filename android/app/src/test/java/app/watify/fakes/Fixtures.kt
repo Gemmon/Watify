@@ -27,7 +27,8 @@ object Fixtures {
         extra: String? = null,
     ) = """{"analysis_status":"done","created_at":"$AT","description":null,"duration_ms":$durationMs,""" +
         """"effective":$effective,"id":"$id","owner_id":"$ownerId","published_at":"$AT","status":"$status",""" +
-        """"status_reason":null,"tags":[],"title":"$title","updated_at":"$AT","visibility":"$visibility"""" +
+        """"stats":{"likes":0,"plays":0,"updated_at":null},"status_reason":null,"tags":[],"title":"$title",""" +
+        """"updated_at":"$AT","visibility":"$visibility"""" +
         (if (extra != null) ",$extra" else "") + "}"
 
     fun page(items: List<String>, nextCursor: String? = null) =

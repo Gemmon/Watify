@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from watify.accounts.deps import CurrentUser, current_user, optional_user
 from watify.analysis.base import TOP_LEVEL_GENRES
 from watify.api.problems import ProblemError, problem_responses
-from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answer
+from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answers
 from watify.domain import recs as rules
 from watify.domain.similar import DEFAULT_LIMIT, MAX_LIMIT, PER_UPLOADER
 from watify.recs import for_you, impressions, similar
@@ -71,10 +71,13 @@ async def list_similar_tracks(
         lam=settings.similar_mmr_lambda,
         limit=limit,
     )
+    answers = await track_answers(
+        session, storage, settings, (item.track for item in found), viewer_id
+    )
     answer = SimilarTracks(
         items=[
             SimilarTrack(
-                track=await track_answer(session, storage, settings, item.track, viewer_id),
+                track=answers[item.track.id],
                 similarity=item.similarity,
             )
             for item in found
@@ -205,20 +208,17 @@ async def get_recommendations(
     rows = await similar.tracks_by_id(
         session, ids + ([found.because] if found.because is not None else [])
     )
+    answers = await track_answers(session, storage, settings, rows.values(), user.id)
     answer = RecommendationShelf(
         shelf=shelf,
-        because=(
-            await track_answer(session, storage, settings, rows[found.because], user.id)
-            if found.because is not None and found.because in rows
-            else None
-        ),
+        because=answers.get(found.because) if found.because is not None else None,
         items=[
             RecommendedTrack(
-                track=await track_answer(session, storage, settings, rows[item.track_id], user.id),
+                track=answers[item.track_id],
                 sources=list(item.sources),
             )
             for item in found.items
-            if item.track_id in rows
+            if item.track_id in answers
         ],
     )
     await impressions.log_impressions(

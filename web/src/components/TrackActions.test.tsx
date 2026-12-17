@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AddToPlaylistButton, LikeButton } from './TrackActions'
@@ -9,32 +9,109 @@ const api = vi.hoisted(() => ({
   createPlaylist: vi.fn(),
   likeTrack: vi.fn(),
   listMyPlaylists: vi.fn(),
+  listMyLikes: vi.fn(),
 }))
 vi.mock('../api/generated', () => api)
-const liked = vi.hoisted(() => ({ ids: new Set<string>() }))
-vi.mock('../lib/queries', () => ({
-  useLikedIds: () => ({ data: liked.ids, isPending: false }),
-  useProfile: () => ({ data: undefined, isPending: true }),
-}))
 
-function renderWithClient(ui: React.ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderWithClient(
+  ui: React.ReactNode,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
 }
 
 describe('track actions', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    liked.ids = new Set()
+    api.listMyLikes.mockResolvedValue({ data: { items: [] } })
   })
 
-  it('shows like as a named icon that says whether it is on', () => {
-    liked.ids = new Set(['t1'])
-    renderWithClient(<LikeButton trackId="t1" />)
-    const button = screen.getByRole('button', { name: 'Liked' })
+  it('shows like as a named icon that says whether it is on', async () => {
+    api.listMyLikes.mockResolvedValue({ data: { items: [{ track: { id: 't1' } }] } })
+    renderWithClient(<LikeButton trackId="t1" likes={1} />)
+    const button = await screen.findByRole('button', { name: 'Liked' })
     expect(button).toHaveAttribute('aria-pressed', 'true')
     expect(button).toHaveAttribute('title', 'Liked')
     expect(button).toHaveTextContent('')
+  })
+
+  it('updates all cached copies once and rolls them back when liking fails', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const track = { id: 't1', stats: { likes: 3, plays: 5, updated_at: null } }
+    const searchKey = ['search', { q: 'test' }]
+    client.setQueryData(['track', 't1'], track)
+    client.setQueryData(searchKey, { pages: [{ tracks: { items: [track] } }] })
+    let fail: (reason: Error) => void = () => undefined
+    api.likeTrack.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = reject
+        }),
+    )
+    renderWithClient(<LikeButton trackId="t1" likes={3} />, client)
+    const like = await screen.findByRole('button', { name: /^Like$/ })
+    await waitFor(() => {
+      expect(like).toBeEnabled()
+    })
+    fireEvent.click(like)
+    fireEvent.click(like)
+    await waitFor(() => {
+      expect(api.likeTrack).toHaveBeenCalledTimes(1)
+      expect(client.getQueryData(['track', 't1'])).toEqual({
+        ...track,
+        stats: { ...track.stats, likes: 4 },
+      })
+    })
+    expect(client.getQueryData(searchKey)).toMatchObject({
+      pages: [{ tracks: { items: [{ stats: { likes: 4 } }] } }],
+    })
+    expect(await screen.findByRole('button', { name: 'Liked' })).toBeDisabled()
+    fail(new Error('Failed to like'))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Like' })).toHaveAttribute('aria-pressed', 'false')
+    expect(client.getQueryData(['track', 't1'])).toEqual(track)
+    expect(client.getQueryData(searchKey)).toEqual({ pages: [{ tracks: { items: [track] } }] })
+  })
+
+  it('refetches only the track and the likes after a like, and leaves other lists alone', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const track = { id: 't1', stats: { likes: 3, plays: 5, updated_at: null } }
+    const other = { id: 't2', stats: { likes: 1, plays: 0, updated_at: null } }
+    const similar = { items: [{ track }] }
+    const unrelated = { items: [other] }
+    client.setQueryData(['track', 't1'], track)
+    client.setQueryData(['similar', 't1'], similar)
+    client.setQueryData(['recs', 'home'], unrelated)
+    client.setQueryData(['me', 'history'], { items: [{ track, played_at: 'x' }] })
+    api.likeTrack.mockResolvedValue({})
+    renderWithClient(<LikeButton trackId="t1" likes={3} />, client)
+    const like = await screen.findByRole('button', { name: /^Like$/ })
+    await waitFor(() => {
+      expect(like).toBeEnabled()
+    })
+    fireEvent.click(like)
+    await waitFor(() => {
+      expect(api.likeTrack).toHaveBeenCalledTimes(1)
+      expect(client.getQueryState(['track', 't1'])?.isInvalidated).toBe(true)
+    })
+    expect(client.getQueryState(['similar', 't1'])?.isInvalidated).toBe(false)
+    expect(client.getQueryState(['recs', 'home'])?.isInvalidated).toBe(false)
+    expect(client.getQueryData(['similar', 't1'])).toMatchObject({
+      items: [{ track: { stats: { likes: 4 } } }],
+    })
+    expect(client.getQueryData(['me', 'history'])).toMatchObject({
+      items: [{ track: { stats: { likes: 4 } } }],
+    })
+    expect(client.getQueryData(['recs', 'home'])).toBe(unrelated)
+  })
+
+  it('keeps the like button usable when loading the liked tracks failed', async () => {
+    api.listMyLikes.mockRejectedValue(new Error('offline'))
+    renderWithClient(<LikeButton trackId="t1" likes={0} />)
+    const like = await screen.findByRole('button', { name: /^Like$/ })
+    await waitFor(() => {
+      expect(like).toBeEnabled()
+    })
   })
 
   it('adds the track to a chosen playlist in a dialog and confirms it', async () => {

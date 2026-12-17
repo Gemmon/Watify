@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from watify.accounts.deps import CurrentUser, current_user, optional_user
 from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
 from watify.api.problems import problem_responses
-from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answer
+from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answers
 from watify.follows import service
 
 router = APIRouter(tags=["follows"])
@@ -149,5 +149,6 @@ async def get_my_feed(
     rows = await service.feed(
         session, user.id, limit=params.limit + 1, after=(after[0], after[1]) if after else None
     )
-    items = [await track_answer(session, storage, settings, row, user.id) for row in rows]
-    return build_page(items, params.limit, key=lambda item: (item.published_at, item.id))
+    page = build_page(rows, params.limit, key=lambda row: (row.published_at, row.id))
+    answers = await track_answers(session, storage, settings, page.items, user.id)
+    return Page[Track](items=[answers[row.id] for row in page.items], next_cursor=page.next_cursor)

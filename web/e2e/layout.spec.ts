@@ -18,6 +18,7 @@ async function openHomeWithPlayer(page: Page) {
     duration_ms: 200_000,
     analysis: null,
     overrides: null,
+    stats: { likes: 12_000, plays: 1_234, updated_at: null },
     effective: { genre: null, style: null, bpm: null },
     media: null,
   }))
@@ -66,8 +67,18 @@ for (const { name, size, topBar } of [
 }
 
 test('the phone menu opens from the bottom of a page', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 740 })
+  await page.setViewportSize({ width: 390, height: 740 })
   await openHomeWithPlayer(page)
+  const row = page.getByRole('listitem').filter({
+    has: page.getByRole('link', { name: 'Track 1', exact: true }),
+  })
+  const counts = row.getByTestId('track-counts')
+  await expect(counts.locator('[aria-hidden]')).toHaveText('1.2k plays · 12k likes')
+  await expect(counts.locator('.sr-only')).toHaveText('1,234 plays, 12,000 likes')
+  const rowBox = await row.boundingBox()
+  const countBox = await counts.boundingBox()
+  if (!rowBox || !countBox) throw new Error('The track row and counts must be visible.')
+  expect(countBox.x + countBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width)
   await page.locator('[data-row-link]').last().focus()
   const open = page.getByRole('button', { name: 'Open menu' })
   await expect(open).toBeInViewport()

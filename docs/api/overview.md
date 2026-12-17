@@ -143,6 +143,13 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 
 ### Tracks and uploads
 
+Every response with a `Track`, including upload responses and list items, includes
+`stats` with integer `likes` and `plays` and a nullable `updated_at` timestamp.
+Counts follow the track's existing visibility rules and are the same for everyone who
+can see it. Missing stats read as zero. Likes change immediately on a new like, an
+unlike or account erasure. Blocks and bans leave counts intact. Plays reflect the
+nightly recount, and `updated_at` is null until a recount time is recorded (D-084).
+
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
 | POST | `/tracks` | Create a draft; returns a presigned PUT for the original and optionally the cover. With `publish_when_ready` (default `false`) the worker publishes the track once it is ready (D-082). With `details_pending` nobody finishes the upload until a PATCH clears it (D-075) | User (terms, quota, not upload-banned) | #9 |

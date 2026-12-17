@@ -11,12 +11,14 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+from sqlalchemy import event as sql_event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from tests.conftest import BACKEND_OPTIONS, bearer, create_user, make_client, make_settings
+from tests.conftest import BACKEND_OPTIONS, bearer, block, create_user, make_client, make_settings
 from tests.database import needs_database
 from watify.api import create_app
 from watify.engagement import service
+from watify.tracks import stats as track_stats
 
 pytestmark = needs_database
 
@@ -113,6 +115,8 @@ def test_like_unlike_and_list(api: tuple[FastAPI, TestClient], db: Engine) -> No
     assert [item["track"]["id"] for item in page["items"]] == [str(third), str(second)]
     assert page["next_cursor"] is not None
     assert page["items"][0]["liked_at"]
+    assert page["items"][0]["track"]["stats"] == {"likes": 1, "plays": 0, "updated_at": None}
+    assert client.get(f"/tracks/{first}").json()["stats"]["likes"] == 1
     rest = client.get(f"/me/likes?limit=2&cursor={page['next_cursor']}", headers=fan).json()
     assert [item["track"]["id"] for item in rest["items"]] == [str(first)]
     assert rest["next_cursor"] is None
@@ -121,6 +125,159 @@ def test_like_unlike_and_list(api: tuple[FastAPI, TestClient], db: Engine) -> No
     assert client.delete(f"/tracks/{second}/like", headers=fan).status_code == 204
     ids = [i["track"]["id"] for i in client.get("/me/likes", headers=fan).json()["items"]]
     assert ids == [str(third), str(first)]
+    assert client.get(f"/tracks/{second}").json()["stats"]["likes"] == 0
+
+
+def test_blocks_and_bans_leave_public_counts_intact(
+    api: tuple[FastAPI, TestClient], db: Engine
+) -> None:
+    app, client = api
+    owner, fan = create_user(db), create_user(db)
+    track = create_track(db, owner)
+    assert client.put(f"/tracks/{track}/like", headers=bearer(app, fan)).status_code == 204
+    block(db, owner, fan)
+    assert client.get(f"/tracks/{track}", headers=bearer(app, fan)).status_code == 404
+    with db.begin() as connection:
+        connection.execute(text("UPDATE users SET status = 'banned' WHERE id = :id"), {"id": fan})
+    public = client.get(f"/tracks/{track}").json()["stats"]
+    assert public == {"likes": 1, "plays": 0, "updated_at": None}
+    assert client.get(f"/tracks/{track}", headers=bearer(app, owner)).json()["stats"] == public
+
+
+@pytest.mark.parametrize("same_user", [True, False])
+def test_concurrent_likes_and_unlikes(
+    db: Engine, migrated_database_url: str, same_user: bool
+) -> None:
+    first = create_user(db)
+    second = first if same_user else create_user(db)
+    track = create_track(db, create_user(db))
+
+    async def race() -> None:
+        engine = create_async_engine(migrated_database_url)
+        sessions = async_sessionmaker[AsyncSession](engine)
+
+        async def change(
+            action: Callable[[AsyncSession, UUID, UUID], Coroutine[Any, Any, None]], user: UUID
+        ) -> None:
+            async with sessions() as session:
+                await action(session, user, track)
+                await session.commit()
+
+        try:
+            async with asyncio.timeout(10):
+                await asyncio.gather(change(service.like, first), change(service.like, second))
+                assert stats(db, track) == (0, 1 if same_user else 2)
+                await asyncio.gather(change(service.unlike, first), change(service.unlike, second))
+        finally:
+            await engine.dispose()
+
+    run(race())
+    assert stats(db, track) == (0, 0)
+
+
+@pytest.mark.parametrize("like_first", [True, False])
+def test_recount_and_like_overlap(db: Engine, migrated_database_url: str, like_first: bool) -> None:
+    fan = create_user(db)
+    track = create_track(db, create_user(db))
+    with db.begin() as connection:
+        connection.execute(
+            text("INSERT INTO track_stats (track_id, like_count) VALUES (:id, 0)"), {"id": track}
+        )
+
+    async def race() -> None:
+        engine = create_async_engine(migrated_database_url)
+        sessions = async_sessionmaker[AsyncSession](engine)
+
+        async def add_like(session: AsyncSession) -> None:
+            await service.like(session, fan, track)
+            await session.commit()
+
+        try:
+            async with sessions() as first, sessions() as second, asyncio.timeout(10):
+                first_pid = (await first.execute(text("SELECT pg_backend_pid()"))).scalar_one()
+                second_pid = (await second.execute(text("SELECT pg_backend_pid()"))).scalar_one()
+                if like_first:
+                    await service.like(first, fan, track)
+                else:
+                    await track_stats.lock_writes(first)
+                async with asyncio.TaskGroup() as group:
+                    work = service.refresh_track_stats(second) if like_first else add_like(second)
+                    pending = group.create_task(work)
+                    while not pending.done():
+                        blockers = (
+                            await first.execute(
+                                text("SELECT pg_blocking_pids(:pid)"), {"pid": second_pid}
+                            )
+                        ).scalar_one()
+                        if first_pid in blockers:
+                            break
+                        await asyncio.sleep(0.01)
+                    assert not pending.done(), "the second writer must wait for the first"
+                    if like_first:
+                        await first.commit()
+                    else:
+                        await service.refresh_track_stats(first)
+        finally:
+            await engine.dispose()
+
+    run(race())
+    assert stats(db, track) == (0, 1)
+
+
+@pytest.mark.parametrize("path", ["/search", "/me/tracks"])
+def test_track_pages_read_stats_without_per_track_sql(
+    api: tuple[FastAPI, TestClient], db: Engine, path: str
+) -> None:
+    app, client = api
+    owner = create_user(db)
+    title = f"stats{uuid.uuid4().hex}"
+    ids = [create_track(db, owner) for _ in range(21)]
+    with db.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE tracks SET title = :title, search_document = to_tsvector('simple', :title) "
+                "WHERE owner_id = :owner"
+            ),
+            {"title": title, "owner": owner},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO track_stats (track_id, play_count, like_count) "
+                "SELECT id, 17, 4 FROM tracks WHERE owner_id = :owner"
+            ),
+            {"owner": owner},
+        )
+
+    statements: list[str] = []
+
+    def count(_connection: Any, _cursor: Any, statement: str, *_args: Any) -> None:
+        statements.append(statement)
+
+    engine = app.state.engine.sync_engine
+    sql_event.listen(engine, "before_cursor_execute", count)
+    try:
+        counts: list[int] = []
+        for limit in (2, 20):
+            params = {"limit": str(limit)}
+            if path == "/search":
+                params["q"] = title
+            statements.clear()
+            response = client.get(path, params=params, headers=bearer(app, owner))
+            assert response.status_code == 200, response.text
+            page = response.json()
+            if path == "/search":
+                page = page["tracks"]
+            assert len(page["items"]) == limit
+            assert {item["id"] for item in page["items"]} <= {str(track) for track in ids}
+            assert all(
+                item["stats"] == {"likes": 4, "plays": 17, "updated_at": None}
+                for item in page["items"]
+            )
+            assert sum("plays_counted_at" in sql for sql in statements) == 1
+            counts.append(len(statements))
+        assert counts[0] == counts[1]
+    finally:
+        sql_event.remove(engine, "before_cursor_execute", count)
 
 
 def test_likes_follow_visibility_and_need_a_session(
@@ -148,6 +305,9 @@ def test_likes_follow_visibility_and_need_a_session(
             text("UPDATE tracks SET visibility = 'private' WHERE id = :t"), {"t": shown}
         )
     assert client.get("/me/likes", headers=fan).json()["items"] == []
+    assert client.get(f"/tracks/{shown}").status_code == 404
+    assert client.get(f"/tracks/{draft}", headers=fan).status_code == 404
+    assert client.get(f"/tracks/{shown}", headers=bearer(app, owner)).json()["stats"]["likes"] == 1
     assert scalar(db, "SELECT count(*) FROM likes WHERE track_id = :t", t=shown) == 1
     assert client.delete(f"/tracks/{shown}/like", headers=fan).status_code == 204
     assert scalar(db, "SELECT count(*) FROM likes WHERE track_id = :t", t=shown) == 0
@@ -355,9 +515,18 @@ def test_only_listens_of_thirty_seconds_count_as_plays(
     in_session(migrated_database_url, service.refresh_track_stats)
     assert stats(db, track) == (2, 1)
     assert not _has_stats(db, quiet)
+    counted = client.get(f"/tracks/{track}").json()["stats"]
+    assert counted["plays"] == 2
+    assert counted["updated_at"] is not None
+    assert client.get(f"/tracks/{quiet}").json()["stats"] == {
+        "likes": 0,
+        "plays": 0,
+        "updated_at": None,
+    }
 
-    # Unliking and refreshing again lowers the like count; the plays stay.
+    # Unliking changes only the like count, before the next recount.
     assert client.delete(f"/tracks/{track}/like", headers=fan).status_code == 204
+    assert client.get(f"/tracks/{track}").json()["stats"] == {**counted, "likes": 0}
     in_session(migrated_database_url, service.refresh_track_stats)
     in_session(migrated_database_url, service.refresh_track_stats)
     assert stats(db, track) == (2, 0)

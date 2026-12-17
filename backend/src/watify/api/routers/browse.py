@@ -22,7 +22,7 @@ from watify.api.pagination import (
     page_params,
 )
 from watify.api.problems import ProblemError, problem_responses
-from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answer
+from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answers
 from watify.follows.service import require_visible_user
 from watify.search import service
 from watify.search.service import Sort
@@ -179,9 +179,10 @@ async def list_tracks(
         model_version=settings.active_analyzer_version,
     )
     page_hits = hits[: params.limit]
-    items = [
-        await track_answer(session, storage, settings, hit.track, viewer_id) for hit in page_hits
-    ]
+    answers = await track_answers(
+        session, storage, settings, (hit.track for hit in page_hits), viewer_id
+    )
+    items = [answers[hit.track.id] for hit in page_hits]
     next_cursor = (
         encode_cursor((page_hits[-1].sort_key, page_hits[-1].track.id))
         if len(hits) > params.limit
@@ -225,9 +226,10 @@ async def list_user_tracks(
         model_version=settings.active_analyzer_version,
     )
     page_hits = hits[: params.limit]
-    items = [
-        await track_answer(session, storage, settings, hit.track, viewer_id) for hit in page_hits
-    ]
+    answers = await track_answers(
+        session, storage, settings, (hit.track for hit in page_hits), viewer_id
+    )
+    items = [answers[hit.track.id] for hit in page_hits]
     next_cursor = (
         encode_cursor((page_hits[-1].sort_key, page_hits[-1].track.id))
         if len(hits) > params.limit

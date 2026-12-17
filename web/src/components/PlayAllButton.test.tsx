@@ -8,7 +8,13 @@ import { PlayAllButton } from './PlayAllButton'
 const player = vi.hoisted(() => ({ playQueue: vi.fn(), togglePlay: vi.fn() }))
 vi.mock('../player/controller', () => player)
 
-const track = (id: string) => ({ id, title: id, media: null }) as unknown as Track
+const track = (id: string) =>
+  ({
+    id,
+    title: id,
+    media: null,
+    stats: { likes: 0, plays: 0, updated_at: null },
+  }) as unknown as Track
 const queued = (id: string) => ({ id, title: id, coverUrl: null })
 
 describe('PlayAllButton', () => {

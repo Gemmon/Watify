@@ -179,7 +179,9 @@ async def change_status(
 # --- reads --------------------------------------------------------------------------------
 
 
-async def visible_track(session: AsyncSession, track_id: UUID, viewer_id: UUID | None) -> Track:
+async def visible_track(
+    session: AsyncSession, track_id: UUID, viewer_id: UUID | None, *, pin: bool = False
+) -> Track:
     """The track if the viewer may see it (`watify.visibility`), else 404."""
     row = (
         await session.execute(
@@ -187,6 +189,7 @@ async def visible_track(session: AsyncSession, track_id: UUID, viewer_id: UUID |
             # nosemgrep: avoid-sqlalchemy-text
             text(
                 f"SELECT {_TRACK_COLUMNS} FROM tracks t WHERE t.id = :id AND {track_visible('t')}"
+                + (" FOR KEY SHARE OF t" if pin else "")
             ),
             {"id": track_id, **visibility_params(viewer_id)},
         )
@@ -234,26 +237,6 @@ async def open_draft_for_update(session: AsyncSession, track_id: UUID) -> Track 
 owned_track_for_update = _owned_track_for_update
 
 
-@dataclass(frozen=True)
-class MediaFile:
-    kind: str
-    variant: str | None
-    storage_key: str
-
-
-async def media_files(session: AsyncSession, track_id: UUID) -> list[MediaFile]:
-    """Cover and peaks objects that exist (the stream is served by GET /tracks/{id}/stream)."""
-    rows = await session.execute(
-        text(
-            "SELECT kind, variant, storage_key FROM track_files WHERE track_id = :id "
-            "AND kind IN ('cover', 'peaks') AND storage_key IS NOT NULL "
-            "AND object_deleted_at IS NULL"
-        ),
-        {"id": track_id},
-    )
-    return [MediaFile(row.kind, row.variant, row.storage_key) for row in rows]
-
-
 async def stream_key_of(session: AsyncSession, track_id: UUID) -> str | None:
     """The key of the track's stream file, or None before processing made one."""
     return (
@@ -267,33 +250,18 @@ async def stream_key_of(session: AsyncSession, track_id: UUID) -> str | None:
     ).scalar_one_or_none()
 
 
+ACTIVE_ANALYSIS_SQL = """
+    SELECT bpm, bpm_confidence, octave_flag, key, scale, loudness_lufs, top_genre, top_style
+    FROM track_analysis WHERE track_id = :id AND model_version = :version
+    ORDER BY created_at DESC LIMIT 1
+"""
+
+
 async def active_analysis(session: AsyncSession, track_id: UUID, model_version: str) -> Any:
     """The newest analysis row of the active analyzer version, or None."""
     return (
-        await session.execute(
-            text(
-                "SELECT bpm, bpm_confidence, octave_flag, key, scale, loudness_lufs, "
-                "top_genre, top_style FROM track_analysis "
-                "WHERE track_id = :id AND model_version = :version "
-                "ORDER BY created_at DESC LIMIT 1"
-            ),
-            {"id": track_id, "version": model_version},
-        )
+        await session.execute(text(ACTIVE_ANALYSIS_SQL), {"id": track_id, "version": model_version})
     ).first()
-
-
-async def analysis_failed(session: AsyncSession, track_id: UUID, model_version: str) -> bool:
-    """True when the analysis job of this version ran out of retries (D-051)."""
-    found = (
-        await session.execute(
-            text(
-                "SELECT 1 FROM track_analysis_failures "
-                "WHERE track_id = :id AND model_version = :version"
-            ),
-            {"id": track_id, "version": model_version},
-        )
-    ).first()
-    return found is not None
 
 
 # --- drafts -------------------------------------------------------------------------------

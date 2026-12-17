@@ -45,6 +45,7 @@ test('drag the waveform to seek, and Escape to leave playback alone', async ({ p
     duration_ms: SECONDS * 1000,
     analysis: null,
     overrides: null,
+    stats: { likes: 0, plays: 0, updated_at: null },
     effective: { genre: null, style: null, bpm: null },
     media: null,
   }

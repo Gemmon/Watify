@@ -22,7 +22,7 @@ from watify.api.pagination import (
     page_params,
 )
 from watify.api.problems import problem_responses
-from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answer
+from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answers
 from watify.domain.listens import (
     MAX_BATCH,
     MAX_LISTENED_MS,
@@ -100,14 +100,18 @@ async def list_my_likes(
     rows = await service.list_likes(
         session, user.id, limit=params.limit + 1, after=(after[0], after[1]) if after else None
     )
+    page = build_page(rows, params.limit, key=lambda row: (row.liked_at, row.track.id))
+    answers = await track_answers(
+        session, storage, settings, (row.track for row in page.items), user.id
+    )
     items = [
         LikedTrack(
-            track=await track_answer(session, storage, settings, row.track, user.id),
+            track=answers[row.track.id],
             liked_at=row.liked_at,
         )
-        for row in rows
+        for row in page.items
     ]
-    return build_page(items, params.limit, key=lambda item: (item.liked_at, item.track.id))
+    return Page(items=items, next_cursor=page.next_cursor)
 
 
 class HistoryEntry(BaseModel):
@@ -138,13 +142,8 @@ async def list_my_history(
     )
     shown = rows[: params.limit]
     last = shown[-1] if len(rows) > params.limit and shown else None
-    items = [
-        HistoryEntry(
-            track=await track_answer(session, storage, settings, row.track, user.id),
-            played_at=row.played_at,
-        )
-        for row in shown
-    ]
+    answers = await track_answers(session, storage, settings, (row.track for row in shown), user.id)
+    items = [HistoryEntry(track=answers[row.track.id], played_at=row.played_at) for row in shown]
     return Page[HistoryEntry](
         items=items,
         next_cursor=encode_cursor((last.played_at, last.listen_id)) if last else None,
