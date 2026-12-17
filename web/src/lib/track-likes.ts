@@ -5,7 +5,7 @@ export function trackQueries(trackId: string): QueryFilters {
   return {
     predicate: ({ queryKey: [kind, id, part] }) =>
       (kind === 'track' && id === trackId) ||
-      (kind === 'me' && (id === 'likes' || id === 'tracks')) ||
+      (kind === 'me' && (id === 'likes' || id === 'tracks' || id === 'history')) ||
       (kind === 'playlist' && part === 'tracks') ||
       kind === 'browse' ||
       kind === 'browse-new' ||
@@ -17,22 +17,42 @@ export function trackQueries(trackId: string): QueryFilters {
   }
 }
 
-/** Update a track wherever it appears in the cached pages and their entry wrappers. */
+/** The queries to refetch after a like: the track and the user's own likes. Lists elsewhere
+ * keep the count set by `setTrackLikes`; refetching them would log new recommendation
+ * impressions and reshuffle shelves on every click. */
+export const likeRefetchKeys = (trackId: string) =>
+  [
+    ['track', trackId],
+    ['me', 'likes'],
+  ] as const
+
+function isPlainObject(value: object): value is Record<string, unknown> {
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+/** Update a track wherever it appears in the cached pages and their entry wrappers.
+ * Anything without that track keeps its reference, so unrelated lists do not re-render. */
 export function setTrackLikes(client: QueryClient, trackId: string, likes: number) {
   function update(value: unknown): unknown {
     if (value === null || typeof value !== 'object') return value
+    if (Array.isArray(value)) {
+      const next = value.map(update)
+      return next.some((item, index) => item !== value[index]) ? next : value
+    }
+    if (!isPlainObject(value)) return value
     if (
-      'id' in value &&
       value.id === trackId &&
-      'stats' in value &&
       typeof value.stats === 'object' &&
       value.stats !== null &&
       'likes' in value.stats
     ) {
-      return { ...value, stats: { ...value.stats, likes } }
+      return value.stats.likes === likes ? value : { ...value, stats: { ...value.stats, likes } }
     }
-    if (Array.isArray(value)) return value.map(update)
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, update(item)]))
+    const updated = Object.entries(value).map(([key, item]) => [key, item, update(item)] as const)
+    return updated.some(([, item, next]) => next !== item)
+      ? Object.fromEntries(updated.map(([key, , next]) => [key, next]))
+      : value
   }
   client.setQueriesData(trackQueries(trackId), update)
 }

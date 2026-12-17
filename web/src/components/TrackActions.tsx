@@ -12,7 +12,7 @@ import {
 import { problemMessage } from '../lib/problem'
 import { useLikedIds, useProfile } from '../lib/queries'
 import { isTermsProblem } from '../lib/terms'
-import { setTrackLikes, trackQueries } from '../lib/track-likes'
+import { likeRefetchKeys, setTrackLikes, trackQueries } from '../lib/track-likes'
 import { TermsPrompt } from './TermsPrompt'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
@@ -60,10 +60,11 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
       setTrackLikes(queryClient, trackId, previousCount)
     },
     onSettled: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries(tracks),
-        queryClient.invalidateQueries({ queryKey: likedIdsKey }),
-      ])
+      await Promise.all(
+        [...likeRefetchKeys(trackId), likedIdsKey].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey, exact: true }),
+        ),
+      )
     },
   })
   return (
@@ -72,7 +73,7 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
         icon="heart"
         label={isLiked ? 'Liked' : 'Like'}
         aria-pressed={isLiked}
-        disabled={!liked.data || pending}
+        disabled={liked.isPending || pending}
         onClick={() => {
           if (queryClient.isMutating(filter) === 0)
             toggle.mutate({ next: !isLiked, previousCount: likes })

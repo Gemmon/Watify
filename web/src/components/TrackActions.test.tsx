@@ -73,6 +73,47 @@ describe('track actions', () => {
     expect(client.getQueryData(searchKey)).toEqual({ pages: [{ tracks: { items: [track] } }] })
   })
 
+  it('refetches only the track and the likes after a like, and leaves other lists alone', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const track = { id: 't1', stats: { likes: 3, plays: 5, updated_at: null } }
+    const other = { id: 't2', stats: { likes: 1, plays: 0, updated_at: null } }
+    const similar = { items: [{ track }] }
+    const unrelated = { items: [other] }
+    client.setQueryData(['track', 't1'], track)
+    client.setQueryData(['similar', 't1'], similar)
+    client.setQueryData(['recs', 'home'], unrelated)
+    client.setQueryData(['me', 'history'], { items: [{ track, played_at: 'x' }] })
+    api.likeTrack.mockResolvedValue({})
+    renderWithClient(<LikeButton trackId="t1" likes={3} />, client)
+    const like = await screen.findByRole('button', { name: /^Like$/ })
+    await waitFor(() => {
+      expect(like).toBeEnabled()
+    })
+    fireEvent.click(like)
+    await waitFor(() => {
+      expect(api.likeTrack).toHaveBeenCalledTimes(1)
+      expect(client.getQueryState(['track', 't1'])?.isInvalidated).toBe(true)
+    })
+    expect(client.getQueryState(['similar', 't1'])?.isInvalidated).toBe(false)
+    expect(client.getQueryState(['recs', 'home'])?.isInvalidated).toBe(false)
+    expect(client.getQueryData(['similar', 't1'])).toMatchObject({
+      items: [{ track: { stats: { likes: 4 } } }],
+    })
+    expect(client.getQueryData(['me', 'history'])).toMatchObject({
+      items: [{ track: { stats: { likes: 4 } } }],
+    })
+    expect(client.getQueryData(['recs', 'home'])).toBe(unrelated)
+  })
+
+  it('keeps the like button usable when loading the liked tracks failed', async () => {
+    api.listMyLikes.mockRejectedValue(new Error('offline'))
+    renderWithClient(<LikeButton trackId="t1" likes={0} />)
+    const like = await screen.findByRole('button', { name: /^Like$/ })
+    await waitFor(() => {
+      expect(like).toBeEnabled()
+    })
+  })
+
   it('adds the track to a chosen playlist in a dialog and confirms it', async () => {
     api.listMyPlaylists.mockResolvedValue({
       data: { items: [{ id: 'p1', title: 'Evening', removed: false }] },
