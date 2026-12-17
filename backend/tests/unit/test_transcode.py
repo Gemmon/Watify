@@ -78,6 +78,11 @@ def test_reduce_peaks_gives_a_thousand_bins() -> None:
     assert short == [0.5, 0.5, 1.0, 1.0]
     assert transcode.reduce_peaks(np.array([0.2, 0.8], dtype=np.float32), 2, gain=2) == [0.4, 1.0]
     assert transcode.reduce_peaks(np.zeros(0, dtype=np.float32), 3) == [0.0, 0.0, 0.0]
+    # A quiet master with a large gain stops at the limiter's ceiling, as the stream does.
+    loud = transcode.reduce_peaks(
+        np.array([0.1, 0.5], dtype=np.float32), 2, gain=3.16, ceiling=0.84
+    )
+    assert loud == [0.316, 0.84]
 
 
 def test_the_worker_has_a_processor_and_the_periodic_jobs() -> None:
