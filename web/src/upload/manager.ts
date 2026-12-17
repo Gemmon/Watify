@@ -23,7 +23,7 @@ import {
   removeSavedUpload,
   saveUpload,
 } from './saved-uploads'
-import { checkAudioFile } from './validate'
+import { checkAudioFile, mayPrepareAudio, withPcmType } from './validate'
 import { POLL_GIVE_UP_MS } from './poll'
 
 export type Submission = { details: TrackChanges; cover: File | null }
@@ -40,6 +40,7 @@ interface Task {
   controller: AbortController
   lockController: AbortController
   submission?: Submission
+  prepared?: boolean
   checkpointed: boolean
   saved: boolean
   audioDone: boolean
@@ -59,6 +60,7 @@ export interface TaskView {
   submitted: boolean
   sending: boolean
   saving: boolean
+  preparing?: number
   percent: number
   draftAt?: number
   resultId?: string
@@ -339,10 +341,12 @@ export function pickAudio(
   // A single replacement retains the original manager behavior. The multiple picker adds rows.
   if (!Array.isArray(files)) abandonUnsubmitted()
   let remaining = quota?.remaining ?? Infinity
-  const rows = (Array.isArray(files) ? files : [files]).map((file) => {
+  const rows = (Array.isArray(files) ? files : [files]).map((selected) => {
+    const file = withPcmType(selected)
     const view = newView(file.name, file.size)
     const refusal =
-      checkAudioFile(file) ?? (remaining <= 0 ? quotaRefusal(quota?.resets_at ?? null) : null)
+      checkAudioFile(file, { checkSize: !mayPrepareAudio(file) }) ??
+      (remaining <= 0 ? quotaRefusal(quota?.resets_at ?? null) : null)
     if (refusal) return { ...view, queued: false, closed: true, refusal }
     remaining--
     tasks.set(view.id, newTask(view, file, owner, token))
@@ -380,9 +384,32 @@ function ensureDraft(current: Task) {
   if (current.draft) return Promise.resolve()
   current.creating ??= (async () => {
     // The reservation covers an estimate and write even if both transfers start together.
-    const wantsResume = canResumeUploads() && copies.size < transferLimit
-    if (wantsResume) copies.add(current)
     try {
+      if (!current.prepared) {
+        let refusal: string | null = null
+        if (typeof Worker !== 'undefined' && mayPrepareAudio(current.file)) {
+          render(current, { preparing: 0 })
+          const result = await import('./prepare')
+            .then(({ prepareAudio }) =>
+              prepareAudio(current.file, current.controller.signal, (preparing) => {
+                render(current, { preparing })
+              }),
+            )
+            .catch(() => undefined)
+          if (!stillCurrent(current)) return
+          if (result?.kind === 'encoded') current.file = result.file
+          else if (result?.kind === 'refused') refusal = result.message
+        }
+        refusal ??= checkAudioFile(current.file)
+        if (refusal) {
+          await closeTask(current, { refusal })
+          return
+        }
+        current.prepared = true
+      }
+      render(current, { preparing: undefined, sending: true, size: current.file.size })
+      const wantsResume = canResumeUploads() && copies.size < transferLimit
+      if (wantsResume) copies.add(current)
       const bytes = current.file.size + (current.submission?.cover?.size ?? 0)
       const resumable = wantsResume && (await hasUploadStorage(bytes))
       if (!stillCurrent(current)) return
@@ -431,7 +458,7 @@ function sendAudio(current: Task, listed?: UploadParts) {
   if (current.audio) return current.audio
   if (current.audioDone) return Promise.resolve()
   const signal = current.controller.signal
-  render(current, { sending: true })
+  if (current.draft) render(current, { sending: true })
   current.audio = (async () => {
     const retry = !!current.draft
     await ensureDraft(current)
@@ -602,6 +629,7 @@ async function closeTask(current: Task, changes: Partial<TaskView>, handedOff = 
     closed: true,
     saving: false,
     sending: false,
+    preparing: undefined,
   }
   render(current, row, handedOff)
   tasks.delete(row.id)
@@ -802,7 +830,13 @@ export function monitorUploads() {
     if (
       useUpload
         .getState()
-        .tasks.some((row) => row.sending || row.saving || (row.submitted && row.queued))
+        .tasks.some(
+          (row) =>
+            row.preparing !== undefined ||
+            row.sending ||
+            row.saving ||
+            (row.submitted && row.queued),
+        )
     ) {
       event.preventDefault()
     }

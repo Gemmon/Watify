@@ -53,10 +53,18 @@ test('upload a track with a cover, publish it, then see it analysed', async ({ p
   await expect(page.getByRole('alert')).toContainText('Choose an audio file')
 
   const title = `E2E Upload ${String(Date.now())}`
+  const draftRequest = page.waitForRequest(
+    (request) => request.method() === 'POST' && request.url().endsWith('/api/tracks/multipart'),
+  )
+  const audioPut = page.waitForRequest(
+    (request) =>
+      request.method() === 'PUT' && new URL(request.url()).searchParams.has('partNumber'),
+  )
+  const wav = clickTrackWav()
   await page.getByLabel('Choose audio file').setInputFiles({
     name: 'click-track.wav',
     mimeType: 'audio/wav',
-    buffer: clickTrackWav(),
+    buffer: wav,
   })
   await expect(page.getByTestId('drop-zone')).toContainText('click-track.wav')
   await page.getByLabel('Title').fill(title)
@@ -72,6 +80,10 @@ test('upload a track with a cover, publish it, then see it analysed', async ({ p
   // Progress is on screen and announced.
   await expect(page.getByRole('progressbar', { name: 'Upload progress' })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Uploading,' })).toBeAttached()
+  const draft = (await draftRequest).postDataJSON() as { content_type: string; size_bytes: number }
+  expect(draft.content_type).toBe('audio/flac')
+  expect(draft.size_bytes).toBeLessThan(wav.length)
+  expect(await (await audioPut).headerValue('content-type')).toBe('audio/flac')
 
   // Then the worker transcodes it: the status line gives way to the result, with Publish.
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
@@ -296,6 +308,10 @@ test('reopening resumes the same draft with only the missing part', async ({ con
   const listing = reopened.waitForResponse((response) =>
     response.url().endsWith(`/tracks/${draft.track.id}/upload-parts`),
   )
+  const resumedPart = reopened.waitForRequest(
+    (request) =>
+      request.method() === 'PUT' && new URL(request.url()).searchParams.get('partNumber') === '2',
+  )
   await reopened.goto('/upload')
   expect(await (await listing).json()).toMatchObject({
     arrived: [1],
@@ -308,6 +324,7 @@ test('reopening resumes the same draft with only the missing part', async ({ con
     '/tracks/' + draft.track.id,
   )
   expect(sent).toEqual(['2'])
+  expect(await (await resumedPart).headerValue('content-type')).toBe('audio/flac')
   expect(await savedCount(reopened)).toBe(0)
 })
 
@@ -342,12 +359,27 @@ test('signing out stops transfer and clears the local copy', async ({ page }) =>
 })
 
 function twoPartWav() {
-  const audio = clickTrackWav()
-  const junk = Buffer.alloc(8 * 1024 * 1024)
-  junk.write('JUNK', 0)
-  junk.writeUInt32LE(junk.length - 8, 4)
-  const wav = Buffer.concat([audio, junk])
+  // Full-width, deterministic 24-bit PCM noise still needs two 8 MiB parts after encoding.
+  const wav = Buffer.alloc(44 + 48_000 * 3 * 2 * 31)
+  wav.write('RIFF', 0)
   wav.writeUInt32LE(wav.length - 8, 4)
+  wav.write('WAVEfmt ', 8)
+  wav.writeUInt32LE(16, 16)
+  wav.writeUInt16LE(1, 20)
+  wav.writeUInt16LE(2, 22)
+  wav.writeUInt32LE(48_000, 24)
+  wav.writeUInt32LE(48_000 * 6, 28)
+  wav.writeUInt16LE(6, 32)
+  wav.writeUInt16LE(24, 34)
+  wav.write('data', 36)
+  wav.writeUInt32LE(wav.length - 44, 40)
+  let state = 0x1afaae09
+  for (let offset = 44; offset < wav.length; offset += 3) {
+    state ^= state << 13
+    state ^= state >>> 17
+    state ^= state << 5
+    wav.writeUIntLE(state & 0xffffff, offset, 3)
+  }
   return wav
 }
 

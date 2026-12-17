@@ -1,4 +1,5 @@
 import type { Transfer } from './transfer'
+import type { PreparationMessage } from './prepare.worker'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, setSession, signOut } from '../lib/session'
 import {
@@ -12,6 +13,7 @@ import {
   submitUploads,
   useUpload,
 } from './manager'
+import { MAX_AUDIO_BYTES } from './validate'
 
 const api = vi.hoisted(() => ({
   createTrack: vi.fn(),
@@ -68,6 +70,22 @@ function heldTransfer() {
   return { pending, release }
 }
 
+function stubPreparationWorker() {
+  const worker = {
+    onmessage: undefined as ((event: MessageEvent<PreparationMessage>) => void) | undefined,
+    onerror: undefined as (() => void) | undefined,
+    postMessage: vi.fn(),
+    terminate: vi.fn(),
+  }
+  vi.stubGlobal(
+    'Worker',
+    vi.fn(function () {
+      return worker
+    }),
+  )
+  return worker
+}
+
 describe('web upload manager', () => {
   let stop: () => void
 
@@ -91,6 +109,82 @@ describe('web upload manager', () => {
     await signOut()
     stop()
     vi.unstubAllGlobals()
+  })
+
+  it('uses the prepared file size and stores the same FLAC file it sends', async () => {
+    const worker = stubPreparationWorker()
+    const source = file()
+    Object.defineProperty(source, 'size', { value: MAX_AUDIO_BYTES + 1 })
+    const flac = new File(['fLaC'], 'audio.flac', { type: 'audio/flac' })
+    saved.canResumeUploads.mockReturnValue(true)
+    saved.hasUploadStorage.mockResolvedValue(true)
+    saved.lockUpload.mockResolvedValue(true)
+    saved.saveUpload.mockResolvedValue(undefined)
+    api.createMultipartTrack.mockResolvedValue({ data: { track: { id: 'draft' } } })
+    transferApi.sendMultipart.mockResolvedValue(undefined)
+
+    pickAudio(source)
+    submitSingle()
+    await vi.waitFor(() => {
+      expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith(source)
+    })
+    expect(api.createMultipartTrack).not.toHaveBeenCalled()
+    worker.onmessage?.(new MessageEvent('message', { data: { kind: 'progress', percent: 45 } }))
+    expect(first()).toMatchObject({ preparing: 45, sending: false })
+    worker.onmessage?.(new MessageEvent('message', { data: { kind: 'encoded', file: flac } }))
+
+    await vi.waitFor(() => {
+      expect(first()).toMatchObject({ size: flac.size, resultId: 'draft' })
+    })
+    expect(worker.terminate).toHaveBeenCalledOnce()
+    expect(saved.hasUploadStorage).toHaveBeenCalledExactlyOnceWith(flac.size)
+    expect(api.createMultipartTrack).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          content_type: 'audio/flac',
+          size_bytes: flac.size,
+        }) as unknown,
+      }),
+    )
+    expect(saved.saveUpload.mock.calls.map(([copy]) => (copy as { file: File }).file)).toEqual([
+      flac,
+      flac,
+    ])
+    expect(transferApi.sendMultipart).toHaveBeenCalledExactlyOnceWith(
+      'draft',
+      flac,
+      expect.any(AbortSignal),
+      expect.any(Function),
+      undefined,
+    )
+  })
+
+  it('terminates preparation on cancel without creating a draft', async () => {
+    const worker = stubPreparationWorker()
+    pickAudio(file())
+    submitSingle()
+    await vi.waitFor(() => {
+      expect(worker.postMessage).toHaveBeenCalledOnce()
+    })
+    await cancelUpload(row(0).id)
+    expect(worker.terminate).toHaveBeenCalledOnce()
+    expect(api.createTrack).not.toHaveBeenCalled()
+    expect(api.createMultipartTrack).not.toHaveBeenCalled()
+    expect(rows()).toEqual([])
+  })
+
+  it('sends the original file when the worker fails', async () => {
+    const worker = stubPreparationWorker()
+    const source = file()
+    pickAudio(source)
+    await vi.waitFor(() => {
+      expect(worker.postMessage).toHaveBeenCalledOnce()
+    })
+    worker.onerror?.()
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ file: source }))
+    })
+    expect(worker.terminate).toHaveBeenCalledOnce()
   })
 
   it('saves details while the first PUT is still pending', async () => {
