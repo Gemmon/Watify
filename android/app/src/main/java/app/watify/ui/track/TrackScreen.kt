@@ -54,6 +54,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -65,6 +67,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -150,7 +154,6 @@ fun TrackScreen(
     /** Leaves the screen; the music plays on. */
     onMinimize: () -> Unit,
     onOpenProfile: (String) -> Unit = {},
-    onOpenQueue: (() -> Unit)? = null,
     /** After "Add to queue" in the menu. */
     menuActions: List<PlayerMenuAction> = emptyList(),
     like: @Composable (Track) -> Unit = {},
@@ -163,6 +166,10 @@ fun TrackScreen(
     speed: Float = 1f,
     /** Null hides the speed button. */
     onSpeedChange: ((Float) -> Unit)? = null,
+    /** The queue, under the details (D-084). */
+    queue: @Composable () -> Unit = {},
+    /** Scroll to [queue] once the track is shown. */
+    scrollToQueue: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val showMessage = LocalPlayerMessages.current
@@ -180,7 +187,6 @@ fun TrackScreen(
             onNext = viewModel::onNext,
             onMinimize = onMinimize,
             onOpenProfile = onOpenProfile,
-            onOpenQueue = onOpenQueue,
             menuActions = listOf(
                 PlayerMenuAction("Add to queue", WatIcons.QueueAdd) {
                     viewModel.onEnqueue()
@@ -195,6 +201,8 @@ fun TrackScreen(
             onPlaySimilar = onPlaySimilar,
             speed = speed,
             onSpeedChange = onSpeedChange,
+            queue = queue,
+            scrollToQueue = scrollToQueue,
         )
     }
 }
@@ -250,7 +258,6 @@ private fun PlayerContent(
     onNext: () -> Unit,
     onMinimize: () -> Unit,
     onOpenProfile: (String) -> Unit,
-    onOpenQueue: (() -> Unit)?,
     menuActions: List<PlayerMenuAction>,
     like: @Composable (Track) -> Unit,
     manage: @Composable (Track) -> Unit,
@@ -260,9 +267,21 @@ private fun PlayerContent(
     onPlaySimilar: (List<Track>, Int) -> Unit = { _, _ -> },
     speed: Float = 1f,
     onSpeedChange: ((Float) -> Unit)? = null,
+    queue: @Composable () -> Unit = {},
+    scrollToQueue: Boolean = false,
 ) {
     val scroll = rememberScrollState()
     val dismiss = rememberDragToDismiss(scroll, onMinimize)
+    val queueView = remember { BringIntoViewRequester() }
+    // Once per opening from the menu, after the first layout has placed the queue.
+    var scrolledToQueue by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(scrollToQueue) {
+        if (scrollToQueue && !scrolledToQueue) {
+            withFrameNanos { }
+            queueView.bringIntoView()
+            scrolledToQueue = true
+        }
+    }
     // Without a Scaffold nobody sets this, and the icons would be black on black.
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Box(
@@ -274,7 +293,7 @@ private fun PlayerContent(
     ) {
         PlayerBackdrop(track.id)
         Column(Modifier.fillMaxSize().windowInsetsPadding(playerInsets)) {
-            PlayerTopBar(onMinimize, menuActions, Modifier.dragToDismiss(dismiss), onOpenQueue = onOpenQueue)
+            PlayerTopBar(onMinimize, menuActions, Modifier.dragToDismiss(dismiss))
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val viewport = maxHeight
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
@@ -322,6 +341,7 @@ private fun PlayerContent(
                     ) {
                         manage(track)
                         DetailsCard(track, speed)
+                        Box(Modifier.bringIntoViewRequester(queueView)) { queue() }
                         if (similar.isNotEmpty()) SimilarTracks(similar, onPlaySimilar)
                         social(track)
                     }
@@ -368,13 +388,12 @@ private fun PlayerBackdrop(seed: String) {
     }
 }
 
-/** Minimise, queue and menu. Pulling it down minimises too. */
+/** Minimise and menu. Pulling it down minimises too. */
 @Composable
 private fun PlayerTopBar(
     onMinimize: () -> Unit,
     menuActions: List<PlayerMenuAction>,
     modifier: Modifier = Modifier,
-    onOpenQueue: (() -> Unit)? = null,
 ) {
     Row(
         modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
@@ -390,11 +409,6 @@ private fun PlayerTopBar(
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        if (onOpenQueue != null) {
-            IconButton(onClick = onOpenQueue) {
-                Icon(WatIcons.Queue, contentDescription = "Queue")
-            }
-        }
         if (menuActions.isNotEmpty()) {
             MoreMenu(menuActions)
         } else {
@@ -819,7 +833,6 @@ internal fun TrackPreviewContent(playback: PlaybackUi, liked: Boolean = true) {
         onNext = {},
         onMinimize = {},
         onOpenProfile = {},
-        onOpenQueue = {},
         menuActions = listOf(PlayerMenuAction("Add to queue", WatIcons.QueueAdd) {}),
         like = { LikeToggle(liked = liked, enabled = true, onToggle = {}) },
         manage = {},

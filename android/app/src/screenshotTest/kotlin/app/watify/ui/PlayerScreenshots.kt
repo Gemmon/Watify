@@ -7,7 +7,7 @@ import app.watify.core.settings.ThemeChoice
 import app.watify.player.PlaybackStatus
 import app.watify.player.PlayerUiState
 import app.watify.ui.player.MiniPlayerPreviewContent
-import app.watify.ui.player.QueueSheetPreviewContent
+import app.watify.ui.player.QueueSectionPreviewContent
 import app.watify.ui.player.previewPlayerState
 import app.watify.ui.track.PlaybackUi
 import app.watify.ui.track.TrackPreviewContent
@@ -31,17 +31,17 @@ fun MiniPlayerDark() = WatifyTheme(ThemeChoice.Dark) {
 @PreviewTest
 @Preview(name = "light", widthDp = 360)
 @Composable
-fun QueueSheetLight() = WatifyTheme(ThemeChoice.Light) { QueueSheetPreviewContent() }
+fun QueueSectionLight() = WatifyTheme(ThemeChoice.Light) { QueueSectionPreviewContent() }
 
 @PreviewTest
 @Preview(name = "dark", widthDp = 360)
 @Composable
-fun QueueSheetDark() = WatifyTheme(ThemeChoice.Dark) { QueueSheetPreviewContent() }
+fun QueueSectionDark() = WatifyTheme(ThemeChoice.Dark) { QueueSectionPreviewContent() }
 
 @PreviewTest
 @Preview(name = "empty", widthDp = 360)
 @Composable
-fun QueueSheetEmpty() = WatifyTheme(ThemeChoice.Light) { QueueSheetPreviewContent(PlayerUiState()) }
+fun QueueSectionEmpty() = WatifyTheme(ThemeChoice.Light) { QueueSectionPreviewContent(PlayerUiState()) }
 
 @PreviewTest
 @Preview(name = "light", widthDp = 411, heightDp = 891)

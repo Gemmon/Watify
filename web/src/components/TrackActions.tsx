@@ -12,7 +12,7 @@ import {
 import { problemMessage } from '../lib/problem'
 import { useLikedIds, useProfile } from '../lib/queries'
 import { isTermsProblem } from '../lib/terms'
-import { likeRefetchKeys, setTrackLikes, trackQueries } from '../lib/track-likes'
+import { cachedTrackLikes, likeRefetchKeys, setTrackLikes, trackQueries } from '../lib/track-likes'
 import { TermsPrompt } from './TermsPrompt'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
@@ -23,7 +23,23 @@ import { Select } from './ui/select'
 
 const likedIdsKey = ['me', 'liked-ids'] as const
 
-export function LikeButton({ trackId, likes }: { trackId: string; likes: number }) {
+/**
+ * The heart of a track. In the player (D-086) `title` names the track, so its button is not
+ * mistaken for the one on the track page, and `variant` matches the other player controls.
+ * The player has no count of its own: without `likes` the count comes from a cached copy of
+ * the track, and with none cached there is no count to change.
+ */
+export function LikeButton({
+  trackId,
+  likes,
+  title,
+  variant,
+}: {
+  trackId: string
+  likes?: number
+  title?: string
+  variant?: 'outline' | 'ghost'
+}) {
   const queryClient = useQueryClient()
   const liked = useLikedIds()
   const isLiked = liked.data?.has(trackId) ?? false
@@ -43,7 +59,7 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
 
   const toggle = useMutation({
     mutationKey: filter.mutationKey,
-    mutationFn: async ({ next }: { next: boolean; previousCount: number }) => {
+    mutationFn: async ({ next }: { next: boolean; previousCount: number | null }) => {
       if (next) await likeTrack({ path: { track_id: trackId }, throwOnError: true })
       else await unlikeTrack({ path: { track_id: trackId }, throwOnError: true })
     },
@@ -53,11 +69,12 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
         queryClient.cancelQueries({ queryKey: likedIdsKey }),
       ])
       setLiked(next)
-      setTrackLikes(queryClient, trackId, Math.max(0, previousCount + (next ? 1 : -1)))
+      if (previousCount !== null)
+        setTrackLikes(queryClient, trackId, Math.max(0, previousCount + (next ? 1 : -1)))
     },
     onError: (_error, { next, previousCount }) => {
       setLiked(!next)
-      setTrackLikes(queryClient, trackId, previousCount)
+      if (previousCount !== null) setTrackLikes(queryClient, trackId, previousCount)
     },
     onSettled: async () => {
       await Promise.all(
@@ -71,12 +88,16 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
     <div>
       <IconButton
         icon="heart"
-        label={isLiked ? 'Liked' : 'Like'}
+        label={`${isLiked ? 'Liked' : 'Like'}${title ? `: ${title}` : ''}`}
+        variant={variant}
         aria-pressed={isLiked}
         disabled={liked.isPending || pending}
         onClick={() => {
           if (queryClient.isMutating(filter) === 0)
-            toggle.mutate({ next: !isLiked, previousCount: likes })
+            toggle.mutate({
+              next: !isLiked,
+              previousCount: likes ?? cachedTrackLikes(queryClient, trackId),
+            })
         }}
       />
       {toggle.isError && (

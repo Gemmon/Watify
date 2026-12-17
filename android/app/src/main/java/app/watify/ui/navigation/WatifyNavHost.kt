@@ -98,8 +98,8 @@ import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.player.MiniPlayer
 import app.watify.ui.player.NotificationPermissionEffect
 import app.watify.ui.player.PlaybackSpeedViewModel
+import app.watify.ui.player.QueueSection
 import app.watify.ui.player.PlayerViewModel
-import app.watify.ui.player.QueueSheet
 import app.watify.ui.playlists.AddTracksViewModel
 import app.watify.ui.playlists.MyPlaylistsScreen
 import app.watify.ui.playlists.NewPlaylistScreen
@@ -161,7 +161,13 @@ fun WatifyNavHost(
 
     val playerVm = vm { PlayerViewModel(container.musicPlayer) }
     val playerState by playerVm.state.collectAsStateWithLifecycle()
-    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    // The mini player's heart follows the current track (D-084); a guest's tap leads to the login.
+    val miniTrackId = playerState.current?.id ?: playerState.queue.items.firstOrNull()?.id
+    val miniLikeVm = vm("like-mini") {
+        LikeViewModel(miniTrackId.orEmpty(), container.likesRepository, container.accountRepository, container.errorTranslator)
+    }
+    LaunchedEffect(miniTrackId) { miniTrackId?.let(miniLikeVm::setTrack) }
+    LaunchedEffect(miniLikeVm) { miniLikeVm.effects.collect { navController.navigate(LoginRoute()) } }
     var addToPlaylistFor by rememberSaveable { mutableStateOf<String?>(null) }
     var report by rememberSaveable(stateSaver = ReportSaver) { mutableStateOf<OpenReport?>(null) }
     var reportCount by rememberSaveable { mutableIntStateOf(0) }
@@ -220,7 +226,9 @@ fun WatifyNavHost(
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
-                            queueOpen = true
+                            // The queue lives on the player screen, under the details (D-084).
+                            val id = playerState.current?.id ?: playerState.queue.items.firstOrNull()?.id
+                            if (id != null) navController.navigate(TrackRoute(id, toQueue = true)) { launchSingleTop = true }
                         },
                         badge = playerState.queue.items.size,
                         badgeLabel = "in the queue",
@@ -260,7 +268,6 @@ fun WatifyNavHost(
                         onAddToPlaylist = onAddToPlaylist,
                         onReport = onReport,
                         onRequireTerms = { then -> afterTerms = then },
-                        onOpenQueue = { queueOpen = true },
                     )
                     SnackbarHost(
                         playerSnackbar,
@@ -272,9 +279,9 @@ fun WatifyNavHost(
                         state = playerState,
                         onPlayPause = playerVm::togglePlayPause,
                         onNext = playerVm::next,
-                        onOpenQueue = { queueOpen = true },
                         onOpenTrack = { id -> navController.navigate(TrackRoute(id)) { launchSingleTop = true } },
                         modifier = Modifier.onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
+                        like = { LikeButton(miniLikeVm) },
                     )
                 }
             }
@@ -306,7 +313,6 @@ fun WatifyNavHost(
             onDismiss = { afterTerms = null },
         )
     }
-    if (queueOpen) QueueSheet(player = playerVm, onDismiss = { queueOpen = false })
 }
 
 @Composable
@@ -318,7 +324,6 @@ private fun Screens(
     onAddToPlaylist: ((String) -> Unit)?,
     onReport: ((ReportTarget, String) -> Unit)?,
     onRequireTerms: (then: () -> Unit) -> Unit,
-    onOpenQueue: () -> Unit,
 ) {
     val translator = container.errorTranslator
     val openTrack: (String) -> Unit = { id -> navController.navigate(TrackRoute(id)) }
@@ -470,7 +475,7 @@ private fun Screens(
             enterTransition = { slideInVertically(tween(PLAYER_SLIDE_MS)) { it } },
             popExitTransition = { slideOutVertically(tween(PLAYER_SLIDE_MS)) { it } },
         ) { entry ->
-            TrackDestination(container, navController, entry, session, playerVm, onReport, onOpenQueue)
+            TrackDestination(container, navController, entry, session, playerVm, onReport)
         }
         composable<UploadRoute> {
             UploadScreen(
@@ -601,10 +606,10 @@ private fun TrackDestination(
     session: SessionState,
     playerVm: PlayerViewModel,
     onReport: ((ReportTarget, String) -> Unit)?,
-    onOpenQueue: () -> Unit,
 ) {
     val translator = container.errorTranslator
-    val routeId = entry.toRoute<TrackRoute>().id
+    val route = entry.toRoute<TrackRoute>()
+    val routeId = route.id
     val playerState by playerVm.state.collectAsStateWithLifecycle()
     val currentId = playerState.current?.id
     var follow by rememberSaveable(stateSaver = FollowStateSaver) { mutableStateOf(followStart(routeId, currentId)) }
@@ -667,7 +672,8 @@ private fun TrackDestination(
         // A double tap, or the gesture with the button, must not close the screen below too.
         onMinimize = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
         onOpenProfile = openProfile,
-        onOpenQueue = onOpenQueue,
+        queue = { QueueSection(playerVm) },
+        scrollToQueue = route.toQueue,
         menuActions = listOfNotNull(
             PlayerMenuAction("Add to playlist", WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
             onReport?.takeIf { track != null && track.ownerId != userId }?.let { open ->

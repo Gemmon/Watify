@@ -1,8 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Cover } from '../components/Cover'
+import { LikeButton } from '../components/TrackActions'
 import { Icon } from '../components/icons'
 import { useLights } from '../lib/lights'
+import { useSignedIn } from '../lib/session'
 import { cn } from '../lib/utils'
 import { formatBpm } from '../upload/bpm'
 import {
@@ -80,6 +82,7 @@ export function Player() {
   // StageLights draws the upper edge when it waves (a setting).
   const wave = useLights((choice) => choice.wave)
   const bpmHeard = useBpmHeard(track?.bpm)
+  const signedIn = useSignedIn()
 
   useEffect(() => {
     const element = audioRef.current
@@ -190,6 +193,7 @@ export function Player() {
                 </span>
               )}
             </button>
+            {signedIn && <LikeButton trackId={track.id} title={track.title} variant="ghost" />}
             <SpeedControl bpm={track.bpm} />
             <button
               type="button"

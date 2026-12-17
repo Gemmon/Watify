@@ -157,6 +157,11 @@ test('the player keeps playing across pages, moves through the queue and sends l
   await page.getByRole('button', { name: `Play ${alpha}` }).click()
   const player = page.getByRole('region', { name: 'Player' })
   await expect(player.getByTestId('now-playing')).toHaveText(alpha)
+  // The heart sits with the other controls (D-084): both tracks were liked above.
+  await expect(player.getByRole('button', { name: `Liked: ${alpha}` })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   let time = await expectPlayingPast(audio, 0.5)
 
   // Three pages; the same <audio> element plays on through each.

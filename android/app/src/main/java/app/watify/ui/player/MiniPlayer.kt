@@ -51,6 +51,7 @@ import app.watify.player.queue.QueueTrack
 import app.watify.ui.common.QueueCover
 import app.watify.ui.common.WatIcons
 import app.watify.ui.common.formatDuration
+import app.watify.ui.social.LikeToggle
 import app.watify.ui.theme.Accent400
 import app.watify.ui.theme.Ink200
 import app.watify.ui.theme.Ink950
@@ -66,9 +67,10 @@ fun MiniPlayer(
     state: PlayerUiState,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    onOpenQueue: () -> Unit,
     onOpenTrack: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** The heart of the current track (D-084); the queue is on the player screen. */
+    like: @Composable () -> Unit = {},
 ) {
     // Without a current track it shows the one that Play would start with.
     val track = state.current ?: state.queue.items.firstOrNull() ?: return
@@ -122,9 +124,7 @@ fun MiniPlayer(
                         )
                     }
                 }
-                IconButton(onClick = onOpenQueue) {
-                    Icon(WatIcons.Queue, contentDescription = "Queue", tint = colors.onSurfaceVariant)
-                }
+                like()
                 SmallPlayPauseButton(state, onPlayPause)
                 IconButton(onClick = onNext, enabled = state.hasNext) {
                     Icon(WatIcons.Next, contentDescription = "Next", modifier = Modifier.size(20.dp))
@@ -203,7 +203,13 @@ internal fun MiniPlayerPreviewContent(state: PlayerUiState = previewPlayerState)
     Surface(color = MaterialTheme.colorScheme.background) {
         Column {
             Box(Modifier.fillMaxWidth().height(48.dp))
-            MiniPlayer(state, onPlayPause = {}, onNext = {}, onOpenQueue = {}, onOpenTrack = {})
+            MiniPlayer(
+                state,
+                onPlayPause = {},
+                onNext = {},
+                onOpenTrack = {},
+                like = { LikeToggle(liked = true, enabled = true, onToggle = {}) },
+            )
         }
     }
 }

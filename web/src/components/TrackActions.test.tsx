@@ -35,6 +35,26 @@ describe('track actions', () => {
     expect(button).toHaveTextContent('')
   })
 
+  it('in the player names the track and takes the count from a cached copy', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const track = { id: 't1', stats: { likes: 3, plays: 5, updated_at: null } }
+    client.setQueryData(['recs', 'home'], { items: [track] })
+    api.likeTrack.mockResolvedValue({})
+    renderWithClient(<LikeButton trackId="t1" title="Night tram" variant="ghost" />, client)
+    const button = await screen.findByRole('button', { name: 'Like: Night tram' })
+    await waitFor(() => {
+      expect(button).toBeEnabled()
+    })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(button)
+    expect(api.likeTrack).toHaveBeenCalledWith(
+      expect.objectContaining({ path: { track_id: 't1' } }),
+    )
+    expect(client.getQueryData(['recs', 'home'])).toMatchObject({
+      items: [{ stats: { likes: 4 } }],
+    })
+  })
+
   it('updates all cached copies once and rolls them back when liking fails', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const track = { id: 't1', stats: { likes: 3, plays: 5, updated_at: null } }
