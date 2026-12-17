@@ -67,7 +67,7 @@ interface AuthApi {
     /**
      * POST auth/login
      * Sign in with email and password
-     * 
+     * After verifying the password, a restricted account receives 403 &#x60;account-banned&#x60; with &#x60;banned_until&#x60; (an ISO timestamp or null for a permanent ban) and &#x60;reason&#x60; (plain text or null). Expired suspensions lift automatically.
      * Responses:
      *  - 200: Successful Response
      *  - 400: Bad Request

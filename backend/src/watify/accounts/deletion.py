@@ -1,10 +1,10 @@
 """Account deletion (#16, D-029, D-059): the request, then the `accounts.delete_account` job.
 
-`request_deletion` runs inside `DELETE /me`, after the caller proved their password:
+`request_deletion` verifies the password for `DELETE /me`, then:
 
-1. A user with an upheld copyright strike, or a banned one, leaves a `banned_identities` row
-   (SHA-256 of the normalised email, reason, strike count), so registration refuses the same
-   address (D-029). It is written here because the email is still known.
+1. A user with an upheld copyright strike, or a permanently banned one, leaves a
+   `banned_identities` row (SHA-256 of the normalised email, reason, strike count), so registration
+   refuses the same address (D-029). It is written here because the email is still known.
 2. The account becomes `deleted`: every read hides it (`watify.visibility`), sign-in and
    refresh refuse it, and its tokens are revoked.
 3. `accounts.delete_account` is enqueued, once per user.
@@ -41,7 +41,8 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from watify import queue
-from watify.accounts.service import normalised_email_sha256
+from watify.accounts.roles import lock_active_admins, require_another_admin
+from watify.accounts.service import normalised_email_sha256, verify_account_password
 from watify.storage import Storage, avatar_prefix, track_prefix
 
 logger = structlog.stdlib.get_logger("watify.accounts")
@@ -77,7 +78,9 @@ KEPT_DATA: Final = (
 
 _BAN_REASON: Final = {"ban": "ban", "strikes": "copyright_strikes"}
 
-_USER_ROW = text("SELECT email, status, avatar_key FROM users WHERE id = :id FOR UPDATE")
+_USER_ROW = text(
+    "SELECT email, status, avatar_key, banned_until FROM users WHERE id = :id FOR NO KEY UPDATE"
+)
 _STRIKES = text("SELECT count(*) FROM strikes WHERE user_id = :id AND kind = 'copyright'")
 _REMEMBER_IDENTITY = text(
     "INSERT INTO banned_identities (email_sha256, reason, strike_count) "
@@ -93,17 +96,24 @@ class DeletionRequest:
     identity_kept: bool
 
 
-async def request_deletion(session: AsyncSession, user_id: UUID) -> DeletionRequest:
+async def request_deletion(
+    session: AsyncSession, user_id: UUID, *, password: str | None = None
+) -> DeletionRequest:
     """Mark the account deleted, revoke its tokens and enqueue the job; the caller commits.
 
     Calling it for an account that is already `deleted` changes nothing.
     """
+    admins = await lock_active_admins(session, user_id)
+    if password is not None:
+        await verify_account_password(session, user_id, password)
+    require_another_admin(admins, user_id)
     user = (await session.execute(_USER_ROW, {"id": user_id})).first()
     if user is None or user.status == "deleted":
         return DeletionRequest(scheduled=False, identity_kept=False)
 
     strikes = int((await session.execute(_STRIKES, {"id": user_id})).scalar_one())
-    reason = "ban" if user.status == "banned" else "strikes" if strikes > 0 else None
+    permanently_banned = user.status == "banned" and user.banned_until is None
+    reason = "ban" if permanently_banned else "strikes" if strikes > 0 else None
     if reason is not None:
         await session.execute(
             _REMEMBER_IDENTITY,
@@ -114,7 +124,17 @@ async def request_deletion(session: AsyncSession, user_id: UUID) -> DeletionRequ
             },
         )
     await session.execute(
-        text("UPDATE users SET status = 'deleted', updated_at = now() WHERE id = :id"),
+        text(
+            "UPDATE users SET status = 'deleted', banned_until = NULL, updated_at = now() "
+            "WHERE id = :id"
+        ),
+        {"id": user_id},
+    )
+    await session.execute(
+        text(
+            "UPDATE moderation_actions SET reason_for_user = NULL WHERE target_type = 'user' "
+            "AND target_id = :id AND reason_for_user IS NOT NULL"
+        ),
         {"id": user_id},
     )
     await session.execute(

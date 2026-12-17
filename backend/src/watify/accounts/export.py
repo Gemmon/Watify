@@ -14,7 +14,7 @@ visible to the user).
 
 import asyncio
 from datetime import UTC, date, datetime
-from typing import Any, Final
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -22,10 +22,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.accounts.profile import get_profile
+from watify.moderation.reports import REPORT_OUTCOME_SQL
 from watify.storage import Storage
 from watify.visibility import track_visible, visibility_params
 
-FORMAT_VERSION: Final = 1
+FORMAT_VERSION: Final = 2
 AVATAR_LINK_SECONDS: Final = 3600
 
 
@@ -37,6 +38,9 @@ class ExportProfile(BaseModel):
     bio: str | None
     avatar_url: str | None = Field(description="Presigned link, valid for an hour")
     created_at: datetime
+    role: str | None = None
+    status: str | None = None
+    banned_until: datetime | None = None
 
 
 class ExportTerms(BaseModel):
@@ -110,6 +114,13 @@ class ExportReport(BaseModel):
     details: str | None
     status: str
     created_at: datetime
+    outcome: Literal["action_taken", "no_action"] | None = None
+
+
+class ExportAccountAction(BaseModel):
+    action: Literal["ban", "suspend"]
+    created_at: datetime
+    reason_for_user: str | None
 
 
 class ExportListenEvent(BaseModel):
@@ -151,6 +162,7 @@ class DataExport(BaseModel):
     blocked_users: list[ExportFollow] = Field(description="The users you blocked, ids only")
     comments: list[ExportComment]
     onboarding_genres: list[str]
+    account_actions: list[ExportAccountAction] = Field(default_factory=list[ExportAccountAction])
     reports_filed: list[ExportReport]
     listens: list[ExportListenEvent] = Field(description="Listen events, oldest first")
     listens_daily: list[ExportDailyListens] = Field(
@@ -202,6 +214,9 @@ async def build_export(session: AsyncSession, storage: Storage, user_id: UUID) -
             bio=profile.bio,
             avatar_url=avatar_url,
             created_at=profile.created_at,
+            role=profile.role,
+            status=profile.status,
+            banned_until=profile.banned_until,
         ),
         terms_acceptances=[
             ExportTerms.model_validate(row)
@@ -276,11 +291,20 @@ async def build_export(session: AsyncSession, storage: Storage, user_id: UUID) -
                 "SELECT genre FROM onboarding_genres WHERE user_id = :id ORDER BY genre"
             )
         ],
+        account_actions=[
+            ExportAccountAction.model_validate(row)
+            for row in await rows(
+                "SELECT action, created_at, reason_for_user FROM moderation_actions "
+                "WHERE target_type = 'user' AND target_id = :id AND action IN ('ban', 'suspend') "
+                "ORDER BY created_at, id"
+            )
+        ],
         reports_filed=[
             ExportReport.model_validate(row)
             for row in await rows(
-                "SELECT id, target_type, target_id, reason, details, status, created_at "
-                "FROM reports WHERE reporter_id = :id ORDER BY created_at, id"
+                "SELECT r.id, r.target_type, r.target_id, r.reason, r.details, r.status, "
+                f"r.created_at, {REPORT_OUTCOME_SQL} AS outcome "
+                "FROM reports r WHERE r.reporter_id = :id ORDER BY r.created_at, r.id"
             )
         ],
         listens=[

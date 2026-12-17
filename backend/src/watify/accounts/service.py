@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.accounts import emails
 from watify.accounts.passwords import hash_password, verify_password
+from watify.accounts.suspensions import lift_if_expired
 from watify.accounts.tokens import (
     REFRESH_TOKEN_TTL,
     RESET_TOKEN_TTL,
@@ -42,7 +43,7 @@ INVALID_TOKEN: Final = PROBLEM_TYPE_BASE + "invalid-token"
 WRONG_PASSWORD: Final = PROBLEM_TYPE_BASE + "wrong-password"
 PASSWORD_REQUIRED: Final = PROBLEM_TYPE_BASE + "password-required"
 
-type EmailPurpose = Literal["verify", "reset"]
+type EmailPurpose = Literal["verify", "reset", "email_change"]
 
 # The newest published terms version is the current one.
 CURRENT_TERMS_SQL: Final = (
@@ -129,6 +130,7 @@ async def has_accepted_current_terms(session: AsyncSession, user_id: UUID) -> bo
 async def may_upload(session: AsyncSession, user_id: UUID) -> bool:
     """The conditions of `watify.accounts.deps.require_uploader`, for code without a request:
     an active account, not upload-banned, that has accepted the current terms."""
+    await lift_if_expired(session, user_id)
     allowed = await session.execute(
         text("SELECT 1 FROM users WHERE id = :id AND status = 'active' AND NOT upload_banned"),
         {"id": user_id},
@@ -174,10 +176,23 @@ async def _create_email_token(
     return token
 
 
+async def lock_email_token_user(session: AsyncSession, token: str, purpose: EmailPurpose) -> None:
+    """Take the account lock before a credential writer consumes its email token."""
+    await session.execute(
+        text(
+            "SELECT id FROM users WHERE id = (SELECT user_id FROM email_tokens "
+            "WHERE token_hash = :token_hash AND purpose = :purpose "
+            "AND used_at IS NULL AND expires_at > now()) FOR NO KEY UPDATE"
+        ),
+        {"token_hash": token_hash(token), "purpose": purpose},
+    )
+
+
 async def _consume_email_token(
     session: AsyncSession, token: str, purpose: EmailPurpose
 ) -> UUID | None:
-    """Mark a live token used in one statement, so it works exactly once; its user or None."""
+    """Mark a live token used exactly once and return its user, if any."""
+    await lock_email_token_user(session, token, purpose)
     row = (
         await session.execute(
             text(
@@ -292,7 +307,7 @@ async def register(
                 {"email": email},
             )
         ).one()
-        if existing.status != "active":
+        if existing.status != "active" and not await lift_if_expired(session, existing.id):
             return None
         if existing.email_verified_at is not None:
             await session.commit()
@@ -356,9 +371,41 @@ async def login(
     valid, new_hash = await verify_password(password, user.password_hash if user else None)
     if user is None or not valid or user.status == "deleted":
         raise invalid_credentials()
-    if user.status == "banned":
-        raise ProblemError(403, "This account is banned.", type_=ACCOUNT_BANNED)
+    # Serialize token issue with bans, and recheck credentials after taking the lock.
+    user = (
+        await session.execute(
+            text(
+                "SELECT id, email_verified_at, status, banned_until FROM users "
+                "WHERE id = :id AND email = CAST(:email AS citext) AND password_hash = :hash "
+                "AND status <> 'deleted' FOR NO KEY UPDATE"
+            ),
+            {"id": user.id, "email": email, "hash": user.password_hash},
+        )
+    ).first()
+    if user is None:
+        raise invalid_credentials()
+    lifted = user.status == "banned" and await lift_if_expired(session, user.id)
+    if user.status == "banned" and not lifted:
+        reason = (
+            await session.execute(
+                text(
+                    "SELECT reason_for_user FROM moderation_actions WHERE target_type = 'user' "
+                    "AND target_id = :id AND action IN ('ban', 'suspend') "
+                    "ORDER BY created_at DESC, id DESC LIMIT 1"
+                ),
+                {"id": user.id},
+            )
+        ).scalar_one_or_none()
+        raise ProblemError(
+            403,
+            "This account is banned.",
+            type_=ACCOUNT_BANNED,
+            headers={"Cache-Control": "no-store"},
+            extensions={"banned_until": user.banned_until, "reason": reason},
+        )
     if user.email_verified_at is None:
+        if lifted:
+            await session.commit()
         raise ProblemError(
             403,
             "Confirm your email first: open the link we sent you, or sign up again to get "
@@ -378,26 +425,45 @@ async def login(
 
 async def refresh(session: AsyncSession, signer: AccessTokenSigner, token: str) -> IssuedTokens:
     """Rotate a refresh token. Presenting a used or revoked one revokes its whole family."""
+    params = {"token_hash": token_hash(token)}
+    user = (
+        await session.execute(
+            text(
+                "SELECT id, status FROM users WHERE id = "
+                "(SELECT user_id FROM refresh_tokens WHERE token_hash = :token_hash) "
+                "FOR NO KEY UPDATE"
+            ),
+            params,
+        )
+    ).first()
+    if user is None:
+        raise invalid_refresh_token()
+    lifted = user.status == "banned" and await lift_if_expired(session, user.id)
     row = (
         await session.execute(
             text(
                 "SELECT rt.id, rt.user_id, rt.family_id, rt.used_at, rt.revoked_at, "
-                "rt.expires_at > now() AS live, u.status "
-                "FROM refresh_tokens AS rt JOIN users AS u ON u.id = rt.user_id "
+                "rt.expires_at > now() AS live FROM refresh_tokens AS rt "
                 "WHERE rt.token_hash = :token_hash FOR UPDATE OF rt"
             ),
-            {"token_hash": token_hash(token)},
+            params,
         )
     ).first()
     if row is None:
         raise invalid_refresh_token()
-    if row.used_at is not None or row.revoked_at is not None or row.status != "active":
+    if (
+        row.used_at is not None
+        or row.revoked_at is not None
+        or (user.status != "active" and not lifted)
+    ):
         if row.used_at is not None and row.revoked_at is None:
             logger.warning("refresh token reused: family revoked", user_id=str(row.user_id))
         await _revoke_family(session, row.family_id)
         await session.commit()
         raise invalid_refresh_token()
     if not row.live:
+        if lifted:
+            await session.commit()
         raise invalid_refresh_token()
     await session.execute(
         text("UPDATE refresh_tokens SET used_at = now() WHERE id = :id"), {"id": row.id}
@@ -423,13 +489,15 @@ async def forgot_password(session: AsyncSession, *, email: str, web_url: str) ->
     user = (
         await session.execute(
             text(
-                "SELECT id, email FROM users "
-                "WHERE email = CAST(:email AS citext) AND status = 'active'"
+                "SELECT id, email, status FROM users "
+                "WHERE email = CAST(:email AS citext) AND status <> 'deleted' FOR NO KEY UPDATE"
             ),
             {"email": email},
         )
     ).first()
     if user is None:
+        return None
+    if user.status != "active" and not await lift_if_expired(session, user.id):
         return None
     token = await _create_email_token(session, user.id, "reset", RESET_TOKEN_TTL)
     await session.commit()
@@ -442,6 +510,7 @@ async def reset_password(session: AsyncSession, *, token: str, password: str) ->
     user_id = await _consume_email_token(session, token, "reset")
     if user_id is None:
         raise invalid_email_token()
+    await lift_if_expired(session, user_id)
     updated = (
         await session.execute(
             text(

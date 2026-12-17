@@ -64,9 +64,19 @@ export type AccountDeletionInfo = {
 export type ActionRequest = {
     action: ModAction;
     /**
+     * Days
+     *
+     * Required for suspend
+     */
+    days?: number | null;
+    /**
      * Note
      */
     note?: string | null;
+    /**
+     * Reason For User
+     */
+    reason_for_user?: string | null;
     /**
      * Report Id
      *
@@ -80,7 +90,10 @@ export type ActionRequest = {
  * ActionResult
  */
 export type ActionResult = {
-    action: ModAction;
+    /**
+     * Action
+     */
+    action: 'remove' | 'restore' | 'clear_profile' | 'warn' | 'ban' | 'uphold_copyright_strike';
     /**
      * Action Id
      */
@@ -128,6 +141,62 @@ export type Added = {
      * Position
      */
     position: number;
+};
+
+/**
+ * AdminUserDetail
+ */
+export type AdminUserDetail = {
+    /**
+     * Avatar Url
+     */
+    avatar_url: string | null;
+    /**
+     * Banned Until
+     */
+    banned_until: string | null;
+    /**
+     * Bio
+     */
+    bio: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Email
+     */
+    email: string | null;
+    /**
+     * Email Verified
+     */
+    email_verified: boolean;
+    history: PageUserAction;
+    /**
+     * Id
+     */
+    id: string;
+    reports: PageUserReport;
+    role: Role;
+    status: Status;
+    /**
+     * Track Counts
+     */
+    track_counts: {
+        [key: string]: number;
+    };
+    /**
+     * Upheld Strikes
+     */
+    upheld_strikes: number;
+    /**
+     * Upload Banned
+     */
+    upload_banned: boolean;
 };
 
 /**
@@ -214,6 +283,10 @@ export type BackfillStarted = {
  * BlockedUser
  */
 export type BlockedUser = {
+    /**
+     * Avatar Url
+     */
+    avatar_url?: string | null;
     /**
      * Blocked At
      */
@@ -417,6 +490,10 @@ export type CronRun = {
  */
 export type DataExport = {
     /**
+     * Account Actions
+     */
+    account_actions?: Array<ExportAccountAction>;
+    /**
      * Blocked Users
      *
      * The users you blocked, ids only
@@ -508,6 +585,34 @@ export type DeletionScheduled = {
 };
 
 /**
+ * DirectoryUser
+ */
+export type DirectoryUser = {
+    /**
+     * Banned Until
+     */
+    banned_until: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Email
+     */
+    email: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    role: Role;
+    status: Status;
+};
+
+/**
  * EmailChangeRequest
  */
 export type EmailChangeRequest = {
@@ -535,6 +640,24 @@ export type EmailTokenRequest = {
  * EndReason
  */
 export type EndReason = 'complete' | 'skip' | 'stop' | 'close';
+
+/**
+ * ExportAccountAction
+ */
+export type ExportAccountAction = {
+    /**
+     * Action
+     */
+    action: 'ban' | 'suspend';
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Reason For User
+     */
+    reason_for_user: string | null;
+};
 
 /**
  * ExportComment
@@ -735,6 +858,10 @@ export type ExportProfile = {
      */
     avatar_url: string | null;
     /**
+     * Banned Until
+     */
+    banned_until?: string | null;
+    /**
      * Bio
      */
     bio: string | null;
@@ -758,6 +885,14 @@ export type ExportProfile = {
      * Id
      */
     id: string;
+    /**
+     * Role
+     */
+    role?: string | null;
+    /**
+     * Status
+     */
+    status?: string | null;
 };
 
 /**
@@ -776,6 +911,10 @@ export type ExportReport = {
      * Id
      */
     id: string;
+    /**
+     * Outcome
+     */
+    outcome?: 'action_taken' | 'no_action' | null;
     /**
      * Reason
      */
@@ -1164,7 +1303,7 @@ export type Me = {
 /**
  * ModAction
  */
-export type ModAction = 'remove' | 'restore' | 'clear_profile' | 'warn' | 'ban' | 'uphold_copyright_strike';
+export type ModAction = 'remove' | 'restore' | 'clear_profile' | 'warn' | 'ban' | 'suspend' | 'uphold_copyright_strike';
 
 /**
  * MultipartDraft
@@ -1177,6 +1316,37 @@ export type MultipartDraft = {
      */
     cover_upload?: UploadTarget | null;
     track: Track;
+};
+
+/**
+ * MyReport
+ */
+export type MyReport = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Outcome
+     *
+     * Null while open
+     */
+    outcome: 'action_taken' | 'no_action' | null;
+    /**
+     * State
+     */
+    state: 'open' | 'resolved';
+    /**
+     * Submitted At
+     */
+    submitted_at: string;
+    /**
+     * Target Label
+     *
+     * Null when the target is no longer visible
+     */
+    target_label: string | null;
+    target_type: TargetType;
 };
 
 /**
@@ -1376,6 +1546,22 @@ export type PageCommentThread = {
 };
 
 /**
+ * Page[DirectoryUser]
+ */
+export type PageDirectoryUser = {
+    /**
+     * Items
+     */
+    items: Array<DirectoryUser>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
  * Page[FollowedUser]
  */
 export type PageFollowedUser = {
@@ -1399,6 +1585,22 @@ export type PageLikedTrack = {
      * Items
      */
     items: Array<LikedTrack>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * Page[MyReport]
+ */
+export type PageMyReport = {
+    /**
+     * Items
+     */
+    items: Array<MyReport>;
     /**
      * Next Cursor
      *
@@ -1463,6 +1665,38 @@ export type PageTrack = {
      * Items
      */
     items: Array<Track>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * Page[UserAction]
+ */
+export type PageUserAction = {
+    /**
+     * Items
+     */
+    items: Array<UserAction>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` to get the next page; null at the end
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * Page[UserReport]
+ */
+export type PageUserReport = {
+    /**
+     * Items
+     */
+    items: Array<UserReport>;
     /**
      * Next Cursor
      *
@@ -1926,6 +2160,15 @@ export type ResetPasswordRequest = {
     token: string;
 };
 
+export type Role = 'user' | 'admin';
+
+/**
+ * RoleChange
+ */
+export type RoleChange = {
+    role: Role;
+};
+
 /**
  * SearchResults
  */
@@ -1990,6 +2233,8 @@ export type Sort = 'relevance' | 'new' | 'popular';
  */
 export type Source = 'taste' | 'followed' | 'popular' | 'similar';
 
+export type Status = 'active' | 'banned' | 'deleted';
+
 /**
  * StyleCount
  */
@@ -2002,6 +2247,43 @@ export type StyleCount = {
      * Track Count
      */
     track_count: number;
+};
+
+/**
+ * SuspendResult
+ */
+export type SuspendResult = {
+    /**
+     * Action
+     */
+    action: 'suspend';
+    /**
+     * Action Id
+     */
+    action_id: string;
+    /**
+     * Resolved Reports
+     *
+     * Open reports on the target, now resolved
+     */
+    resolved_reports: number;
+    /**
+     * Strike Count
+     *
+     * `uphold_copyright_strike`: the owner's upheld strikes
+     */
+    strike_count?: number | null;
+    /**
+     * Target Id
+     */
+    target_id: string;
+    target_type: TargetType;
+    /**
+     * Upload Banned
+     *
+     * `uphold_copyright_strike`: whether the owner can no longer upload
+     */
+    upload_banned?: boolean | null;
 };
 
 /**
@@ -2427,6 +2709,66 @@ export type UploadTarget = {
 };
 
 /**
+ * UserAction
+ */
+export type UserAction = {
+    action: ModAction;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Moderator Id
+     */
+    moderator_id: string | null;
+    /**
+     * Note
+     */
+    note: string | null;
+    /**
+     * Reason For User
+     */
+    reason_for_user: string | null;
+    /**
+     * Target Id
+     */
+    target_id: string;
+    target_type: TargetType;
+};
+
+/**
+ * UserReport
+ */
+export type UserReport = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Details
+     */
+    details: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    reason: ReportReason;
+    /**
+     * Status
+     */
+    status: 'open' | 'resolved';
+    /**
+     * Target Id
+     */
+    target_id: string;
+    target_type: TargetType;
+};
+
+/**
  * ValidationError
  */
 export type ValidationError = {
@@ -2624,9 +2966,176 @@ export type ApplyModerationActionResponses = {
      * Successful Response
      */
     200: ActionResult;
+    /**
+     * Suspension created
+     */
+    201: SuspendResult;
 };
 
 export type ApplyModerationActionResponse = ApplyModerationActionResponses[keyof ApplyModerationActionResponses];
+
+export type ListAdminUsersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Status
+         */
+        status?: Status | null;
+        /**
+         * Role
+         */
+        role?: Role | null;
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/admin/users';
+};
+
+export type ListAdminUsersErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ListAdminUsersError = ListAdminUsersErrors[keyof ListAdminUsersErrors];
+
+export type ListAdminUsersResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageDirectoryUser;
+};
+
+export type ListAdminUsersResponse = ListAdminUsersResponses[keyof ListAdminUsersResponses];
+
+export type GetAdminUserData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: {
+        /**
+         * Reports Cursor
+         */
+        reports_cursor?: string | null;
+        /**
+         * History Cursor
+         */
+        history_cursor?: string | null;
+    };
+    url: '/admin/users/{user_id}';
+};
+
+export type GetAdminUserErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAdminUserError = GetAdminUserErrors[keyof GetAdminUserErrors];
+
+export type GetAdminUserResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminUserDetail;
+};
+
+export type GetAdminUserResponse = GetAdminUserResponses[keyof GetAdminUserResponses];
+
+export type SetAdminUserRoleData = {
+    body: RoleChange;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/admin/users/{user_id}/role';
+};
+
+export type SetAdminUserRoleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type SetAdminUserRoleError = SetAdminUserRoleErrors[keyof SetAdminUserRoleErrors];
+
+export type SetAdminUserRoleResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoleChange;
+};
+
+export type SetAdminUserRoleResponse = SetAdminUserRoleResponses[keyof SetAdminUserRoleResponses];
 
 export type ConfirmEmailChangeData = {
     body: EmailTokenRequest;
@@ -3218,6 +3727,10 @@ export type DeleteMeErrors = {
      */
     403: Problem;
     /**
+     * Conflict
+     */
+    409: Problem;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -3704,6 +4217,52 @@ export type GetRecommendationsResponses = {
 };
 
 export type GetRecommendationsResponse = GetRecommendationsResponses[keyof GetRecommendationsResponses];
+
+export type ListMyReportsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/me/reports';
+};
+
+export type ListMyReportsErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListMyReportsError = ListMyReportsErrors[keyof ListMyReportsErrors];
+
+export type ListMyReportsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageMyReport;
+};
+
+export type ListMyReportsResponse = ListMyReportsResponses[keyof ListMyReportsResponses];
 
 export type AcceptTermsData = {
     body: AcceptTermsRequest;

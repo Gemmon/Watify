@@ -349,7 +349,7 @@ def test_deleting_an_account_removes_it_and_leaves_other_users_alone(
     assert export.status_code == 200
     assert "attachment" in export.headers["content-disposition"]
     data = export.json()
-    assert data["format_version"] == 1
+    assert data["format_version"] == 2
     assert data["profile"]["email"] == email
     assert data["profile"]["avatar_url"] is not None
     assert {t["id"] for t in data["tracks"]} == {str(mine_a), str(mine_b)}

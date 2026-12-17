@@ -29,8 +29,10 @@ from watify.accounts import emails
 from watify.accounts.service import (
     banned_identity,
     invalid_email_token,
+    lock_email_token_user,
     verify_account_password,
 )
+from watify.accounts.suspensions import lift_if_expired
 from watify.accounts.tokens import VERIFY_TOKEN_TTL, new_opaque_token, token_hash
 from watify.api.problems import ProblemError
 from watify.domain.comments import find_blocked_word
@@ -62,6 +64,8 @@ class Profile:
     email_verified: bool
     terms_accepted: bool
     created_at: datetime
+    status: str
+    banned_until: datetime | None
 
 
 def new_avatar_id() -> str:
@@ -88,6 +92,7 @@ async def get_profile(session: AsyncSession, user_id: UUID) -> Profile:
                 "SELECT u.id, u.email, u.display_name, u.bio, u.avatar_key, u.role, "
                 "u.password_hash IS NOT NULL AS has_password, u.upload_banned, "
                 "u.email_verified_at IS NOT NULL AS email_verified, u.created_at, "
+                "u.status, u.banned_until, "
                 "EXISTS (SELECT 1 FROM terms_acceptances a WHERE a.user_id = u.id AND "
                 "a.terms_version = (SELECT version FROM terms_versions "
                 "WHERE published_at <= now() ORDER BY published_at DESC, version DESC LIMIT 1)"
@@ -108,6 +113,8 @@ async def get_profile(session: AsyncSession, user_id: UUID) -> Profile:
         email_verified=row.email_verified,
         terms_accepted=row.terms_accepted,
         created_at=row.created_at,
+        status=row.status,
+        banned_until=row.banned_until,
     )
 
 
@@ -277,6 +284,7 @@ async def request_email_change(
 
 async def confirm_email_change(session: AsyncSession, token: str) -> Email | None:
     """Switch the account to the new address; returns a notice for the old address."""
+    await lock_email_token_user(session, token, "email_change")
     row = (
         await session.execute(
             text(
@@ -289,9 +297,10 @@ async def confirm_email_change(session: AsyncSession, token: str) -> Email | Non
     ).first()
     if row is None:
         raise invalid_email_token()
+    await lift_if_expired(session, row.user_id)
     old = (
         await session.execute(
-            text("SELECT email FROM users WHERE id = :id AND status = 'active' FOR UPDATE"),
+            text("SELECT email FROM users WHERE id = :id AND status = 'active'"),
             {"id": row.user_id},
         )
     ).scalar_one_or_none()

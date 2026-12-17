@@ -23,6 +23,7 @@
 
 package app.watify.api.models
 
+import app.watify.api.models.ExportAccountAction
 import app.watify.api.models.ExportComment
 import app.watify.api.models.ExportDailyListens
 import app.watify.api.models.ExportFollow
@@ -55,6 +56,7 @@ import kotlinx.serialization.Contextual
  * @param reportsFiled
  * @param termsAcceptances
  * @param tracks
+ * @param accountActions
  * @param formatVersion
  */
 @Serializable
@@ -107,8 +109,11 @@ data class DataExport (
     @SerialName(value = "tracks")
     val tracks: kotlin.collections.List<ExportTrack>,
 
+    @SerialName(value = "account_actions")
+    val accountActions: kotlin.collections.List<ExportAccountAction>? = null,
+
     @SerialName(value = "format_version")
-    val formatVersion: kotlin.Int? = 1
+    val formatVersion: kotlin.Int? = 2
 
 ) {
 

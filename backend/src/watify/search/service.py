@@ -264,7 +264,7 @@ async def search_tracks(
         model_version=model_version,
     )
     if query:
-        await _set_typo_threshold(session)
+        await set_typo_threshold(session)
     rows = (
         await session.execute(
             # Only constants and fixed fragments are interpolated; user values are bound.
@@ -280,7 +280,7 @@ async def search_users(
     session: AsyncSession, *, viewer_id: UUID | None, query: str, limit: int = USERS_LIMIT
 ) -> list[UserHit]:
     """Users whose display name is word-similar to the query, best match first."""
-    await _set_typo_threshold(session)
+    await set_typo_threshold(session)
     rows = (
         await session.execute(
             # Only constants and a validated alias are interpolated; user values are bound.
@@ -297,7 +297,7 @@ async def search_users(
     return [UserHit(id=row.id, display_name=row.display_name) for row in rows]
 
 
-async def _set_typo_threshold(session: AsyncSession) -> None:
+async def set_typo_threshold(session: AsyncSession) -> None:
     await session.execute(
         text("SELECT set_config('pg_trgm.word_similarity_threshold', :value, true)"),
         {"value": str(TYPO_THRESHOLD)},

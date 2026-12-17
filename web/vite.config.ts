@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
+import { createLogger } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 // The API origin the dev server and `vite preview` forward /api to. Set API_ORIGIN in
@@ -14,8 +15,20 @@ const apiProxy = {
   },
 }
 
+const logger = createLogger()
+const logError = logger.error.bind(logger)
+logger.error = (message, options) => {
+  // Vite includes the proxied request URL in failures, including the directory's query.
+  if (/http proxy error: (?:\/api)?\/admin\/users\?/.test(message)) {
+    logError('HTTP proxy error for the user directory', options)
+    return
+  }
+  logError(message, options)
+}
+
 // https://vite.dev/config/
 export default defineConfig({
+  customLogger: logger,
   // The router plugin must come first: it writes src/routeTree.gen.ts from src/routes.
   plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss()],
   server: { proxy: apiProxy },

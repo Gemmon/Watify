@@ -1,7 +1,7 @@
 """Administration from the command line: `python -m watify.admin promote <email>` (#26, D-029).
 
-The first admin, and every later one, is made here, against the database that
-`DATABASE_URL` names: no endpoint grants the role. A promotion writes an `audit_log` row
+The first admin is made here, against the database that `DATABASE_URL` names.
+Existing admins can also manage roles through the API. A CLI promotion writes an `audit_log` row
 (`admin.promote`, target the user, no actor) that holds no email address. Promoting an
 admin again changes nothing and logs nothing.
 

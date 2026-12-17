@@ -77,6 +77,20 @@
           "action": {
             "$ref": "#/components/schemas/ModAction"
           },
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for suspend",
+            "title": "Days"
+          },
           "note": {
             "anyOf": [
               {
@@ -88,6 +102,18 @@
               }
             ],
             "title": "Note"
+          },
+          "reason_for_user": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason For User"
           },
           "report_id": {
             "anyOf": [
@@ -116,7 +142,16 @@
       "ActionResult": {
         "properties": {
           "action": {
-            "$ref": "#/components/schemas/ModAction"
+            "enum": [
+              "remove",
+              "restore",
+              "clear_profile",
+              "warn",
+              "ban",
+              "uphold_copyright_strike"
+            ],
+            "title": "Action",
+            "type": "string"
           },
           "action_id": {
             "format": "uuid",
@@ -163,10 +198,10 @@
         },
         "required": [
           "action_id",
-          "action",
           "target_type",
           "target_id",
-          "resolved_reports"
+          "resolved_reports",
+          "action"
         ],
         "title": "ActionResult",
         "type": "object"
@@ -196,6 +231,119 @@
           "position"
         ],
         "title": "Added",
+        "type": "object"
+      },
+      "AdminUserDetail": {
+        "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "banned_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banned Until"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_verified": {
+            "title": "Email Verified",
+            "type": "boolean"
+          },
+          "history": {
+            "$ref": "#/components/schemas/Page_UserAction_"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reports": {
+            "$ref": "#/components/schemas/Page_UserReport_"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "track_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Track Counts",
+            "type": "object"
+          },
+          "upheld_strikes": {
+            "title": "Upheld Strikes",
+            "type": "integer"
+          },
+          "upload_banned": {
+            "title": "Upload Banned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "role",
+          "status",
+          "banned_until",
+          "created_at",
+          "bio",
+          "avatar_url",
+          "email_verified",
+          "upload_banned",
+          "upheld_strikes",
+          "track_counts",
+          "reports",
+          "history"
+        ],
+        "title": "AdminUserDetail",
         "type": "object"
       },
       "AnalysisStatus": {
@@ -308,6 +456,17 @@
       },
       "BlockedUser": {
         "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
           "blocked_at": {
             "format": "date-time",
             "title": "Blocked At",
@@ -618,6 +777,13 @@
       "DataExport": {
         "description": "Everything `GET /me/export` returns; `format_version` changes when its shape does.",
         "properties": {
+          "account_actions": {
+            "items": {
+              "$ref": "#/components/schemas/ExportAccountAction"
+            },
+            "title": "Account Actions",
+            "type": "array"
+          },
           "blocked_users": {
             "description": "The users you blocked, ids only",
             "items": {
@@ -654,7 +820,7 @@
             "type": "array"
           },
           "format_version": {
-            "default": 1,
+            "default": 2,
             "title": "Format Version",
             "type": "integer"
           },
@@ -770,6 +936,64 @@
         "title": "DeletionScheduled",
         "type": "object"
       },
+      "DirectoryUser": {
+        "properties": {
+          "banned_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banned Until"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "role",
+          "status",
+          "banned_until",
+          "created_at"
+        ],
+        "title": "DirectoryUser",
+        "type": "object"
+      },
       "EmailChangeRequest": {
         "properties": {
           "new_email": {
@@ -814,6 +1038,41 @@
         ],
         "title": "EndReason",
         "type": "string"
+      },
+      "ExportAccountAction": {
+        "properties": {
+          "action": {
+            "enum": [
+              "ban",
+              "suspend"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "reason_for_user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason For User"
+          }
+        },
+        "required": [
+          "action",
+          "created_at",
+          "reason_for_user"
+        ],
+        "title": "ExportAccountAction",
+        "type": "object"
       },
       "ExportComment": {
         "properties": {
@@ -1126,6 +1385,18 @@
             "description": "Presigned link, valid for an hour",
             "title": "Avatar Url"
           },
+          "banned_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banned Until"
+          },
           "bio": {
             "anyOf": [
               {
@@ -1158,6 +1429,28 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
           }
         },
         "required": [
@@ -1194,6 +1487,21 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "action_taken",
+                  "no_action"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
           },
           "reason": {
             "title": "Reason",
@@ -1804,6 +2112,7 @@
           "clear_profile",
           "warn",
           "ban",
+          "suspend",
           "uphold_copyright_strike"
         ],
         "title": "ModAction",
@@ -1831,6 +2140,69 @@
           "track"
         ],
         "title": "MultipartDraft",
+        "type": "object"
+      },
+      "MyReport": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "action_taken",
+                  "no_action"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while open",
+            "title": "Outcome"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          },
+          "target_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the target is no longer visible",
+            "title": "Target Label"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/TargetType"
+          }
+        },
+        "required": [
+          "id",
+          "target_type",
+          "target_label",
+          "submitted_at",
+          "state",
+          "outcome"
+        ],
+        "title": "MyReport",
         "type": "object"
       },
       "NewComment": {
@@ -2187,6 +2559,34 @@
         "title": "Page[CommentThread]",
         "type": "object"
       },
+      "Page_DirectoryUser_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryUser"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null at the end",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[DirectoryUser]",
+        "type": "object"
+      },
       "Page_FollowedUser_": {
         "properties": {
           "items": {
@@ -2241,6 +2641,34 @@
           "items"
         ],
         "title": "Page[LikedTrack]",
+        "type": "object"
+      },
+      "Page_MyReport_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyReport"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null at the end",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[MyReport]",
         "type": "object"
       },
       "Page_PlaylistEntry_": {
@@ -2353,6 +2781,62 @@
           "items"
         ],
         "title": "Page[Track]",
+        "type": "object"
+      },
+      "Page_UserAction_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UserAction"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null at the end",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[UserAction]",
+        "type": "object"
+      },
+      "Page_UserReport_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UserReport"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` to get the next page; null at the end",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[UserReport]",
         "type": "object"
       },
       "PartTarget": {
@@ -3102,6 +3586,25 @@
         "title": "ResetPasswordRequest",
         "type": "object"
       },
+      "Role": {
+        "enum": [
+          "user",
+          "admin"
+        ],
+        "type": "string"
+      },
+      "RoleChange": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "RoleChange",
+        "type": "object"
+      },
       "SearchResults": {
         "properties": {
           "tracks": {
@@ -3197,6 +3700,14 @@
         "title": "Source",
         "type": "string"
       },
+      "Status": {
+        "enum": [
+          "active",
+          "banned",
+          "deleted"
+        ],
+        "type": "string"
+      },
       "StyleCount": {
         "properties": {
           "style": {
@@ -3213,6 +3724,66 @@
           "track_count"
         ],
         "title": "StyleCount",
+        "type": "object"
+      },
+      "SuspendResult": {
+        "properties": {
+          "action": {
+            "const": "suspend",
+            "title": "Action",
+            "type": "string"
+          },
+          "action_id": {
+            "format": "uuid",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "resolved_reports": {
+            "description": "Open reports on the target, now resolved",
+            "title": "Resolved Reports",
+            "type": "integer"
+          },
+          "strike_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`uphold_copyright_strike`: the owner's upheld strikes",
+            "title": "Strike Count"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/TargetType"
+          },
+          "upload_banned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`uphold_copyright_strike`: whether the owner can no longer upload",
+            "title": "Upload Banned"
+          }
+        },
+        "required": [
+          "action_id",
+          "target_type",
+          "target_id",
+          "resolved_reports",
+          "action"
+        ],
+        "title": "SuspendResult",
         "type": "object"
       },
       "TargetType": {
@@ -3984,6 +4555,132 @@
         "title": "UploadTarget",
         "type": "object"
       },
+      "UserAction": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ModAction"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "moderator_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moderator Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason_for_user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason For User"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/TargetType"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "target_type",
+          "target_id",
+          "action",
+          "note",
+          "reason_for_user",
+          "moderator_id"
+        ],
+        "title": "UserAction",
+        "type": "object"
+      },
+      "UserReport": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/TargetType"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "target_type",
+          "target_id",
+          "reason",
+          "details",
+          "status"
+        ],
+        "title": "UserReport",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -4289,7 +4986,7 @@
     },
     "/admin/moderation/{target_id}/actions": {
       "post": {
-        "description": "`remove` and `restore` apply to tracks, comments and playlists (restoring a held track clears the hold; `restore` on a user lifts a ban); `clear_profile` clears a user's bio and avatar; `warn` is recorded only; `ban` bans a user's account; `uphold_copyright_strike` records a strike against the track's owner, removes the track, and bans uploads at the third strike. 422 when the action does not fit the target type, 404 for an unknown target, 409 when the target is not in a state the action needs.",
+        "description": "`remove` and `restore` apply to tracks, comments and playlists (restoring a held track clears the hold; `restore` on a user lifts a ban); `clear_profile` clears a user's bio and avatar; `warn` is recorded only; `ban` is permanent and `suspend` is timed; `uphold_copyright_strike` records a strike against the track's owner, removes the track, and bans uploads at the third strike. 422 when the action does not fit the target type, 404 for an unknown target, 409 when the target is not in a state the action needs.",
         "operationId": "applyModerationAction",
         "parameters": [
           {
@@ -4323,6 +5020,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuspendResult"
+                }
+              }
+            },
+            "description": "Suspension created"
           },
           "401": {
             "content": {
@@ -4386,6 +5093,370 @@
         ]
       }
     },
+    "/admin/users": {
+      "get": {
+        "operationId": "listAdminUsers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 320,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Status"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Role"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "description": "`next_cursor` from the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DirectoryUser_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search the account directory by display name or exact email",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/users/{user_id}": {
+      "get": {
+        "operationId": "getAdminUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reports_cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reports Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "history_cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "History Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "An account, its tracks by state, reports and moderation history",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/users/{user_id}/role": {
+      "put": {
+        "operationId": "setAdminUserRole",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Promote or demote an administrator",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/auth/email/confirm": {
       "post": {
         "description": "The account switches to the new address; a notice goes to the old one. The link works once and expires in 24 hours (see `POST /me/email`).",
@@ -4443,6 +5514,7 @@
     },
     "/auth/login": {
       "post": {
+        "description": "After verifying the password, a restricted account receives 403 `account-banned` with `banned_until` (an ISO timestamp or null for a permanent ban) and `reason` (plain text or null). Expired suspensions lift automatically.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -5405,7 +6477,7 @@
     },
     "/me": {
       "delete": {
-        "description": "Needs your password. The account is closed at once (no sign-in, every token revoked, hidden from everyone) and the job `accounts.delete_account` then removes the data and the stored files for good. Deleting again changes nothing. 403 `wrong-password`, or `password-required` for an account without a password: set one through 'forgot password' first. Banned accounts can delete too.",
+        "description": "Needs your password. The account is closed at once (no sign-in, every token revoked, hidden from everyone) and the job `accounts.delete_account` then removes the data and the stored files for good. Deleting again changes nothing. 403 `wrong-password`, or `password-required` for an account without a password: set one through 'forgot password' first. Banned accounts can delete too. The last active administrator must promote a replacement before deleting their account.",
         "operationId": "deleteMe",
         "requestBody": {
           "content": {
@@ -5447,6 +6519,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -6372,6 +7454,97 @@
         "summary": "A recommendation shelf for the caller",
         "tags": [
           "recs"
+        ]
+      }
+    },
+    "/me/reports": {
+      "get": {
+        "operationId": "listMyReports",
+        "parameters": [
+          {
+            "description": "`next_cursor` from the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_MyReport_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Your reports, newest first, with their resolution state",
+        "tags": [
+          "moderation"
         ]
       }
     },

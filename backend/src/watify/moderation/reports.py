@@ -169,6 +169,7 @@ class BlockedUser:
     user_id: UUID
     display_name: str
     blocked_at: datetime
+    avatar_key: str | None
 
 
 async def list_blocks(
@@ -186,11 +187,62 @@ async def list_blocks(
         # Only constants and fixed code choices are interpolated; user values are bound.
         # nosemgrep: avoid-sqlalchemy-text
         text(
-            "SELECT b.blocked_id, u.display_name, b.created_at FROM blocks b "
+            "SELECT b.blocked_id, u.display_name, b.created_at, CASE WHEN u.status = 'active' "
+            "THEN u.avatar_key END AS avatar_key FROM blocks b "
             "JOIN users u ON u.id = b.blocked_id "
             f"WHERE b.blocker_id = :blocker {keyset}"
             "ORDER BY b.created_at DESC, b.blocked_id DESC LIMIT :limit"
         ),
         params,
     )
-    return [BlockedUser(r.blocked_id, r.display_name, r.created_at) for r in rows]
+    return [BlockedUser(r.blocked_id, r.display_name, r.created_at, r.avatar_key) for r in rows]
+
+
+# An older API wrote both timestamps with now() in the same transaction. Preserve those
+# outcomes during rollout, without treating later actions or automatic lifts as resolutions.
+REPORT_OUTCOME_SQL: Final = (
+    "CASE WHEN r.status = 'resolved' THEN COALESCE(r.outcome, CASE WHEN EXISTS ("
+    "SELECT 1 FROM moderation_actions a WHERE a.target_type = r.target_type "
+    "AND a.target_id = r.target_id AND a.created_at = r.resolved_at "
+    "AND (a.action <> 'restore' OR a.moderator_id IS NOT NULL OR a.note IS DISTINCT FROM "
+    "'Suspension expired')) THEN 'action_taken' ELSE 'no_action' END) END"
+)
+
+
+async def list_my_reports(
+    session: AsyncSession,
+    reporter_id: UUID,
+    limit: int,
+    after: tuple[datetime, UUID] | None,
+) -> list[Any]:
+    keyset = "AND (created_at, id) < (:after_at, :after_id) " if after else ""
+    params: dict[str, object] = {
+        "reporter": reporter_id,
+        "limit": limit,
+        **visibility_params(reporter_id),
+    }
+    if after is not None:
+        params.update(after_at=after[0], after_id=after[1])
+
+    rows = await session.execute(
+        # Only fixed fragments and visibility predicates are interpolated.
+        # nosemgrep: avoid-sqlalchemy-text
+        text(
+            "WITH page AS (SELECT * FROM reports WHERE reporter_id = :reporter "
+            f"{keyset}ORDER BY created_at DESC, id DESC LIMIT :limit) "
+            "SELECT r.id, r.target_type, r.created_at AS submitted_at, r.status AS state, "
+            f"{REPORT_OUTCOME_SQL} AS outcome, "
+            "COALESCE(t.title, left(c.body, 80), p.title, u.display_name) AS target_label "
+            "FROM page r "
+            "LEFT JOIN tracks t ON r.target_type = 'track' AND t.id = r.target_id "
+            f"AND {track_visible('t')} "
+            "LEFT JOIN comments c ON r.target_type = 'comment' AND c.id = r.target_id "
+            f"AND {comment_visible('c')} "
+            "LEFT JOIN playlists p ON r.target_type = 'playlist' AND p.id = r.target_id "
+            f"AND {playlist_visible('p')} "
+            "LEFT JOIN users u ON r.target_type = 'user' AND u.id = r.target_id "
+            f"AND {profile_visible('u')} ORDER BY r.created_at DESC, r.id DESC"
+        ),
+        params,
+    )
+    return list(rows)

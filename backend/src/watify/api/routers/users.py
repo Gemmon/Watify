@@ -304,9 +304,10 @@ async def export_me(
     "token revoked, hidden from everyone) and the job `accounts.delete_account` then "
     "removes the data and the stored files for good. Deleting again changes nothing. "
     "403 `wrong-password`, or `password-required` for an account without a password: set "
-    "one through 'forgot password' first. Banned accounts can delete too.",
+    "one through 'forgot password' first. Banned accounts can delete too. The last active "
+    "administrator must promote a replacement before deleting their account.",
     operation_id="deleteMe",
-    responses=problem_responses(401, 403, 429),
+    responses=problem_responses(401, 403, 409, 429),
 )
 async def delete_me(
     body: DeleteAccountRequest,
@@ -317,8 +318,7 @@ async def delete_me(
     limiter: Limiter,
 ) -> DeletionScheduled:
     _sensitive(limiter, user)
-    await service.verify_account_password(session, user.id, body.password)
-    await deletion.request_deletion(session, user.id)
+    await deletion.request_deletion(session, user.id, password=body.password)
     await session.commit()
     if not is_android(request):
         response.delete_cookie(

@@ -50,10 +50,13 @@ test.describe('report, moderate and block', () => {
   const spam = `Buy my mixtape ${stamp}`
   let trackId = ''
   let authorToken = ''
+  let authorEmail = ''
+  const authorName = `Safety author ${stamp}`
   let reader = { email: '', token: '' }
 
   test.beforeAll(async ({ request }) => {
-    const author = await signUpAs(request, logFile(), 'author')
+    const author = await signUpAs(request, logFile(), 'author', authorName)
+    authorEmail = author.email
     authorToken = author.token
     trackId = await publishTrack(request, authorToken, `Safety ${stamp}`, 523)
     await postComment(request, authorToken, trackId, spam)
@@ -61,7 +64,7 @@ test.describe('report, moderate and block', () => {
 
   test('a reader reports a comment', async ({ page }) => {
     // Registrations are limited per IP and hour: the reader is reused by the later tests.
-    reader = await signUpAs(page.request, logFile(), 'reader')
+    reader = await signUpAs(page.request, logFile(), 'reader', `Safety reader ${stamp}`)
     await page.goto(`/tracks/${trackId}`)
     const comment = page.getByRole('article', { name: /^Comment by/ }).filter({ hasText: spam })
     await expect(comment).toBeVisible()
@@ -76,13 +79,26 @@ test.describe('report, moderate and block', () => {
     await expect(sent.getByRole('status')).toContainText('A moderator will look')
     await sent.getByRole('button', { name: 'Close' }).click()
     await expect(sent).toBeHidden()
+
+    await page.goto('/settings')
+    const reports = page.getByRole('list', { name: 'My reports' })
+    await expect(reports).toContainText(spam)
+    await expect(reports).toContainText('Open')
   })
 
-  test('an admin removes the reported comment from the queue', async ({ browser, page }) => {
-    const admin = await browser.newContext({ baseURL: BASE_URL })
+  test('an admin moderates the report and manages accounts', async ({ browser, page }) => {
+    const admin = await browser.newContext({
+      baseURL: BASE_URL,
+      viewport: { width: 390, height: 844 },
+    })
     try {
       const adminPage = await admin.newPage()
-      const { email } = await signUpAs(adminPage.request, logFile(), 'admin')
+      const { email } = await signUpAs(
+        adminPage.request,
+        logFile(),
+        'admin',
+        `Safety admin ${stamp}`,
+      )
       promoteToAdmin(email)
 
       await adminPage.goto('/admin/moderation')
@@ -94,6 +110,9 @@ test.describe('report, moderate and block', () => {
       })
       await expect(report).toContainText('spam')
       await expect(report).toContainText('Advertising in the comments')
+      await report.getByRole('link', { name: 'Manage user' }).click()
+      await expect(adminPage.getByRole('heading', { name: authorName })).toBeVisible()
+      await adminPage.goto('/admin/moderation')
 
       await report.getByRole('button', { name: 'Remove comment' }).click()
       const confirm = adminPage.getByRole('dialog', { name: 'Confirm: Remove comment' })
@@ -102,6 +121,65 @@ test.describe('report, moderate and block', () => {
       await expect(report).toBeVisible()
       await confirm.getByRole('button', { name: 'Confirm remove comment' }).click()
       await expect(report).toHaveCount(0)
+
+      await adminPage.getByRole('link', { name: 'User directory' }).click()
+      const search = adminPage.getByRole('searchbox', { name: 'Name or exact email' })
+      await search.fill(authorName)
+      await adminPage.getByRole('button', { name: 'Search', exact: true }).click()
+      await expect(adminPage.getByRole('link', { name: authorName, exact: true })).toBeVisible()
+      await search.fill(authorEmail)
+      await adminPage.getByRole('button', { name: 'Search', exact: true }).click()
+      const results = adminPage.getByRole('list', { name: 'Users' })
+      await expect(results.getByRole('listitem')).toHaveCount(1)
+      await expect(results).toContainText(authorEmail)
+      expect(adminPage.url()).not.toContain(authorEmail)
+      await results.getByRole('link', { name: authorName }).click()
+
+      await adminPage.getByRole('button', { name: 'Suspend user' }).click()
+      const suspension = adminPage.getByRole('dialog', { name: 'Confirm: Suspend user' })
+      await expect(suspension.getByLabel('Days')).toHaveValue('7')
+      const reason = '<b>Seven-day moderation notice</b>'
+      await suspension.getByLabel('Reason shown at log in (optional)').fill(reason)
+      await suspension.getByLabel('Note for the log (optional)').fill('Private moderator note')
+      await suspension.getByRole('button', { name: 'Confirm suspend user' }).click()
+      await expect(suspension).toBeHidden()
+      await expect(adminPage.getByText('Suspended until', { exact: false })).toBeVisible()
+
+      await page.goto('/login')
+      await page.getByLabel('Email', { exact: true }).fill(authorEmail)
+      await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD)
+      await page.getByRole('button', { name: 'Log in', exact: true }).click()
+      const notice = page.getByRole('alert')
+      await expect(notice).toContainText('Your account is suspended until')
+      await expect(notice.locator('time')).toBeVisible()
+      await expect(notice).toContainText(reason)
+      await expect(notice.locator('b')).toHaveCount(0)
+      await expect(notice).not.toContainText('Private moderator note')
+
+      await adminPage.getByRole('button', { name: 'Restore account', exact: true }).click()
+      await adminPage.getByRole('button', { name: 'Confirm restore account' }).click()
+      await expect(
+        adminPage.getByRole('button', { name: 'Restore account', exact: true }),
+      ).toHaveCount(0)
+
+      await adminPage.getByRole('link', { name: 'User directory' }).click()
+      await search.fill(reader.email)
+      await adminPage.getByRole('button', { name: 'Search', exact: true }).click()
+      await results.getByRole('link', { name: `Safety reader ${stamp}` }).click()
+      await adminPage.getByRole('button', { name: 'Promote to admin', exact: true }).click()
+      await adminPage.getByRole('button', { name: 'Confirm promote to admin' }).click()
+      await expect(
+        adminPage.getByRole('button', { name: 'Demote to user', exact: true }),
+      ).toBeVisible()
+
+      await adminPage.getByRole('link', { name: 'User directory' }).click()
+      await search.fill(email)
+      await adminPage.getByRole('button', { name: 'Search', exact: true }).click()
+      await results.getByRole('link', { name: `Safety admin ${stamp}` }).click()
+      await expect(adminPage.getByRole('heading', { name: `Safety admin ${stamp}` })).toBeVisible()
+      await expect(
+        adminPage.getByRole('button', { name: 'Demote to user', exact: true }),
+      ).toHaveCount(0)
     } finally {
       await admin.close()
     }
@@ -136,6 +214,18 @@ test.describe('report, moderate and block', () => {
       await page.request.get('/api/me/blocks', { headers: bearer(reader.token) }),
     )
     expect(blocks.items).toHaveLength(1)
+
+    await page.goto('/settings')
+    const reports = page.getByRole('list', { name: 'My reports' })
+    await expect(reports).toContainText('Resolved · Action taken')
+    await expect(reports).toContainText('Content unavailable')
+    await expect(reports).not.toContainText(spam)
+    const blockedUsers = page.getByRole('list', { name: 'Blocked users' })
+    await expect(blockedUsers).toContainText(authorName)
+    await blockedUsers.getByRole('button', { name: `Unblock ${authorName}` }).click()
+    await expect(page.getByText('You haven’t blocked anyone.')).toBeVisible()
+    await page.goto(`/tracks/${trackId}`)
+    await expect(page.getByText(rude)).toBeVisible()
   })
 })
 

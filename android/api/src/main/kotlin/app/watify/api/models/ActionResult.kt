@@ -23,7 +23,6 @@
 
 package app.watify.api.models
 
-import app.watify.api.models.ModAction
 import app.watify.api.models.TargetType
 
 import kotlinx.serialization.Serializable
@@ -47,8 +46,8 @@ import kotlinx.serialization.encoding.Encoder
 
 data class ActionResult (
 
-    @Contextual @SerialName(value = "action")
-    val action: ModAction,
+    @SerialName(value = "action")
+    val action: ActionResult.Action,
 
     @Contextual @SerialName(value = "action_id")
     val actionId: java.util.UUID,
@@ -73,6 +72,18 @@ data class ActionResult (
 
 ) {
 
+    /**
+     * Values: REMOVE,RESTORE,CLEAR_PROFILE,WARN,BAN,UPHOLD_COPYRIGHT_STRIKE
+     */
+    @Serializable
+    enum class Action(val value: kotlin.String) {
+        @SerialName(value = "remove") REMOVE("remove"),
+        @SerialName(value = "restore") RESTORE("restore"),
+        @SerialName(value = "clear_profile") CLEAR_PROFILE("clear_profile"),
+        @SerialName(value = "warn") WARN("warn"),
+        @SerialName(value = "ban") BAN("ban"),
+        @SerialName(value = "uphold_copyright_strike") UPHOLD_COPYRIGHT_STRIKE("uphold_copyright_strike");
+    }
 
 }
 

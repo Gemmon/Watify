@@ -1,47 +1,37 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Link, redirect } from '@tanstack/react-router'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
-import { applyModerationAction, listModerationQueue, type QueueItem } from '../api/generated'
+import { listModerationQueue, type QueueItem } from '../api/generated'
 import { actionsFor, type ActionSpec } from '../admin/actions'
-import { FormError } from '../components/form'
+import { AdminPage } from '../admin/AdminPage'
+import { requireAdminSignIn } from '../admin/guard'
+import { ConfirmAction } from '../admin/ConfirmAction'
 import { Button } from '../components/ui/button'
-import { Dialog } from '../components/ui/dialog'
 import { Label } from '../components/ui/label'
 import { Select } from '../components/ui/select'
-import { Textarea } from '../components/ui/textarea'
-import { useMe } from '../lib/me'
 import { problemMessage } from '../lib/problem'
-import { isSignedIn } from '../lib/session'
 
 export const Route = createFileRoute('/admin/moderation')({
-  beforeLoad: () => {
-    if (!isSignedIn()) redirect({ to: '/login', throw: true })
-  },
+  beforeLoad: requireAdminSignIn,
   component: ModerationPage,
 })
 
 const PAGE_SIZE = 20
 
 function ModerationPage() {
-  const me = useMe()
   return (
     <>
       <h1 className="text-3xl font-bold">Moderation</h1>
-      {me.isPending ? (
-        <p className="mt-4" role="status">
-          Loading…
-        </p>
-      ) : me.isError ? (
-        <p className="mt-4 text-danger" role="alert">
-          {problemMessage(me.error)}
-        </p>
-      ) : me.data.role !== 'admin' ? (
-        <p className="mt-4" role="alert">
-          Only moderators can open this page.
-        </p>
-      ) : (
-        <Queue />
-      )}
+      <AdminPage>
+        {() => (
+          <>
+            <Link to="/admin/users" className="mt-4 inline-block text-primary underline">
+              User directory
+            </Link>
+            <Queue />
+          </>
+        )}
+      </AdminPage>
     </>
   )
 }
@@ -168,6 +158,15 @@ function QueueCard({ item, resolved }: { item: QueueItem; resolved: boolean }) {
           </>
         )}
       </dl>
+      {item.target_owner_id && (
+        <Link
+          to="/admin/users/$userId"
+          params={{ userId: item.target_owner_id }}
+          className="mt-3 inline-block text-primary underline"
+        >
+          Manage user
+        </Link>
+      )}
       {!resolved || item.target_state !== null ? (
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Actions">
           {actionsFor(item).map((spec) => (
@@ -187,76 +186,16 @@ function QueueCard({ item, resolved }: { item: QueueItem; resolved: boolean }) {
       {pending && (
         <ConfirmAction
           spec={pending}
-          reportId={item.kind === 'report' ? item.id : null}
+          {...(item.kind === 'report' &&
+          pending.targetType === item.target_type &&
+          pending.targetId === item.target_id
+            ? { reportId: item.id }
+            : {})}
           onClose={() => {
             setPending(null)
           }}
         />
       )}
     </article>
-  )
-}
-
-/** The confirmation every action needs: it names the action and the target, and takes a note. */
-function ConfirmAction({
-  spec,
-  reportId,
-  onClose,
-}: {
-  spec: ActionSpec
-  reportId: string | null
-  onClose: () => void
-}) {
-  const queryClient = useQueryClient()
-  const noteId = useId()
-  const [note, setNote] = useState('')
-  const act = useMutation({
-    mutationFn: async () =>
-      applyModerationAction({
-        path: { target_id: spec.targetId },
-        body: {
-          target_type: spec.targetType,
-          action: spec.action,
-          note: note.trim() || null,
-          report_id: reportId,
-        },
-        throwOnError: true,
-      }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['moderation'] })
-      onClose()
-    },
-  })
-  return (
-    <Dialog title={`Confirm: ${spec.label}`} onClose={onClose}>
-      <p>{spec.question}</p>
-      <div>
-        <Label htmlFor={noteId}>Note for the log (optional)</Label>
-        <Textarea
-          id={noteId}
-          value={note}
-          maxLength={1000}
-          rows={2}
-          onChange={(event) => {
-            setNote(event.target.value)
-          }}
-        />
-      </div>
-      <FormError message={act.isError ? problemMessage(act.error) : null} />
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          disabled={act.isPending}
-          onClick={() => {
-            act.mutate()
-          }}
-        >
-          {act.isPending ? 'Working…' : `Confirm ${spec.label.toLowerCase()}`}
-        </Button>
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
-    </Dialog>
   )
 }

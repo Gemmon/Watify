@@ -29,6 +29,7 @@ class ModAction(StrEnum):
     CLEAR_PROFILE = "clear_profile"
     WARN = "warn"
     BAN = "ban"
+    SUSPEND = "suspend"
     UPHOLD_COPYRIGHT_STRIKE = "uphold_copyright_strike"
 
 
@@ -48,6 +49,7 @@ ACTION_TARGETS: Final = {
     A.CLEAR_PROFILE: frozenset({T.USER}),
     A.WARN: frozenset(set(T)),
     A.BAN: frozenset({T.USER}),
+    A.SUSPEND: frozenset({T.USER}),
     A.UPHOLD_COPYRIGHT_STRIKE: frozenset({T.TRACK}),
 }
 

@@ -168,6 +168,9 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 | FR-080 | Admins remove and restore tracks, comments and playlists, clear a profile's bio and avatar, warn, ban and uphold copyright strikes, and every action is written to the audit log. | Must | Each action sent to `POST /admin/moderation/{id}/actions` changes the target's state and adds one `audit_log` row naming the admin; a removed playlist disappears from every read path and a restored one comes back; a cleared profile shows no bio or avatar and has `profile_cleared_at` set. | plan.md § 10, D-029, #26 |
 | FR-081 | Three upheld copyright strikes ban the user from uploading. | Must | After the third upheld strike the user's `POST /tracks` is refused. | plan.md § 10, D-029, #26 |
 | FR-082 | Removed content disappears from every read path. | Must | A removed track no longer appears in search, browse, feed, playlists or recommendations, and its stream endpoint returns no URL. | plan.md § 10, #26 |
+| FR-114 | Admins find a user by display name or exact email and can act without a report. | Must | Directory reads are admin-only and write `admin.view_user`. The detail shows account status, track counts, reports and actions. | D-081, #116 |
+| FR-115 | Admins suspend an account for a fixed period with an optional reason. | Must | A seven-day suspension shows the reason and deadline after password verification. Sign-in lifts an expired suspension, and the daily job lifts expired suspensions for users who have not signed in. | D-081, #116 |
+| FR-116 | Users review blocks and report outcomes in web Settings. | Must | The user unblocks an account from Settings and sees whether a report was resolved, with its label hidden when the content is no longer visible. | D-081, #116 |
 
 ## Legal and consent
 
@@ -209,7 +212,7 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 | ID | Requirement | Priority | Acceptance criteria | Source |
 |---|---|---|---|---|
 | FR-103 | Admin endpoints require the admin role. | Must | Every `/admin/*` request from a signed-in non-admin user returns 403. | plan.md § 10, #26 |
-| FR-109 | The first admin is made with the CLI `python -m watify.admin promote <email>`; no endpoint grants the admin role. | Must | Running the command against a seeded database gives that user `role = admin` and writes an `audit_log` row; no API path changes a user's role. | plan.md § 10, D-029, #26 |
+| FR-109 | The first admin comes only from `python -m watify.admin promote <email>`. Active admins can manage later assignments through the role endpoint. | Must | With no admins, the role endpoint answers 401 to anonymous callers and 403 to signed-in users. The CLI bootstraps the first admin and both paths audit promotions. Self-demotion is refused, and concurrent mutual demotion leaves an active admin. | plan.md § 10, D-029, D-081, #26, #116 |
 | FR-104 | Jobs that fail after their retry limit end in `failed`, and an admin can retry them. | Must | A job that fails beyond its maximum attempts is listed as `failed` for an admin, and the retry action runs it again. | plan.md § 2, D-015, #5 |
 | FR-105 | Periodic jobs are enqueued by a scheduled GitHub Actions call to `POST /internal/cron` with a shared secret. | Must | A call with a wrong secret is refused and enqueues nothing, and a call with the right secret enqueues the periodic jobs and wakes the worker. | plan.md § 2, D-015, #5 |
 | FR-106 | Admins start a resumable, idempotent analysis backfill for a new analyzer version. | Should | Interrupting `backfill_analysis(version, batch_size)` and starting it again ends with exactly one row per track for the new version. | plan.md § 5, #13 |

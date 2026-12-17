@@ -57,6 +57,7 @@ def test_enum_values_match_the_database_checks() -> None:
         "clear_profile",
         "warn",
         "ban",
+        "suspend",
         "uphold_copyright_strike",
     }
 
