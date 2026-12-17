@@ -460,6 +460,18 @@ export type CommentThread = {
 };
 
 /**
+ * CoverRequest
+ */
+export type CoverRequest = {
+    /**
+     * Content Type
+     *
+     * The image's type (at most 10 MB)
+     */
+    content_type: 'image/jpeg' | 'image/png' | 'image/webp';
+};
+
+/**
  * CronRun
  */
 export type CronRun = {
@@ -2374,6 +2386,12 @@ export type Track = {
      * Analysis runs after the track is ready, as its own job (D-051): `pending` until `analysis` is set (`done`) or the analysis ran out of retries (`failed`). It never changes `status`: a ready track can be published and played while its analysis is pending or failed.
      */
     analysis_status: AnalysisStatus;
+    /**
+     * Cover Processing
+     *
+     * A new cover is being resized; `media` still has the previous one (owner only, #122)
+     */
+    cover_processing?: boolean;
     /**
      * Created At
      */
@@ -5370,6 +5388,140 @@ export type CompleteTrackUploadResponses = {
 };
 
 export type CompleteTrackUploadResponse = CompleteTrackUploadResponses[keyof CompleteTrackUploadResponses];
+
+export type DeleteTrackCoverData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/cover';
+};
+
+export type DeleteTrackCoverErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteTrackCoverError = DeleteTrackCoverErrors[keyof DeleteTrackCoverErrors];
+
+export type DeleteTrackCoverResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteTrackCoverResponse = DeleteTrackCoverResponses[keyof DeleteTrackCoverResponses];
+
+export type CreateTrackCoverUploadData = {
+    body: CoverRequest;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/cover';
+};
+
+export type CreateTrackCoverUploadErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type CreateTrackCoverUploadError = CreateTrackCoverUploadErrors[keyof CreateTrackCoverUploadErrors];
+
+export type CreateTrackCoverUploadResponses = {
+    /**
+     * Successful Response
+     */
+    200: UploadTarget;
+};
+
+export type CreateTrackCoverUploadResponse = CreateTrackCoverUploadResponses[keyof CreateTrackCoverUploadResponses];
+
+export type CompleteTrackCoverData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/cover/complete';
+};
+
+export type CompleteTrackCoverErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type CompleteTrackCoverError = CompleteTrackCoverErrors[keyof CompleteTrackCoverErrors];
+
+export type CompleteTrackCoverResponses = {
+    /**
+     * Successful Response
+     */
+    200: Track;
+};
+
+export type CompleteTrackCoverResponse = CompleteTrackCoverResponses[keyof CompleteTrackCoverResponses];
 
 export type UnlikeTrackData = {
     body?: never;

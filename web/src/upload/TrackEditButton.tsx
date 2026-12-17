@@ -12,6 +12,8 @@ import { isTermsProblem } from '../lib/terms'
 import { useCanEditTrack } from './can-edit'
 import { problemType } from './manager'
 import { myTracksKey, trackEditError } from './my-uploads'
+import { canChangeCover, canDelete } from './track-manage'
+import { CoverEditor, DeleteTrack } from './TrackManage'
 
 export function TrackEditButton({ track }: { track: Track }) {
   const [open, setOpen] = useState(false)
@@ -165,6 +167,8 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
           </Button>
         </div>
       </form>
+      {canChangeCover(track.status) && <CoverEditor track={track} />}
+      {canDelete(track.status) && <DeleteTrack track={track} onDeleted={onClose} />}
     </Dialog>
   )
 }

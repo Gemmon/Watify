@@ -40,6 +40,8 @@ function TrackPage() {
     // off, until its results arrive or it fails.
     refetchInterval: (query) => {
       const data = query.state.data
+      // A new cover is resized in the background (D-088): look again until it is in.
+      if (data?.cover_processing) return 2000
       if (!data || !isAnalysing(data)) return false
       if (Date.now() - startedAt > POLL_GIVE_UP_MS) return false
       return pollDelayMs(query.state.dataUpdateCount)
