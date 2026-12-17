@@ -332,6 +332,9 @@ PERIODIC_JOBS: Final = (
     PeriodicJob("accounts.lift_suspensions", daily=True),
     # Evidence of deleted accounts, once its reports are resolved or after 90 days (#16).
     PeriodicJob("accounts.purge_evidence"),
+    # Tracks their owners deleted while a report was open, once it is closed or after 90 days
+    # (#122).
+    PeriodicJob("tracks.purge_deleted"),
     # Recompute every taste vector, delete impressions older than 180 days (#25).
     PeriodicJob("recs.nightly"),
 )

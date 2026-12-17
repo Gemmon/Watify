@@ -62,7 +62,8 @@ ILLEGAL_TRANSITION: Final = PROBLEM_TYPE_BASE + "illegal-transition"
 _TRACK_COLUMNS: Final = (
     "t.id, t.owner_id, t.title, t.description, t.tags, t.status, t.status_reason, "
     "t.visibility, t.publish_when_ready, t.duration_ms, t.published_at, t.created_at, "
-    "t.updated_at, t.upload_expires_at, t.cover_expected, t.details_pending"
+    "t.updated_at, t.upload_expires_at, t.cover_expected, t.details_pending, "
+    "t.cover_pending_since IS NOT NULL AS cover_pending"
 )
 
 
@@ -87,6 +88,8 @@ class Track:
     upload_expires_at: datetime
     cover_expected: bool
     details_pending: bool
+    # A new cover is being resized by the worker (#122).
+    cover_pending: bool = False
 
 
 def _track(row: Any) -> Track:
@@ -107,6 +110,7 @@ def _track(row: Any) -> Track:
         upload_expires_at=row.upload_expires_at,
         cover_expected=row.cover_expected,
         details_pending=row.details_pending,
+        cover_pending=row.cover_pending,
     )
 
 
@@ -123,7 +127,8 @@ async def list_owned_tracks(
     after: tuple[datetime, UUID] | None,
     limit: int,
 ) -> list[Track]:
-    """Newest retained tracks of this owner. Discarded and deleted tracks have no row."""
+    """Newest retained tracks of this owner. Discarded and deleted tracks have no row, or a
+    `deleted_at` while a report keeps them for moderators (#122)."""
     status_filter = "AND t.status = :status" if status is not None else ""
     keyset = "AND (t.created_at, t.id) < (:after_at, :after_id)" if after else ""
     params: dict[str, Any] = {"owner": owner_id, "limit": limit}
@@ -136,7 +141,8 @@ async def list_owned_tracks(
         # nosemgrep: avoid-sqlalchemy-text
         text(
             f"SELECT {TRACK_COLUMNS} FROM tracks t WHERE t.owner_id = :owner "
-            f"{status_filter} {keyset} ORDER BY t.created_at DESC, t.id DESC LIMIT :limit"
+            f"AND t.deleted_at IS NULL {status_filter} {keyset} "
+            "ORDER BY t.created_at DESC, t.id DESC LIMIT :limit"
         ),
         params,
     )
@@ -206,7 +212,7 @@ async def _owned_track_for_update(session: AsyncSession, track_id: UUID, owner_i
             # nosemgrep: avoid-sqlalchemy-text
             text(
                 f"SELECT {_TRACK_COLUMNS} FROM tracks t "
-                "WHERE t.id = :id AND t.owner_id = :owner FOR UPDATE"
+                "WHERE t.id = :id AND t.owner_id = :owner AND t.deleted_at IS NULL FOR UPDATE"
             ),
             {"id": track_id, "owner": owner_id},
         )

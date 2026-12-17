@@ -45,6 +45,8 @@ from watify.tracks.analyze import (
     analyze_track,
 )
 from watify.tracks.arrival import finish_arrived_uploads, look_for_upload
+from watify.tracks.covers import PROCESS_COVER, process_cover
+from watify.tracks.deletion import purge_deleted
 from watify.tracks.editing import delete_discarded
 from watify.tracks.processing import make_processor, process_track
 from watify.tracks.service import ANALYZE_TRACK, FINISH_UPLOAD, PROCESS_TRACK
@@ -275,3 +277,18 @@ async def delete_expired_originals_job(context: queue.JobContext) -> int:
     resources = queue.resources(context)
     async with resources.sessionmaker() as session:
         return await delete_expired_originals(session, Storage(resources.settings))
+
+
+@queue.task("tracks.purge_deleted")
+async def purge_deleted_job(context: queue.JobContext) -> int:
+    """Periodic job: erase tracks kept after their owners deleted them (#122)."""
+    resources = queue.resources(context)
+    async with resources.sessionmaker() as session:
+        return await purge_deleted(session, Storage(resources.settings))
+
+
+@queue.task(PROCESS_COVER, priority=1)
+async def process_cover_job(context: queue.JobContext, track_id: str) -> bool:
+    """Resize a cover the owner changed after upload (#122); someone waits for it."""
+    resources = queue.resources(context)
+    return await process_cover(resources.sessionmaker, Storage(resources.settings), UUID(track_id))

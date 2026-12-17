@@ -742,6 +742,25 @@
         "title": "CommentThread",
         "type": "object"
       },
+      "CoverRequest": {
+        "properties": {
+          "content_type": {
+            "description": "The image's type (at most 10 MB)",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Content Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content_type"
+        ],
+        "title": "CoverRequest",
+        "type": "object"
+      },
       "CronRun": {
         "properties": {
           "already_waiting": {
@@ -3915,6 +3934,12 @@
           "analysis_status": {
             "$ref": "#/components/schemas/AnalysisStatus",
             "description": "Analysis runs after the track is ready, as its own job (D-051): `pending` until `analysis` is set (`done`) or the analysis ran out of retries (`failed`). It never changes `status`: a ready track can be published and played while its analysis is pending or failed."
+          },
+          "cover_processing": {
+            "default": false,
+            "description": "A new cover is being resized; `media` still has the previous one (owner only, #122)",
+            "title": "Cover Processing",
+            "type": "boolean"
           },
           "created_at": {
             "format": "date-time",
@@ -9141,6 +9166,12 @@
             },
             "description": "Successful Response",
             "links": {
+              "completeTrackCover": {
+                "operationId": "completeTrackCover",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
               "completeTrackUpload": {
                 "operationId": "completeTrackUpload",
                 "parameters": {
@@ -9149,6 +9180,18 @@
               },
               "createComment": {
                 "operationId": "createComment",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "createTrackCoverUpload": {
+                "operationId": "createTrackCoverUpload",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "deleteTrackCover": {
+                "operationId": "deleteTrackCover",
                 "parameters": {
                   "track_id": "$response.body#/track/id"
                 }
@@ -9310,6 +9353,12 @@
             },
             "description": "Successful Response",
             "links": {
+              "completeTrackCover": {
+                "operationId": "completeTrackCover",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
               "completeTrackUpload": {
                 "operationId": "completeTrackUpload",
                 "parameters": {
@@ -9318,6 +9367,18 @@
               },
               "createComment": {
                 "operationId": "createComment",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "createTrackCoverUpload": {
+                "operationId": "createTrackCoverUpload",
+                "parameters": {
+                  "track_id": "$response.body#/track/id"
+                }
+              },
+              "deleteTrackCover": {
+                "operationId": "deleteTrackCover",
                 "parameters": {
                   "track_id": "$response.body#/track/id"
                 }
@@ -9456,7 +9517,7 @@
     },
     "/tracks/{track_id}": {
       "delete": {
-        "description": "Owner only (404 for anyone else, and when repeated). Deletes a `draft` and what was sent for it, for a user who picked another file or none; stop the PUT first. Five discarded uploads in 24 hours do not count towards the daily quota, further ones do. Any other state answers 409.",
+        "description": "Owner only (404 for anyone else, and when repeated). A `draft` is discarded with what was sent for it, for a user who picked another file or none; stop the PUT first. A track whose upload has ended is deleted for good: it leaves search, likes and every playlist, and its files are deleted. With an open report it is hidden at once and kept for moderators until the report is closed or for 90 days (#122). Deleted and discarded tracks from the last 24 hours count towards the daily quota, except five discarded drafts. 409 while the track is `uploaded` or `processing`, and for a `removed` one.",
         "operationId": "discardTrackUpload",
         "parameters": [
           {
@@ -9520,7 +9581,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Discard an upload that has not ended",
+        "summary": "Delete a track, or discard an upload that has not ended",
         "tags": [
           "uploads"
         ]
@@ -9997,6 +10058,264 @@
           }
         ],
         "summary": "Finish an upload: check the file and start processing",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/tracks/{track_id}/cover": {
+      "delete": {
+        "description": "Owner only (404 for anyone else). The track shows the generated cover instead. Same states as `POST /tracks/{id}/cover`.",
+        "operationId": "deleteTrackCover",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove the cover",
+        "tags": [
+          "uploads"
+        ]
+      },
+      "post": {
+        "description": "Owner only (404 for anyone else). For a `ready`, `published` or `held_for_review` track (409 otherwise; a draft uses `renew-upload`). PUT the image to the URL, then call `POST /tracks/{id}/cover/complete`. The audio never changes.",
+        "operationId": "createTrackCoverUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadTarget"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get an upload URL for a new cover",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/tracks/{track_id}/cover/complete": {
+      "post": {
+        "description": "Owner only (404 for anyone else). Checks the image (JPEG, PNG or WebP, at most 10 MB; 422 and deleted otherwise) and resizes it in the background: the track answers `cover_processing: true` until the new cover is in `media`. 409 while the image has not arrived.",
+        "operationId": "completeTrackCover",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Track"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Use the uploaded cover",
         "tags": [
           "uploads"
         ]

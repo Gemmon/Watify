@@ -185,6 +185,8 @@ Every published version of the terms of use (D-029). The current version is the 
 | upload_expires_at | timestamptz | no | For a draft: when its upload links stop working. Default 15 minutes from now; set from `UPLOAD_URL_EXPIRES_SECONDS` (0011, D-074) |
 | cover_expected | boolean | no | Default false. A cover upload link was handed out, so the server waits up to 2 minutes for the cover before it finishes the upload (0011, D-074) |
 | details_pending | boolean | no | Default false. True for a draft made while its form was still open: neither the server nor `complete` finishes it until `PATCH /tracks/{id}` sets it to false (0012, D-075) |
+| deleted_at | timestamptz | yes | Set when the owner deleted a track that had an open report: it is `removed`, hidden from everyone, its owner included, and erased by `tracks.purge_deleted` once no report is open or 90 days later (0017, D-088) |
+| cover_pending_since | timestamptz | yes | Set while the worker resizes a cover the owner changed after upload; the track answers `cover_processing` (0017, D-088) |
 | search_document | tsvector | no | Default empty; see [Search](#search) |
 | created_at | timestamptz | no | |
 | updated_at | timestamptz | no | |
