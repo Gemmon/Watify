@@ -15,7 +15,7 @@ const BUTTON =
   'flex h-10 min-w-14 items-center justify-center rounded-full px-2 text-sm font-semibold tabular-nums text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
 
 /**
- * The playback speed (D-083): a button with the speed that opens a slider, 0.5× to 2×,
+ * The playback speed (D-085): a button with the speed that opens a slider, 0.5× to 2×,
  * with the tempo heard for the current track. The speed holds for every track.
  */
 export function SpeedControl({ bpm }: { bpm: number | null | undefined }) {

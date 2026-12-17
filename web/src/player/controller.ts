@@ -202,7 +202,7 @@ function onPageHide() {
 }
 
 /**
- * The speed (D-083), kept in pitch. `defaultPlaybackRate` too: loading a new source sets
+ * The speed (D-085), kept in pitch. `defaultPlaybackRate` too: loading a new source sets
  * `playbackRate` back to it. The time listened stays in track time (`currentTime`), so a
  * listen at 2× counts the music heard, not the minutes spent.
  */

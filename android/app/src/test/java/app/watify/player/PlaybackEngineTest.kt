@@ -104,7 +104,7 @@ class PlaybackEngineTest {
         assertEquals("wywołania streamLink", linkMark, repo.streamLinkCalls.size)
     }
 
-    // --- D-083: prędkość ---
+    // --- D-085: prędkość ---
 
     @Test
     fun `the speed from the settings reaches the player and holds for the next track`() = runTest {

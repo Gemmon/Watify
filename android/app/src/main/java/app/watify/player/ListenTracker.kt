@@ -29,7 +29,7 @@ class ListenTracker(private val sink: ListenSink, private val clock: Clock) {
 
     private var listen: Listen? = null
 
-    /** The playback speed (D-083): the time listened is track time, so a minute at 2× counts two. */
+    /** The playback speed (D-085): the time listened is track time, so a minute at 2× counts two. */
     private var speed = 1f
 
     /** The speed changes; the time played so far counts at the old one. */

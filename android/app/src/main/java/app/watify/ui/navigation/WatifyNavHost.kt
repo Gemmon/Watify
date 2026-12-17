@@ -161,7 +161,7 @@ fun WatifyNavHost(
 
     val playerVm = vm { PlayerViewModel(container.musicPlayer) }
     val playerState by playerVm.state.collectAsStateWithLifecycle()
-    // The mini player's heart follows the current track (D-084); a guest's tap leads to the login.
+    // The mini player's heart follows the current track (D-086); a guest's tap leads to the login.
     val miniTrackId = playerState.current?.id ?: playerState.queue.items.firstOrNull()?.id
     val miniLikeVm = vm("like-mini") {
         LikeViewModel(miniTrackId.orEmpty(), container.likesRepository, container.accountRepository, container.errorTranslator)

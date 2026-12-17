@@ -55,7 +55,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 
 - E1. A listen opens at the first moment a track really plays, with one `start`. Pausing and resuming do not open another one.
 - E2. A listen closes with one `end`: `complete` at the natural end, `skip` when another track takes its place, `stop` when the queue is emptied or the user logs out, `close` when the service ends.
-- E3. `listened_ms` is the time really played, in track time: seeking adds nothing, and at another speed the clock time counts times the speed (D-083).
+- E3. `listened_ms` is the time really played, in track time: seeking adds nothing, and at another speed the clock time counts times the speed (D-085).
 - E4. `source` is one of `search`, `playlist`, `feed`, `track`, `recs:for_you`, `recs:because_you_listened`, `recs:popular_in_genres`, `recs:more_like_this`. Browse, library and profile lists use `search`, `playlist` and `track`.
 - E5. Each event has its own `client_event_id`, is stored on disk before sending, and keeps its id when sent again.
 - E6. Batches hold at most 100 events. 2xx removes the batch. 4xx other than 401, 408 and 429 removes it too. Anything else keeps it for later.

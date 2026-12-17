@@ -158,11 +158,11 @@ fun TrackScreen(
     /** Comments. */
     social: @Composable (Track) -> Unit = {},
     onPlaySimilar: (tracks: List<Track>, index: Int) -> Unit = { _, _ -> },
-    /** The playback speed (D-083), for every track. */
+    /** The playback speed (D-085), for every track. */
     speed: Float = 1f,
     /** Null hides the speed button. */
     onSpeedChange: ((Float) -> Unit)? = null,
-    /** The queue, first under the player (D-084). */
+    /** The queue, first under the player (D-086). */
     queue: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

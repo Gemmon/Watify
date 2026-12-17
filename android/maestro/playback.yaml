@@ -14,7 +14,7 @@ appId: app.watify
 # The second track of the list waits in the queue; another one goes in before it.
 - tapOn: "More: Acid house ${RUN}"
 - tapOn: "Add to queue"
-# The queue is on the player screen, first under the player (D-084).
+# The queue is on the player screen, first under the player (D-086).
 # The current track: its row and the mini player both open the player.
 - tapOn: "Punk short ${RUN}"
 - scrollUntilVisible:

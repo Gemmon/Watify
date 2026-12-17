@@ -5,7 +5,7 @@ export interface QueueTrack {
   id: string
   title: string
   coverUrl?: string | null
-  /** The track's own tempo, for the tempo heard at another speed (D-083). */
+  /** The track's own tempo, for the tempo heard at another speed (D-085). */
   bpm?: number | null
 }
 

@@ -1,4 +1,4 @@
-# D-084. The heart with the player controls; the queue on the player screen
+# D-086. The heart with the player controls; the queue on the player screen
 
 - Status: accepted
 - Date: 2026-12-17

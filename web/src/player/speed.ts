@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-/** The playback speed (D-083): one for every track, kept in this browser only. */
+/** The playback speed (D-085): one for every track, kept in this browser only. */
 const KEY = 'watify.playback-speed'
 
 export const MIN_SPEED = 0.5

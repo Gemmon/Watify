@@ -157,7 +157,7 @@ test('the player keeps playing across pages, moves through the queue and sends l
   await page.getByRole('button', { name: `Play ${alpha}` }).click()
   const player = page.getByRole('region', { name: 'Player' })
   await expect(player.getByTestId('now-playing')).toHaveText(alpha)
-  // The heart sits with the other controls (D-084): both tracks were liked above.
+  // The heart sits with the other controls (D-086): both tracks were liked above.
   await expect(player.getByRole('button', { name: `Liked: ${alpha}` })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -206,7 +206,7 @@ test('the player keeps playing across pages, moves through the queue and sends l
   const firstEnd = sent.find((e) => e.event === 'end')
   expect(firstEnd?.listened_ms ?? 0).toBeGreaterThan(1_000)
 
-  // The speed (D-083): set from the player, kept in pitch, and kept for the next track,
+  // The speed (D-085): set from the player, kept in pitch, and kept for the next track,
   // whose new source would otherwise start again at 1×.
   const rate = () =>
     audio.evaluate((element: { playbackRate: number; preservesPitch: boolean }) => ({

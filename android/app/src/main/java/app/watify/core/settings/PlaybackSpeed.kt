@@ -25,7 +25,7 @@ fun clampSpeed(speed: Float): Float {
 /** "1.10×": always two decimals, so the label does not jump while the slider moves. */
 fun formatSpeed(speed: Float): String = "%.2f×".format(java.util.Locale.ROOT, speed)
 
-/** The playback speed (D-083), one for every track; kept on this device only, never sent to the API. */
+/** The playback speed (D-085), one for every track; kept on this device only, never sent to the API. */
 interface PlaybackSpeedStore {
     /** 1 by default, also before [load]. */
     val speed: StateFlow<Float>

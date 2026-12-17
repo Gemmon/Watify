@@ -59,7 +59,7 @@ import app.watify.ui.theme.WatifyTheme
 internal const val UPCOMING_SHOWN = 10
 
 /**
- * The queue on the player screen, under the details (D-084): what plays now, what comes next and what
+ * The queue on the player screen, under the details (D-086): what plays now, what comes next and what
  * has played, with jumping, moving and removing. Hidden while the queue is empty.
  */
 @Composable

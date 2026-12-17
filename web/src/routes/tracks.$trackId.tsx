@@ -105,7 +105,7 @@ function TrackPage() {
 }
 
 /** Play or pause next to the waveform, which seeks only while this track is in the player. */
-/** At another speed than 1× (D-083), the tempo it plays at, after the recorded one. */
+/** At another speed than 1× (D-085), the tempo it plays at, after the recorded one. */
 function BpmAtSpeed({ bpm }: { bpm: number }) {
   const speed = usePlaybackSpeed((state) => state.speed)
   if (speed === 1) return null

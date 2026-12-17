@@ -69,7 +69,7 @@ fun MiniPlayer(
     onNext: () -> Unit,
     onOpenTrack: (String) -> Unit,
     modifier: Modifier = Modifier,
-    /** The heart of the current track (D-084); the queue is on the player screen. */
+    /** The heart of the current track (D-086); the queue is on the player screen. */
     like: @Composable () -> Unit = {},
 ) {
     // Without a current track it shows the one that Play would start with.

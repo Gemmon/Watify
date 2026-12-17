@@ -106,7 +106,7 @@ class WatifyPlaybackService : MediaSessionService() {
             }
         }
         scope.launch { engine.restore() }
-        // The speed from the settings (D-083), now and whenever the player screen changes it.
+        // The speed from the settings (D-085), now and whenever the player screen changes it.
         scope.launch {
             container.playbackSpeedStore.load()
             container.playbackSpeedStore.speed.collect {

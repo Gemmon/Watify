@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** The playback speed (D-083) on a temporary file; a reopen stands for a restart of the app. */
+/** The playback speed (D-085) on a temporary file; a reopen stands for a restart of the app. */
 class DataStorePlaybackSpeedStoreTest {
     @get:Rule
     val tmp = TemporaryFolder()

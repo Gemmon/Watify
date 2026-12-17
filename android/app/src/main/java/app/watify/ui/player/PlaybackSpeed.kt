@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** The playback speed for the player screen (D-083); the playback service applies what is set here. */
+/** The playback speed for the player screen (D-085); the playback service applies what is set here. */
 class PlaybackSpeedViewModel(private val store: PlaybackSpeedStore) : ViewModel() {
     val speed: StateFlow<Float> = store.speed
 

@@ -138,7 +138,7 @@ class AppContainer(context: Context) {
     /** Whether the tempo slider ticks; in the same file as the theme. */
     val tempoTickStore: TempoTickStore = DataStoreTempoTickStore(appContext.settingsDataStore)
 
-    /** The playback speed (D-083); the playback service applies it, the player screen sets it. */
+    /** The playback speed (D-085); the playback service applies it, the player screen sets it. */
     val playbackSpeedStore: PlaybackSpeedStore = DataStorePlaybackSpeedStore(appContext.settingsDataStore)
 
     // --- Uploads ---
