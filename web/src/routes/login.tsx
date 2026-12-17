@@ -4,7 +4,7 @@ import { useState, type SubmitEvent } from 'react'
 import { login } from '../api/generated'
 import { Field, FormError } from '../components/form'
 import { Button } from '../components/ui/button'
-import { problemMessage } from '../lib/problem'
+import { accountRestriction, problemMessage } from '../lib/problem'
 import { isSignedIn, setSession } from '../lib/session'
 
 export const Route = createFileRoute('/login')({
@@ -26,6 +26,8 @@ function Login() {
       await navigate({ to: '/' })
     },
   })
+
+  const restriction = accountRestriction(signIn.error)
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault()
@@ -59,7 +61,38 @@ function Login() {
             setPassword(e.target.value)
           }}
         />
-        <FormError message={signIn.isError ? problemMessage(signIn.error) : null} />
+        {restriction ? (
+          <div
+            role="alert"
+            className="space-y-2 rounded-xl border border-danger px-3 py-2 text-sm text-danger"
+          >
+            <p>
+              {restriction.until ? (
+                <>
+                  Your account is suspended until{' '}
+                  <time dateTime={restriction.until}>
+                    {new Date(restriction.until).toLocaleString()}
+                  </time>
+                  .
+                </>
+              ) : (
+                'Your account is banned.'
+              )}
+            </p>
+            {restriction.reason && (
+              <p className="whitespace-pre-wrap wrap-anywhere">Reason: {restriction.reason}</p>
+            )}
+            <p>
+              Contact Watify using the address in the{' '}
+              <Link to="/legal/$doc" params={{ doc: 'terms' }} className="underline">
+                Terms of Use
+              </Link>
+              .
+            </p>
+          </div>
+        ) : (
+          <FormError message={signIn.isError ? problemMessage(signIn.error) : null} />
+        )}
         <Button type="submit" className="w-full" disabled={signIn.isPending}>
           {signIn.isPending ? 'Logging in…' : 'Log in'}
         </Button>

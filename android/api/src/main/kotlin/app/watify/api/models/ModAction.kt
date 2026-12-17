@@ -29,7 +29,7 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * Values: REMOVE,RESTORE,CLEAR_PROFILE,WARN,BAN,UPHOLD_COPYRIGHT_STRIKE
+ * Values: REMOVE,RESTORE,CLEAR_PROFILE,WARN,BAN,SUSPEND,UPHOLD_COPYRIGHT_STRIKE
  */
 @Serializable
 enum class ModAction(val value: kotlin.String) {
@@ -48,6 +48,9 @@ enum class ModAction(val value: kotlin.String) {
 
     @SerialName(value = "ban")
     BAN("ban"),
+
+    @SerialName(value = "suspend")
+    SUSPEND("suspend"),
 
     @SerialName(value = "uphold_copyright_strike")
     UPHOLD_COPYRIGHT_STRIKE("uphold_copyright_strike");

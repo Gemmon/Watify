@@ -33,6 +33,7 @@ REST over JSON (`application/json`), UTF-8, ids are UUIDv7 strings (#6), timesta
 | Google account linking | A Google identity links to an existing account only if that account's email is already verified; an unverified existing account is taken over: password cleared, every refresh-token family revoked, email marked verified. A Google email whose hash is in `banned_identities` is refused | D-010, D-029, #15 |
 | Client IP | The Pages Function sends `CF-Connecting-IP` as `X-Client-IP` together with `X-Proxy-Secret` (`PROXY_SHARED_SECRET`); the API uses `X-Client-IP` only when the secret matches (constant-time compare), otherwise the socket peer; rate limits key on this IP | D-023, #14 |
 | Terms gate | Upload and comment endpoints refuse users without an acceptance of the current terms version | D-029, #27 |
+| Account ban or suspension | After password verification, login returns 403 `account-banned` with `banned_until` (timestamp or null) and a plain-text `reason` or null. Expiry lifts on authentication or with the daily job. | D-083, #116 |
 | Upload ban | Creating, editing, completing and publishing a track answer 403 `upload-banned` for an account with three upheld copyright strikes | D-029, D-043, D-075, #26 |
 
 ### Errors
@@ -196,7 +197,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | GET | `/users/{id}/following` | Following | User | #20 |
 | PUT | `/users/{id}/block` | Block (hides content both ways) | User | #26 |
 | DELETE | `/users/{id}/block` | Unblock | User | #26 |
-| GET | `/me/blocks` | The users you blocked, newest first, in keyset pages | User | #26 |
+| GET | `/me/blocks` | The users you blocked, with avatar if available, newest first in keyset pages | User | #26 |
 
 ### Comments
 
@@ -212,10 +213,16 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 | Method | Path | Purpose | Auth | Issue |
 |---|---|---|---|---|
 | POST | `/reports` | Report a track, comment, playlist or user profile the caller can see; reason copyright, abuse, spam or other; a repeat while open answers 200 with the open report | User | #26 |
+| GET | `/me/reports` | Your reports, newest first in keyset pages, with open or resolved state and a coarse outcome. The target label follows current visibility. | User | #116 |
 | GET | `/admin/moderation` | Queue of open reports and held-for-review tracks with evidence, oldest first; `state=resolved` lists resolved reports | Admin | #26 |
-| POST | `/admin/moderation/{id}/actions` | `{id}` is the target's id and the body names `target_type`: remove or restore a track, comment or playlist; clear a profile's bio and avatar; warn; ban; uphold copyright strike (removes the track, the third strike bans uploads); audit-logged | Admin | #26 |
+| POST | `/admin/moderation/{id}/actions` | `{id}` is the target's id and the body names `target_type`: remove or restore a track, comment or playlist; clear a profile's bio and avatar; warn; ban or suspend an account; uphold copyright strike (removes the track, the third strike bans uploads); audit-logged | Admin | #26 |
+| GET | `/admin/users` | Keyset directory with status and role filters. If `q` contains `@`, it searches only for an exact case-insensitive email on an account that has yet to be deleted. Other search terms use fuzzy display-name matching. One email-read audit event per page. | Admin | #116 |
+| GET | `/admin/users/{id}` | Profile, email, role, account state, upheld strikes, track counts, and separately paged reports and moderation history. Email read is audited. | Admin | #116 |
+| PUT | `/admin/users/{id}/role` | Promote or demote an account, with an audit event. Self-demotion and removing the last active admin are refused. | Admin | #116 |
 | (open) | path set in #5 | List `failed` jobs and retry one | Admin | #5 |
 | (open) | path set in #13 | Start `backfill_analysis(version, batch_size)` | Admin | #13 |
+
+`suspend` uses `days` from 1 to 365 and answers 201. `ban` and `suspend` accept an optional `reason_for_user` of up to 500 characters. `restore` clears the restriction. Account-targeted actions work without a report.
 
 ### Legal
 
@@ -234,7 +241,7 @@ Auth column: **Public** (no token), **User** (valid access token), **Owner** (us
 
 The `/wake` endpoint answers 503 once an idle worker has started shutting down; `enqueue_and_wake()` retries on 503 or a connection error, and Fly's autostart brings up a fresh machine (#5).
 
-The first admin is not made through the API: `python -m watify.admin promote <email>` runs against the database and is logged (#26).
+The first admin comes only from `python -m watify.admin promote <email>`. The CLI promotion is audited. Existing active admins can manage later role assignments through `PUT /admin/users/{id}/role` (D-083, #116).
 
 ## Gaps in the catalogue
 

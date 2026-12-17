@@ -21,3 +21,14 @@ export function problemMessage(error: unknown): string {
   }
   return 'Could not reach Watify. Check your connection and try again.'
 }
+
+export function accountRestriction(error: unknown) {
+  if (!isProblem(error) || error.type !== 'https://watify.app/problems/account-banned') return null
+  return {
+    until:
+      typeof error.banned_until === 'string' && Number.isFinite(Date.parse(error.banned_until))
+        ? error.banned_until
+        : null,
+    reason: typeof error.reason === 'string' ? error.reason : null,
+  }
+}

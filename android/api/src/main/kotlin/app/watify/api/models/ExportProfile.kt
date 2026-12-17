@@ -36,6 +36,9 @@ import kotlinx.serialization.Contextual
  * @param email
  * @param emailVerified
  * @param id
+ * @param bannedUntil
+ * @param role
+ * @param status
  */
 @Serializable
 
@@ -61,7 +64,16 @@ data class ExportProfile (
     val emailVerified: kotlin.Boolean,
 
     @Contextual @SerialName(value = "id")
-    val id: java.util.UUID
+    val id: java.util.UUID,
+
+    @Contextual @SerialName(value = "banned_until")
+    val bannedUntil: java.time.OffsetDateTime? = null,
+
+    @SerialName(value = "role")
+    val role: kotlin.String? = null,
+
+    @SerialName(value = "status")
+    val status: kotlin.String? = null
 
 ) {
 

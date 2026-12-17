@@ -7,6 +7,12 @@ export function initSentry() {
   Sentry.init({
     dsn,
     environment: import.meta.env.MODE,
+    beforeBreadcrumb(breadcrumb) {
+      // The directory's fetch URL can contain an exact email search.
+      const url: unknown = breadcrumb.data?.url
+      if (typeof url === 'string' && /\/api\/admin\/users(?:[/?]|$)/.test(url)) return null
+      return breadcrumb
+    },
   })
 }
 

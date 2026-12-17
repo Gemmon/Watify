@@ -29,7 +29,7 @@ from procrastinate.exceptions import AlreadyEnqueued
 from procrastinate.jobs import Job
 from procrastinate.tasks import Task
 from procrastinate.types import JSONValue
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
@@ -53,6 +53,7 @@ TASK_MODULES: Final = (
     "watify.tracks.backfill",
     "watify.engagement.jobs",
     "watify.accounts.deletion",
+    "watify.accounts.suspensions",
     "watify.recs.jobs",
 )
 
@@ -293,10 +294,11 @@ async def wake_worker(
 
 @dataclass(frozen=True)
 class PeriodicJob:
-    """A job `POST /internal/cron` enqueues on every call (once while one waits)."""
+    """A cron job, optionally due only once per UTC day after a successful run."""
 
     kind: str
     payload: Mapping[str, JSONValue] = field(default_factory=dict[str, JSONValue])
+    daily: bool = False
 
 
 FINISHED_JOBS_KEPT_HOURS: Final = 7 * 24
@@ -327,6 +329,7 @@ PERIODIC_JOBS: Final = (
     PeriodicJob("listens.nightly"),
     # Deleted accounts whose deletion job was lost or failed (#16).
     PeriodicJob("accounts.requeue_deletions"),
+    PeriodicJob("accounts.lift_suspensions", daily=True),
     # Evidence of deleted accounts, once its reports are resolved or after 90 days (#16).
     PeriodicJob("accounts.purge_evidence"),
     # Recompute every taste vector, delete impressions older than 180 days (#25).
@@ -339,6 +342,18 @@ async def enqueue_periodic_jobs(session: AsyncSession) -> tuple[list[str], list[
     enqueued: list[str] = []
     waiting: list[str] = []
     for periodic in PERIODIC_JOBS:
+        if periodic.daily:
+            done = await session.scalar(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM procrastinate_jobs j "
+                    "JOIN procrastinate_events e ON e.job_id = j.id "
+                    "WHERE j.task_name = :kind AND e.type = 'succeeded' "
+                    "AND e.at >= date_trunc('day', now(), 'UTC'))"
+                ),
+                {"kind": periodic.kind},
+            )
+            if done:
+                continue
         job_id = await enqueue(session, periodic.kind, periodic.payload, idempotency_key="cron")
         (enqueued if job_id is not None else waiting).append(periodic.kind)
     return enqueued, waiting

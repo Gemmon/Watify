@@ -244,6 +244,9 @@ async def verify(
 @router.post(
     "/login",
     summary="Sign in with email and password",
+    description="After verifying the password, a restricted account receives 403 "
+    "`account-banned` with `banned_until` (an ISO timestamp or null for a permanent ban) "
+    "and `reason` (plain text or null). Expired suspensions lift automatically.",
     operation_id="login",
     response_model_exclude_none=True,
     responses=problem_responses(400, 401, 403, 422, 429, 503),

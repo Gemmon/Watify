@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { DeleteAccount } from '../account/DeleteAccount'
+import { BlockedUsersSection, MyReportsSection } from '../account/SafetySections'
 import { Personalisation } from '../account/Personalisation'
 import {
   EmailSection,
@@ -54,6 +55,8 @@ function AccountSettings() {
           <ProfileSection key={me.data.id} me={me.data} />
           <EmailSection me={me.data} />
           <PasswordSection me={me.data} />
+          <BlockedUsersSection key={`blocks:${me.data.id}`} userId={me.data.id} />
+          <MyReportsSection userId={me.data.id} />
           <ExportSection />
           <Section title="Delete account">
             <p className="text-sm">

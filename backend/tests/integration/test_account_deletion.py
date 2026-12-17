@@ -349,7 +349,7 @@ def test_deleting_an_account_removes_it_and_leaves_other_users_alone(
     assert export.status_code == 200
     assert "attachment" in export.headers["content-disposition"]
     data = export.json()
-    assert data["format_version"] == 1
+    assert data["format_version"] == 2
     assert data["profile"]["email"] == email
     assert data["profile"]["avatar_url"] is not None
     assert {t["id"] for t in data["tracks"]} == {str(mine_a), str(mine_b)}
@@ -583,14 +583,14 @@ def test_an_upheld_strike_survives_deletion_as_a_hashed_identity(
     assert (row.reason, row.strike_count) == ("copyright_strikes", 1)
     assert scalar(db, "SELECT count(*) FROM users WHERE id = :id", id=user) == 0
     assert scalar(db, "SELECT count(*) FROM tracks WHERE id = :id", id=track) == 0
-    # Nothing but the hash is kept (the table has no other personal column).
+    # Nothing but the hash is kept (the other columns are the reason, a count and two times).
     assert (
         scalar(
             db,
             "SELECT count(*) FROM information_schema.columns "
             "WHERE table_name = 'banned_identities'",
         )
-        == 4
+        == 5
     )
 
     # Registering with that address, in any letter case, creates nothing.

@@ -27,6 +27,10 @@ package app.watify.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param createdAt
@@ -36,6 +40,7 @@ import kotlinx.serialization.Contextual
  * @param status
  * @param targetId
  * @param targetType
+ * @param outcome
  */
 @Serializable
 
@@ -60,10 +65,21 @@ data class ExportReport (
     val targetId: java.util.UUID,
 
     @SerialName(value = "target_type")
-    val targetType: kotlin.String
+    val targetType: kotlin.String,
+
+    @SerialName(value = "outcome")
+    val outcome: ExportReport.Outcome? = null
 
 ) {
 
+    /**
+     * Values: ACTION_TAKEN,NO_ACTION
+     */
+    @Serializable
+    enum class Outcome(val value: kotlin.String) {
+        @SerialName(value = "action_taken") ACTION_TAKEN("action_taken"),
+        @SerialName(value = "no_action") NO_ACTION("no_action");
+    }
 
 }
 

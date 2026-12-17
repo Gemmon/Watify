@@ -61,11 +61,12 @@ interface UsersApi {
     /**
      * DELETE me
      * Delete your account and all your content
-     * Needs your password. The account is closed at once (no sign-in, every token revoked, hidden from everyone) and the job &#x60;accounts.delete_account&#x60; then removes the data and the stored files for good. Deleting again changes nothing. 403 &#x60;wrong-password&#x60;, or &#x60;password-required&#x60; for an account without a password: set one through &#39;forgot password&#39; first. Banned accounts can delete too.
+     * Needs your password. The account is closed at once (no sign-in, every token revoked, hidden from everyone) and the job &#x60;accounts.delete_account&#x60; then removes the data and the stored files for good. Deleting again changes nothing. 403 &#x60;wrong-password&#x60;, or &#x60;password-required&#x60; for an account without a password: set one through &#39;forgot password&#39; first. Banned accounts can delete too. The last active administrator must promote a replacement before deleting their account.
      * Responses:
      *  - 202: Successful Response
      *  - 401: Unauthorized
      *  - 403: Forbidden
+     *  - 409: Conflict
      *  - 422: Validation Error
      *  - 429: Too Many Requests
      *

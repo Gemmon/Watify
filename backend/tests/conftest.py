@@ -90,7 +90,7 @@ def set_row(db: Engine, sql: str, **params: object) -> None:
 
 
 def make_admin(db: Engine) -> UUID:
-    """An active user with the admin role (the CLI is the only other way to get one)."""
+    """Seed an active admin directly for tests that do not exercise role assignment."""
     admin = create_user(db)
     set_row(db, "UPDATE users SET role = 'admin' WHERE id = :id", id=admin)
     return admin

@@ -64,6 +64,7 @@ erDiagram
     text email_sha256
     text reason
     integer strike_count
+    timestamptz expires_at
   }
   procrastinate_workers |o--o{ procrastinate_jobs : runs
   procrastinate_jobs ||--o{ procrastinate_events : "logged in"
@@ -85,14 +86,16 @@ erDiagram
 | display_name | text | no | Shown as artist name; trigram-indexed; part of the search document |
 | bio | text | yes | Profile field (plan.md § 6) |
 | avatar_key | text | yes | Storage key of the avatar |
-| role | text | no | `user` (default) or `admin`; admin gates `/admin/*` (#26) and is set only by `python -m watify.admin promote <email>`, which writes an `audit_log` row |
+| role | text | no | `user` (default) or `admin`; admin gates `/admin/*` (#26) and is set by the admin role endpoint or `python -m watify.admin promote <email>`, both audit-logged (D-083) |
 | status | text | no | `active` (default), `banned` or `deleted`; `deleted` blocks login while `delete_account` runs (#16) |
+| banned_until | timestamptz | yes | Deadline for a temporary suspension. Null with `status = banned` means permanent (0015, D-083). |
 | upload_banned | boolean | no | Default false; set by the third upheld copyright strike (#26) |
 | profile_cleared_at | timestamptz | yes | Set when an admin clears the bio and avatar (#26) |
 | created_at | timestamptz | no | Default `now()` |
 | updated_at | timestamptz | no | Default `now()` |
 
 - Keys and indexes: unique `email`; GIN trigram `users_display_name_trgm_idx` on `display_name` (D-020) and `users_display_name_unaccent_trgm_idx` on `immutable_unaccent(display_name)` (0006, D-049).
+- Directory pages use indexes on (`created_at`, `id`) with variants prefixed by `status` or `role`. A partial index on `banned_until` covers the daily expiry sweep.
 - After a display-name change, the reindex task refreshes the user's tracks (`watify.search_index.reindex_owner_tracks`).
 - On delete: the `delete_account` job (#16) removes storage objects first and deletes this row last; the keys below cascade or set null.
 
@@ -478,8 +481,9 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 | status | text | no | `open` (default) or `resolved` |
 | created_at | timestamptz | no | |
 | resolved_at | timestamptz | yes | |
+| outcome | text | yes | `action_taken` or `no_action` (a restore) when resolved; checked. Older resolutions may have no stored outcome (D-083). |
 
-- Keys and indexes: index (`status`, `created_at`); index (`target_type`, `target_id`); index `reporter_id`.
+- Keys and indexes: index (`status`, `created_at`); index (`target_type`, `target_id`); index `reporter_id`; index (`reporter_id`, `created_at`, `id`) for My reports.
 
 ### moderation_actions
 
@@ -490,8 +494,9 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 | report_id | uuid | yes | FK `reports`, ON DELETE SET NULL |
 | target_type | text | no | As in `reports` |
 | target_id | uuid | no | Polymorphic, no foreign key |
-| action | text | no | `remove`, `restore`, `clear_profile`, `warn`, `ban` or `uphold_copyright_strike`; `remove` and `restore` apply to tracks, comments and playlists, `clear_profile` clears a user's bio and avatar (#26) |
-| note | text | yes | |
+| action | text | no | `remove`, `restore`, `clear_profile`, `warn`, `ban`, `suspend` or `uphold_copyright_strike`; `remove` and `restore` apply to tracks, comments and playlists, `clear_profile` clears a user's bio and avatar (#26) |
+| note | text | yes | Internal moderation note |
+| reason_for_user | character varying(500) | yes | Plain text for the subject of a ban or suspension. Cleared on account deletion (D-083). |
 | created_at | timestamptz | no | |
 
 - Keys and indexes: index (`target_type`, `target_id`); index `moderator_id`; index `report_id`.
@@ -516,11 +521,12 @@ Keeps the repeat-infringer rule working after an account is deleted (D-029).
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | email_sha256 | text | no | Primary key; lower-case hex SHA-256 of the normalised email (trimmed, lower-cased) |
-| reason | text | no | `copyright_strikes` or `ban` |
+| reason | text | no | `copyright_strikes`, `ban` or `suspension` |
 | strike_count | integer | no | Default 0; upheld copyright strikes at deletion |
 | created_at | timestamptz | no | |
+| expires_at | timestamptz | yes | Set exactly when `reason = 'suspension'`: the end of the suspension; the row stops counting then and the daily suspension job deletes it (0015, D-083) |
 
-- Written by `delete_account` when the user had at least one upheld strike or `status = banned`; holds no other personal data and no foreign key.
+- Written by `delete_account` when the user had at least one upheld strike or a permanent ban, or was suspended (until the suspension's end); holds no other personal data and no foreign key. A strike or a ban turns a suspension's row into a lasting one.
 - Registration and Google sign-in hash the normalised email and refuse a match with the same generic error as other refusals.
 
 ### audit_log
@@ -617,7 +623,7 @@ Running workers and their heartbeats (every 10 s).
 | When | What happens | Source |
 |---|---|---|
 | User deletes their account | Status `deleted`, refresh tokens revoked, `delete_account` job removes the storage prefixes of the user's tracks, then deletes the `users` row: tracks, playlists, comments, likes, follows, blocks, impressions, taste, onboarding, identities, tokens, terms acceptances and strikes cascade; `listen_events`, `listen_daily`, `reports.reporter_id`, `moderation_actions.moderator_id`, `playlists.removed_by` and `audit_log.actor_id` are set to null | plan.md § 6, D-029, #16 |
-| User with an upheld strike or a ban deletes their account | As above, plus one `banned_identities` row (hashed email, reason, strike count) written before the `users` row goes | plan.md § 10, D-029, #16, #26 |
+| User with an upheld strike or a permanent ban deletes their account | As above, plus one `banned_identities` row (hashed email, reason, strike count) written before the `users` row goes | plan.md § 10, D-029, #16, #26 |
 | A track is deleted | Its files, analysis, embedding, override, stats, likes, playlist entries, comments, listen events, daily roll-ups and impressions cascade; tracks that named it as `matched_track_id` keep their row with the key set to null | #6 |
 | Moderator removes a track, comment or playlist | Status `removed` or `removed_at` set; restorable; hidden by the visibility helper | plan.md § 10, #26 |
 | Moderator clears a profile | `bio` and `avatar_key` set to null, avatar object deleted, `profile_cleared_at` set, action in `audit_log` | plan.md § 10, #26 |

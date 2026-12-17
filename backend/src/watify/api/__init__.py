@@ -14,6 +14,7 @@ from watify.api.middleware import RequestContextMiddleware
 from watify.api.problems import Problem, install_problem_handlers
 from watify.api.routers import (
     admin,
+    admin_users,
     auth,
     browse,
     comments,
@@ -55,6 +56,7 @@ DOMAIN_ROUTERS = (
     legal,
     moderation,
     admin,
+    admin_users,
     internal,
 )
 

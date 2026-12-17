@@ -264,9 +264,13 @@ def test_the_admin_endpoints_need_the_admin_role(
     assert act(client, bearer(app, user), "track", track, "remove").status_code == 403
     assert track_state(db, track)[0] == "published"
     assert client.get("/admin/moderation", headers=bearer(app, admin)).status_code == 200
-    # No endpoint grants the role.
-    paths = client.get("/openapi.json").json()["paths"]
-    assert not [p for p in paths if "promote" in p or "role" in p]
+    # A caller cannot use the role endpoint to bootstrap its own admin role.
+    role_path = f"/admin/users/{user}/role"
+    promote = {"role": "admin"}
+    assert client.put(role_path, json=promote).status_code == 401
+    assert client.put(role_path, json=promote, headers=bearer(app, user)).status_code == 403
+    (account,) = rows(db, "SELECT role FROM users WHERE id = :id", id=user)
+    assert account.role == "user"
 
 
 # --- the queue ----------------------------------------------------------------------------

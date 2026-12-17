@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.accounts.ratelimit import RateLimiter
 from watify.accounts.service import TERMS_NOT_ACCEPTED, has_accepted_current_terms
+from watify.accounts.suspensions import lift_if_expired
 from watify.accounts.tokens import AccessTokenSigner, InvalidAccessToken
 from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError
 from watify.db import get_session
@@ -71,16 +72,18 @@ async def _authenticate(
         user_id = signer.verify(credentials.credentials)
     except InvalidAccessToken as exc:
         raise _unauthorized("The access token is not valid or has expired.") from exc
-    row = (
-        await session.execute(
-            text(
-                "SELECT id, email, role, upload_banned FROM users "
-                "WHERE id = :id AND status = ANY(:statuses)"
-            ),
-            {"id": user_id, "statuses": list(statuses)},
-        )
-    ).first()
-    if row is None:
+    query = text(
+        "SELECT id, email, role, upload_banned, status, "
+        "status = 'banned' AND banned_until <= now() AS suspension_due "
+        "FROM users WHERE id = :id"
+    )
+    params = {"id": user_id}
+    row = (await session.execute(query, params)).first()
+    if row is not None and row.suspension_due:
+        if await lift_if_expired(session, user_id):
+            await session.commit()
+        row = (await session.execute(query, params)).first()
+    if row is None or row.status not in statuses:
         raise _unauthorized("The account is not active.")
     return CurrentUser(id=row.id, email=row.email, role=row.role, upload_banned=row.upload_banned)
 

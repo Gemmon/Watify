@@ -13,7 +13,7 @@ every removal can be restored.
 import json
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -59,7 +59,7 @@ _TARGET_SQL: Final = {
     "NULL::timestamptz AS published_at, NULL::text AS role FROM playlists WHERE id = :id "
     "FOR UPDATE",
     TargetType.USER: "SELECT id AS owner_id, status AS state, NULL::timestamptz AS published_at, "
-    "role FROM users WHERE id = :id FOR UPDATE",
+    "role, banned_until FROM users WHERE id = :id FOR NO KEY UPDATE",
 }
 
 
@@ -89,13 +89,16 @@ class _Target:
     state: str
     published_at: datetime | None
     role: str | None
+    banned_until: datetime | None
 
 
 async def _lock_target(session: AsyncSession, target_type: TargetType, target_id: UUID) -> _Target:
     row = (await session.execute(text(_TARGET_SQL[target_type]), {"id": target_id})).first()
     if row is None:
         raise ProblemError(404, _NOT_FOUND[target_type])
-    return _Target(row.owner_id, row.state, row.published_at, row.role)
+    return _Target(
+        row.owner_id, row.state, row.published_at, row.role, getattr(row, "banned_until", None)
+    )
 
 
 async def _set_track_status(
@@ -157,7 +160,10 @@ async def _restore(
         if target.state != "banned":
             raise _conflict("The account is not banned.")
         await session.execute(
-            text("UPDATE users SET status = 'active', updated_at = now() WHERE id = :id"),
+            text(
+                "UPDATE users SET status = 'active', banned_until = NULL, "
+                "updated_at = now() WHERE id = :id"
+            ),
             {"id": target_id},
         )
     else:
@@ -173,14 +179,21 @@ async def _restore(
         )
 
 
-async def _ban(session: AsyncSession, moderator_id: UUID, user_id: UUID, target: _Target) -> None:
+async def _ban(
+    session: AsyncSession, moderator_id: UUID, user_id: UUID, target: _Target, days: int | None
+) -> None:
     if user_id == moderator_id or target.role == "admin":
-        raise ProblemError(422, "Administrators cannot be banned.")
-    if target.state != "active":
-        raise _conflict("The account is not active.")
+        raise ProblemError(422, "Administrators cannot be banned or suspended.")
+    if target.state != "active" and not (
+        target.state == "banned" and target.banned_until is not None
+    ):
+        raise _conflict("The account is deleted or permanently banned.")
     await session.execute(
-        text("UPDATE users SET status = 'banned', updated_at = now() WHERE id = :id"),
-        {"id": user_id},
+        text(
+            "UPDATE users SET status = 'banned', banned_until = now() + "
+            "CAST(:duration AS interval), updated_at = now() WHERE id = :id"
+        ),
+        {"id": user_id, "duration": timedelta(days=days) if days is not None else None},
     )
     await session.execute(
         text(
@@ -246,7 +259,11 @@ async def _uphold_strike(
             "SELECT split_part(email, '@', 1), 'copyright_strikes', 1 FROM users "
             "WHERE id = :id AND email LIKE '%@deleted.invalid' "
             "ON CONFLICT (email_sha256) DO UPDATE "
-            "SET strike_count = banned_identities.strike_count + 1"
+            "SET strike_count = banned_identities.strike_count + 1, "
+            # A strike outlasts a suspension's row (D-083): it stays for good.
+            "reason = CASE WHEN banned_identities.expires_at IS NULL "
+            "THEN banned_identities.reason ELSE 'copyright_strikes' END, "
+            "expires_at = NULL"
         ),
         {"id": target.owner_id},
     )
@@ -274,6 +291,8 @@ async def apply_action(
     *,
     note: str | None = None,
     report_id: UUID | None = None,
+    reason_for_user: str | None = None,
+    days: int | None = None,
 ) -> ActionResult:
     """Do `action` on the target and log it; the caller commits.
 
@@ -284,6 +303,13 @@ async def apply_action(
     """
     if not action_fits(action, target_type):
         raise ProblemError(422, f"The action {action} does not apply to a {target_type}.")
+    if action is ModAction.SUSPEND:
+        if days is None or not 1 <= days <= 365:
+            raise ProblemError(422, "Suspensions need a duration of 1 to 365 days.")
+    elif days is not None:
+        raise ProblemError(422, "Only suspensions have a duration.")
+    if reason_for_user is not None and action not in (ModAction.BAN, ModAction.SUSPEND):
+        raise ProblemError(422, "Only bans and suspensions have a reason for the user.")
     target = await _lock_target(session, target_type, target_id)
     if report_id is not None:
         about = await session.execute(
@@ -297,8 +323,9 @@ async def apply_action(
         await session.execute(
             text(
                 "INSERT INTO moderation_actions "
-                "(moderator_id, report_id, target_type, target_id, action, note) "
-                "VALUES (:moderator, :report, :type, :target, :action, :note) RETURNING id"
+                "(moderator_id, report_id, target_type, target_id, action, note, reason_for_user) "
+                "VALUES (:moderator, :report, :type, :target, :action, :note, :reason) "
+                "RETURNING id"
             ),
             {
                 "moderator": moderator_id,
@@ -307,6 +334,7 @@ async def apply_action(
                 "target": target_id,
                 "action": action.value,
                 "note": note,
+                "reason": reason_for_user,
             },
         )
     ).scalar_one()
@@ -322,8 +350,8 @@ async def apply_action(
             await _restore(session, target_type, target_id, target)
         case ModAction.WARN:
             pass  # recorded only; there is no notification channel in the MVP
-        case ModAction.BAN:
-            await _ban(session, moderator_id, target_id, target)
+        case ModAction.BAN | ModAction.SUSPEND:
+            await _ban(session, moderator_id, target_id, target, days)
         case ModAction.CLEAR_PROFILE:
             avatar_key = await _clear_profile(session, target_id)
         case ModAction.UPHOLD_COPYRIGHT_STRIKE:
@@ -333,14 +361,18 @@ async def apply_action(
             details |= {"strike_count": strike_count, "upload_banned": upload_banned}
             details["user_id"] = str(target.owner_id)
 
+    # Restoring (approving a held track, lifting a ban) leaves the reported content up:
+    # the reporter is told that no action was taken.
+    outcome = "no_action" if action is ModAction.RESTORE else "action_taken"
     resolved = (
         await session.execute(
             text(
-                "UPDATE reports SET status = 'resolved', resolved_at = now() "
+                "UPDATE reports SET status = 'resolved', resolved_at = now(), "
+                "outcome = :outcome "
                 "WHERE target_type = :type AND target_id = :target AND status = 'open' "
                 "RETURNING id"
             ),
-            {"type": target_type.value, "target": target_id},
+            {"type": target_type.value, "target": target_id, "outcome": outcome},
         )
     ).all()
     details["resolved_reports"] = len(resolved)

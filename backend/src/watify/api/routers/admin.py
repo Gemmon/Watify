@@ -11,7 +11,7 @@
 - `POST /admin/analysis/backfill`: start (or continue) the backfill of an analyzer version
   (#13, D-060): `analysis.backfill` analyses existing tracks from their streams in batches.
 
-No endpoint grants the admin role: `python -m watify.admin promote <email>` does.
+User directory and role management live in the admin users router.
 """
 
 import asyncio
@@ -21,6 +21,7 @@ from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -69,14 +70,19 @@ class ActionRequest(BaseModel):
     target_type: TargetType
     action: ModAction
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
+    reason_for_user: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None
+    ) = None
+    days: int | None = Field(
+        default=None, strict=True, ge=1, le=365, description="Required for suspend"
+    )
     report_id: UUID | None = Field(
         default=None, description="The report this action answers, when there is one"
     )
 
 
-class ActionResult(BaseModel):
+class ActionResponse(BaseModel):
     action_id: UUID
-    action: ModAction
     target_type: TargetType
     target_id: UUID
     resolved_reports: int = Field(description="Open reports on the target, now resolved")
@@ -87,6 +93,15 @@ class ActionResult(BaseModel):
         default=None,
         description="`uphold_copyright_strike`: whether the owner can no longer upload",
     )
+
+
+class ActionResult(ActionResponse):
+    # These are the only values a request from the original contract can receive.
+    action: Literal["remove", "restore", "clear_profile", "warn", "ban", "uphold_copyright_strike"]
+
+
+class SuspendResult(ActionResponse):
+    action: Literal["suspend"]
 
 
 @router.get(
@@ -121,12 +136,14 @@ async def list_queue(
     summary="Act on a track, comment, playlist or user",
     description="`remove` and `restore` apply to tracks, comments and playlists (restoring a held "
     "track clears the hold; `restore` on a user lifts a ban); `clear_profile` clears a user's "
-    "bio and avatar; `warn` is recorded only; `ban` bans a user's account; "
+    "bio and avatar; `warn` is recorded only; `ban` is permanent and `suspend` is timed; "
     "`uphold_copyright_strike` records a strike against the track's owner, removes the track, "
     "and bans uploads at the third strike. 422 when the action does not fit the target "
     "type, 404 for an unknown target, 409 when the target is not in a state the action needs.",
     operation_id="applyModerationAction",
-    responses=problem_responses(401, 403, 404, 409, 422),
+    response_model=ActionResult,
+    responses=problem_responses(401, 403, 404, 409, 422)
+    | {201: {"model": SuspendResult, "description": "Suspension created"}},
 )
 async def apply_action(
     target_id: UUID,
@@ -134,7 +151,7 @@ async def apply_action(
     admin: Admin,
     session: Session,
     request: Request,
-) -> ActionResult:
+) -> ActionResult | JSONResponse:
     result = await actions.apply_action(
         session,
         admin.id,
@@ -143,6 +160,8 @@ async def apply_action(
         body.action,
         note=body.note or None,
         report_id=body.report_id,
+        reason_for_user=body.reason_for_user or None,
+        days=body.days,
     )
     await session.commit()
     if result.avatar_key_to_delete is not None:
@@ -152,6 +171,9 @@ async def apply_action(
         except Exception:
             # The profile is cleared already; a leftover object is cleaned up later.
             logger.exception("avatar delete failed", user_id=str(target_id))
+    if result.action is ModAction.SUSPEND:
+        suspension = SuspendResult.model_validate(result, from_attributes=True)
+        return JSONResponse(suspension.model_dump(mode="json"), status_code=201)
     return ActionResult.model_validate(result, from_attributes=True)
 
 

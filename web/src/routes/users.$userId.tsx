@@ -75,6 +75,15 @@ function Profile() {
           </p>
         ) : null}
       </Hero>
+      {account.data?.role === 'admin' && (
+        <Link
+          to="/admin/users/$userId"
+          params={{ userId }}
+          className="mt-4 inline-block text-primary underline"
+        >
+          Manage user
+        </Link>
+      )}
       <Uploads userId={userId} own={own} />
       <Playlists userId={userId} own={own} />
     </>

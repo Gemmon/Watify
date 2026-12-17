@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import app.watify.api.models.HTTPValidationError
 import app.watify.api.models.NewReport
 import app.watify.api.models.PageBlockedUser
+import app.watify.api.models.PageMyReport
 import app.watify.api.models.Problem
 import app.watify.api.models.Report
 
@@ -62,6 +63,23 @@ interface ModerationApi {
      */
     @GET("me/blocks")
     suspend fun listBlockedUsers(@Query("cursor") cursor: kotlin.String? = null, @Query("limit") limit: kotlin.Int? = 20): Response<PageBlockedUser>
+
+    /**
+     * GET me/reports
+     * Your reports, newest first, with their resolution state
+     * 
+     * Responses:
+     *  - 200: Successful Response
+     *  - 400: Bad Request
+     *  - 401: Unauthorized
+     *  - 422: Validation Error
+     *
+     * @param cursor &#x60;next_cursor&#x60; from the previous page (optional)
+     * @param limit Items per page (optional, default to 20)
+     * @return [PageMyReport]
+     */
+    @GET("me/reports")
+    suspend fun listMyReports(@Query("cursor") cursor: kotlin.String? = null, @Query("limit") limit: kotlin.Int? = 20): Response<PageMyReport>
 
     /**
      * DELETE users/{user_id}/block

@@ -37,7 +37,9 @@ import kotlinx.serialization.encoding.Encoder
 /**
  * @param action
  * @param targetType
+ * @param days Required for suspend
  * @param note
+ * @param reasonForUser
  * @param reportId The report this action answers, when there is one
  */
 @Serializable
@@ -50,8 +52,15 @@ data class ActionRequest (
     @Contextual @SerialName(value = "target_type")
     val targetType: TargetType,
 
+    /* Required for suspend */
+    @SerialName(value = "days")
+    val days: kotlin.Int? = null,
+
     @SerialName(value = "note")
     val note: kotlin.String? = null,
+
+    @SerialName(value = "reason_for_user")
+    val reasonForUser: kotlin.String? = null,
 
     /* The report this action answers, when there is one */
     @Contextual @SerialName(value = "report_id")

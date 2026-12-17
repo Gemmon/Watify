@@ -9,20 +9,23 @@
 Moderators work through `/admin/moderation` (`watify.api.routers.admin`).
 """
 
+import asyncio
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.accounts.deps import CurrentUser, current_user
+from watify.accounts.export import AVATAR_LINK_SECONDS
 from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
 from watify.api.problems import problem_responses
 from watify.db import get_session
 from watify.domain.moderation import ReportReason, TargetType
 from watify.moderation import reports
+from watify.storage import Storage
 
 router = APIRouter(tags=["moderation"])
 
@@ -51,6 +54,7 @@ class BlockedUser(BaseModel):
     user_id: UUID
     display_name: str
     blocked_at: datetime
+    avatar_url: str | None = None
 
 
 @router.post(
@@ -112,12 +116,59 @@ async def unblock_user(user_id: UUID, user: Signed, session: Session) -> Respons
     responses=problem_responses(400, 401),
 )
 async def list_blocks(
-    user: Signed, session: Session, params: Annotated[PageParams, Depends(page_params)]
+    user: Signed,
+    session: Session,
+    request: Request,
+    params: Annotated[PageParams, Depends(page_params)],
 ) -> Page[BlockedUser]:
     after = None
     if params.cursor is not None:
         at, uid = decode_cursor(params.cursor, [datetime, UUID])
         after = (at, uid)
     rows = await reports.list_blocks(session, user.id, params.limit + 1, after)
-    items = [BlockedUser.model_validate(row, from_attributes=True) for row in rows]
+    storage: Storage = request.app.state.storage
+
+    def answers() -> list[BlockedUser]:
+        return [
+            BlockedUser(
+                user_id=row.user_id,
+                display_name=row.display_name,
+                blocked_at=row.blocked_at,
+                avatar_url=(
+                    storage.presign_get(row.avatar_key, AVATAR_LINK_SECONDS)
+                    if row.avatar_key
+                    else None
+                ),
+            )
+            for row in rows
+        ]
+
+    items = await asyncio.to_thread(answers)
     return build_page(items, params.limit, key=lambda b: (b.blocked_at, b.user_id))
+
+
+class MyReport(BaseModel):
+    id: UUID
+    target_type: TargetType
+    target_label: str | None = Field(description="Null when the target is no longer visible")
+    submitted_at: datetime
+    state: Literal["open", "resolved"]
+    outcome: Literal["action_taken", "no_action"] | None = Field(description="Null while open")
+
+
+@router.get(
+    "/me/reports",
+    summary="Your reports, newest first, with their resolution state",
+    operation_id="listMyReports",
+    responses=problem_responses(400, 401),
+)
+async def list_my_reports(
+    user: Signed, session: Session, params: Annotated[PageParams, Depends(page_params)]
+) -> Page[MyReport]:
+    after = None
+    if params.cursor is not None:
+        at, report_id = decode_cursor(params.cursor, [datetime, UUID])
+        after = (at, report_id)
+    rows = await reports.list_my_reports(session, user.id, params.limit + 1, after)
+    items = [MyReport.model_validate(row, from_attributes=True) for row in rows]
+    return build_page(items, params.limit, key=lambda report: (report.submitted_at, report.id))

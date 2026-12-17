@@ -32,6 +32,7 @@ import kotlinx.serialization.Contextual
  * @param blockedAt
  * @param displayName
  * @param userId
+ * @param avatarUrl
  */
 @Serializable
 
@@ -44,7 +45,10 @@ data class BlockedUser (
     val displayName: kotlin.String,
 
     @Contextual @SerialName(value = "user_id")
-    val userId: java.util.UUID
+    val userId: java.util.UUID,
+
+    @SerialName(value = "avatar_url")
+    val avatarUrl: kotlin.String? = null
 
 ) {
 
