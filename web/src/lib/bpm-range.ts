@@ -1,3 +1,5 @@
+import { formatNumber } from './format'
+import { translate } from '../i18n'
 /** The tempos the slider offers. */
 export const BPM_DOMAIN = { min: 40, max: 220 } as const
 
@@ -22,11 +24,16 @@ export function tempoOf(min: number | undefined, max: number | undefined): numbe
 
 /** The tempo in words, for the text by the slider. */
 export function tempoLabel(tempo: number | null): string {
-  return tempo === null ? 'Any BPM' : `${String(tempo)} BPM ±${String(BPM_SPREAD)}`
+  return tempo === null
+    ? translate('bpmRange.anyBpm')
+    : translate('bpmRange.tempoSpread', {
+        value: formatNumber(tempo),
+        value2: formatNumber(BPM_SPREAD),
+      })
 }
 
 /** The limits around a tempo in words, for the chip. */
 export function rangeLabel(tempo: number): string {
   const { min, max } = rangeAround(tempo)
-  return `${String(min)} to ${String(max)} BPM`
+  return translate('bpmRange.tempoRange', { value: formatNumber(min), value2: formatNumber(max) })
 }

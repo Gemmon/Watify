@@ -1,3 +1,5 @@
+import { formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -20,13 +22,13 @@ import { currentTrack, shownMs, usePlayer } from '../player/store'
 import { Waveform } from '../player/Waveform'
 import { BlockButton } from '../safety/BlockDialog'
 import { ReportButton } from '../safety/ReportDialog'
-import { formatBpm } from '../upload/bpm'
 import { isAnalysing, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
 import { TrackEditButton } from '../upload/TrackEditButton'
 
 export const Route = createFileRoute('/tracks/$trackId')({ component: TrackPage })
 
 function TrackPage() {
+  const { t } = useTranslation()
   const { trackId } = Route.useParams()
   const [startedAt] = useState(() => Date.now())
   const track = useQuery({
@@ -42,7 +44,7 @@ function TrackPage() {
     },
   })
 
-  if (track.isPending) return <p role="status">Loading…</p>
+  if (track.isPending) return <p role="status">{t('common.loading')}</p>
   if (track.isError) {
     return (
       <p role="alert" className="text-danger">
@@ -68,17 +70,19 @@ function TrackPage() {
         facts={
           <>
             {data.effective.genre && (
-              <Fact name="Genre" testId="track-genre">
+              <Fact name={t('track.factsGenre')} testId="track-genre">
                 {data.effective.genre}
                 {data.effective.style ? ` / ${data.effective.style}` : ''}
               </Fact>
             )}
             {data.effective.bpm != null && (
-              <Fact name="BPM" testId="track-bpm">
-                {formatBpm(data.effective.bpm)}
+              <Fact name={t('track.factsBpm')} testId="track-bpm">
+                {formatNumber(data.effective.bpm, { maximumFractionDigits: 1 })}
               </Fact>
             )}
-            {data.duration_ms !== null && <Fact name="Length">{formatTime(data.duration_ms)}</Fact>}
+            {data.duration_ms !== null && (
+              <Fact name={t('track.factsLength')}>{formatTime(data.duration_ms)}</Fact>
+            )}
           </>
         }
       >
@@ -104,6 +108,7 @@ function TrackPage() {
 
 /** Play or pause next to the waveform, which seeks only while this track is in the player. */
 function Playback({ track }: { track: Track }) {
+  const { t } = useTranslation()
   const state = usePlayer()
   const current = currentTrack(state)?.id === track.id
   const playing = current && state.playing
@@ -112,7 +117,7 @@ function Playback({ track }: { track: Track }) {
       <IconButton
         variant="primary"
         icon={playing ? 'pause' : 'play'}
-        label={playing ? 'Pause' : 'Play'}
+        label={playing ? t('common.pause') : t('common.play')}
         className="size-14"
         iconClassName="size-7"
         onClick={() => {
@@ -147,6 +152,7 @@ function Actions({
   published: boolean
   likes: number
 }) {
+  const { t } = useTranslation()
   const signedIn = useSignedIn()
   const me = useCurrentUserId()
   if (!signedIn) {
@@ -154,16 +160,16 @@ function Actions({
     return (
       <p className="text-sm">
         <Link to="/login" className="text-primary underline underline-offset-4">
-          Sign in
+          {t('common.signIn')}
         </Link>{' '}
-        to like, follow and add to playlists.
+        {t('tracks.toLikeFollowAndAddToPlaylists')}
       </p>
     )
   }
   const others = me !== null && me !== ownerId
   if (!published && !others) return null
   return (
-    <section aria-label="Actions" className="flex flex-wrap items-start gap-2">
+    <section aria-label={t('tracks.actions')} className="flex flex-wrap items-start gap-2">
       {published && (
         <>
           <LikeButton trackId={trackId} likes={likes} />
@@ -182,6 +188,7 @@ function Actions({
 }
 
 function MoreLikeThis({ trackId }: { trackId: string }) {
+  const { t } = useTranslation()
   const similar = useQuery({
     queryKey: ['similar', trackId],
     queryFn: async () =>
@@ -194,21 +201,25 @@ function MoreLikeThis({ trackId }: { trackId: string }) {
   return (
     <section aria-labelledby="similar-heading" className="mt-10">
       <h2 id="similar-heading" className="text-xl font-semibold">
-        More like this
+        {t('tracks.moreLikeThis')}
       </h2>
       {similar.isPending ? (
         <p className="mt-2" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : similar.isError ? (
         <p className="mt-2 text-danger" role="alert">
           {problemMessage(similar.error)}
         </p>
       ) : tracks.length === 0 ? (
-        <p className="mt-2 text-muted-foreground">No similar tracks yet.</p>
+        <p className="mt-2 text-muted-foreground">{t('tracks.noSimilarTracksYet')}</p>
       ) : (
         <div className="mt-2">
-          <TrackList tracks={tracks} label="More like this" source="recs:more_like_this" />
+          <TrackList
+            tracks={tracks}
+            label={t('tracks.moreLikeThis')}
+            source="recs:more_like_this"
+          />
         </div>
       )}
     </section>

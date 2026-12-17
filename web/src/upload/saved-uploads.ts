@@ -1,3 +1,4 @@
+import { translate } from '../i18n'
 import type { Submission } from './manager'
 
 export interface SavedUpload {
@@ -25,7 +26,7 @@ function openDatabase() {
       resolve(request.result)
     }
     request.onerror = () => {
-      reject(request.error ?? new Error('Could not open upload storage.'))
+      reject(request.error ?? new Error(translate('savedUploads.couldNotOpenUploadStorage')))
     }
   }).catch((error: unknown) => {
     database = undefined
@@ -50,7 +51,10 @@ async function change(action: (store: IDBObjectStore) => void, signal?: AbortSig
     }
     transaction.onabort = () => {
       clean()
-      reject(transaction.error ?? new Error('Writing to upload storage was interrupted.'))
+      reject(
+        transaction.error ??
+          new Error(translate('savedUploads.writingToUploadStorageWasInterrupted')),
+      )
     }
     action(transaction.objectStore(storeName))
   })
@@ -88,7 +92,7 @@ async function read<T>(request: (store: IDBObjectStore) => IDBRequest<T>) {
       resolve(result.result)
     }
     result.onerror = () => {
-      reject(result.error ?? new Error('Could not read upload storage.'))
+      reject(result.error ?? new Error(translate('savedUploads.couldNotReadUploadStorage')))
     }
   })
 }

@@ -1,3 +1,5 @@
+import { formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { listUserPlaylists, listUserTracks } from '../api/generated'
@@ -22,6 +24,7 @@ export const Route = createFileRoute('/users/$userId')({ component: Profile })
 const PAGE_SIZE = 20
 
 function Profile() {
+  const { t } = useTranslation()
   const { userId } = Route.useParams()
   const signedIn = useSignedIn()
   const me = useCurrentUserId()
@@ -29,7 +32,7 @@ function Profile() {
   const account = useMe()
   const profile = useProfile(userId)
 
-  if (profile.isPending) return <p role="status">Loading…</p>
+  if (profile.isPending) return <p role="status">{t('common.loading')}</p>
   if (profile.isError) {
     return (
       <p role="alert" className="text-danger">
@@ -44,8 +47,11 @@ function Profile() {
         title={data.display_name}
         byline={
           <p data-testid="profile-counts">
-            {data.followers} {data.followers === 1 ? 'follower' : 'followers'} · following{' '}
-            {data.following}
+            {t('users.followerCount', {
+              count: data.followers,
+              number: formatNumber(data.followers),
+            })}{' '}
+            {t('users.following')} {data.following}
           </p>
         }
         cover={
@@ -69,9 +75,9 @@ function Profile() {
         ) : !signedIn ? (
           <p className="text-sm">
             <Link to="/login" className="text-primary underline underline-offset-4">
-              Sign in
+              {t('common.signIn')}
             </Link>{' '}
-            to follow.
+            {t('users.toFollow')}
           </p>
         ) : null}
       </Hero>
@@ -81,7 +87,7 @@ function Profile() {
           params={{ userId }}
           className="mt-4 inline-block text-primary underline"
         >
-          Manage user
+          {t('users.manageUser')}
         </Link>
       )}
       <Uploads userId={userId} own={own} />
@@ -91,6 +97,7 @@ function Profile() {
 }
 
 function Uploads({ userId, own }: { userId: string; own: boolean }) {
+  const { t } = useTranslation()
   const uploads = useInfiniteQuery({
     queryKey: ['user-tracks', userId],
     initialPageParam: null as string | null,
@@ -108,11 +115,11 @@ function Uploads({ userId, own }: { userId: string; own: boolean }) {
   return (
     <section aria-labelledby="uploads-heading" className="mt-8">
       <h2 id="uploads-heading" className="text-xl font-semibold">
-        Uploads
+        {t('users.uploads')}
       </h2>
       {uploads.isPending ? (
         <p className="mt-2" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : uploads.isError ? (
         <p className="mt-2 text-danger" role="alert">
@@ -120,17 +127,17 @@ function Uploads({ userId, own }: { userId: string; own: boolean }) {
         </p>
       ) : tracks.length === 0 ? (
         <div className="mt-3">
-          <EmptyState icon="upload" text="No uploads yet.">
+          <EmptyState icon="upload" text={t('users.emptyUploads')}>
             {own && (
               <Button asChild>
-                <Link to="/upload">Upload a track</Link>
+                <Link to="/upload">{t('users.uploadATrack')}</Link>
               </Button>
             )}
           </EmptyState>
         </div>
       ) : (
         <div className="mt-2">
-          <TrackList tracks={tracks} label="Uploads" source="track" />
+          <TrackList tracks={tracks} label={t('users.uploads')} source="track" />
         </div>
       )}
       {uploads.hasNextPage && (
@@ -142,7 +149,7 @@ function Uploads({ userId, own }: { userId: string; own: boolean }) {
             void uploads.fetchNextPage()
           }}
         >
-          Show more
+          {t('common.showMore')}
         </Button>
       )}
     </section>
@@ -150,6 +157,7 @@ function Uploads({ userId, own }: { userId: string; own: boolean }) {
 }
 
 function Playlists({ userId, own }: { userId: string; own: boolean }) {
+  const { t } = useTranslation()
   const playlists = useQuery({
     queryKey: ['user-playlists', userId],
     queryFn: async () =>
@@ -164,11 +172,11 @@ function Playlists({ userId, own }: { userId: string; own: boolean }) {
   return (
     <section aria-labelledby="playlists-heading" className="mt-8">
       <h2 id="playlists-heading" className="text-xl font-semibold">
-        Playlists
+        {t('users.playlists')}
       </h2>
       {playlists.isPending ? (
         <p className="mt-2" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : playlists.isError ? (
         <p className="mt-2 text-danger" role="alert">
@@ -176,17 +184,17 @@ function Playlists({ userId, own }: { userId: string; own: boolean }) {
         </p>
       ) : playlists.data.length === 0 ? (
         <div className="mt-3">
-          <EmptyState icon="library" text="No public playlists.">
+          <EmptyState icon="library" text={t('users.emptyPlaylists')}>
             {own && (
               <Button asChild variant="outline">
-                <Link to="/library">Go to your library</Link>
+                <Link to="/library">{t('users.goToYourLibrary')}</Link>
               </Button>
             )}
           </EmptyState>
         </div>
       ) : (
         <div className="mt-3">
-          <PlaylistGrid playlists={playlists.data} label="Playlists" />
+          <PlaylistGrid playlists={playlists.data} label={t('users.playlists')} />
         </div>
       )}
     </section>

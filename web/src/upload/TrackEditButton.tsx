@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { updateTrack, type Track, type TrackChanges, type Visibility } from '../api/generated'
@@ -14,6 +15,7 @@ import { problemType, useUpload } from './manager'
 import { myTracksKey, trackActions, trackEditError } from './my-uploads'
 
 export function TrackEditButton({ track }: { track: Track }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const owner = useCurrentUserId()
   const managed = useUpload((view) =>
@@ -34,7 +36,7 @@ export function TrackEditButton({ track }: { track: Track }) {
             setOpen(true)
           }}
         >
-          Edit
+          {t('common.edit')}
         </Button>
       )}
       {open && (
@@ -50,6 +52,7 @@ export function TrackEditButton({ track }: { track: Track }) {
 }
 
 function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const id = useId()
   const [original] = useState(track)
@@ -70,7 +73,7 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
   })
 
   return (
-    <Dialog title="Edit track" onClose={onClose}>
+    <Dialog title={t('trackEditButton.editTrack')} onClose={onClose}>
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -94,7 +97,7 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
       >
         <fieldset disabled={save.isPending} className="space-y-3">
           <Field
-            label="Title"
+            label={t('common.title')}
             value={title}
             required
             maxLength={200}
@@ -103,7 +106,7 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
             }}
           />
           <div>
-            <Label htmlFor={`${id}-description`}>Description</Label>
+            <Label htmlFor={`${id}-description`}>{t('trackEditButton.description')}</Label>
             <Textarea
               id={`${id}-description`}
               value={description}
@@ -115,11 +118,11 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
             />
           </div>
           <fieldset className="space-y-2">
-            <legend>Tags</legend>
+            <legend>{t('trackEditButton.tags')}</legend>
             {tags.map((tag, index) => (
               <Field
                 key={index}
-                label={`Tag ${String(index + 1)}`}
+                label={t('trackEditButton.tag', { value: String(index + 1) })}
                 value={tag}
                 maxLength={40}
                 onChange={(event) => {
@@ -135,12 +138,12 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
                   setTags([...tags, ''])
                 }}
               >
-                Add tag
+                {t('trackEditButton.addTag')}
               </Button>
             )}
           </fieldset>
           <div>
-            <Label htmlFor={`${id}-visibility`}>Visibility</Label>
+            <Label htmlFor={`${id}-visibility`}>{t('common.visibility')}</Label>
             <Select
               id={`${id}-visibility`}
               value={visibility}
@@ -148,8 +151,8 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
                 setVisibility(event.target.value as Visibility)
               }}
             >
-              <option value="public">Public</option>
-              <option value="private">Private</option>
+              <option value="public">{t('common.public')}</option>
+              <option value="private">{t('common.private')}</option>
             </Select>
           </div>
         </fieldset>
@@ -163,10 +166,10 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
             type="submit"
             disabled={!title.trim() || save.isPending || problemType(save.error, 'upload-banned')}
           >
-            {save.isPending ? 'Saving…' : 'Save changes'}
+            {save.isPending ? t('common.saving') : t('trackEditButton.saveChanges')}
           </Button>
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         </div>
       </form>

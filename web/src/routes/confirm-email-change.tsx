@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
@@ -11,6 +12,7 @@ export const Route = createFileRoute('/confirm-email-change')({
 })
 
 function ConfirmEmailChange() {
+  const { t } = useTranslation()
   const { token } = Route.useSearch()
   const confirm = useMutation({
     mutationFn: async (value: string) =>
@@ -27,24 +29,23 @@ function ConfirmEmailChange() {
 
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="text-3xl font-bold">Confirm your new email</h1>
+      <h1 className="text-3xl font-bold">{t('confirmEmailChange.confirmYourNewEmail')}</h1>
       <div className="mt-4" role="status">
         {!token ? (
-          <p>This link is incomplete. Open the link from the email again.</p>
+          <p>{t('confirmEmailChange.thisLinkIsIncompleteOpenTheLink')}</p>
         ) : confirm.isSuccess ? (
           <p>
-            Your email address was changed.{' '}
+            {t('confirmEmailChange.yourEmailAddressWasChanged')}{' '}
             <Link to="/settings" className="text-primary underline">
-              Back to settings
+              {t('confirmEmailChange.backToSettings')}
             </Link>
           </p>
         ) : confirm.isError ? (
           <p role="alert" className="text-danger">
-            {problemMessage(confirm.error)} The link may have expired or been used already; ask for
-            a new one in your settings.
+            {problemMessage(confirm.error)} {t('confirmEmailChange.theLinkMayHaveExpiredOrBeen')}
           </p>
         ) : (
-          <p>Confirming your new email…</p>
+          <p>{t('confirmEmailChange.confirmingYourNewEmail')}</p>
         )}
       </div>
     </div>

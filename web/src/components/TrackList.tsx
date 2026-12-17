@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { Track } from '../api/generated'
@@ -46,6 +47,7 @@ interface Props {
  * Keyboard: Tab through the controls, or the arrow keys between the title links.
  */
 export function TrackList({ tracks, label, source, rowKey, details, canPlay, actions }: Props) {
+  const { t } = useTranslation()
   const positions = new Map<number, number>()
   const queue = tracks.flatMap((track, index) => {
     if (canPlay && !canPlay(track)) return []
@@ -104,7 +106,7 @@ export function TrackList({ tracks, label, source, rowKey, details, canPlay, act
             {position !== undefined && (
               <button
                 type="button"
-                aria-label={`${isPlaying ? 'Pause' : 'Play'} ${track.title}`}
+                aria-label={`${isPlaying ? t('common.pause') : t('common.play')} ${track.title}`}
                 onClick={() => {
                   if (isRow) togglePlay()
                   else playQueue(queue, position, source)

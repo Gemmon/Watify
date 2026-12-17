@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import {
   useInfiniteQuery,
   useMutation,
@@ -38,6 +39,7 @@ export const Route = createFileRoute('/uploads')({
 })
 
 function MyUploads() {
+  const { t } = useTranslation()
   const owner = useCurrentUserId()
   const drafts = useUpload((view) => view.activeDrafts)
   const handoffs = useUpload((view) => view.handoffs)
@@ -127,7 +129,7 @@ function MyUploads() {
               action.mutate({ id, operation: 'publish', owner })
             }}
           >
-            Publish
+            {t('common.publish')}
           </Button>
         )}
         {discard && (
@@ -139,7 +141,7 @@ function MyUploads() {
               action.mutate({ id, operation: 'discard', owner })
             }}
           >
-            Discard
+            {t('uploads.discard')}
           </Button>
         )}
       </div>
@@ -149,12 +151,12 @@ function MyUploads() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">My uploads</h1>
+        <h1 className="text-3xl font-bold">{t('uploads.myUploads')}</h1>
         <Button asChild variant="outline">
-          <Link to="/upload">Upload a track</Link>
+          <Link to="/upload">{t('uploads.uploadATrack')}</Link>
         </Button>
       </div>
-      {uploads.isPending && <p role="status">Loading…</p>}
+      {uploads.isPending && <p role="status">{t('common.loading')}</p>}
       <FormError message={uploads.isError ? problemMessage(uploads.error) : null} />
       {isTermsProblem(action.error) ? (
         <TermsPrompt onAccepted={action.reset} />
@@ -163,7 +165,7 @@ function MyUploads() {
       )}
       {unlisted.length > 0 && (
         <ul
-          aria-label="Active transfers"
+          aria-label={t('uploads.activeTransfers')}
           className="divide-y divide-border rounded-2xl border border-border bg-surface"
         >
           {unlisted.map((draft) => (
@@ -184,7 +186,7 @@ function MyUploads() {
       {tracks.length > 0 && (
         <TrackList
           tracks={tracks}
-          label="Uploaded tracks"
+          label={t('uploads.uploadedTracks')}
           source="track"
           rowKey={(track) => track.id}
           canPlay={(track) => trackActions(track.status, false).play}
@@ -198,7 +200,7 @@ function MyUploads() {
         />
       )}
       {uploads.isSuccess && tracks.length === 0 && unlisted.length === 0 && (
-        <EmptyState icon="upload" text="You haven’t uploaded any tracks yet." />
+        <EmptyState icon="upload" text={t('uploads.empty')} />
       )}
       {uploads.hasNextPage && (
         <Button
@@ -206,7 +208,7 @@ function MyUploads() {
           disabled={uploads.isFetchingNextPage}
           onClick={() => void uploads.fetchNextPage()}
         >
-          {uploads.isFetchingNextPage ? 'Loading…' : 'Load more'}
+          {uploads.isFetchingNextPage ? t('common.loading') : t('uploads.loadMore')}
         </Button>
       )}
     </div>

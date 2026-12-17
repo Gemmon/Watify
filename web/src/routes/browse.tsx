@@ -1,3 +1,5 @@
+import { formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { listBpmBuckets, listGenres, listTracks } from '../api/generated'
@@ -18,6 +20,7 @@ const linkClass =
 
 /** Genre and BPM browse (D-020): the genre tree and BPM buckets narrow one list of tracks. */
 function Browse() {
+  const { t } = useTranslation()
   const params = Route.useSearch()
   const genres = useQuery({
     queryKey: ['genres'],
@@ -40,9 +43,9 @@ function Browse() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Browse</h1>
-      <nav aria-label="Genres" className="mt-4">
-        <h2 className="text-xl font-semibold">Genres</h2>
+      <h1 className="text-3xl font-bold">{t('browse.browse')}</h1>
+      <nav aria-label={t('browse.genres')} className="mt-4">
+        <h2 className="text-xl font-semibold">{t('browse.genres')}</h2>
         <ul className="mt-2 flex flex-wrap gap-2 text-sm">
           <li>
             <Link
@@ -54,7 +57,7 @@ function Browse() {
               data-current={!params.genre}
               className={linkClass}
             >
-              All genres
+              {t('browse.allGenres')}
             </Link>
           </li>
           {(genres.data ?? []).map((entry) => (
@@ -69,15 +72,17 @@ function Browse() {
                 data-current={params.genre === entry.genre && !params.style}
                 className={linkClass}
               >
-                {entry.genre} ({entry.track_count})
+                {entry.genre} ({formatNumber(entry.track_count)})
               </Link>
             </li>
           ))}
         </ul>
       </nav>
       {params.genre && styles.length > 0 && (
-        <nav aria-label="Styles" className="mt-4">
-          <h2 className="text-xl font-semibold">Styles in {params.genre}</h2>
+        <nav aria-label={t('browse.styles')} className="mt-4">
+          <h2 className="text-xl font-semibold">
+            {t('browse.stylesIn')} {params.genre}
+          </h2>
           <ul className="mt-2 flex flex-wrap gap-2 text-sm">
             {styles.map((entry) => (
               <li key={entry.style}>
@@ -87,15 +92,15 @@ function Browse() {
                   data-current={params.style === entry.style}
                   className={linkClass}
                 >
-                  {entry.style} ({entry.track_count})
+                  {entry.style} ({formatNumber(entry.track_count)})
                 </Link>
               </li>
             ))}
           </ul>
         </nav>
       )}
-      <nav aria-label="BPM" className="mt-4">
-        <h2 className="text-xl font-semibold">BPM</h2>
+      <nav aria-label={t('browse.bpm')} className="mt-4">
+        <h2 className="text-xl font-semibold">{t('browse.bpm')}</h2>
         <ul className="mt-2 flex flex-wrap gap-2 text-sm">
           <li>
             <Link
@@ -107,7 +112,7 @@ function Browse() {
               data-current={params.bpm_min === undefined && params.bpm_max === undefined}
               className={linkClass}
             >
-              Any BPM
+              {t('browse.anyBpm')}
             </Link>
           </li>
           {(buckets.data ?? []).map((bucket) => (
@@ -126,7 +131,7 @@ function Browse() {
                 }
                 className={linkClass}
               >
-                {bucket.label} ({bucket.track_count})
+                {bucket.label} ({formatNumber(bucket.track_count)})
               </Link>
             </li>
           ))}
@@ -138,6 +143,7 @@ function Browse() {
 }
 
 function BrowseResults({ params }: { params: BrowseParams }) {
+  const { t } = useTranslation()
   const tracks = useInfiniteQuery({
     queryKey: ['browse', params],
     initialPageParam: null as string | null,
@@ -153,7 +159,7 @@ function BrowseResults({ params }: { params: BrowseParams }) {
   if (tracks.isPending) {
     return (
       <p className="mt-6" role="status">
-        Loading…
+        {t('common.loading')}
       </p>
     )
   }
@@ -166,15 +172,15 @@ function BrowseResults({ params }: { params: BrowseParams }) {
   }
   const items = tracks.data.pages.flatMap((page) => page.items)
   return (
-    <section aria-label="Tracks" className="mt-6">
-      <h2 className="text-xl font-semibold">Tracks</h2>
+    <section aria-label={t('common.tracks')} className="mt-6">
+      <h2 className="text-xl font-semibold">{t('common.tracks')}</h2>
       {items.length === 0 ? (
         <div className="mt-3">
-          <EmptyState icon="music" text="No tracks here yet. Try another genre or tempo." />
+          <EmptyState icon="music" text={t('browse.empty')} />
         </div>
       ) : (
         <div className="mt-2">
-          <TrackList tracks={items} label="Browse results" source="search" />
+          <TrackList tracks={items} label={t('browse.browseResults')} source="search" />
         </div>
       )}
       {tracks.hasNextPage && (
@@ -186,7 +192,7 @@ function BrowseResults({ params }: { params: BrowseParams }) {
             void tracks.fetchNextPage()
           }}
         >
-          Show more
+          {t('common.showMore')}
         </Button>
       )}
     </section>

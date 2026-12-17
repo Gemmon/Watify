@@ -1,3 +1,4 @@
+import { translate } from '../i18n'
 import { getTrackStream, type EndReason } from '../api/generated'
 import { flushListens, flushOnPageHide, queueEnd, queueStart } from './listens'
 import {
@@ -102,7 +103,11 @@ async function setSource(seq: number, trackId: string, startAt: number): Promise
   } catch {
     if (seq !== loadSeq) return false
     wantPlay = false
-    set({ loading: false, playing: false, error: 'This track cannot be played right now.' })
+    set({
+      loading: false,
+      playing: false,
+      error: translate('controller.thisTrackCannotBePlayedRightNow'),
+    })
     return false
   }
 }
@@ -133,7 +138,11 @@ function recover() {
   if (!audio || !loadedTrackId) return
   if (recoveries >= MAX_RECOVERIES) {
     wantPlay = false
-    set({ loading: false, playing: false, error: 'Playback stopped: the track could not load.' })
+    set({
+      loading: false,
+      playing: false,
+      error: translate('controller.playbackStoppedTheTrackCouldNotLoad'),
+    })
     return
   }
   recoveries += 1
@@ -266,7 +275,11 @@ export async function play() {
     // AbortError: a new source replaced this one. NotSupportedError: `error` handles it.
     if (error instanceof DOMException && error.name === 'NotAllowedError') {
       wantPlay = false
-      set({ playing: false, loading: false, error: 'Press play to start listening.' })
+      set({
+        playing: false,
+        loading: false,
+        error: translate('controller.pressPlayToStartListening'),
+      })
     }
   }
 }

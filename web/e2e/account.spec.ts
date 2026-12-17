@@ -110,7 +110,7 @@ test.describe('report, moderate and block', () => {
         name: `Report on comment: ${spam}`,
         exact: true,
       })
-      await expect(report).toContainText('spam')
+      await expect(report).toContainText('Spam')
       await expect(report).toContainText('Advertising in the comments')
       await report.getByRole('link', { name: 'Manage user' }).click()
       await expect(adminPage.getByRole('heading', { name: authorName })).toBeVisible()

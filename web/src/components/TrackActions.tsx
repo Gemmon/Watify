@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type SyntheticEvent } from 'react'
 import {
@@ -24,6 +25,7 @@ import { Select } from './ui/select'
 const likedIdsKey = ['me', 'liked-ids'] as const
 
 export function LikeButton({ trackId, likes }: { trackId: string; likes: number }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const liked = useLikedIds()
   const isLiked = liked.data?.has(trackId) ?? false
@@ -71,7 +73,7 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
     <div>
       <IconButton
         icon="heart"
-        label={isLiked ? 'Liked' : 'Like'}
+        label={isLiked ? t('trackActions.liked') : t('trackActions.like')}
         aria-pressed={isLiked}
         disabled={liked.isPending || pending}
         onClick={() => {
@@ -89,6 +91,7 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
 }
 
 export function FollowButton({ userId }: { userId: string }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const profile = useProfile(userId)
   const following = profile.data?.followed_by_me ?? false
@@ -109,7 +112,7 @@ export function FollowButton({ userId }: { userId: string }) {
     <div>
       <IconButton
         icon={following ? 'following' : 'follow'}
-        label={following ? 'Following' : 'Follow'}
+        label={following ? t('trackActions.following') : t('trackActions.follow')}
         aria-pressed={following}
         iconClassName="fill-none"
         disabled={profile.isPending || toggle.isPending}
@@ -130,6 +133,7 @@ const NEW_PLAYLIST = '__new'
 
 /** The button that opens the playlist choice in a dialog. */
 export function AddToPlaylistButton({ trackId }: { trackId: string }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const close = () => {
     setOpen(false)
@@ -138,14 +142,14 @@ export function AddToPlaylistButton({ trackId }: { trackId: string }) {
     <>
       <IconButton
         icon="playlistAdd"
-        label="Add to playlist"
+        label={t('trackActions.addToPlaylist')}
         aria-haspopup="dialog"
         onClick={() => {
           setOpen(true)
         }}
       />
       {open && (
-        <Dialog title="Add to a playlist" onClose={close}>
+        <Dialog title={t('trackActions.addToAPlaylist')} onClose={close}>
           <AddToPlaylist trackId={trackId} onClose={close} />
         </Dialog>
       )}
@@ -155,6 +159,7 @@ export function AddToPlaylistButton({ trackId }: { trackId: string }) {
 
 /** Add a track to one of the caller's playlists, or to a new one made on the spot. */
 function AddToPlaylist({ trackId, onClose }: { trackId: string; onClose: () => void }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const selectId = useId()
   const nameId = useId()
@@ -206,17 +211,19 @@ function AddToPlaylist({ trackId, onClose }: { trackId: string; onClose: () => v
   if (add.isSuccess) {
     return (
       <>
-        <p role="status">Added to {add.data.title}.</p>
+        <p role="status">
+          {t('trackActions.addedTo')} {add.data.title}.
+        </p>
         <Button type="button" onClick={onClose}>
-          Close
+          {t('common.close')}
         </Button>
       </>
     )
   }
   return (
-    <form onSubmit={submit} className="space-y-3" aria-label="Add to a playlist">
+    <form onSubmit={submit} className="space-y-3" aria-label={t('trackActions.addToAPlaylist')}>
       <div>
-        <Label htmlFor={selectId}>Playlist</Label>
+        <Label htmlFor={selectId}>{t('trackActions.playlist')}</Label>
         <Select
           id={selectId}
           value={selected}
@@ -230,12 +237,12 @@ function AddToPlaylist({ trackId, onClose }: { trackId: string; onClose: () => v
               {playlist.title}
             </option>
           ))}
-          <option value={NEW_PLAYLIST}>New playlist…</option>
+          <option value={NEW_PLAYLIST}>{t('trackActions.newPlaylist')}</option>
         </Select>
       </div>
       {creating && (
         <div>
-          <Label htmlFor={nameId}>New playlist name</Label>
+          <Label htmlFor={nameId}>{t('trackActions.newPlaylistName')}</Label>
           <Input
             id={nameId}
             value={name}
@@ -256,15 +263,17 @@ function AddToPlaylist({ trackId, onClose }: { trackId: string; onClose: () => v
           />
         ) : (
           <p role="alert" className="text-sm text-danger">
-            {conflict ? 'That track is already in this playlist.' : problemMessage(add.error)}
+            {conflict
+              ? t('trackActions.thatTrackIsAlreadyInThisPlaylist')
+              : problemMessage(add.error)}
           </p>
         ))}
       <div className="flex gap-2">
         <Button type="submit" disabled={add.isPending || playlists.isPending}>
-          Add
+          {t('trackActions.add')}
         </Button>
         <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
+          {t('common.cancel')}
         </Button>
       </div>
     </form>

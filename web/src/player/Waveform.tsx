@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { usePrefersReducedMotion } from '../lib/reduced-motion'
 import { useTheme } from '../lib/theme'
@@ -28,6 +29,7 @@ interface Props {
  * prefers-reduced-motion, where it steps once a second.
  */
 export function Waveform({ trackId, durationMs, currentMs, playing, disabled = false }: Props) {
+  const { t } = useTranslation()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const reducedMotion = usePrefersReducedMotion()
   const dark = useTheme((state) => state.dark)
@@ -165,11 +167,14 @@ export function Waveform({ trackId, durationMs, currentMs, playing, disabled = f
       role="slider"
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled || undefined}
-      aria-label="Seek"
+      aria-label={t('waveform.seek')}
       aria-valuemin={0}
       aria-valuemax={Math.round(durationMs / 1000)}
       aria-valuenow={Math.round(currentMs / 1000)}
-      aria-valuetext={`${formatTime(currentMs)} of ${formatTime(durationMs)}`}
+      aria-valuetext={t('waveform.position', {
+        value: formatTime(currentMs),
+        value2: formatTime(durationMs),
+      })}
       onPointerDown={disabled ? undefined : onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

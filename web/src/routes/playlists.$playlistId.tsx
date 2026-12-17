@@ -1,3 +1,5 @@
+import { formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { getPlaylist, listPlaylistTracks, removePlaylistTrack } from '../api/generated'
@@ -19,6 +21,7 @@ export const Route = createFileRoute('/playlists/$playlistId')({ component: Play
 const PAGE_SIZE = 50
 
 function PlaylistPage() {
+  const { t } = useTranslation()
   const { playlistId } = Route.useParams()
   const queryClient = useQueryClient()
   const me = useCurrentUserId()
@@ -52,7 +55,7 @@ function PlaylistPage() {
     },
   })
 
-  if (playlist.isPending) return <p role="status">Loading…</p>
+  if (playlist.isPending) return <p role="status">{t('common.loading')}</p>
   if (playlist.isError) {
     return (
       <p role="alert" className="text-danger">
@@ -87,12 +90,16 @@ function PlaylistPage() {
         backdrop={<Cover trackId={data.id} url={null} className="size-full" />}
         facts={
           <>
-            <Fact name="Tracks">{data.track_count}</Fact>
-            {data.visibility === 'private' && <Fact name="Visibility">Private</Fact>}
+            <Fact name={t('playlists.factsTracks')}>{formatNumber(data.track_count)}</Fact>
+            {data.visibility === 'private' && (
+              <Fact name={t('playlists.factsVisibility')}>{t('common.private')}</Fact>
+            )}
           </>
         }
       >
-        {data.removed && <p className="text-danger">A moderator removed this playlist.</p>}
+        {data.removed && (
+          <p className="text-danger">{t('playlists.aModeratorRemovedThisPlaylist')}</p>
+        )}
         <div className="flex items-center gap-2">
           <PlayAllButton tracks={tracks} source="playlist" loadAll={loadAll} />
           {me !== null && !owned && (
@@ -105,7 +112,7 @@ function PlaylistPage() {
       </Hero>
       {entries.isPending ? (
         <p className="mt-4" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : entries.isError ? (
         <p className="mt-4 text-danger" role="alert">
@@ -113,10 +120,10 @@ function PlaylistPage() {
         </p>
       ) : items.length === 0 ? (
         <div className="mt-6">
-          <EmptyState icon="playlistAdd" text="This playlist is empty.">
+          <EmptyState icon="playlistAdd" text={t('playlists.empty')}>
             {owned && (
               <Button asChild variant="outline">
-                <Link to="/browse">Browse music</Link>
+                <Link to="/browse">{t('playlists.browseMusic')}</Link>
               </Button>
             )}
           </EmptyState>
@@ -125,7 +132,7 @@ function PlaylistPage() {
         <div className="mt-6">
           <TrackList
             tracks={tracks}
-            label="Playlist tracks"
+            label={t('playlists.playlistTracks')}
             source="playlist"
             actions={
               owned
@@ -133,7 +140,7 @@ function PlaylistPage() {
                     <IconButton
                       variant="ghost"
                       icon="close"
-                      label={`Remove ${track.title} from the playlist`}
+                      label={t('playlists.removeFromThePlaylist', { value: track.title })}
                       disabled={remove.isPending}
                       onClick={() => {
                         const entry = items[index]
@@ -160,7 +167,7 @@ function PlaylistPage() {
             void entries.fetchNextPage()
           }}
         >
-          Show more
+          {t('common.showMore')}
         </Button>
       )}
     </>

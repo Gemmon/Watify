@@ -1,13 +1,14 @@
-const compact = new Intl.NumberFormat('en', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-})
-const full = new Intl.NumberFormat('en')
+import { currentLanguage, translate } from '../i18n'
+import { formatNumber } from './format'
 
 export function formatCompactCount(count: number): string {
-  return compact.format(count).replace('K', 'k')
+  const number = formatNumber(count, { notation: 'compact', maximumFractionDigits: 1 })
+  return currentLanguage() === 'en' ? number.replace('K', 'k') : number
 }
 
-export function formatTrackCount(count: number, unit: 'play' | 'like'): string {
-  return `${full.format(count)} ${unit}${count === 1 ? '' : 's'}`
+export function formatTrackCount(count: number, unit: 'play' | 'like', compact = false): string {
+  return translate('trackCounts.' + unit, {
+    count,
+    number: compact ? formatCompactCount(count) : formatNumber(count),
+  })
 }

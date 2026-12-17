@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState, type SubmitEvent } from 'react'
@@ -14,6 +15,7 @@ export const Route = createFileRoute('/reset-password')({
 })
 
 function ResetPassword() {
+  const { t } = useTranslation()
   const { token } = Route.useSearch()
   const [password, setPassword] = useState('')
   const reset = useMutation({
@@ -29,11 +31,11 @@ function ResetPassword() {
   if (!token) {
     return (
       <div className="mx-auto max-w-sm">
-        <h1 className="text-3xl font-bold">Choose a new password</h1>
+        <h1 className="text-3xl font-bold">{t('resetPassword.chooseANewPassword')}</h1>
         <p className="mt-4" role="alert">
-          This link is incomplete.{' '}
+          {t('resetPassword.thisLinkIsIncomplete')}{' '}
           <Link to="/forgot-password" className="text-primary underline">
-            Ask for a new reset link
+            {t('resetPassword.askForANewResetLink')}
           </Link>
         </p>
       </div>
@@ -42,12 +44,12 @@ function ResetPassword() {
 
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="text-3xl font-bold">Choose a new password</h1>
+      <h1 className="text-3xl font-bold">{t('resetPassword.chooseANewPassword')}</h1>
       {reset.isSuccess ? (
         <p className="mt-4" role="status">
-          Your password is changed and every device is signed out.{' '}
+          {t('resetPassword.yourPasswordIsChangedAndEveryDevice')}{' '}
           <Link to="/login" className="text-primary underline">
-            Log in
+            {t('common.logIn')}
           </Link>
         </p>
       ) : (
@@ -56,7 +58,7 @@ function ResetPassword() {
           className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-5"
         >
           <Field
-            label="New password"
+            label={t('resetPassword.newPassword')}
             type="password"
             autoComplete="new-password"
             required
@@ -73,7 +75,7 @@ function ResetPassword() {
             className="w-full"
             disabled={!passwordIsValid(password) || reset.isPending}
           >
-            {reset.isPending ? 'Saving…' : 'Set new password'}
+            {reset.isPending ? t('common.saving') : t('resetPassword.setNewPassword')}
           </Button>
         </form>
       )}

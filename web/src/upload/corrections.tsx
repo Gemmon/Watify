@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useId, useState, type SubmitEvent } from 'react'
 import { listGenres, putTrackOverrides, type OverridesRequest, type Track } from '../api/generated'
@@ -17,6 +18,7 @@ export function BpmButtons({
   track: Track
   onChanged: (track: Track) => void
 }) {
+  const { t } = useTranslation()
   const correct = useCorrections(track.id, onChanged)
   const disabled = correct.isPending || track.effective.bpm == null
   return (
@@ -30,7 +32,7 @@ export function BpmButtons({
           correct.mutate({ bpm_action: 'half' })
         }}
       >
-        Half BPM
+        {t('corrections.halfBpm')}
       </Button>
       <Button
         type="button"
@@ -41,7 +43,7 @@ export function BpmButtons({
           correct.mutate({ bpm_action: 'double' })
         }}
       >
-        Double BPM
+        {t('corrections.doubleBpm')}
       </Button>
       {correct.isError && <FormError message={problemMessage(correct.error)} />}
     </span>
@@ -56,6 +58,7 @@ export function CorrectionForm({
   track: Track
   onChanged: (track: Track) => void
 }) {
+  const { t } = useTranslation()
   const ids = { genre: useId(), style: useId(), bpm: useId() }
   const genres = useQuery({
     queryKey: ['genres'],
@@ -93,12 +96,12 @@ export function CorrectionForm({
   return (
     <form
       onSubmit={onSubmit}
-      aria-label="Correct genre and BPM"
+      aria-label={t('corrections.correctGenreAndBpm')}
       className="mt-4 space-y-3 rounded-2xl border border-border bg-surface p-4"
     >
-      <p className="text-sm font-medium">Not right? Correct it.</p>
+      <p className="text-sm font-medium">{t('corrections.notRightCorrectIt')}</p>
       <div>
-        <Label htmlFor={ids.genre}>Genre</Label>
+        <Label htmlFor={ids.genre}>{t('common.genre')}</Label>
         <Select
           id={ids.genre}
           value={genre}
@@ -106,7 +109,7 @@ export function CorrectionForm({
             setGenre(event.target.value)
           }}
         >
-          <option value="">Not set</option>
+          <option value="">{t('corrections.notSet')}</option>
           {options.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -115,7 +118,7 @@ export function CorrectionForm({
         </Select>
       </div>
       <div>
-        <Label htmlFor={ids.style}>Style</Label>
+        <Label htmlFor={ids.style}>{t('corrections.style')}</Label>
         <Input
           id={ids.style}
           maxLength={60}
@@ -126,7 +129,7 @@ export function CorrectionForm({
         />
       </div>
       <div>
-        <Label htmlFor={ids.bpm}>BPM</Label>
+        <Label htmlFor={ids.bpm}>{t('corrections.bpm')}</Label>
         <Input
           id={ids.bpm}
           type="number"
@@ -142,7 +145,7 @@ export function CorrectionForm({
       </div>
       {correct.isError && <FormError message={problemMessage(correct.error)} />}
       <Button type="submit" disabled={correct.isPending}>
-        {correct.isPending ? 'Saving…' : 'Save corrections'}
+        {correct.isPending ? t('common.saving') : t('corrections.saveCorrections')}
       </Button>
     </form>
   )

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
@@ -16,15 +17,17 @@ export const Route = createFileRoute('/admin/users/')({
 })
 
 function UsersPage() {
+  const { t } = useTranslation()
   return (
     <>
-      <h1 className="text-3xl font-bold">User directory</h1>
+      <h1 className="text-3xl font-bold">{t('adminUsersIndex.userDirectory')}</h1>
       <AdminPage>{(adminId) => <Directory key={adminId} adminId={adminId} />}</AdminPage>
     </>
   )
 }
 
 function Directory({ adminId }: { adminId: string }) {
+  const { t } = useTranslation()
   const statusId = useId()
   const roleId = useId()
   const [term, setTerm] = useState('')
@@ -56,7 +59,7 @@ function Directory({ adminId }: { adminId: string }) {
   return (
     <>
       <Link to="/admin/moderation" className="mt-3 inline-block text-primary underline">
-        Moderation queue
+        {t('adminUsersIndex.moderationQueue')}
       </Link>
       <form
         className="mt-4 grid max-w-3xl gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end"
@@ -66,7 +69,7 @@ function Directory({ adminId }: { adminId: string }) {
         }}
       >
         <Field
-          label="Name or exact email"
+          label={t('adminUsersIndex.nameOrExactEmail')}
           type="search"
           autoComplete="off"
           maxLength={320}
@@ -76,7 +79,7 @@ function Directory({ adminId }: { adminId: string }) {
           }}
         />
         <div>
-          <Label htmlFor={statusId}>Status</Label>
+          <Label htmlFor={statusId}>{t('common.status')}</Label>
           <Select
             id={statusId}
             value={status}
@@ -84,14 +87,14 @@ function Directory({ adminId }: { adminId: string }) {
               setStatus(event.target.value as Status | '')
             }}
           >
-            <option value="">All statuses</option>
-            <option value="active">Active</option>
-            <option value="banned">Banned or suspended</option>
-            <option value="deleted">Deleted</option>
+            <option value="">{t('adminUsersIndex.allStatuses')}</option>
+            <option value="active">{t('adminUsersIndex.active')}</option>
+            <option value="banned">{t('adminUsersIndex.bannedOrSuspended')}</option>
+            <option value="deleted">{t('adminUsersIndex.deleted')}</option>
           </Select>
         </div>
         <div>
-          <Label htmlFor={roleId}>Role</Label>
+          <Label htmlFor={roleId}>{t('adminUsersIndex.role')}</Label>
           <Select
             id={roleId}
             value={role}
@@ -99,25 +102,25 @@ function Directory({ adminId }: { adminId: string }) {
               setRole(event.target.value as Role | '')
             }}
           >
-            <option value="">All roles</option>
-            <option value="user">User</option>
-            <option value="admin">Admin</option>
+            <option value="">{t('adminUsersIndex.allRoles')}</option>
+            <option value="user">{t('adminUsersIndex.user')}</option>
+            <option value="admin">{t('adminUsersIndex.admin')}</option>
           </Select>
         </div>
-        <Button type="submit">Search</Button>
+        <Button type="submit">{t('common.search')}</Button>
       </form>
       {users.isPending ? (
         <p className="mt-4" role="status">
-          Loading users…
+          {t('adminUsersIndex.loadingUsers')}
         </p>
       ) : users.isError ? (
         <p className="mt-4 text-danger" role="alert">
           {problemMessage(users.error)}
         </p>
       ) : items.length === 0 ? (
-        <p className="mt-4">No matching users.</p>
+        <p className="mt-4">{t('adminUsersIndex.noMatchingUsers')}</p>
       ) : (
-        <ul className="mt-4 divide-y divide-border" aria-label="Users">
+        <ul className="mt-4 divide-y divide-border" aria-label={t('adminUsersIndex.users')}>
           {items.map((user) => (
             <li key={user.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <div className="min-w-0">
@@ -131,7 +134,8 @@ function Directory({ adminId }: { adminId: string }) {
                 {user.email && <p className="text-sm wrap-anywhere">{user.email}</p>}
               </div>
               <p className="text-sm text-muted-foreground">
-                {user.banned_until ? 'suspended' : user.status} · {user.role}
+                {t('moderation.' + (user.banned_until ? 'suspended' : user.status))} ·{' '}
+                {t('moderation.' + user.role)}
               </p>
             </li>
           ))}
@@ -146,7 +150,7 @@ function Directory({ adminId }: { adminId: string }) {
             void users.fetchNextPage()
           }}
         >
-          Show more users
+          {t('adminUsersIndex.showMoreUsers')}
         </Button>
       )}
     </>

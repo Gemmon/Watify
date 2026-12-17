@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useId, useState, type SyntheticEvent } from 'react'
@@ -21,6 +22,7 @@ export const Route = createFileRoute('/library')({
 
 /** Your likes and your playlists. */
 function Library() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const nameId = useId()
   const [name, setName] = useState('')
@@ -45,17 +47,17 @@ function Library() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Library</h1>
+      <h1 className="text-3xl font-bold">{t('library.library')}</h1>
       <Link to="/uploads" className="mt-3 inline-block text-primary underline">
-        My uploads
+        {t('library.myUploads')}
       </Link>
       <form
         onSubmit={submit}
-        aria-label="New playlist"
+        aria-label={t('library.newPlaylist')}
         className="mt-6 space-y-3 rounded-2xl border border-border bg-surface p-5"
       >
         <div>
-          <Label htmlFor={nameId}>New playlist name</Label>
+          <Label htmlFor={nameId}>{t('library.newPlaylistName')}</Label>
           <div className="flex items-center gap-2">
             <Input
               id={nameId}
@@ -70,7 +72,7 @@ function Library() {
               type="submit"
               variant="primary"
               icon="plus"
-              label="Create playlist"
+              label={t('library.createPlaylist')}
               disabled={create.isPending}
             />
           </div>
@@ -90,11 +92,11 @@ function Library() {
       </form>
       <section aria-labelledby="my-playlists" className="mt-8">
         <h2 id="my-playlists" className="text-xl font-semibold">
-          Your playlists
+          {t('library.yourPlaylists')}
         </h2>
         {playlists.isPending ? (
           <p className="mt-2" role="status">
-            Loading…
+            {t('common.loading')}
           </p>
         ) : playlists.isError ? (
           <p className="mt-2 text-danger" role="alert">
@@ -102,9 +104,9 @@ function Library() {
           </p>
         ) : (
           <div className="mt-3 space-y-3">
-            <PlaylistGrid playlists={playlists.data} label="Your playlists" withLikes />
+            <PlaylistGrid playlists={playlists.data} label={t('library.yourPlaylists')} withLikes />
             {playlists.data.length === 0 && (
-              <EmptyState icon="playlistAdd" text="No playlists yet. Name your first one above." />
+              <EmptyState icon="playlistAdd" text={t('library.empty')} />
             )}
           </div>
         )}

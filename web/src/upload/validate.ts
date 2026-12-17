@@ -1,3 +1,5 @@
+import { formatNumber } from '../lib/format'
+import { translate } from '../i18n'
 /** Client-side checks before an upload starts (D-017); the API checks again after the PUT. */
 
 export const MAX_AUDIO_BYTES = 200 * 1024 * 1024
@@ -10,24 +12,32 @@ export function isAudioType(type: string): boolean {
 }
 
 export function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  return `${String(Math.max(1, Math.round(bytes / 1024)))} KB`
+  if (bytes >= 1024 * 1024)
+    return translate('validate.megabytes', {
+      value: formatNumber(bytes / (1024 * 1024), {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }),
+    })
+  return translate('validate.kilobytes', {
+    value: formatNumber(Math.max(1, Math.round(bytes / 1024))),
+  })
 }
 
 /** A sentence when the file cannot be uploaded, or null when it can. */
 export function checkAudioFile(file: { type: string; size: number }): string | null {
-  if (!isAudioType(file.type)) return 'Choose an audio file (MP3, WAV, FLAC, AAC, OGG and so on).'
-  if (file.size === 0) return 'That file is empty.'
+  if (!isAudioType(file.type)) return translate('validate.chooseAnAudioFileMp3WavFlac')
+  if (file.size === 0) return translate('validate.thatFileIsEmpty')
   if (file.size > MAX_AUDIO_BYTES) {
-    return `That file is ${formatBytes(file.size)}; the limit is 200 MB.`
+    return translate('validate.fileTooLarge', { value: formatBytes(file.size) })
   }
   return null
 }
 
 export function checkCoverFile(file: { type: string; size: number }): string | null {
   if (!(COVER_TYPES as readonly string[]).includes(file.type)) {
-    return 'The cover must be a JPEG, PNG or WebP image.'
+    return translate('validate.theCoverMustBeAJpegPng')
   }
-  if (file.size > MAX_COVER_BYTES) return 'The cover must be 10 MB or smaller.'
+  if (file.size > MAX_COVER_BYTES) return translate('validate.theCoverMustBe10MbOr')
   return null
 }

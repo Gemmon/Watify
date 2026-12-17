@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
@@ -11,6 +12,7 @@ export const Route = createFileRoute('/verify-email')({
 })
 
 function VerifyEmail() {
+  const { t } = useTranslation()
   const { token } = Route.useSearch()
   const verify = useMutation({
     mutationFn: async (value: string) =>
@@ -27,24 +29,23 @@ function VerifyEmail() {
 
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="text-3xl font-bold">Confirm your email</h1>
+      <h1 className="text-3xl font-bold">{t('verifyEmail.confirmYourEmail')}</h1>
       <div className="mt-4" role="status">
         {!token ? (
-          <p>This link is incomplete. Open the link from the email again.</p>
+          <p>{t('verifyEmail.thisLinkIsIncompleteOpenTheLink')}</p>
         ) : verify.isSuccess ? (
           <p>
-            Your email is confirmed.{' '}
+            {t('verifyEmail.yourEmailIsConfirmed')}{' '}
             <Link to="/login" className="text-primary underline">
-              Log in
+              {t('common.logIn')}
             </Link>
           </p>
         ) : verify.isError ? (
           <p role="alert" className="text-danger">
-            {problemMessage(verify.error)} The link may have expired or been used already; sign up
-            again to get a new one.
+            {problemMessage(verify.error)} {t('verifyEmail.theLinkMayHaveExpiredOrBeen')}
           </p>
         ) : (
-          <p>Confirming your email…</p>
+          <p>{t('verifyEmail.confirmingYourEmail')}</p>
         )}
       </div>
     </div>

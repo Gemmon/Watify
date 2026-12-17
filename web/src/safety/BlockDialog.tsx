@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { blockUser } from '../api/generated'
@@ -22,6 +23,7 @@ export function BlockDialog({
   onClose: () => void
   onBlocked?: () => void
 }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const block = useMutation({
     mutationFn: async () => blockUser({ path: { user_id: userId }, throwOnError: true }),
@@ -32,11 +34,8 @@ export function BlockDialog({
     },
   })
   return (
-    <Dialog title={`Block ${displayName}?`} onClose={onClose}>
-      <p>
-        You will not see each other&apos;s tracks, playlists and comments, and any follows between
-        you end. You can unblock later.
-      </p>
+    <Dialog title={t('blockDialog.block', { value: displayName })} onClose={onClose}>
+      <p>{t('blockDialog.youWillNotSeeEachOtherApos')}</p>
       <FormError message={block.isError ? problemMessage(block.error) : null} />
       <div className="flex gap-2">
         <Button
@@ -46,10 +45,10 @@ export function BlockDialog({
             block.mutate()
           }}
         >
-          Block
+          {t('blockDialog.block2')}
         </Button>
         <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
+          {t('common.cancel')}
         </Button>
       </div>
     </Dialog>
@@ -66,12 +65,13 @@ export function BlockButton({
   displayName: string
   onBlocked?: () => void
 }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   return (
     <>
       <IconButton
         icon="block"
-        label={`Block ${displayName}`}
+        label={t('blockDialog.block3', { value: displayName })}
         aria-haspopup="dialog"
         onClick={() => {
           setOpen(true)
