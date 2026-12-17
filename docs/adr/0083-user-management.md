@@ -1,8 +1,8 @@
 # D-083. User management and timed suspensions
 
-- Status: accepted scope, implementation choices for owner review
+- Status: accepted
 - Date: 2026-12-16
-- Decided by: the owner (#116), with implementation choices below
+- Decided by: the owner (#116); implementation choices approved by the owner on 2026-12-17 (PR #140)
 - Amends the CLI-only role assignment in [D-029](0029-moderation-baseline.md) and [D-043](0043-moderation-queue-and-visibility.md)
 
 ## Decision
@@ -23,4 +23,4 @@ The directory lets admins intervene before a report is filed. Timed restrictions
 
 ## Owner approval
 
-The owner needs to approve the contact address and any changes to the terms and privacy notice in #28. The login notice links to the terms, which currently contain a contact placeholder.
+On 2026-12-17 the owner approved the implementation choices above, that a suspended account's content can stay hidden up to a day past the end when its owner does not log in, and the suspension wording in the draft terms and privacy notice. The contact address and the legal texts as a whole are still approved in #28; until then the login notice links to the terms, which contain a contact placeholder.
