@@ -27,6 +27,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -86,7 +88,16 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
             }
         }
     }
-    ModalBottomSheet(onDismissRequest = viewModel::close) {
+    // Leaving the sheet with a field focused and the keyboard up made the screen below hand focus to
+    // its first text field, the comment box, and scroll to it: let go of both first.
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun leaving(then: () -> Unit) {
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+        then()
+    }
+    ModalBottomSheet(onDismissRequest = { leaving(viewModel::close) }) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -157,8 +168,8 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
             }
             state.error?.let { ErrorMessage(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = viewModel::save, enabled = enabled) { Text(if (state.isBusy) "Saving…" else "Save changes") }
-                LinkButton(onClick = viewModel::close, enabled = enabled) { Text("Cancel") }
+                Button(onClick = { leaving(viewModel::save) }, enabled = enabled) { Text(if (state.isBusy) "Saving…" else "Save changes") }
+                LinkButton(onClick = { leaving(viewModel::close) }, enabled = enabled) { Text("Cancel") }
             }
         }
     }

@@ -4,7 +4,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -27,7 +35,9 @@ class MainActivity : ComponentActivity() {
             // Nothing is drawn until the choice is read (milliseconds), so the wrong theme never flashes.
             theme?.let { choice ->
                 WatifyTheme(choice) {
-                    WatifyNavHost(container, themeViewModel)
+                    Box(Modifier.noFocusOnWindowReturn()) {
+                        WatifyNavHost(container, themeViewModel)
+                    }
                 }
             }
         }
@@ -44,4 +54,23 @@ class MainActivity : ComponentActivity() {
         // A rotation keeps the connection; without it the service lives on only while it plays.
         if (!isChangingConfigurations) (application as WatifyApp).container.musicPlayer.disconnect()
     }
+}
+
+/**
+ * When a sheet, menu or dialog closes, Android 8 and older give the screen below focus "downwards",
+ * and Compose hands it to the first thing that takes focus while touching: a text field, such as the
+ * comment box, which then scrolls into view and wakes the keyboard. In touch mode only a tap (which
+ * enters with [FocusDirection.Enter]) may focus something here; keys and D-pad switch the input mode
+ * to the keyboard, so moving focus with them works as before.
+ */
+@Composable
+private fun Modifier.noFocusOnWindowReturn(): Modifier {
+    val inputMode = LocalInputModeManager.current
+    return focusProperties {
+        onEnter = {
+            if (inputMode.inputMode == InputMode.Touch && requestedFocusDirection != FocusDirection.Enter) {
+                cancelFocusChange()
+            }
+        }
+    }.focusGroup()
 }
