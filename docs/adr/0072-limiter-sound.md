@@ -30,6 +30,7 @@ Measuring and encoding a 4-minute track now takes about 12 s on one CPU (mean of
 - Very spiky tracks lose some attack and may end up quieter than the target.
 - Busy electronic music encodes slowest: one track took 20 s.
 - Tracks processed earlier keep their sound.
+- The waveform is an estimate: the original's peaks times the gain, capped at the limiter's ceiling (0.84), since the stream is not decoded again (D-081).
 
 ## Sources
 
