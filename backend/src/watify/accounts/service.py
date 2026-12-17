@@ -126,6 +126,16 @@ async def has_accepted_current_terms(session: AsyncSession, user_id: UUID) -> bo
     return bool(accepted.scalar_one())
 
 
+async def may_upload(session: AsyncSession, user_id: UUID) -> bool:
+    """The conditions of `watify.accounts.deps.require_uploader`, for code without a request:
+    an active account, not upload-banned, that has accepted the current terms."""
+    allowed = await session.execute(
+        text("SELECT 1 FROM users WHERE id = :id AND status = 'active' AND NOT upload_banned"),
+        {"id": user_id},
+    )
+    return allowed.first() is not None and await has_accepted_current_terms(session, user_id)
+
+
 async def accept_current_terms(session: AsyncSession, user_id: UUID, terms_version: str) -> None:
     """Record that the user accepted `terms_version`, which must be the current version."""
     current = await current_terms(session)

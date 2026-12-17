@@ -3,14 +3,14 @@
 Covers draft → uploaded → processing → ready → published through the API and the
 processing hook, the rejected paths (over 200 MB, not audio, expired upload URL), the
 per-user daily quota, the terms gate, visibility, idempotent repeats, processing
-outcomes, and the stale-draft cleanup.
+outcomes, publishing without a further request (D-082), and the stale-draft cleanup.
 """
 
 import asyncio
 import time
 from collections.abc import Coroutine, Iterator
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx2 as httpx
 import pytest
@@ -26,6 +26,7 @@ from tests.conftest import (
     make_client,
     make_settings,
     s3_settings,
+    set_row,
 )
 from tests.database import needs_database
 from watify.api import create_app
@@ -79,7 +80,8 @@ def storage_of(app: FastAPI) -> Storage:
 def start_upload(client: TestClient, headers: dict[str, str], **body: Any) -> dict[str, Any]:
     payload: dict[str, Any] = {"title": "Night drive", "content_type": "audio/mpeg"}
     payload.update(body)
-    response = client.post("/tracks", json=payload, headers=headers)
+    path = "/tracks/multipart" if "size_bytes" in payload else "/tracks"
+    response = client.post(path, json=payload, headers=headers)
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -140,7 +142,7 @@ class FakeProcessor:
             for size in (512, 256):
                 self._write(cover_key(key, size), b"RIFF0000WEBP", "image/webp")
                 files.append(StoredFile("cover", cover_key(key, size), variant=str(size)))
-        return Ready(duration_ms=180_000, files=files, original_sha256="ab" * 32)
+        return Ready(duration_ms=180_000, files=files)
 
 
 async def run_processing(
@@ -402,9 +404,17 @@ class FailingProcessor:
         raise RuntimeError("ffmpeg crashed")
 
 
-def uploaded_track(app: FastAPI, client: TestClient, db: Engine) -> str:
-    owner = bearer(app, create_user(db))
-    draft = start_upload(client, owner)
+class HoldingProcessor:
+    async def process(self, track: TrackToProcess) -> Ready | Rejected:
+        del track
+        return Ready(duration_ms=180_000, hold_reason="duplicate")
+
+
+def uploaded_track(
+    app: FastAPI, client: TestClient, db: Engine, user: UUID | None = None, **body: Any
+) -> str:
+    owner = bearer(app, user or create_user(db))
+    draft = start_upload(client, owner, **body)
     assert put(draft["upload"], MP3).status_code == 200
     response = client.post(f"/tracks/{draft['track']['id']}/complete", headers=owner)
     assert response.status_code == 200
@@ -466,6 +476,173 @@ def test_processing_outcomes(
         storage.delete_prefix(track_prefix(track_id))
 
 
+def analyze_jobs(db: Engine, track_id: str) -> list[str]:
+    with db.connect() as connection:
+        return list(
+            connection.execute(
+                text(
+                    "SELECT status::text FROM procrastinate_jobs "
+                    "WHERE task_name = 'tracks.analyze_track' AND args->>'track_id' = :id"
+                ),
+                {"id": track_id},
+            ).scalars()
+        )
+
+
+def test_publish_when_ready_publishes_without_a_further_request(
+    app: FastAPI, client: TestClient, db: Engine, migrated_database_url: str
+) -> None:
+    user = create_user(db)
+    owner, other = bearer(app, user), bearer(app, create_user(db))
+    storage = storage_of(app)
+    title = f"Selfpublished {uuid4().hex}"
+    track_id = uploaded_track(app, client, db, user, title=title, publish_when_ready=True)
+    before = client.get(f"/tracks/{track_id}", headers=owner).json()
+    assert before["publish_when_ready"] is True
+    assert (before["status"], before["published_at"]) == ("uploaded", None)
+    assert client.get("/search", params={"q": title}).json()["tracks"]["items"] == []
+
+    fake = FakeProcessor(storage, db)
+    assert run(run_processing(migrated_database_url, storage, fake, track_id)) == "published"
+
+    track = client.get(f"/tracks/{track_id}", headers=other).json()
+    assert track["status"] == "published"
+    assert track["published_at"] is not None
+    # Like `status_reason`, the setting is the owner's only.
+    assert track["publish_when_ready"] is None
+    found = client.get("/search", params={"q": title}).json()["tracks"]["items"]
+    assert [item["id"] for item in found] == [track_id]
+    # The analysis is still queued, as for any ready track (D-051).
+    assert analyze_jobs(db, track_id) == ["todo"]
+
+    # The job again (a worker that died after the commit), or Publish, changes nothing.
+    assert run(run_processing(migrated_database_url, storage, fake, track_id)) == "published"
+    assert fake.seen == ["processing"]
+    again = client.post(f"/tracks/{track_id}/publish", headers=owner)
+    assert again.status_code == 200
+    assert again.json()["published_at"] == track["published_at"]
+    storage.delete_prefix(track_prefix(track_id))
+
+
+def test_a_track_waits_for_its_owner_unless_they_asked(
+    app: FastAPI, client: TestClient, db: Engine, migrated_database_url: str
+) -> None:
+    storage = storage_of(app)
+    user = create_user(db)
+    fake = FakeProcessor(storage, db)
+    for body in ({}, {"publish_when_ready": False}):
+        track_id = uploaded_track(app, client, db, user, **body)
+        assert run(run_processing(migrated_database_url, storage, fake, track_id)) == "ready"
+        track = client.get(f"/tracks/{track_id}", headers=bearer(app, user)).json()
+        assert (track["publish_when_ready"], track["published_at"]) == (False, None)
+        storage.delete_prefix(track_prefix(track_id))
+
+
+def test_held_rejected_and_failed_tracks_are_not_published_by_themselves(
+    app: FastAPI, client: TestClient, db: Engine, migrated_database_url: str
+) -> None:
+    storage = storage_of(app)
+
+    def upload() -> str:
+        return uploaded_track(app, client, db, publish_when_ready=True)
+
+    held = upload()
+    for _ in range(2):  # a repeated job does not publish it either
+        outcome = run(run_processing(migrated_database_url, storage, HoldingProcessor(), held))
+        assert outcome is TrackStatus.HELD_FOR_REVIEW
+    assert status_of(db, held) == ("held_for_review", "duplicate")
+
+    rejected = upload()
+    run(run_processing(migrated_database_url, storage, RejectingProcessor(), rejected))
+    assert status_of(db, rejected) == ("rejected", "too_long")
+
+    failing = upload()
+    for last_attempt in (False, True):
+        with pytest.raises(RuntimeError):
+            run(
+                run_processing(
+                    migrated_database_url,
+                    storage,
+                    FailingProcessor(),
+                    failing,
+                    last_attempt=last_attempt,
+                )
+            )
+    assert status_of(db, failing) == ("failed", "processing_error")
+
+    with db.connect() as connection:
+        published = connection.execute(
+            text("SELECT count(*) FROM tracks WHERE id = ANY(:ids) AND published_at IS NOT NULL"),
+            {"ids": [UUID(held), UUID(rejected), UUID(failing)]},
+        ).scalar_one()
+    assert published == 0
+    for track_id in (held, failing):
+        storage.delete_prefix(track_prefix(track_id))
+
+
+@pytest.mark.parametrize("out_of_retries", [False, True])
+def test_a_retried_job_publishes_once_it_succeeds(
+    app: FastAPI,
+    client: TestClient,
+    db: Engine,
+    migrated_database_url: str,
+    out_of_retries: bool,
+) -> None:
+    """A retry by the queue, and one by an admin after the track became `failed`."""
+    storage = storage_of(app)
+    track_id = uploaded_track(app, client, db, publish_when_ready=True)
+    with pytest.raises(RuntimeError):
+        run(
+            run_processing(
+                migrated_database_url,
+                storage,
+                FailingProcessor(),
+                track_id,
+                last_attempt=out_of_retries,
+            )
+        )
+    assert status_of(db, track_id)[0] == ("failed" if out_of_retries else "processing")
+
+    fake = FakeProcessor(storage, db)
+    assert run(run_processing(migrated_database_url, storage, fake, track_id)) == "published"
+    assert status_of(db, track_id) == ("published", None)
+    assert analyze_jobs(db, track_id) == ["todo"]
+    storage.delete_prefix(track_prefix(track_id))
+
+
+@pytest.mark.parametrize(
+    ("change", "refused"),
+    [
+        ("UPDATE users SET upload_banned = true WHERE id = :id", 403),
+        ("UPDATE users SET status = 'banned' WHERE id = :id", 401),
+        # As when a new version of the terms came out during processing.
+        ("DELETE FROM terms_acceptances WHERE user_id = :id", 403),
+    ],
+    ids=["upload-banned", "account-banned", "terms-not-accepted"],
+)
+def test_the_track_of_an_owner_who_may_not_publish_stays_ready(
+    app: FastAPI,
+    client: TestClient,
+    db: Engine,
+    migrated_database_url: str,
+    change: str,
+    refused: int,
+) -> None:
+    storage = storage_of(app)
+    user = create_user(db)
+    track_id = uploaded_track(app, client, db, user, publish_when_ready=True)
+    set_row(db, change, id=user)
+
+    fake = FakeProcessor(storage, db)
+    assert run(run_processing(migrated_database_url, storage, fake, track_id)) == "ready"
+    assert status_of(db, track_id) == ("ready", None)
+    assert analyze_jobs(db, track_id) == ["todo"]
+    # The worker and the endpoint apply the same rule.
+    by_hand = client.post(f"/tracks/{track_id}/publish", headers=bearer(app, user))
+    assert by_hand.status_code == refused
+    storage.delete_prefix(track_prefix(track_id))
+
+
 def test_stale_drafts_are_deleted_with_their_objects(
     app: FastAPI, client: TestClient, db: Engine, migrated_database_url: str
 ) -> None:
@@ -478,7 +655,11 @@ def test_stale_drafts_are_deleted_with_their_objects(
     stale_id, fresh_id = stale["track"]["id"], fresh["track"]["id"]
     with db.begin() as connection:
         connection.execute(
-            text("UPDATE tracks SET created_at = now() - interval '25 hours' WHERE id = :id"),
+            text(
+                "UPDATE tracks SET created_at = now() - interval '25 hours', "
+                "upload_expires_at = now() - interval '24 hours 45 minutes', "
+                "updated_at = now() - interval '25 hours' WHERE id = :id"
+            ),
             {"id": stale_id},
         )
 

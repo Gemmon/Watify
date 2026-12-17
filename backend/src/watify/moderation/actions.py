@@ -145,7 +145,8 @@ async def _restore(
     if target_type is TargetType.TRACK:
         current = TrackStatus(target.state)
         # A removed track that was published goes back to published; a held one, or one
-        # removed before it was ever published, goes to ready and its owner publishes.
+        # removed before it was ever published, goes to ready and its owner publishes, also
+        # when it was uploaded with `publish_when_ready` (D-082).
         back = (
             TrackStatus.PUBLISHED
             if current is TrackStatus.REMOVED and target.published_at is not None

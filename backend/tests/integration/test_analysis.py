@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from tests.conftest import BACKEND_OPTIONS, bearer, create_user, make_client, make_settings
 from tests.database import needs_database
 from tests.fake_analyzer import EMBEDDING_DIMENSIONS, FakeAnalyzer, fake_result
+from watify import queue
 from watify.api import create_app
 from watify.domain.tracks import AnalysisStatus, TrackStatus
 from watify.storage import Storage, original_key
@@ -208,6 +209,14 @@ def test_ready_comes_before_analysis_and_queues_the_analysis_job(
 
     # Ready and playable, with nothing analysed yet and the job waiting.
     assert analyze_jobs(db, track_id) == ["todo"]
+    # Behind any upload that still has to become playable (D-081).
+    queued = one(
+        db,
+        "SELECT priority FROM procrastinate_jobs WHERE task_name = 'tracks.analyze_track' "
+        "AND args->>'track_id' = CAST(:id AS text)",
+        id=track_id,
+    )
+    assert queued.priority == queue.BACKGROUND_PRIORITY
     assert counts(db, track_id) == (0, 0, 0)
     original = original_row(db, track_id)
     assert original.loudness_lufs == ORIGINAL_LUFS

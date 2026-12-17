@@ -9,9 +9,12 @@ import kotlinx.serialization.Serializable
 
 import app.watify.api.models.HTTPValidationError
 import app.watify.api.models.OverridesRequest
+import app.watify.api.models.PageTrack
 import app.watify.api.models.Problem
 import app.watify.api.models.Track
+import app.watify.api.models.TrackStatus
 import app.watify.api.models.TrackStream
+import app.watify.api.models.UploadQuota
 
 interface TracksApi {
     /**
@@ -63,6 +66,37 @@ interface TracksApi {
      */
     @GET("tracks/{track_id}/stream")
     suspend fun getTrackStream(@Path("track_id") trackId: java.util.UUID): Response<TrackStream>
+
+    /**
+     * GET me/upload-quota
+     * Your remaining uploads in the rolling 24-hour window
+     * 
+     * Responses:
+     *  - 200: Successful Response
+     *  - 401: Unauthorized
+     *
+     * @return [UploadQuota]
+     */
+    @GET("me/upload-quota")
+    suspend fun getUploadQuota(): Response<UploadQuota>
+
+    /**
+     * GET me/tracks
+     * List your uploads, newest first
+     * Includes the caller&#39;s public and private tracks in every retained state, including unpublished and removed tracks. Optionally filter by status.
+     * Responses:
+     *  - 200: Successful Response
+     *  - 400: Bad Request
+     *  - 401: Unauthorized
+     *  - 422: Unprocessable Content
+     *
+     * @param status Filter by track status (optional)
+     * @param cursor &#x60;next_cursor&#x60; from the previous page (optional)
+     * @param limit Items per page (optional, default to 20)
+     * @return [PageTrack]
+     */
+    @GET("me/tracks")
+    suspend fun listMyTracks(@Query("status") status: TrackStatus? = null, @Query("cursor") cursor: kotlin.String? = null, @Query("limit") limit: kotlin.Int? = 20): Response<PageTrack>
 
     /**
      * POST tracks/{track_id}/publish

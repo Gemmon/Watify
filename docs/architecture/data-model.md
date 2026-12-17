@@ -175,16 +175,46 @@ Every published version of the terms of use (D-029). The current version is the 
 | status | text | no | `draft` (default), `uploaded`, `processing`, `ready`, `published`, `rejected`, `failed`, `held_for_review`, `removed`; legal moves in `watify.domain.tracks.ALLOWED`, written only by `watify.tracks.service.change_status` (D-037) |
 | status_reason | text | yes | Rejection, failure or hold reason: `too_large`, `not_audio` (#9), `too_long` (#10), `processing_error`, a hold reason (#12); shown to the owner only |
 | visibility | text | no | `public` (default) or `private`; others see a track only when it is `published` and `public` (`watify.visibility`, D-037) |
+| publish_when_ready | boolean | no | Default `false`; the worker publishes the track in the transaction that makes it ready, if its owner may still upload (0010, D-082); shown to the owner only |
 | duration_ms | integer | yes | From ffprobe; not negative |
 | published_at | timestamptz | yes | Feed and "new" sort key |
 | matched_track_id | uuid | yes | Duplicate evidence; unused since D-062 (no duplicate check), kept until a contract migration; FK `tracks`, ON DELETE SET NULL |
+| upload_expires_at | timestamptz | no | For a draft: when its upload links stop working. Default 15 minutes from now; set from `UPLOAD_URL_EXPIRES_SECONDS` (0011, D-074) |
+| cover_expected | boolean | no | Default false. A cover upload link was handed out, so the server waits up to 2 minutes for the cover before it finishes the upload (0011, D-074) |
+| details_pending | boolean | no | Default false. True for a draft made while its form was still open: neither the server nor `complete` finishes it until `PATCH /tracks/{id}` sets it to false (0012, D-075) |
 | search_document | tsvector | no | Default empty; see [Search](#search) |
 | created_at | timestamptz | no | |
 | updated_at | timestamptz | no | |
 
 - Keys and indexes: GIN `tracks_search_document_idx`; GIN trigram `tracks_title_trgm_idx` on `title` and `tracks_title_unaccent_trgm_idx` on `immutable_unaccent(title)` (0006, D-049); `tracks_status_published_at_id_idx` on (`status`, `published_at` desc, `id` desc) for keyset feeds and browse; index `owner_id`; index `matched_track_id`.
 - Moderation removal is the `removed` status, not a delete, so it can be restored (`POST /admin/moderation/{id}/actions`, D-043).
-- The daily upload quota counts a user's rows by `created_at` over a rolling 24 hours, whatever their status (D-037).
+- The daily upload quota counts a user's rows by `created_at` over a rolling 24 hours, whatever their status (D-037), plus the drafts discarded in that time beyond the first 5 (D-075).
+
+### discarded_uploads
+
+A draft its owner discarded (`DELETE /tracks/{id}`, D-075), remembered for a day (0012).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| track_id | uuid | no | Primary key: the id of the deleted draft, and its storage prefix |
+| owner_id | uuid | yes | FK `users`, ON DELETE SET NULL, so the objects are still cleaned up after an account deletion |
+| created_at | timestamptz | no | When the draft was created; counted by the daily quota beyond 5 a day |
+| delete_after | timestamptz | no | 24 hours after `created_at`, or 30 minutes after the last link expired if later: the periodic `tracks.delete_stale_drafts` then deletes the prefix again (a PUT may have been running) and this row |
+
+- Keys and indexes: index `owner_id`.
+
+### multipart_uploads
+
+One row per multipart draft (0013, D-076). Received parts come from object storage. The row is removed when the upload ends.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| track_id | uuid | no | Primary key, references `tracks` with cascade deletion |
+| size_bytes | bigint | no | Expected length of the original in bytes |
+| part_size | integer | no | Length of each part except the last |
+| content_type | text | no | Media type applied to the assembled original |
+| upload_id | text | yes | Storage upload ID, set on the first signing request |
+| completed_at | timestamptz | yes | When the parts were assembled, used for the cover grace period |
 
 ### track_files
 
@@ -196,12 +226,12 @@ Every published version of the terms of use (D-029). The current version is the 
 | variant | text | yes | Cover size `512` or `256`; null for the other kinds |
 | storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4); cleared when the object is deleted (originals after 7 days). The `original` row is created with the draft (#9); the uploaded cover `cover-original` gets no row: the worker turns it into the two `cover` rows and deletes it (#10) |
 | size_bytes | bigint | yes | Set after the HEAD check at `complete` (D-017); not negative |
-| sha256 | text | yes | Lower-case hex SHA-256 of the file; on the `original` row; no longer a duplicate key since D-062 |
+| sha256 | text | yes | Lower-case hex SHA-256 of the file; no longer a duplicate key since D-062, and null on new `original` rows since D-081 |
 | fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis; never written since D-062 (no duplicate check) |
 | object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays with `sha256` |
 | delete_after | timestamptz | yes | Originals: 7 days after the analysis job ends, done or failed (D-016, D-051), since it reads the original; the periodic `tracks.delete_expired_originals` job then deletes the object (#10) |
 | created_at | timestamptz | no | |
-| loudness_lufs | real | yes | Only on the `original` row: integrated loudness of the whole original (loudnorm pass 1, LUFS), stored when the track becomes ready; the analysis job records it in `track_analysis.loudness_lufs` (D-045, D-051, 0007) |
+| loudness_lufs | real | yes | Only on the `original` row: integrated loudness of the whole original (pass 1, LUFS), stored when the track becomes ready; the analysis job records it in `track_analysis.loudness_lufs` (D-045, D-051, 0007) |
 
 - Keys and indexes: unique `storage_key` (several nulls allowed); unique (`track_id`, `kind`, `variant`) with NULLS NOT DISTINCT, so one row per kind and cover size; `track_files_sha256_idx` on `sha256` where `kind = 'original'`.
 
@@ -592,6 +622,7 @@ Running workers and their heartbeats (every 10 s).
 | Moderator removes a track, comment or playlist | Status `removed` or `removed_at` set; restorable; hidden by the visibility helper | plan.md § 10, #26 |
 | Moderator clears a profile | `bio` and `avatar_key` set to null, avatar object deleted, `profile_cleared_at` set, action in `audit_log` | plan.md § 10, #26 |
 | Listen events turn 180 days old | Rolled up into `listen_daily`, then deleted | plan.md § 7, #18 |
-| Track processing succeeds | `original` object deleted after 7 days; its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set, keeping `sha256` and `fingerprint` for duplicate detection | D-016, D-019, #10 |
-| Draft never completed | Draft row and objects removed after 24 hours by the periodic job `tracks.delete_stale_drafts` | #9, D-037 |
+| Track processing succeeds | `original` object deleted after 7 days; its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set, without a duplicate check (D-062) | D-016, D-062, #10 |
+| Draft whose file never arrived | Draft row and objects removed after 24 hours by the periodic job `tracks.delete_stale_drafts`, which first finishes drafts whose file did arrive | #9, D-037, D-074 |
+| Owner discards a draft | Draft row and objects deleted at once; a `discarded_uploads` row stays for a day, then the prefix is deleted once more | D-075 |
 | Upload rejected (at `complete` or by the worker) | Every object of the track deleted; status `rejected`; the `original` row stays with `storage_key` cleared and `object_deleted_at` set, other file rows deleted | #9, D-037 |

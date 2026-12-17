@@ -1,3 +1,13 @@
+/** Storage answered the PUT with an error status (a 403 is usually an expired link). */
+export class StorageRefusal extends Error {
+  readonly status: number
+  constructor(status: number) {
+    super(`The storage service refused the file (HTTP ${String(status)}).`)
+    this.name = 'StorageRefusal'
+    this.status = status
+  }
+}
+
 /**
  * PUT a file to a presigned URL (D-017) with progress. `fetch` cannot report upload
  * progress, so this uses XMLHttpRequest. Send exactly the headers the API returned.
@@ -6,9 +16,21 @@ export function putFile(
   target: { url: string; headers: Record<string, string> },
   file: Blob,
   onProgress?: (loaded: number, total: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('The upload was cancelled.', 'AbortError'))
+      return
+    }
     const xhr = new XMLHttpRequest()
+    const abort = () => {
+      xhr.abort()
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+    xhr.onloadend = () => {
+      signal?.removeEventListener('abort', abort)
+    }
     xhr.open('PUT', target.url)
     for (const [name, value] of Object.entries(target.headers)) xhr.setRequestHeader(name, value)
     xhr.upload.onprogress = (event) => {
@@ -19,7 +41,7 @@ export function putFile(
         onProgress?.(file.size, file.size)
         resolve()
       } else {
-        reject(new Error(`The storage service refused the file (HTTP ${String(xhr.status)}).`))
+        reject(new StorageRefusal(xhr.status))
       }
     }
     xhr.onerror = () => {

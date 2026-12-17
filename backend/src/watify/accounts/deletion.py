@@ -333,7 +333,12 @@ async def _sweep_storage(
         if not fresh:
             break
         for track_id in sorted(fresh):
-            await asyncio.to_thread(storage.delete_prefix, track_prefix(str(track_id)))
+            async with sessionmaker() as session:
+                track = await session.execute(
+                    text("SELECT id FROM tracks WHERE id = :id FOR UPDATE"), {"id": track_id}
+                )
+                if track.first() is not None:
+                    await asyncio.to_thread(storage.delete_prefix, track_prefix(str(track_id)))
         swept |= fresh
     if not keep_avatar:
         await asyncio.to_thread(storage.delete_prefix, avatar_dir)

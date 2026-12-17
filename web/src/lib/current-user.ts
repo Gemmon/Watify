@@ -1,4 +1,5 @@
-import { accessTokenNow, useSignedIn } from './session'
+import { useSyncExternalStore } from 'react'
+import { accessTokenNow, subscribeSession } from './session'
 
 /** The `sub` claim of the in-memory access token (the user id), or null when unreadable. */
 export function userIdFromToken(token: string | null): string | null {
@@ -19,6 +20,5 @@ export function userIdFromToken(token: string | null): string | null {
 
 /** The signed-in user's id, so a screen can tell which items are theirs; null when signed out. */
 export function useCurrentUserId(): string | null {
-  const signedIn = useSignedIn()
-  return signedIn ? userIdFromToken(accessTokenNow()) : null
+  return useSyncExternalStore(subscribeSession, () => userIdFromToken(accessTokenNow()))
 }

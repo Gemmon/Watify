@@ -52,6 +52,9 @@ RESET_PER_IP = Limit("reset-ip", 10, 3600)
 # export, which reads many tables.
 SENSITIVE_PER_USER = Limit("sensitive-user", 10, 900)
 EXPORT_PER_USER = Limit("export-user", 5, 3600)
+# Links for parts (D-076): each call asks storage what has arrived. An upload needs one call
+# per 15 minutes and one per retry, so this leaves room for a day's 20 uploads at once.
+UPLOAD_PARTS_PER_USER = Limit("upload-parts-user", 120, 900)
 
 
 class RateLimiter:

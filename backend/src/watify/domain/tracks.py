@@ -41,7 +41,8 @@ ALLOWED: Final[Mapping[TrackStatus, frozenset[TrackStatus]]] = {
     # Processing ends: playable, not audio or over the limits, out of retries, or a
     # duplicate held for a moderator (#12).
     S.PROCESSING: frozenset({S.READY, S.REJECTED, S.FAILED, S.HELD_FOR_REVIEW}),
-    # The owner publishes; a later check (#12) or a moderator (#26) can still step in.
+    # The owner publishes, or the worker for them (`publish_when_ready`, D-082); a later check (#12)
+    # or a moderator (#26) can still step in.
     S.READY: frozenset({S.PUBLISHED, S.HELD_FOR_REVIEW, S.REMOVED}),
     S.PUBLISHED: frozenset({S.HELD_FOR_REVIEW, S.REMOVED}),
     # A moderator clears the hold (back to ready, the owner publishes) or removes it.
@@ -58,6 +59,9 @@ ALLOWED: Final[Mapping[TrackStatus, frozenset[TrackStatus]]] = {
 COMPLETED: Final = frozenset(set(TrackStatus) - {S.DRAFT, S.REJECTED})
 # States in which processing has nothing left to do; a repeated job returns at once.
 PROCESSED: Final = frozenset({S.READY, S.PUBLISHED, S.REJECTED, S.HELD_FOR_REVIEW, S.REMOVED})
+# States in which the owner may change title, description, tags and visibility (D-075). A
+# rejected track has nothing left to describe; a removed one stays as the moderator saw it.
+EDITABLE: Final = frozenset(set(TrackStatus) - {S.REJECTED, S.REMOVED})
 # States whose track has a stream, so the analysis job runs on it (D-051).
 ANALYSABLE: Final = frozenset({S.READY, S.PUBLISHED, S.HELD_FOR_REVIEW, S.REMOVED})
 
@@ -96,11 +100,28 @@ def check_transition(current: TrackStatus, target: TrackStatus) -> TrackStatus:
 
 # 200 MiB: the limit D-017 sets, read generously (209,715,200 bytes).
 MAX_UPLOAD_BYTES: Final = 200 * 1024 * 1024
+# The size of every part but the last when a file is sent in parts (D-076): S3 and R2 want at
+# least 5 MiB, and R2 the same for all. 200 MiB are 25 parts; a cut-off loses 8 MiB at most
+# per part being sent. Drafts keep the size they were made with.
+PART_BYTES: Final = 8 * 1024 * 1024
 MAX_COVER_BYTES: Final = 10 * 1024 * 1024
 # A draft never completed is deleted with its objects after this long (#9).
 DRAFT_TTL: Final = timedelta(hours=24)
+# Who finishes an upload whose page was closed (D-074): the worker looks for the file this
+# long after the draft was made, then this often. The two together with the cover's grace
+# keep "ready within 5 minutes of the last byte"; all stay far below the time for which an
+# idle worker waits for a scheduled job.
+FIRST_ARRIVAL_CHECK: Final = timedelta(seconds=60)
+ARRIVAL_CHECK_EVERY: Final = timedelta(seconds=120)
+# How long the server waits for a promised cover after the audio arrived.
+COVER_GRACE: Final = timedelta(seconds=120)
+# A PUT may go on after its link expired, since the link is checked only when it starts. The
+# worker keeps looking for this long; 45 minutes in all suffice for 200 MiB at 0.62 Mbit/s.
+UPLOAD_IN_FLIGHT: Final = timedelta(minutes=30)
 # Quota window: tracks created within the last 24 hours count, whatever their state.
 QUOTA_WINDOW: Final = timedelta(hours=24)
+# So many discarded drafts per window do not count: picking the wrong file is free (D-075).
+FREE_DISCARDS: Final = 5
 # Longest track the worker accepts (plan.md § 4); 20 minutes exactly still passes.
 MAX_DURATION_MS: Final = 20 * 60 * 1000
 # ISO base media brands of still images (HEIF, AVIF), not audio.

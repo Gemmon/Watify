@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, AddPlaylistTrackData, AddPlaylistTrackErrors, AddPlaylistTrackResponses, ApplyModerationActionData, ApplyModerationActionErrors, ApplyModerationActionResponses, BlockUserData, BlockUserErrors, BlockUserResponses, ChangeEmailData, ChangeEmailErrors, ChangeEmailResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, ConfirmEmailChangeData, ConfirmEmailChangeErrors, ConfirmEmailChangeResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePlaylistData, CreatePlaylistErrors, CreatePlaylistResponses, CreateReportData, CreateReportErrors, CreateReportResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, DeleteCommentData, DeleteCommentErrors, DeleteCommentResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeletePlaylistData, DeletePlaylistErrors, DeletePlaylistResponses, DeleteTrackOverridesData, DeleteTrackOverridesErrors, DeleteTrackOverridesResponses, EditCommentData, EditCommentErrors, EditCommentResponses, ExportMeData, ExportMeErrors, ExportMeResponses, FollowUserData, FollowUserErrors, FollowUserResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetAccountDeletionInfoData, GetAccountDeletionInfoResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetMeData, GetMeErrors, GetMeResponses, GetMyFeedData, GetMyFeedErrors, GetMyFeedResponses, GetOnboardingGenresData, GetOnboardingGenresErrors, GetOnboardingGenresResponses, GetPlaylistData, GetPlaylistErrors, GetPlaylistResponses, GetRecommendationsData, GetRecommendationsErrors, GetRecommendationsResponses, GetTrackData, GetTrackErrors, GetTrackResponses, GetTrackStreamData, GetTrackStreamErrors, GetTrackStreamResponses, GetUserData, GetUserErrors, GetUserResponses, HealthzData, HealthzResponses, LikeTrackData, LikeTrackErrors, LikeTrackResponses, ListBlockedUsersData, ListBlockedUsersErrors, ListBlockedUsersResponses, ListBpmBucketsData, ListBpmBucketsErrors, ListBpmBucketsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowersData, ListFollowersErrors, ListFollowersResponses, ListFollowingData, ListFollowingErrors, ListFollowingResponses, ListGenresData, ListGenresResponses, ListModerationQueueData, ListModerationQueueErrors, ListModerationQueueResponses, ListMyHistoryData, ListMyHistoryErrors, ListMyHistoryResponses, ListMyLikesData, ListMyLikesErrors, ListMyLikesResponses, ListMyPlaylistsData, ListMyPlaylistsErrors, ListMyPlaylistsResponses, ListPlaylistTracksData, ListPlaylistTracksErrors, ListPlaylistTracksResponses, ListSimilarTracksData, ListSimilarTracksErrors, ListSimilarTracksResponses, ListTracksData, ListTracksErrors, ListTracksResponses, ListUserPlaylistsData, ListUserPlaylistsErrors, ListUserPlaylistsResponses, ListUserTracksData, ListUserTracksErrors, ListUserTracksResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, PutTrackOverridesData, PutTrackOverridesErrors, PutTrackOverridesResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RecordListensData, RecordListensErrors, RecordListensResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, RemovePlaylistTrackData, RemovePlaylistTrackErrors, RemovePlaylistTrackResponses, ReorderPlaylistData, ReorderPlaylistErrors, ReorderPlaylistResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, SearchData, SearchErrors, SearchResponses, SetOnboardingGenresData, SetOnboardingGenresErrors, SetOnboardingGenresResponses, StartAnalysisBackfillData, StartAnalysisBackfillErrors, StartAnalysisBackfillResponses, StartAvatarUploadData, StartAvatarUploadErrors, StartAvatarUploadResponses, UnblockUserData, UnblockUserErrors, UnblockUserResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeTrackData, UnlikeTrackErrors, UnlikeTrackResponses, UpdateMeData, UpdateMeErrors, UpdateMeResponses, UpdatePlaylistData, UpdatePlaylistErrors, UpdatePlaylistResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
+import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, AddPlaylistTrackData, AddPlaylistTrackErrors, AddPlaylistTrackResponses, ApplyModerationActionData, ApplyModerationActionErrors, ApplyModerationActionResponses, BlockUserData, BlockUserErrors, BlockUserResponses, ChangeEmailData, ChangeEmailErrors, ChangeEmailResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, ConfirmEmailChangeData, ConfirmEmailChangeErrors, ConfirmEmailChangeResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreateMultipartTrackData, CreateMultipartTrackErrors, CreateMultipartTrackResponses, CreatePlaylistData, CreatePlaylistErrors, CreatePlaylistResponses, CreateReportData, CreateReportErrors, CreateReportResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, DeleteCommentData, DeleteCommentErrors, DeleteCommentResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeletePlaylistData, DeletePlaylistErrors, DeletePlaylistResponses, DeleteTrackOverridesData, DeleteTrackOverridesErrors, DeleteTrackOverridesResponses, DiscardTrackUploadData, DiscardTrackUploadErrors, DiscardTrackUploadResponses, EditCommentData, EditCommentErrors, EditCommentResponses, ExportMeData, ExportMeErrors, ExportMeResponses, FollowUserData, FollowUserErrors, FollowUserResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetAccountDeletionInfoData, GetAccountDeletionInfoResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetMeData, GetMeErrors, GetMeResponses, GetMyFeedData, GetMyFeedErrors, GetMyFeedResponses, GetOnboardingGenresData, GetOnboardingGenresErrors, GetOnboardingGenresResponses, GetPlaylistData, GetPlaylistErrors, GetPlaylistResponses, GetRecommendationsData, GetRecommendationsErrors, GetRecommendationsResponses, GetTrackData, GetTrackErrors, GetTrackResponses, GetTrackStreamData, GetTrackStreamErrors, GetTrackStreamResponses, GetUploadQuotaData, GetUploadQuotaErrors, GetUploadQuotaResponses, GetUserData, GetUserErrors, GetUserResponses, HealthzData, HealthzResponses, LikeTrackData, LikeTrackErrors, LikeTrackResponses, ListBlockedUsersData, ListBlockedUsersErrors, ListBlockedUsersResponses, ListBpmBucketsData, ListBpmBucketsErrors, ListBpmBucketsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowersData, ListFollowersErrors, ListFollowersResponses, ListFollowingData, ListFollowingErrors, ListFollowingResponses, ListGenresData, ListGenresResponses, ListModerationQueueData, ListModerationQueueErrors, ListModerationQueueResponses, ListMyHistoryData, ListMyHistoryErrors, ListMyHistoryResponses, ListMyLikesData, ListMyLikesErrors, ListMyLikesResponses, ListMyPlaylistsData, ListMyPlaylistsErrors, ListMyPlaylistsResponses, ListMyTracksData, ListMyTracksErrors, ListMyTracksResponses, ListPlaylistTracksData, ListPlaylistTracksErrors, ListPlaylistTracksResponses, ListSimilarTracksData, ListSimilarTracksErrors, ListSimilarTracksResponses, ListTracksData, ListTracksErrors, ListTracksResponses, ListUserPlaylistsData, ListUserPlaylistsErrors, ListUserPlaylistsResponses, ListUserTracksData, ListUserTracksErrors, ListUserTracksResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, PutTrackOverridesData, PutTrackOverridesErrors, PutTrackOverridesResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RecordListensData, RecordListensErrors, RecordListensResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, RemovePlaylistTrackData, RemovePlaylistTrackErrors, RemovePlaylistTrackResponses, RenewTrackUploadData, RenewTrackUploadErrors, RenewTrackUploadResponses, ReorderPlaylistData, ReorderPlaylistErrors, ReorderPlaylistResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, SearchData, SearchErrors, SearchResponses, SetOnboardingGenresData, SetOnboardingGenresErrors, SetOnboardingGenresResponses, SignTrackUploadPartsData, SignTrackUploadPartsErrors, SignTrackUploadPartsResponses, StartAnalysisBackfillData, StartAnalysisBackfillErrors, StartAnalysisBackfillResponses, StartAvatarUploadData, StartAvatarUploadErrors, StartAvatarUploadResponses, UnblockUserData, UnblockUserErrors, UnblockUserResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeTrackData, UnlikeTrackErrors, UnlikeTrackResponses, UpdateMeData, UpdateMeErrors, UpdateMeResponses, UpdatePlaylistData, UpdatePlaylistErrors, UpdatePlaylistResponses, UpdateTrackData, UpdateTrackErrors, UpdateTrackResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -444,6 +444,26 @@ export const acceptTerms = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
+ * List your uploads, newest first
+ *
+ * Includes the caller's public and private tracks in every retained state, including unpublished and removed tracks. Optionally filter by status.
+ */
+export const listMyTracks = <ThrowOnError extends boolean = false>(options?: Options<ListMyTracksData, ThrowOnError>): RequestResult<ListMyTracksResponses, ListMyTracksErrors, ThrowOnError> => (options?.client ?? client).get<ListMyTracksResponses, ListMyTracksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/tracks',
+    ...options
+});
+
+/**
+ * Your remaining uploads in the rolling 24-hour window
+ */
+export const getUploadQuota = <ThrowOnError extends boolean = false>(options?: Options<GetUploadQuotaData, ThrowOnError>): RequestResult<GetUploadQuotaResponses, GetUploadQuotaErrors, ThrowOnError> => (options?.client ?? client).get<GetUploadQuotaResponses, GetUploadQuotaErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/upload-quota',
+    ...options
+});
+
+/**
  * Create a playlist
  *
  * Public unless `visibility` says `private`. Needs accepted terms.
@@ -603,6 +623,32 @@ export const createTrack = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
+ * Start an upload in parts, which can go on after it was cut off
+ *
+ * Like `POST /tracks`, for a file sent in parts: there is no URL for the whole file, and `POST /tracks/{id}/upload-parts` gives one for each part.
+ */
+export const createMultipartTrack = <ThrowOnError extends boolean = false>(options: Options<CreateMultipartTrackData, ThrowOnError>): RequestResult<CreateMultipartTrackResponses, CreateMultipartTrackErrors, ThrowOnError> => (options.client ?? client).post<CreateMultipartTrackResponses, CreateMultipartTrackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/multipart',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Discard an upload that has not ended
+ *
+ * Owner only (404 for anyone else, and when repeated). Deletes a `draft` and what was sent for it, for a user who picked another file or none; stop the PUT first. Five discarded uploads in 24 hours do not count towards the daily quota, further ones do. Any other state answers 409.
+ */
+export const discardTrackUpload = <ThrowOnError extends boolean = false>(options: Options<DiscardTrackUploadData, ThrowOnError>): RequestResult<DiscardTrackUploadResponses, DiscardTrackUploadErrors, ThrowOnError> => (options.client ?? client).delete<DiscardTrackUploadResponses, DiscardTrackUploadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}',
+    ...options
+});
+
+/**
  * A track with its status, analysis and media URLs
  *
  * Anyone may read a published public track; the owner sees it in every state. Others get 404 for a track they may not see.
@@ -611,6 +657,21 @@ export const getTrack = <ThrowOnError extends boolean = false>(options: Options<
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/tracks/{track_id}',
     ...options
+});
+
+/**
+ * Change a track's title, description, tags or visibility
+ *
+ * Owner only (404 for anyone else). Send only what changes. Works in every state except `rejected` and `removed` (409). A private track disappears for others at once; a stream URL someone already has works until it expires.
+ */
+export const updateTrack = <ThrowOnError extends boolean = false>(options: Options<UpdateTrackData, ThrowOnError>): RequestResult<UpdateTrackResponses, UpdateTrackErrors, ThrowOnError> => (options.client ?? client).patch<UpdateTrackResponses, UpdateTrackErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -642,7 +703,7 @@ export const createComment = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Finish an upload: check the file and start processing
  *
- * Checks the uploaded original (at most 200 MB, an audio file), moves the track to `uploaded` and queues processing. A file over the limit or not audio is deleted and the track `rejected` (422). 409 while the file has not arrived, 410 once the upload URL expired without it. Calling it again after success answers the track as it is.
+ * Checks the uploaded original (at most 200 MB, an audio file), moves the track to `uploaded` and queues processing. A file over the limit or not audio is deleted and the track `rejected` (422). 409 while the file has not arrived or while the draft has `details_pending`, 410 once the upload URL expired without the file. Calling it again after success answers the track as it is. Optional: once the file has arrived, the server does the same by itself within a few minutes; this call only makes it sooner.
  */
 export const completeTrackUpload = <ThrowOnError extends boolean = false>(options: Options<CompleteTrackUploadData, ThrowOnError>): RequestResult<CompleteTrackUploadResponses, CompleteTrackUploadErrors, ThrowOnError> => (options.client ?? client).post<CompleteTrackUploadResponses, CompleteTrackUploadErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -710,6 +771,21 @@ export const publishTrack = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
+ * Get new upload URLs for the same draft
+ *
+ * For an upload whose URL expired, or that needs a cover URL it did not ask for (for multipart drafts, this endpoint signs only the cover). Renewing does not count towards the quota again. Earlier URLs keep working until they expire. 409 once the upload has ended (`track_status` says how), 410 `upload-draft-expired` when the draft is older than 24 hours.
+ */
+export const renewTrackUpload = <ThrowOnError extends boolean = false>(options: Options<RenewTrackUploadData, ThrowOnError>): RequestResult<RenewTrackUploadResponses, RenewTrackUploadErrors, ThrowOnError> => (options.client ?? client).post<RenewTrackUploadResponses, RenewTrackUploadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/renew-upload',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Tracks that sound like this one
  *
  * Nearest neighbours of the track's audio embedding (active analyzer version), re-ranked for variety (MMR), with at most 2 tracks per uploader. Only published public tracks the caller may see, never the caller's own. 404 for a track the caller may not see. For a signed-in caller the answer is logged as impressions of the `more_like_this` shelf.
@@ -728,6 +804,17 @@ export const listSimilarTracks = <ThrowOnError extends boolean = false>(options:
 export const getTrackStream = <ThrowOnError extends boolean = false>(options: Options<GetTrackStreamData, ThrowOnError>): RequestResult<GetTrackStreamResponses, GetTrackStreamErrors, ThrowOnError> => (options.client ?? client).get<GetTrackStreamResponses, GetTrackStreamErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/tracks/{track_id}/stream',
+    ...options
+});
+
+/**
+ * Which parts of an upload have arrived, and URLs for the others
+ *
+ * For a draft made with `POST /tracks/multipart`: the first call starts the transfer, and the same call continues one that was cut off, also from another page or hours later. PUT each missing part to its URL, then call `complete` (the server finishes by itself if the client is gone). Call again for new URLs when these expire. A part that arrived with the wrong size is missing. 404 when the draft is gone, 410 `upload-draft-expired` when it is older than 24 hours, 409 `illegal-transition` once the upload has ended (`track_status` says how), 409 `upload-not-in-parts` for a draft made with `POST /tracks`.
+ */
+export const signTrackUploadParts = <ThrowOnError extends boolean = false>(options: Options<SignTrackUploadPartsData, ThrowOnError>): RequestResult<SignTrackUploadPartsResponses, SignTrackUploadPartsErrors, ThrowOnError> => (options.client ?? client).post<SignTrackUploadPartsResponses, SignTrackUploadPartsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/upload-parts',
     ...options
 });
 

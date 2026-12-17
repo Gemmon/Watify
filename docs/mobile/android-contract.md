@@ -65,14 +65,15 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 
 - U1. Accepted audio types: `audio/*`, `application/ogg`, `video/mp4`, `video/webm`; 1 byte to 200 MiB. Covers: JPEG, PNG or WebP, at most 10 MiB.
 - U2. Title 1 to 200 characters, description up to 5000, at most 10 tags of 1 to 40 characters.
-- U3. Steps: `POST /tracks`, PUT the cover if there is one, PUT the audio, `POST /tracks/{id}/complete`, then read `GET /tracks/{id}` until it settles.
+- U3. Steps: `POST /tracks`, PUT the cover if there is one, PUT the audio, `POST /tracks/{id}/complete`, then read `GET /tracks/{id}` until it settles. If the app is closed after the last byte, the server finishes the upload without `complete` (D-074).
 - U4. A PUT sends exactly the headers from the answer and a `Content-Length`. It never sends `Authorization`.
-- U5. A retry after the PUT URL expired, or after 410 `upload-url-expired`, starts again with a new draft. A retry before that uses the same draft.
+- U5. A retry after the PUT URL expired, or after 410 `upload-url-expired`, gets new URLs for the same draft with `POST /tracks/{id}/renew-upload`, which costs no quota (D-075). Only after 410 `upload-draft-expired` (24 hours) does it start a new draft. The Kotlin app still starts a new draft each time.
 - U6. No network, 408, 429 without `upload-quota-exceeded`, and 5xx are retried with backoff. Every other 4xx ends the upload with its message.
 - U7. 403 `terms-not-accepted` shows the terms; accepting them (`POST /me/terms`) goes on with the same form. Anything else the API refuses that way (a comment, a change of a playlist) shows the terms too, and the user sends it again.
 - U8. Status is read after 1 s, growing by half each time up to 5 s, for at most 10 minutes. `ready`, `published`, `rejected`, `failed`, `held_for_review` and `removed` are settled.
-- U9. Nothing is published by itself: a `ready` track has a Publish button.
-- U10. Uploads made on this device are remembered until published or dismissed, because the API does not list drafts.
+- U9. A track created with `publish_when_ready` is published by the server once it is ready (D-082); the API default is `false`. A `ready` track has a Publish button: it was created without it, its owner could not upload at that moment, or a moderator cleared it.
+- U10. The Kotlin app remembers uploads made on this device until published or dismissed. The web My uploads page uses `GET /me/tracks` to list drafts and other retained tracks from any device (#108).
+- U11. A draft made before the user has pressed Upload is created with `details_pending`; `PATCH /tracks/{id}` sends the final details and clears it. If the user picks another file, the PUT is stopped and the draft discarded with `DELETE /tracks/{id}` (D-075).
 
 ## Y. Playlists
 

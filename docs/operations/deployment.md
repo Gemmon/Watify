@@ -133,6 +133,8 @@ Refresh tokens are random values stored hashed, not signed with these keys, so u
 
 Autostart of a stopped machine through Flycast and staying inside the $5 allowance are **unconfirmed** until the spike (#3).
 
+Submitted drafts awaiting their file keep the Fly worker running via delayed jobs. The first check is after 60 seconds, followed by checks every 120 seconds until the upload arrives or the link has been expired for 30 minutes. With a 15-minute link and the idle shutdown delay, a submitted upload abandoned mid-transfer can keep the worker up for about 50 minutes, estimated at $0.008 using the worker rate above. Overlapping drafts share that uptime. [D-074](../adr/0074-worker-looks-for-arrived-uploads.md)
+
 ### Neon
 
 | Setting | Value | Source |
@@ -149,7 +151,7 @@ Autostart of a stopped machine through Flycast and staying inside the $5 allowan
 |---|---|---|
 | R2 bucket | `watify-media`, private, location Europe | D-016, #49 |
 | CORS | `infra/r2-cors.json`: PUT and GET from the Pages origin and localhost | D-017, #8 |
-| Lifecycle | `infra/r2-lifecycle.json`: abort incomplete uploads after 1 day, expire `backups/` after 14 days (R2 lifecycle rules were **unconfirmed** on the pages research read) | plan.md § 4, #8 |
+| Lifecycle | `infra/r2-lifecycle.json`: abort incomplete uploads after 1 day, expire `backups/` after 14 days. The abort rule backs up Watify’s draft cleanup. [R2 lifecycle documentation](https://developers.cloudflare.com/r2/buckets/object-lifecycles/) | plan.md § 4, #8, D-076 |
 | Presigned URLs | S3 endpoint only (not custom domains), no POST policies, expiry 1 s to 7 days | D-016, stack research |
 | Pages project | `watify` (`web/wrangler.toml`); Pages Function `web/functions/api/[[path]].ts` with `API_ORIGIN` and the `PROXY_SHARED_SECRET` secret | D-023, D-031, #30 |
 

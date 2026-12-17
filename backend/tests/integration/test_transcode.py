@@ -187,7 +187,6 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
     }
     # The analysis job still needs the original: its 7 days start when the analysis ends.
     assert rows[("original", None)].delete_after is None
-    assert len(rows[("original", None)].sha256) == 64
     assert storage.head(cover_upload_key(track_id)) is None
     with db.connect() as connection:
         duration_ms = connection.execute(
@@ -240,7 +239,7 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
     path = tmp_path / "stream.m4a"
     path.write_bytes(whole.content)
     probed = transcode.probe(path)
-    loudness = transcode.measure_loudness(path)
+    loudness = transcode.measure(path).loudness
     report(
         request,
         f"stream: codec={probed.codec} profile={probed.profile} rate={probed.sample_rate} "
@@ -279,7 +278,7 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
     assert client.get(f"/tracks/{track_id}/stream", headers=other).status_code == 404
     assert client.get(f"/tracks/{track_id}/stream", headers=owner).status_code == 200
 
-    # Seven days on, the original goes; its row keeps the hash.
+    # Seven days on, the original goes; its row stays, without a key.
     with db.begin() as connection:
         connection.execute(
             text(
@@ -291,7 +290,7 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
     assert run(expired_originals(settings, storage)) >= 1
     assert storage.head(original_key(track_id)) is None
     original = file_rows(db, track_id)[("original", None)]
-    assert original.storage_key is None and len(original.sha256) == 64
+    assert original.storage_key is None
     assert run(expired_originals(settings, storage)) == 0
     storage.delete_prefix(track_prefix(track_id))
 
@@ -311,9 +310,9 @@ def test_fixtures_reach_the_loudness_target(
 ) -> None:
     source = fixtures[name]
     target = tmp_path / "stream.m4a"
-    measured = transcode.measure_loudness(source)
+    measured = transcode.measure(source).loudness
     transcode.encode_stream(source, target, measured)
-    loudness = transcode.measure_loudness(target)
+    loudness = transcode.measure(target).loudness
     probed = transcode.probe(target)
     report(
         request,
@@ -328,18 +327,18 @@ def test_fixtures_reach_the_loudness_target(
 def test_spiky_tracks_stop_at_the_true_peak_ceiling(
     name: str, fixtures: dict[str, Path], tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
-    """Clicks need far more gain than -1 dBTP allows: the ceiling wins, -14 is not reached."""
+    """Clicks need far more gain than the limiter lets through: -14 is not reached (D-072)."""
     source = fixtures[name]
     target = tmp_path / "stream.m4a"
-    measured = transcode.measure_loudness(source)
+    measured = transcode.measure(source).loudness
     transcode.encode_stream(source, target, measured)
-    loudness = transcode.measure_loudness(target)
+    loudness = transcode.measure(target).loudness
     report(
         request,
         f"{name}: input={measured.integrated:.2f} LUFS -> {loudness.integrated:.2f} LUFS, "
         f"true_peak={loudness.true_peak:.2f} dBTP",
     )
-    assert loudness.true_peak <= transcode.TARGET_TRUE_PEAK + 0.5
+    assert loudness.true_peak <= -0.5
     assert measured.integrated < loudness.integrated <= transcode.TARGET_LUFS + 1.0
 
 
@@ -427,6 +426,6 @@ def test_tracks_stuck_in_uploaded_get_a_new_job(
 
 
 def test_peaks_json_has_a_thousand_bins(tmp_path: Path, fixtures: dict[str, Path]) -> None:
-    peaks = transcode.compute_peaks(fixtures["sine_440hz.wav"])
+    peaks = transcode.reduce_peaks(transcode.measure(fixtures["sine_440hz.wav"]).blocks)
     assert len(peaks) == 1000
     assert json.loads(json.dumps(peaks)) == peaks

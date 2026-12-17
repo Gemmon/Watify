@@ -4,8 +4,13 @@
   id) is enqueued by `POST /tracks/{id}/complete`; see `watify.tracks.processing`.
 - `tracks.analyze_track` (same payload and key) is enqueued by `process_track` in the
   transaction that makes the track ready (D-051); see `watify.tracks.analyze`.
-- `tracks.delete_stale_drafts` is a periodic job (`queue.PERIODIC_JOBS`): drafts never
-  completed within 24 hours are deleted together with their objects.
+- `tracks.finish_upload` (same payload and key) is enqueued with a delay for every draft
+  and repeats itself until the file has arrived or cannot arrive any more: it finishes an
+  upload whose client is gone (D-074, `watify.tracks.arrival`).
+- `tracks.delete_stale_drafts` is a periodic job (`queue.PERIODIC_JOBS`): it finishes every
+  draft whose file arrived unnoticed, then deletes drafts that did not arrive within 24
+  hours together with their objects, and what was still stored for a discarded draft
+  (D-075, `watify.tracks.editing`).
 - `tracks.requeue_uploaded` (periodic, #10): a track `uploaded` with no waiting or
   running `tracks.process_track` job (it was completed while no processor existed, or
   its job was lost) gets a new job.
@@ -18,6 +23,7 @@
 """
 
 import asyncio
+from collections.abc import Collection
 from datetime import timedelta
 from typing import Final
 from uuid import UUID
@@ -30,7 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify import queue
 from watify.analysis.registry import make_analyzer
-from watify.domain.tracks import DRAFT_TTL
+from watify.domain.tracks import DRAFT_TTL, UPLOAD_IN_FLIGHT
 from watify.storage import Storage, track_prefix
 from watify.tracks.analyze import (
     ANALYZE_RETRIES,
@@ -38,18 +44,25 @@ from watify.tracks.analyze import (
     OriginalAnalyser,
     analyze_track,
 )
+from watify.tracks.arrival import finish_arrived_uploads, look_for_upload
+from watify.tracks.editing import delete_discarded
 from watify.tracks.processing import make_processor, process_track
-from watify.tracks.service import ANALYZE_TRACK, PROCESS_TRACK
+from watify.tracks.service import ANALYZE_TRACK, FINISH_UPLOAD, PROCESS_TRACK
 
 logger = structlog.stdlib.get_logger("watify.tracks")
 
 PROCESS_RETRIES: Final = 3
 STALE_DRAFTS_BATCH: Final = 100
 
+# The other conditions spare a draft whose link was renewed late and may still be used, and
+# one whose owner pressed Upload just now.
 _STALE_DRAFTS = text(
     "SELECT id FROM tracks WHERE status = 'draft' AND created_at < now() - :ttl "
+    "AND upload_expires_at < now() - :in_flight "
+    "AND (details_pending OR updated_at < now() - :in_flight) "
+    "AND NOT (id = ANY(:keep)) "
     "ORDER BY created_at LIMIT :limit FOR UPDATE SKIP LOCKED"
-)
+).bindparams(bindparam("keep", type_=ARRAY(PG_UUID(as_uuid=True))))
 _DELETE_DRAFTS = text("DELETE FROM tracks WHERE id = ANY(:ids) AND status = 'draft'").bindparams(
     bindparam("ids", type_=ARRAY(PG_UUID(as_uuid=True)))
 )
@@ -71,7 +84,12 @@ async def process_track_job(context: queue.JobContext, track_id: str) -> str | N
     return status.value if status is not None else None
 
 
-@queue.task(ANALYZE_TRACK, retries=ANALYZE_RETRIES, base_seconds=ANALYZE_RETRY_BASE_SECONDS)
+@queue.task(
+    ANALYZE_TRACK,
+    retries=ANALYZE_RETRIES,
+    base_seconds=ANALYZE_RETRY_BASE_SECONDS,
+    priority=queue.BACKGROUND_PRIORITY,
+)
 async def analyze_track_job(context: queue.JobContext, track_id: str) -> str | None:
     """Job: analyse one ready track (idempotent; see `watify.tracks.analyze`)."""
     resources = queue.resources(context)
@@ -87,8 +105,22 @@ async def analyze_track_job(context: queue.JobContext, track_id: str) -> str | N
     return status.value if status is not None else None
 
 
-async def delete_stale_drafts(session: AsyncSession, storage: Storage) -> int:
+@queue.task(FINISH_UPLOAD, priority=queue.CHECK_PRIORITY)
+async def finish_upload_job(context: queue.JobContext, track_id: str) -> str | None:
+    """Job: finish a draft whose file has arrived, or look again later."""
+    resources = queue.resources(context)
+    found = await look_for_upload(
+        resources.sessionmaker, Storage(resources.settings), UUID(track_id)
+    )
+    return found.value if found is not None else None
+
+
+async def delete_stale_drafts(
+    session: AsyncSession, storage: Storage, keep: Collection[UUID] = ()
+) -> int:
     """Delete drafts older than DRAFT_TTL and their objects, in batches; returns how many.
+
+    Drafts in `keep` stay: their arrival could not be checked, so they may hold a finished upload.
 
     Each batch locks its rows, deletes the objects, then the rows, and commits, so a
     `complete` racing with it waits for the batch, and a crash repeats only that batch.
@@ -98,7 +130,13 @@ async def delete_stale_drafts(session: AsyncSession, storage: Storage) -> int:
         ids: list[UUID] = list(
             (
                 await session.execute(
-                    _STALE_DRAFTS, {"ttl": DRAFT_TTL, "limit": STALE_DRAFTS_BATCH}
+                    _STALE_DRAFTS,
+                    {
+                        "ttl": DRAFT_TTL,
+                        "in_flight": UPLOAD_IN_FLIGHT,
+                        "limit": STALE_DRAFTS_BATCH,
+                        "keep": list(keep),
+                    },
                 )
             ).scalars()
         )
@@ -114,10 +152,19 @@ async def delete_stale_drafts(session: AsyncSession, storage: Storage) -> int:
 
 @queue.task("tracks.delete_stale_drafts")
 async def delete_stale_drafts_job(context: queue.JobContext) -> int:
-    """Periodic job: drafts never completed within 24 hours go, with their objects."""
+    """Periodic job: finish what has arrived, then delete drafts older than 24 hours.
+
+    One job, so that an upload is never deleted because finishing it failed: a draft whose
+    storage check failed is kept until a later run, and the other drafts are still cleaned up.
+    """
     resources = queue.resources(context)
+    storage = Storage(resources.settings)
+    unchecked: set[UUID] = set()
+    await finish_arrived_uploads(resources.sessionmaker, storage, unchecked)
     async with resources.sessionmaker() as session:
-        return await delete_stale_drafts(session, Storage(resources.settings))
+        deleted = await delete_stale_drafts(session, storage, keep=unchecked)
+        await delete_discarded(session, storage)
+    return deleted
 
 
 REQUEUE_AFTER: Final = timedelta(minutes=5)

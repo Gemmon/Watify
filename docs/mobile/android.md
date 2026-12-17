@@ -150,7 +150,7 @@ sequenceDiagram
 2. `POST /tracks` creates the draft and returns the presigned PUT (15-minute expiry, content type pinned) (#9).
 3. A `CoroutineWorker` runs as a foreground job (type `dataSync`) and streams the content URI to the presigned PUT with OkHttp, showing a progress notification (#37).
 4. On failure WorkManager retries with backoff; the PUT restarts from zero, which D-017 accepts up to 200 MB.
-5. After the PUT the worker calls `POST /tracks/{id}/complete` and polls `GET /tracks/{id}` until `ready`, `rejected` or `held_for_review` (#37).
+5. After the PUT the worker calls `POST /tracks/{id}/complete` and polls `GET /tracks/{id}` until `ready`, `rejected` or `held_for_review` (#37). If the app is gone by then, the server finishes the upload by itself (D-074).
 
 The `dataSync` foreground-service type also needs its own manifest permission and a Play Console declaration; #39 declares both `mediaPlayback` and `dataSync` in Play Console.
 
@@ -227,4 +227,4 @@ flowchart LR
 
 1. How long the API keeps fields that old app versions still read.
 
-Settled by D-068 and the contract: two modules; a 256 MB audio cache (P4); a retry after the PUT URL expired starts a new draft (U5); the generated client is committed.
+Settled by D-068 and the contract: two modules; a 256 MB audio cache (P4); a retry after the PUT URL expired starts a new draft (U5; since D-075 the API can renew the same draft); the generated client is committed.

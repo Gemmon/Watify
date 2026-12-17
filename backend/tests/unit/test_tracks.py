@@ -8,10 +8,13 @@ import pytest
 from pydantic import ValidationError
 
 from watify import queue
-from watify.api.routers.uploads import NewTrack
+from watify.api.routers.uploads import NewTrack, TrackChanges
 from watify.domain.tracks import (
     ALLOWED,
+    ARRIVAL_CHECK_EVERY,
     COMPLETED,
+    COVER_GRACE,
+    FIRST_ARRIVAL_CHECK,
     PROCESSED,
     IllegalTransitionError,
     TrackStatus,
@@ -23,6 +26,7 @@ from watify.domain.tracks import (
     quota_resets_at,
 )
 from watify.visibility import track_visible, visibility_params
+from watify.worker import STAY_UP_FOR_JOBS_DUE_WITHIN_SECONDS
 
 S = TrackStatus
 
@@ -182,6 +186,42 @@ def test_new_track_refuses(changes: dict[str, Any]) -> None:
         NewTrack.model_validate(body(**changes))
 
 
+def test_track_changes_hold_only_what_was_sent() -> None:
+    assert TrackChanges.model_validate({}).columns() == {}
+    sent = {"title": "  New name ", "tags": ["House", "house"], "visibility": "private"}
+    assert TrackChanges.model_validate(sent).columns() == {
+        "title": "New name",
+        "tags": ["house"],
+        "visibility": "private",
+    }
+    # As in POST /tracks, an empty description is none.
+    for empty in (None, "", "  "):
+        assert TrackChanges.model_validate({"description": empty}).columns() == {
+            "description": None
+        }
+
+
+@pytest.mark.parametrize(
+    "sent",
+    [
+        {"title": ""},
+        {"title": "x" * 201},
+        {"title": None},
+        {"description": "x" * 5001},
+        {"tags": None},
+        {"tags": [f"tag{n}" for n in range(11)]},
+        {"visibility": "friends"},
+        {"visibility": None},
+        {"publish_when_ready": None},
+        {"details_pending": True},
+        {"details_pending": None},
+    ],
+)
+def test_track_changes_refuse(sent: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        TrackChanges.model_validate(sent)
+
+
 def test_visibility_condition() -> None:
     condition = track_visible("t")
     assert "t.owner_id = :visibility_viewer_id" in condition
@@ -192,10 +232,21 @@ def test_visibility_condition() -> None:
         track_visible("t; DROP TABLE tracks")
 
 
+def test_the_server_looks_often_enough_to_keep_five_minutes() -> None:
+    # The file can arrive just after a look; the next one finds it, or first waits for a
+    # promised cover. What is left is for processing (about 15 s a track, D-072).
+    slowest = max(FIRST_ARRIVAL_CHECK, ARRIVAL_CHECK_EVERY, COVER_GRACE)
+    assert timedelta(minutes=5) - slowest >= timedelta(minutes=2)
+    # An idle worker stays up for a job that is due this soon, with room to spare.
+    assert slowest.total_seconds() * 2 < STAY_UP_FOR_JOBS_DUE_WITHIN_SECONDS
+
+
 def test_the_track_tasks_are_registered() -> None:
     assert queue.find_task("tracks.process_track").queue == queue.QUEUE
     analyze = queue.find_task("tracks.analyze_track")
     assert analyze.queue == queue.QUEUE
     # Its own retries, spaced wider than processing's: 30, 60, 120 s (D-051).
     assert analyze.retry_strategy == queue.Backoff(retries=3, base_seconds=30.0)
+    # The look for an arrived file does not wait behind a batch of uploads (D-074).
+    assert queue.find_task("tracks.finish_upload").priority > 0
     assert "tracks.delete_stale_drafts" in {job.kind for job in queue.PERIODIC_JOBS}

@@ -127,7 +127,7 @@ async def backfill_batch(
     return BatchResult(analysed, failed, left)
 
 
-@queue.task(BACKFILL_ANALYSIS, retries=1)
+@queue.task(BACKFILL_ANALYSIS, retries=1, priority=queue.BACKGROUND_PRIORITY - 10)
 async def backfill_analysis(
     context: queue.JobContext, version: str, batch_size: int = DEFAULT_BATCH_SIZE
 ) -> dict[str, int]:

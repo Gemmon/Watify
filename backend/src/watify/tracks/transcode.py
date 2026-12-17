@@ -1,15 +1,16 @@
-"""The track processor (#10, D-018, D-041): ffprobe, two-pass loudnorm, AAC, peaks, cover.
+"""The track processor (#10, D-018, D-041): ffprobe, loudness, AAC, peaks, cover.
 
 `Transcoder.process` runs in a worker thread (`asyncio.to_thread`), because the worker
 runs one job at a time on its event loop. In a temporary directory it:
 
-1. downloads the original and hashes it (SHA-256, the exact-duplicate key of D-019);
+1. downloads the original;
 2. probes it with ffprobe: no audio stream, or longer than 20 minutes → `Rejected`;
-3. measures integrated loudness (ffmpeg `loudnorm`, pass 1) and encodes AAC-LC 160 kbps,
-   48 kHz stereo `.m4a` with faststart, normalised to -14 LUFS / -1 dBTP (pass 2, linear
-   gain whenever the peaks allow it);
-4. decodes the stream once more through a pipe into `PEAK_BINS` max-abs peaks (numpy,
-   bounded memory: one maximum per `PEAK_BLOCK` samples);
+3. decodes it once for two things (D-081): the loudness (ffmpeg `ebur128`, pass 1) and,
+   through a pipe, one maximum per `PEAK_BLOCK` samples for the waveform (numpy, bounded
+   memory);
+4. encodes AAC-LC 160 kbps, 48 kHz stereo `.m4a` with faststart, brought to -14 LUFS by
+   one gain for the whole track and a limiter that holds down only the loudest peaks
+   (pass 2, D-072), and writes `PEAK_BINS` peaks scaled by the same gain;
 5. resizes an uploaded cover to WebP 512 and 256 (Pillow) and deletes `cover-original`;
 6. uploads the stream, peaks and covers and returns them as `Ready`, with pass 1's
    integrated loudness of the whole original, which the analysis job stores (D-045) and
@@ -29,12 +30,13 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import IO, Any, Final, Literal
 
 import numpy as np
 import structlog
@@ -54,9 +56,9 @@ from watify.tracks.processing import (
 logger = structlog.stdlib.get_logger("watify.tracks")
 
 TARGET_LUFS: Final = -14.0
-TARGET_TRUE_PEAK: Final = -1.0
-# Loudness range allowed in linear mode: wide, so most music only gets a gain change.
-TARGET_LRA: Final = 20.0
+# Sample-peak ceiling of the limiter, about -1.5 dBFS: room for what resampling on playback
+# and the AAC encoder add. It is not a true-peak guarantee (D-072).
+LIMITER_CEILING: Final = 0.84
 # Below this the file is (near) silence: it is encoded as it is, not amplified.
 QUIETEST_NORMALISED_LUFS: Final = -60.0
 STREAM_BITRATE: Final = "160k"
@@ -184,34 +186,29 @@ def probe(path: Path) -> Probe:
 
 @dataclass(frozen=True)
 class Loudness:
-    """loudnorm's pass-1 measurement (`print_format=json`)."""
+    """The pass-1 measurement (EBU R128)."""
 
     integrated: float  # LUFS; -inf for digital silence
     true_peak: float  # dBTP
-    lra: float  # LU
-    threshold: float  # LUFS
-    target_offset: float  # LU
 
 
-_JSON_BLOCK = re.compile(r"\{[^{}]*\}")
+# ebur128 reports its absolute gate when nothing was louder than it: silence.
+_ABSOLUTE_GATE_LUFS: Final = -70.0
+_SUMMARY = re.compile(
+    r"I:\s+(?P<i>\S+) LUFS\s+Threshold:.*?Peak:\s+(?P<peak>\S+) dBFS",
+    re.DOTALL,
+)
 
 
-def parse_loudnorm(stderr: str) -> Loudness:
-    """The last JSON block loudnorm prints on stderr."""
-    blocks = _JSON_BLOCK.findall(stderr)
-    if not blocks:
-        raise UnusableAudioError("loudnorm printed no measurement")
-    data = json.loads(blocks[-1])
-
-    def value(key: str) -> float:
-        return float(data[key])  # float() reads "-inf" too
-
+def parse_ebur128(stderr: str) -> Loudness:
+    """The summary ebur128 prints on stderr when the input ends."""
+    found = _SUMMARY.search(stderr, max(stderr.rfind("Summary:"), 0))
+    if found is None:
+        raise UnusableAudioError("ebur128 printed no measurement")
+    integrated = float(found["i"])
     return Loudness(
-        integrated=value("input_i"),
-        true_peak=value("input_tp"),
-        lra=value("input_lra"),
-        threshold=value("input_thresh"),
-        target_offset=value("target_offset"),
+        integrated=integrated if integrated > _ABSOLUTE_GATE_LUFS else -math.inf,
+        true_peak=float(found["peak"]),  # float() reads "-inf" too
     )
 
 
@@ -220,47 +217,35 @@ def parse_loudnorm(stderr: str) -> Loudness:
 STEREO: Final = "aformat=channel_layouts=stereo"
 
 
-def _loudnorm(extra: str = "") -> str:
-    return f"loudnorm=I={TARGET_LUFS}:TP={TARGET_TRUE_PEAK}:LRA={TARGET_LRA}{extra}"
-
-
-def measure_loudness(path: Path) -> Loudness:
-    """Pass 1: decode the first audio stream and measure it."""
-    result = _run(
-        [
-            tool("ffmpeg"),
-            "-hide_banner",
-            "-nostdin",
-            "-i",
-            str(path),
-            "-map",
-            "0:a:0",
-            "-af",
-            f"{STEREO},{_loudnorm(':print_format=json')}",
-            "-f",
-            "null",
-            "-",
-        ]
-    )
-    _check(result, "loudness measurement")
-    return parse_loudnorm(result.stderr)
-
-
-def normalise_filter(measured: Loudness) -> str | None:
-    """Pass-2 loudnorm with the measurement; None for silence, which is not amplified."""
+def normalise_gain_db(measured: Loudness) -> float | None:
+    """The gain that brings the track to the target; None for silence, left as it is."""
     if not math.isfinite(measured.integrated) or measured.integrated < QUIETEST_NORMALISED_LUFS:
         return None
-    return _loudnorm(
-        f":measured_I={measured.integrated:.2f}:measured_TP={measured.true_peak:.2f}"
-        f":measured_LRA={measured.lra:.2f}:measured_thresh={measured.threshold:.2f}"
-        f":offset={measured.target_offset:.2f}:linear=true"
-    )
+    return TARGET_LUFS - measured.integrated
+
+
+def normalise_gain(measured: Loudness) -> float:
+    """The same gain as a factor, for the waveform (1 for silence)."""
+    gain = normalise_gain_db(measured)
+    return 1.0 if gain is None else 10 ** (gain / 20)
+
+
+def encode_filters(measured: Loudness) -> str:
+    """Pass 2's filters: stereo, the gain, 48 kHz, then the limiter on what gets encoded.
+
+    `level=disabled` keeps the limiter from raising the volume again, and `latency=1` takes
+    its look-ahead delay back out, so the stream stays in step with the waveform.
+    """
+    gain = normalise_gain_db(measured)
+    resample = f"aresample={STREAM_SAMPLE_RATE}"
+    if gain is None:
+        return f"{STEREO},{resample}"
+    limiter = f"alimiter=limit={LIMITER_CEILING}:level=disabled:latency=1"
+    return f"{STEREO},volume={gain:.2f}dB,{resample},{limiter}"
 
 
 def encode_stream(source: Path, target: Path, measured: Loudness) -> None:
     """Pass 2: AAC-LC 160 kbps, 48 kHz stereo, faststart, metadata stripped."""
-    normalise = normalise_filter(measured)
-    filters = [STEREO, *([normalise] if normalise else []), f"aresample={STREAM_SAMPLE_RATE}"]
     result = _run(
         [
             tool("ffmpeg"),
@@ -274,7 +259,7 @@ def encode_stream(source: Path, target: Path, measured: Loudness) -> None:
             "-map_metadata",
             "-1",
             "-af",
-            ",".join(filters),
+            encode_filters(measured),
             "-ar",
             str(STREAM_SAMPLE_RATE),
             "-ac",
@@ -298,63 +283,82 @@ def encode_stream(source: Path, target: Path, measured: Loudness) -> None:
 # --- peaks --------------------------------------------------------------------------------
 
 
+type Blocks = np.ndarray[Any, np.dtype[np.float32]]
+
+
 def reduce_peaks(
-    blocks: np.ndarray[Any, np.dtype[np.float32]], bins: int = PEAK_BINS
+    blocks: Blocks, bins: int = PEAK_BINS, gain: float = 1.0, ceiling: float = 1.0
 ) -> list[float]:
-    """`bins` max-abs values in [0, 1] from per-block maxima (short files repeat blocks)."""
+    """`bins` max-abs values in [0, `ceiling`] from per-block maxima (short files repeat blocks).
+
+    The stream's waveform is the original's maxima times the gain, capped at the limiter's
+    ceiling (D-072): an estimate of the stream, which is not decoded again.
+    """
     if blocks.size == 0:
         return [0.0] * bins
     edges = np.linspace(0, blocks.size, bins + 1).astype(np.int64)[:-1]
     peaks = np.maximum.reduceat(blocks, np.minimum(edges, blocks.size - 1))
-    return [round(float(v), PEAK_DECIMALS) for v in np.clip(peaks, 0.0, 1.0)]
+    return [round(float(v), PEAK_DECIMALS) for v in np.clip(peaks * gain, 0.0, ceiling)]
 
 
-def compute_peaks(path: Path, bins: int = PEAK_BINS) -> list[float]:
-    """Decode to 8 kHz mono float through a pipe, keeping one maximum per 2 ms block."""
-    process = subprocess.Popen(
-        [
-            tool("ffmpeg"),
-            "-hide_banner",
-            "-nostdin",
-            "-loglevel",
-            "error",
-            "-i",
-            str(path),
-            "-map",
-            "0:a:0",
-            "-ac",
-            "1",
-            "-ar",
-            str(PEAK_SAMPLE_RATE),
-            "-f",
-            "f32le",
-            "-",
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-    )
-    assert process.stdout is not None
-    maxima: list[np.ndarray[Any, np.dtype[np.float32]]] = []
+@dataclass(frozen=True)
+class Measurement:
+    """What one decode of the original gives: its loudness and per-block maxima."""
+
+    loudness: Loudness
+    blocks: Blocks
+
+
+def _read_blocks(pipe: IO[bytes]) -> Blocks:
+    """One max-abs value per `PEAK_BLOCK` float32 samples, read in bounded chunks."""
+    maxima: list[Blocks] = []
     carry = b""
     block_bytes = PEAK_BLOCK * 4
-    try:
-        while chunk := process.stdout.read(_PIPE_CHUNK):
-            data = carry + chunk
-            usable = len(data) - len(data) % block_bytes
-            carry = data[usable:]
-            if usable:
-                samples = np.frombuffer(data[:usable], dtype="<f4").reshape(-1, PEAK_BLOCK)
-                maxima.append(np.abs(samples).max(axis=1))
-        if len(carry) >= 4:
-            tail = np.frombuffer(carry[: len(carry) - len(carry) % 4], dtype="<f4")
-            maxima.append(np.array([np.abs(tail).max()], dtype=np.float32))
-    finally:
-        process.stdout.close()
-        code = process.wait(timeout=FFMPEG_TIMEOUT_SECONDS)
-    if code != 0:
-        raise RuntimeError(f"decoding the stream for peaks failed ({code})")
-    blocks = np.concatenate(maxima) if maxima else np.zeros(0, dtype=np.float32)
-    return reduce_peaks(blocks, bins)
+    while chunk := pipe.read(_PIPE_CHUNK):
+        data = carry + chunk
+        usable = len(data) - len(data) % block_bytes
+        carry = data[usable:]
+        if usable:
+            samples = np.frombuffer(data[:usable], dtype="<f4").reshape(-1, PEAK_BLOCK)
+            maxima.append(np.abs(samples).max(axis=1))
+    if len(carry) >= 4:
+        tail = np.frombuffer(carry[: len(carry) - len(carry) % 4], dtype="<f4")
+        maxima.append(np.array([np.abs(tail).max()], dtype=np.float32))
+    return np.concatenate(maxima) if maxima else np.zeros(0, dtype=np.float32)
+
+
+def measure(path: Path) -> Measurement:
+    """Pass 1: decode the first audio stream once, for its loudness and its waveform.
+
+    ebur128 measures what loudnorm's own first pass does in about a fifth of the time
+    (D-081). The waveform is 8 kHz mono through a pipe; stderr goes to a file, so a chatty
+    decoder cannot fill a second pipe and block.
+    """
+    graph = (
+        f"[0:a:0]{STEREO},asplit=2[loud][wave];[loud]ebur128=peak=true:framelog=verbose[measured]"
+    )
+    command = [
+        *(tool("ffmpeg"), "-hide_banner", "-nostdin", "-nostats", "-i", str(path)),
+        *("-filter_complex", graph),
+        *("-map", "[measured]", "-f", "null", "-"),
+        *("-map", "[wave]", "-ac", "1", "-ar", str(PEAK_SAMPLE_RATE), "-f", "f32le", "pipe:1"),
+    ]
+    with (
+        tempfile.TemporaryFile() as log,
+        subprocess.Popen(command, stdout=subprocess.PIPE, stderr=log) as process,
+    ):
+        assert process.stdout is not None
+        timer = threading.Timer(FFMPEG_TIMEOUT_SECONDS, process.kill)
+        timer.start()
+        try:
+            blocks = _read_blocks(process.stdout)
+            code = process.wait()
+        finally:
+            timer.cancel()
+        log.seek(0)
+        stderr = log.read().decode("utf-8", "replace")
+    _check(subprocess.CompletedProcess(command, code, "", stderr), "loudness measurement")
+    return Measurement(parse_ebur128(stderr), blocks)
 
 
 # --- cover --------------------------------------------------------------------------------
@@ -431,8 +435,6 @@ class Transcoder:
         with stage("download"):
             if not self.storage.download_file(track.original_key, original):
                 raise FileNotFoundError(f"the original of track {key} is missing")
-        with stage("hash"):
-            original_sha256 = sha256_of(original)
 
         with stage("probe"):
             probed = probe(original)
@@ -443,8 +445,9 @@ class Transcoder:
 
         stream = work / "stream.m4a"
         try:
-            with stage("loudness"):
-                measured = measure_loudness(original)
+            with stage("measure"):
+                measurement = measure(original)
+            measured = measurement.loudness
             with stage("encode"):
                 encode_stream(original, stream, measured)
         except UnusableAudioError as error:
@@ -460,7 +463,10 @@ class Transcoder:
 
         peaks = work / "peaks.json"
         with stage("peaks"):
-            peaks.write_text(json.dumps(compute_peaks(stream), separators=(",", ":")), "utf-8")
+            bins = reduce_peaks(
+                measurement.blocks, gain=normalise_gain(measured), ceiling=LIMITER_CEILING
+            )
+            peaks.write_text(json.dumps(bins, separators=(",", ":")), "utf-8")
 
         with stage("upload"):
             files = [
@@ -478,7 +484,6 @@ class Transcoder:
         return Ready(
             duration_ms=duration_ms,
             files=files,
-            original_sha256=original_sha256,
             original_loudness_lufs=whole_loudness(measured),
             stage_ms=stage.ms,
         )

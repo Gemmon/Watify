@@ -40,14 +40,15 @@ export function isSignedIn(): boolean {
   return session !== null
 }
 
+export function subscribeSession(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 export function useSignedIn(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => session !== null,
-  )
+  return useSyncExternalStore(subscribeSession, isSignedIn)
 }
 
 /**
@@ -94,12 +95,23 @@ export function accessTokenNow(): string | null {
   return session?.accessToken ?? null
 }
 
-export async function signOut() {
-  try {
-    await apiLogout()
-  } finally {
-    clearSession()
+const signOutListeners = new Set<() => Promise<void>>()
+
+export function subscribeSignOut(listener: () => Promise<void>) {
+  signOutListeners.add(listener)
+  return () => {
+    signOutListeners.delete(listener)
   }
+}
+
+export async function endSession() {
+  const cleanups = Array.from(signOutListeners, (listener) => listener())
+  clearSession()
+  await Promise.allSettled(cleanups)
+}
+
+export async function signOut() {
+  await Promise.all([endSession(), apiLogout()])
 }
 
 /** For tests: forget everything, as a fresh page load would. */
@@ -108,4 +120,5 @@ export function resetSessionForTests() {
   restored = null
   refreshing = null
   listeners.clear()
+  signOutListeners.clear()
 }

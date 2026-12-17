@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useId, useState, type SyntheticEvent } from 'react'
 import { createPlaylist, listMyPlaylists } from '../api/generated'
 import { EmptyState } from '../components/EmptyState'
@@ -46,6 +46,9 @@ function Library() {
   return (
     <>
       <h1 className="text-3xl font-bold">Library</h1>
+      <Link to="/uploads" className="mt-3 inline-block text-primary underline">
+        My uploads
+      </Link>
       <form
         onSubmit={submit}
         aria-label="New playlist"

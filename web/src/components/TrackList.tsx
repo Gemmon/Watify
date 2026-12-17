@@ -32,6 +32,9 @@ interface Props {
   label: string
   /** Listen-event source of a play from this list (D-042, D-058). */
   source: string
+  rowKey?: (track: Track, index: number) => string
+  details?: (track: Track) => ReactNode
+  canPlay?: (track: Track) => boolean
   /** Extra controls at the end of a row. */
   actions?: (track: Track, index: number) => ReactNode
 }
@@ -41,11 +44,16 @@ interface Props {
  * from that row. On the row that is playing from this same list the button pauses and resumes.
  * Keyboard: Tab through the controls, or the arrow keys between the title links.
  */
-export function TrackList({ tracks, label, source, actions }: Props) {
-  const queue = tracks.map(toQueueTrack)
+export function TrackList({ tracks, label, source, rowKey, details, canPlay, actions }: Props) {
+  const positions = new Map<number, number>()
+  const queue = tracks.flatMap((track, index) => {
+    if (canPlay && !canPlay(track)) return []
+    positions.set(index, positions.size)
+    return [toQueueTrack(track)]
+  })
   const currentId = usePlayer((state) => currentTrack(state)?.id)
   const playing = usePlayer((state) => state.playing)
-  const currentRow = useQueueRow(tracks, source)
+  const currentRow = useQueueRow(queue, source)
   return (
     <ul
       className="isolate divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
@@ -55,11 +63,12 @@ export function TrackList({ tracks, label, source, actions }: Props) {
       {tracks.map((track, index) => {
         const meta = trackMeta(track)
         const isCurrent = track.id === currentId
-        const isRow = index === currentRow
+        const position = positions.get(index)
+        const isRow = position !== undefined && position === currentRow
         const isPlaying = isRow && playing
         return (
           <li
-            key={`${track.id}-${String(index)}`}
+            key={rowKey?.(track, index) ?? `${track.id}-${String(index)}`}
             className="group relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/60 sm:gap-4 sm:px-4"
           >
             <Cover
@@ -82,6 +91,7 @@ export function TrackList({ tracks, label, source, actions }: Props) {
                 {track.title}
               </Link>
               {meta && <p className="truncate text-sm text-muted-foreground">{meta}</p>}
+              {details?.(track)}
             </div>
             {track.duration_ms != null && (
               <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
@@ -89,21 +99,23 @@ export function TrackList({ tracks, label, source, actions }: Props) {
               </span>
             )}
             {/* After the link in the DOM, so Tab reaches the title first; drawn over the cover. */}
-            <button
-              type="button"
-              aria-label={`${isPlaying ? 'Pause' : 'Play'} ${track.title}`}
-              onClick={() => {
-                if (isRow) togglePlay()
-                else playQueue(queue, index, source)
-              }}
-              className={cn(
-                'absolute top-1/2 left-3 z-10 flex size-12 -translate-y-1/2 items-center justify-center rounded-lg bg-black/50 text-white transition-opacity focus-visible:opacity-100 sm:left-4',
-                !isRow &&
-                  'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100',
-              )}
-            >
-              {isPlaying ? <PlayingBars /> : <Icon name="play" />}
-            </button>
+            {position !== undefined && (
+              <button
+                type="button"
+                aria-label={`${isPlaying ? 'Pause' : 'Play'} ${track.title}`}
+                onClick={() => {
+                  if (isRow) togglePlay()
+                  else playQueue(queue, position, source)
+                }}
+                className={cn(
+                  'absolute top-1/2 left-3 z-10 flex size-12 -translate-y-1/2 items-center justify-center rounded-lg bg-black/50 text-white transition-opacity focus-visible:opacity-100 sm:left-4',
+                  !isRow &&
+                    'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100',
+                )}
+              >
+                {isPlaying ? <PlayingBars /> : <Icon name="play" />}
+              </button>
+            )}
             {actions && <div className="relative z-10 shrink-0">{actions(track, index)}</div>}
           </li>
         )

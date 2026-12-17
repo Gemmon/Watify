@@ -6,7 +6,7 @@ import { Field, FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { Dialog } from '../components/ui/dialog'
 import { problemMessage } from '../lib/problem'
-import { clearSession, useSignedIn } from '../lib/session'
+import { endSession, useSignedIn } from '../lib/session'
 
 function DeleteDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
@@ -15,7 +15,7 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
     mutationFn: async () => deleteMe({ body: { password }, throwOnError: true }),
     onSuccess: async () => {
       // The account is closed at once (D-059): its tokens are revoked, so drop the session.
-      clearSession()
+      await endSession()
       await navigate({ to: '/account-deletion', search: { deleted: true } })
     },
   })

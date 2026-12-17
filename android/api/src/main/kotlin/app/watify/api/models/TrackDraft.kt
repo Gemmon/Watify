@@ -31,6 +31,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
+ * A draft whose file is sent with one PUT.
+ *
  * @param track
  * @param upload For the original audio file (at most 200 MB)
  * @param coverUpload For the cover image, when `cover_content_type` was given

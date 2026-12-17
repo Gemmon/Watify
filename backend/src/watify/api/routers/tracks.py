@@ -8,11 +8,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Final
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from watify.accounts.deps import CurrentUser, optional_user, require_uploader
+from watify.accounts.deps import CurrentUser, current_user, optional_user, require_uploader
+from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
 from watify.api.problems import PROBLEM_TYPE_BASE, ProblemError, problem_responses
 from watify.db import get_session
 from watify.domain.tracks import AnalysisStatus, TrackStatus, Visibility
@@ -82,6 +83,10 @@ class Track(BaseModel):
     )
     status_reason: str | None = Field(
         description="Why the track was rejected, failed or held; shown to the owner only"
+    )
+    publish_when_ready: bool | None = Field(
+        description="Whether the track is published by itself once it is ready; shown to the "
+        "owner only"
     )
     duration_ms: int | None
     published_at: datetime | None
@@ -159,6 +164,7 @@ async def track_answer(
         visibility=track.visibility,
         status=track.status,
         status_reason=track.status_reason if viewer_id == track.owner_id else None,
+        publish_when_ready=track.publish_when_ready if viewer_id == track.owner_id else None,
         duration_ms=track.duration_ms,
         published_at=track.published_at,
         created_at=track.created_at,
@@ -196,6 +202,61 @@ async def track_answer(
                 media.cover_256_url = url
         answer.media = media
     return answer
+
+
+class UploadQuota(BaseModel):
+    limit: int
+    used: int
+    remaining: int
+    resets_at: datetime | None = Field(
+        description="When one slot next opens if full, otherwise when usage next drops. "
+        "Null when usage is zero or uploads are disabled."
+    )
+
+
+@router.get(
+    "/me/upload-quota",
+    summary="Your remaining uploads in the rolling 24-hour window",
+    operation_id="getUploadQuota",
+    responses=problem_responses(401),
+)
+async def get_upload_quota(
+    session: Session,
+    settings: AppSettings,
+    user: Annotated[CurrentUser, Depends(current_user)],
+) -> UploadQuota:
+    quota = await service.upload_quota(session, user.id, settings.upload_daily_quota)
+    return UploadQuota.model_validate(quota, from_attributes=True)
+
+
+@router.get(
+    "/me/tracks",
+    summary="List your uploads, newest first",
+    description="Includes the caller's public and private tracks in every retained state, "
+    "including unpublished and removed tracks. Optionally filter by status.",
+    operation_id="listMyTracks",
+    responses=problem_responses(400, 401, 422),
+)
+async def list_my_tracks(
+    session: Session,
+    storage: AppStorage,
+    settings: AppSettings,
+    user: Annotated[CurrentUser, Depends(current_user)],
+    params: Annotated[PageParams, Depends(page_params)],
+    status: Annotated[TrackStatus | None, Query(description="Filter by track status")] = None,
+) -> Page[Track]:
+    after: tuple[datetime, UUID] | None = None
+    if params.cursor is not None:
+        created_at, track_id = decode_cursor(params.cursor, [datetime, UUID])
+        if created_at.tzinfo is None:
+            raise ProblemError(400, "The cursor is not valid.")
+        after = (created_at, track_id)
+    rows = await service.list_owned_tracks(
+        session, user.id, status=status, after=after, limit=params.limit + 1
+    )
+    page = build_page(rows, params.limit, key=lambda row: (row.created_at, row.id))
+    items = [await track_answer(session, storage, settings, row, user.id) for row in page.items]
+    return Page[Track](items=items, next_cursor=page.next_cursor)
 
 
 @router.get(

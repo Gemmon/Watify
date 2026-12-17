@@ -833,6 +833,10 @@ export type ExportTrack = {
      */
     id: string;
     /**
+     * Publish When Ready
+     */
+    publish_when_ready: boolean;
+    /**
      * Published At
      */
     published_at: string | null;
@@ -1176,6 +1180,19 @@ export type Me = {
 export type ModAction = 'remove' | 'restore' | 'clear_profile' | 'warn' | 'ban' | 'uphold_copyright_strike';
 
 /**
+ * MultipartDraft
+ *
+ * A draft sent in parts: `POST /tracks/{id}/upload-parts` gives the URLs of the file.
+ */
+export type MultipartDraft = {
+    /**
+     * For the cover image, when `cover_content_type` was given
+     */
+    cover_upload?: UploadTarget | null;
+    track: Track;
+};
+
+/**
  * NewComment
  */
 export type NewComment = {
@@ -1189,6 +1206,55 @@ export type NewComment = {
      * A first-level comment of the same track, to reply to it
      */
     parent_id?: string | null;
+};
+
+/**
+ * NewMultipartTrack
+ */
+export type NewMultipartTrack = {
+    /**
+     * Content Type
+     *
+     * The original's media type: audio*, or application/ogg, video/mp4, video/webm; the PUT must send exactly this
+     */
+    content_type: string;
+    /**
+     * Cover Content Type
+     *
+     * Ask for a cover upload URL too (at most 10 MB)
+     */
+    cover_content_type?: 'image/jpeg' | 'image/png' | 'image/webp' | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Details Pending
+     *
+     * The user is still filling in the form: the file can be sent, but the upload is not finished, by the server or by `complete`, until `PATCH /tracks/{id}` sets this to false. A draft left like this is deleted after 24 hours.
+     */
+    details_pending?: boolean;
+    /**
+     * Publish When Ready
+     *
+     * Publish the track as soon as it is processed, without a call to `POST /tracks/{id}/publish`. It stays `ready` if the account may no longer upload by then, or if a moderator had to clear it first.
+     */
+    publish_when_ready?: boolean;
+    /**
+     * Size Bytes
+     *
+     * The exact size of the file
+     */
+    size_bytes: number;
+    /**
+     * Tags
+     */
+    tags?: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+    visibility?: Visibility;
 };
 
 /**
@@ -1230,6 +1296,18 @@ export type NewTrack = {
      * Description
      */
     description?: string | null;
+    /**
+     * Details Pending
+     *
+     * The user is still filling in the form: the file can be sent, but the upload is not finished, by the server or by `complete`, until `PATCH /tracks/{id}` sets this to false. A draft left like this is deleted after 24 hours.
+     */
+    details_pending?: boolean;
+    /**
+     * Publish When Ready
+     *
+     * Publish the track as soon as it is processed, without a call to `POST /tracks/{id}/publish`. It stays `ready` if the account may no longer upload by then, or if a moderator had to clear it first.
+     */
+    publish_when_ready?: boolean;
     /**
      * Tags
      */
@@ -1420,6 +1498,31 @@ export type PageTrack = {
      * Pass as `cursor` to get the next page; null at the end
      */
     next_cursor?: string | null;
+};
+
+/**
+ * PartTarget
+ *
+ * PUT the bytes from `offset` to `offset + size_bytes` of the file to `url`, no others.
+ * No header is needed, and nothing of the answer either.
+ */
+export type PartTarget = {
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Part Number
+     */
+    part_number: number;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+    /**
+     * Url
+     */
+    url: string;
 };
 
 /**
@@ -1767,6 +1870,23 @@ export type RegisterRequest = {
 };
 
 /**
+ * RenewedUpload
+ *
+ * New URLs for a draft of either kind.
+ */
+export type RenewedUpload = {
+    /**
+     * For the cover image, when `cover_content_type` was given
+     */
+    cover_upload?: UploadTarget | null;
+    track: Track;
+    /**
+     * For the original audio file; null for an upload in parts, whose URLs `POST /tracks/{id}/upload-parts` gives
+     */
+    upload: UploadTarget | null;
+};
+
+/**
  * Reorder
  */
 export type Reorder = {
@@ -1999,6 +2119,12 @@ export type Track = {
      */
     owner_id: string;
     /**
+     * Publish When Ready
+     *
+     * Whether the track is published by itself once it is ready; shown to the owner only
+     */
+    publish_when_ready: boolean | null;
+    /**
      * Published At
      */
     published_at: string | null;
@@ -2070,7 +2196,43 @@ export type TrackAnalysis = {
 };
 
 /**
+ * TrackChanges
+ *
+ * Fields you send change; fields you leave out stay. `null` clears `description`; the
+ * other fields cannot be null.
+ */
+export type TrackChanges = {
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Details Pending
+     *
+     * Send `false` when the user has pressed Upload: the server may finish the upload from now on. `true` is refused.
+     */
+    details_pending?: boolean | null;
+    /**
+     * Publish When Ready
+     *
+     * As in `POST /tracks`. Turning it on for a `ready` track publishes it now; turning it off for a published one answers 409.
+     */
+    publish_when_ready?: boolean | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+    visibility?: Visibility | null;
+};
+
+/**
  * TrackDraft
+ *
+ * A draft whose file is sent with one PUT.
  */
 export type TrackDraft = {
     /**
@@ -2174,6 +2336,97 @@ export type TrackStream = {
      * Presigned GET URL of the AAC `.m4a` stream; answers Range requests
      */
     url: string;
+};
+
+/**
+ * UploadParts
+ *
+ * How far an upload in parts is. When `missing` is empty, call `complete`.
+ */
+export type UploadParts = {
+    /**
+     * Arrived
+     *
+     * Numbers of the parts that are there, from 1
+     */
+    arrived: Array<number>;
+    /**
+     * Draft Expires At
+     *
+     * From then on the upload cannot be continued (410 `upload-draft-expired`), and the draft is deleted
+     */
+    draft_expires_at: string;
+    /**
+     * Expires At
+     *
+     * When the URLs stop working; call again for new ones
+     */
+    expires_at: string;
+    /**
+     * Missing
+     *
+     * Every other part, with a URL. A part that is being sent right now is here too; a client that sends it goes on and ignores its new URL.
+     */
+    missing: Array<PartTarget>;
+    /**
+     * Part Count
+     */
+    part_count: number;
+    /**
+     * Part Size
+     *
+     * Size of every part but the last
+     */
+    part_size: number;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+};
+
+/**
+ * UploadQuota
+ */
+export type UploadQuota = {
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Remaining
+     */
+    remaining: number;
+    /**
+     * Resets At
+     *
+     * When one slot next opens if full, otherwise when usage next drops. Null when usage is zero or uploads are disabled.
+     */
+    resets_at: string | null;
+    /**
+     * Used
+     */
+    used: number;
+};
+
+/**
+ * UploadRenewal
+ *
+ * What the PUTs will send. The types may differ from those of `POST /tracks`; the
+ * `content_type` of an upload in parts stays what it was.
+ */
+export type UploadRenewal = {
+    /**
+     * Content Type
+     *
+     * The original's media type: audio*, or application/ogg, video/mp4, video/webm; the PUT must send exactly this
+     */
+    content_type: string;
+    /**
+     * Cover Content Type
+     *
+     * Ask for a cover upload URL too, also when the draft was made without one. A cover that was already sent stays when this is left out.
+     */
+    cover_content_type?: 'image/jpeg' | 'image/png' | 'image/webp' | null;
 };
 
 /**
@@ -3560,6 +3813,83 @@ export type AcceptTermsResponses = {
 
 export type AcceptTermsResponse = AcceptTermsResponses[keyof AcceptTermsResponses];
 
+export type ListMyTracksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Status
+         *
+         * Filter by track status
+         */
+        status?: TrackStatus | null;
+        /**
+         * Cursor
+         *
+         * `next_cursor` from the previous page
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         *
+         * Items per page
+         */
+        limit?: number;
+    };
+    url: '/me/tracks';
+};
+
+export type ListMyTracksErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ListMyTracksError = ListMyTracksErrors[keyof ListMyTracksErrors];
+
+export type ListMyTracksResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageTrack;
+};
+
+export type ListMyTracksResponse = ListMyTracksResponses[keyof ListMyTracksResponses];
+
+export type GetUploadQuotaData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/upload-quota';
+};
+
+export type GetUploadQuotaErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+};
+
+export type GetUploadQuotaError = GetUploadQuotaErrors[keyof GetUploadQuotaErrors];
+
+export type GetUploadQuotaResponses = {
+    /**
+     * Successful Response
+     */
+    200: UploadQuota;
+};
+
+export type GetUploadQuotaResponse = GetUploadQuotaResponses[keyof GetUploadQuotaResponses];
+
 export type CreatePlaylistData = {
     body: PlaylistCreate;
     path?: never;
@@ -4151,6 +4481,85 @@ export type CreateTrackResponses = {
 
 export type CreateTrackResponse = CreateTrackResponses[keyof CreateTrackResponses];
 
+export type CreateMultipartTrackData = {
+    body: NewMultipartTrack;
+    path?: never;
+    query?: never;
+    url: '/tracks/multipart';
+};
+
+export type CreateMultipartTrackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+};
+
+export type CreateMultipartTrackError = CreateMultipartTrackErrors[keyof CreateMultipartTrackErrors];
+
+export type CreateMultipartTrackResponses = {
+    /**
+     * Successful Response
+     */
+    201: MultipartDraft;
+};
+
+export type CreateMultipartTrackResponse = CreateMultipartTrackResponses[keyof CreateMultipartTrackResponses];
+
+export type DiscardTrackUploadData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}';
+};
+
+export type DiscardTrackUploadErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DiscardTrackUploadError = DiscardTrackUploadErrors[keyof DiscardTrackUploadErrors];
+
+export type DiscardTrackUploadResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DiscardTrackUploadResponse = DiscardTrackUploadResponses[keyof DiscardTrackUploadResponses];
+
 export type GetTrackData = {
     body?: never;
     path: {
@@ -4188,6 +4597,52 @@ export type GetTrackResponses = {
 };
 
 export type GetTrackResponse = GetTrackResponses[keyof GetTrackResponses];
+
+export type UpdateTrackData = {
+    body: TrackChanges;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}';
+};
+
+export type UpdateTrackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type UpdateTrackError = UpdateTrackErrors[keyof UpdateTrackErrors];
+
+export type UpdateTrackResponses = {
+    /**
+     * Successful Response
+     */
+    200: Track;
+};
+
+export type UpdateTrackResponse = UpdateTrackResponses[keyof UpdateTrackResponses];
 
 export type ListCommentsData = {
     body?: never;
@@ -4538,6 +4993,56 @@ export type PublishTrackResponses = {
 
 export type PublishTrackResponse = PublishTrackResponses[keyof PublishTrackResponses];
 
+export type RenewTrackUploadData = {
+    body: UploadRenewal;
+    path: {
+        /**
+         * Track Id
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/renew-upload';
+};
+
+export type RenewTrackUploadErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Gone
+     */
+    410: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type RenewTrackUploadError = RenewTrackUploadErrors[keyof RenewTrackUploadErrors];
+
+export type RenewTrackUploadResponses = {
+    /**
+     * Successful Response
+     */
+    200: RenewedUpload;
+};
+
+export type RenewTrackUploadResponse = RenewTrackUploadResponses[keyof RenewTrackUploadResponses];
+
 export type ListSimilarTracksData = {
     body?: never;
     path: {
@@ -4622,6 +5127,62 @@ export type GetTrackStreamResponses = {
 };
 
 export type GetTrackStreamResponse = GetTrackStreamResponses[keyof GetTrackStreamResponses];
+
+export type SignTrackUploadPartsData = {
+    body?: never;
+    path: {
+        /**
+         * Track Id
+         *
+         * ID of the multipart draft
+         */
+        track_id: string;
+    };
+    query?: never;
+    url: '/tracks/{track_id}/upload-parts';
+};
+
+export type SignTrackUploadPartsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Gone
+     */
+    410: Problem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+};
+
+export type SignTrackUploadPartsError = SignTrackUploadPartsErrors[keyof SignTrackUploadPartsErrors];
+
+export type SignTrackUploadPartsResponses = {
+    /**
+     * Successful Response
+     */
+    200: UploadParts;
+};
+
+export type SignTrackUploadPartsResponse = SignTrackUploadPartsResponses[keyof SignTrackUploadPartsResponses];
 
 export type GetUserData = {
     body?: never;

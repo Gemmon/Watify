@@ -78,7 +78,7 @@ flowchart LR
 | Track state machine | API, one module | Owns every transition between draft, uploaded, processing, ready, published, rejected, failed, held_for_review, removed | plan.md § 4, #9 |
 | Queue and `enqueue_and_wake()` | API and worker | Insert the job in the caller's transaction, then fire `POST {WORKER_WAKE_URL}/wake` with a short timeout; on 503 or a connection error retry a few times with backoff (Fly autostart then starts a fresh machine); after the retries the job still runs at the next wake or cron | D-015, #5 |
 | Worker process | `python -m watify.worker` | `POST /wake` (202) and `GET /healthz`; drains jobs; when idle for `WORKER_EXIT_WHEN_IDLE_SECONDS` (if set) it stops accepting wakes (`/wake` answers 503), checks the queue once more and exits only if it is empty | D-015, #5 |
-| Task registry | Worker | `process_track`, `analyze_track` (D-051), `delete_account`, `refresh_taste`, track stats, cleanup of drafts and originals, `backfill_analysis`; idempotent, exponential backoff with jitter, `failed` after max attempts | D-015, #5, #9, #13, #16, #18, #25 |
+| Task registry | Worker | `finish_upload` (D-074), `process_track`, `analyze_track` (D-051), `delete_account`, `refresh_taste`, track stats, cleanup of drafts and originals, `backfill_analysis`; idempotent, exponential backoff with jitter, `failed` after max attempts | D-015, #5, #9, #13, #16, #18, #25 |
 | Analyzer registry | Worker, analyzer module | `Analyzer` protocol plus `EssentiaAnalyzer`; `ACTIVE_ANALYZER_VERSION` picks what reads use | D-005, #11, #13 |
 | Visibility helper | API | One function used by every read path so blocks, removals, privacy and publication apply everywhere | #26 |
 | Recommendation service | API (reads) and worker (taste refresh) | kNN on the active embedding, MMR, candidate blending, impression logging | D-021, #24, #25 |
@@ -100,18 +100,19 @@ sequenceDiagram
   API->>DB: insert track (draft)
   API-->>C: track id + presigned PUT (15 min, content type pinned)
   C->>R2: PUT original
+  Note over C,WK: A client that is gone makes no further call: the worker, woken with the draft, looks for the file and does the same (D-074)
   C->>API: POST /tracks/{id}/complete
   API->>R2: HEAD original (size at most 200 MB)
   API->>DB: status uploaded, insert process_track job
   API->>WK: POST /wake (after commit, failures ignored)
   WK->>DB: lock job (SKIP LOCKED or Procrastinate)
   WK->>R2: GET original
-  WK->>WK: ffprobe, loudnorm to -14 LUFS, AAC 160 kbps, peaks, covers
+  WK->>WK: ffprobe, loudness to -14 LUFS, AAC 160 kbps, peaks, covers
   WK->>R2: PUT stream.m4a, peaks.json, cover-512.webp, cover-256.webp
-  WK->>DB: status ready or rejected, insert analyze_track job
+  WK->>DB: status ready (published with publish_when_ready) or rejected, insert analyze_track job
   C->>API: GET /tracks/{id} (polling with backoff)
-  API-->>C: status ready, analysis_status pending
-  C->>API: POST /tracks/{id}/publish (any time from here)
+  API-->>C: status ready or published, analysis_status pending
+  C->>API: POST /tracks/{id}/publish (any time from here, not needed with publish_when_ready)
   WK->>R2: GET original
   WK->>WK: analysis (BPM, key, genre, styles, embedding)
   WK->>DB: track_analysis, embedding, search document
