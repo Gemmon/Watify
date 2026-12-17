@@ -56,3 +56,25 @@ export function setTrackLikes(client: QueryClient, trackId: string, likes: numbe
   }
   client.setQueriesData(trackQueries(trackId), update)
 }
+
+/** The like count of a cached copy of the track, or null when no cached response has it.
+ * For a heart that shows no count of its own, such as the one in the player. */
+export function cachedTrackLikes(client: QueryClient, trackId: string): number | null {
+  let found: number | null = null
+  function visit(value: unknown) {
+    if (found !== null || value === null || typeof value !== 'object') return
+    if (Array.isArray(value)) {
+      value.forEach(visit)
+      return
+    }
+    if (!isPlainObject(value)) return
+    const stats = value.stats
+    if (value.id === trackId && typeof stats === 'object' && stats !== null && 'likes' in stats) {
+      if (typeof stats.likes === 'number') found = stats.likes
+      return
+    }
+    Object.values(value).forEach(visit)
+  }
+  for (const [, data] of client.getQueriesData(trackQueries(trackId))) visit(data)
+  return found
+}

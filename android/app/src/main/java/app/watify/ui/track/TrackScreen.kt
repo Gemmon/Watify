@@ -109,12 +109,13 @@ import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
 import app.watify.ui.common.WatCard
 import app.watify.ui.common.WatIcons
-import app.watify.ui.common.formatBpm
 import app.watify.ui.common.formatDate
 import app.watify.ui.common.formatDuration
 import app.watify.ui.common.visibilityLabel
 import app.watify.ui.player.ENQUEUED_MESSAGE
 import app.watify.ui.player.LocalPlayerMessages
+import app.watify.ui.player.SpeedButton
+import app.watify.ui.player.tempoDetail
 import app.watify.ui.social.LikeToggle
 import app.watify.ui.theme.Accent400
 import app.watify.ui.theme.Ink200
@@ -149,7 +150,6 @@ fun TrackScreen(
     /** Leaves the screen; the music plays on. */
     onMinimize: () -> Unit,
     onOpenProfile: (String) -> Unit = {},
-    onOpenQueue: (() -> Unit)? = null,
     /** After "Add to queue" in the menu. */
     menuActions: List<PlayerMenuAction> = emptyList(),
     like: @Composable (Track) -> Unit = {},
@@ -158,6 +158,12 @@ fun TrackScreen(
     /** Comments. */
     social: @Composable (Track) -> Unit = {},
     onPlaySimilar: (tracks: List<Track>, index: Int) -> Unit = { _, _ -> },
+    /** The playback speed (D-085), for every track. */
+    speed: Float = 1f,
+    /** Null hides the speed button. */
+    onSpeedChange: ((Float) -> Unit)? = null,
+    /** The queue, first under the player (D-086). */
+    queue: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val showMessage = LocalPlayerMessages.current
@@ -175,7 +181,6 @@ fun TrackScreen(
             onNext = viewModel::onNext,
             onMinimize = onMinimize,
             onOpenProfile = onOpenProfile,
-            onOpenQueue = onOpenQueue,
             menuActions = listOf(
                 PlayerMenuAction("Add to queue", WatIcons.QueueAdd) {
                     viewModel.onEnqueue()
@@ -188,6 +193,9 @@ fun TrackScreen(
             peaks = state.peaks,
             similar = state.similar,
             onPlaySimilar = onPlaySimilar,
+            speed = speed,
+            onSpeedChange = onSpeedChange,
+            queue = queue,
         )
     }
 }
@@ -243,7 +251,6 @@ private fun PlayerContent(
     onNext: () -> Unit,
     onMinimize: () -> Unit,
     onOpenProfile: (String) -> Unit,
-    onOpenQueue: (() -> Unit)?,
     menuActions: List<PlayerMenuAction>,
     like: @Composable (Track) -> Unit,
     manage: @Composable (Track) -> Unit,
@@ -251,6 +258,9 @@ private fun PlayerContent(
     peaks: List<Float>? = null,
     similar: List<Track> = emptyList(),
     onPlaySimilar: (List<Track>, Int) -> Unit = { _, _ -> },
+    speed: Float = 1f,
+    onSpeedChange: ((Float) -> Unit)? = null,
+    queue: @Composable () -> Unit = {},
 ) {
     val scroll = rememberScrollState()
     val dismiss = rememberDragToDismiss(scroll, onMinimize)
@@ -265,7 +275,7 @@ private fun PlayerContent(
     ) {
         PlayerBackdrop(track.id)
         Column(Modifier.fillMaxSize().windowInsetsPadding(playerInsets)) {
-            PlayerTopBar(onMinimize, menuActions, Modifier.dragToDismiss(dismiss), onOpenQueue = onOpenQueue)
+            PlayerTopBar(onMinimize, menuActions, Modifier.dragToDismiss(dismiss))
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val viewport = maxHeight
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
@@ -297,7 +307,10 @@ private fun PlayerContent(
                         }
                         Spacer(Modifier.height(12.dp))
                         TitleBlock(track, onOpenProfile)
-                        ActionRow { like(track) }
+                        ActionRow(
+                            speed = { onSpeedChange?.let { SpeedButton(speed, track.bpm, it) } },
+                            like = { like(track) },
+                        )
                         NowPlayingControls(playback, onPlayPause, onSeek, onPrevious, onNext, peaks = peaks)
                         Spacer(Modifier.height(12.dp))
                     }
@@ -309,9 +322,10 @@ private fun PlayerContent(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         manage(track)
-                        DetailsCard(track)
+                        queue()
                         if (similar.isNotEmpty()) SimilarTracks(similar, onPlaySimilar)
                         social(track)
+                        DetailsCard(track, speed)
                     }
                 }
             }
@@ -356,13 +370,12 @@ private fun PlayerBackdrop(seed: String) {
     }
 }
 
-/** Minimise, queue and menu. Pulling it down minimises too. */
+/** Minimise and menu. Pulling it down minimises too. */
 @Composable
 private fun PlayerTopBar(
     onMinimize: () -> Unit,
     menuActions: List<PlayerMenuAction>,
     modifier: Modifier = Modifier,
-    onOpenQueue: (() -> Unit)? = null,
 ) {
     Row(
         modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
@@ -378,11 +391,6 @@ private fun PlayerTopBar(
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        if (onOpenQueue != null) {
-            IconButton(onClick = onOpenQueue) {
-                Icon(WatIcons.Queue, contentDescription = "Queue")
-            }
-        }
         if (menuActions.isNotEmpty()) {
             MoreMenu(menuActions)
         } else {
@@ -452,13 +460,13 @@ private fun TitleBlock(track: Track, onOpenProfile: (String) -> Unit) {
 
 /** The heart on the right; the left side is kept for shuffle and repeat. */
 @Composable
-private fun ActionRow(like: @Composable () -> Unit) {
+private fun ActionRow(speed: @Composable () -> Unit, like: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.size(width = 96.dp, height = 48.dp))
+        Box(Modifier.size(width = 96.dp, height = 48.dp), contentAlignment = Alignment.CenterStart) { speed() }
         like()
     }
 }
@@ -674,7 +682,7 @@ private fun SimilarTracks(tracks: List<Track>, onPlay: (List<Track>, Int) -> Uni
 /** What is known about the track: the description, what the analysis found, tags and dates. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailsCard(track: Track) {
+private fun DetailsCard(track: Track, speed: Float = 1f) {
     WatCard {
         Text("Details", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(12.dp))
@@ -685,7 +693,7 @@ private fun DetailsCard(track: Track) {
             }
             track.genre?.let { DetailRow("Genre", it) }
             track.style?.let { DetailRow("Style", it) }
-            track.bpm?.let { DetailRow("Tempo", formatBpm(it)) }
+            track.bpm?.let { DetailRow("Tempo", tempoDetail(it, speed)) }
             track.key?.let { DetailRow("Key", it) }
             if (track.tags.isNotEmpty()) DetailRow("Tags", track.tags.joinToString(", "))
             track.publishedAtMillis?.let { DetailRow("Published", formatDate(it)) }
@@ -807,7 +815,6 @@ internal fun TrackPreviewContent(playback: PlaybackUi, liked: Boolean = true) {
         onNext = {},
         onMinimize = {},
         onOpenProfile = {},
-        onOpenQueue = {},
         menuActions = listOf(PlayerMenuAction("Add to queue", WatIcons.QueueAdd) {}),
         like = { LikeToggle(liked = liked, enabled = true, onToggle = {}) },
         manage = {},

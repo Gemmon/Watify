@@ -76,6 +76,7 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 | FR-034 | Players seek with HTTP Range requests on the stream URL. | Must | A GET with a Range header on the presigned stream URL returns HTTP 206 with the requested byte range. | plan.md § 4, D-018, #8, #10 |
 | FR-035 | Clients replace an expired stream URL during a long session without stopping the queue. | Should | A web or Android session that plays past the 1-hour expiry fetches a new URL through the API and playback continues. | #31, #36 |
 | FR-036 | Adaptive streaming (HLS). | Won't | The MVP stores one progressive `.m4a` per track and serves no HLS playlists; HLS is reconsidered only if buffering problems show in data. | plan.md (Not in the MVP), D-018 |
+| FR-118 | Listeners set one playback speed, 0.5× to 2× in pitch, kept on their device, and see the tempo it plays at (the track's BPM times the speed). | Should | On the web and on Android the speed reaches the audio element or ExoPlayer and holds for the next track and after a restart; a 128 BPM track at 1.10× shows 140.8 BPM; a listen at 1.5× reports `listened_ms` in track time. | #113, D-083 |
 
 ## Audio analysis
 

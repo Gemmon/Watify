@@ -16,6 +16,7 @@ import { useSignedIn } from '../lib/session'
 import { toQueueTrack } from '../lib/tracks'
 import { playQueue, togglePlay } from '../player/controller'
 import { formatTime } from '../player/format'
+import { bpmAtSpeed, formatSpeed, usePlaybackSpeed } from '../player/speed'
 import { currentTrack, shownMs, usePlayer } from '../player/store'
 import { Waveform } from '../player/Waveform'
 import { BlockButton } from '../safety/BlockDialog'
@@ -76,6 +77,7 @@ function TrackPage() {
             {data.effective.bpm != null && (
               <Fact name="BPM" testId="track-bpm">
                 {formatBpm(data.effective.bpm)}
+                <BpmAtSpeed bpm={data.effective.bpm} />
               </Fact>
             )}
             {data.duration_ms !== null && <Fact name="Length">{formatTime(data.duration_ms)}</Fact>}
@@ -103,6 +105,17 @@ function TrackPage() {
 }
 
 /** Play or pause next to the waveform, which seeks only while this track is in the player. */
+/** At another speed than 1× (D-085), the tempo it plays at, after the recorded one. */
+function BpmAtSpeed({ bpm }: { bpm: number }) {
+  const speed = usePlaybackSpeed((state) => state.speed)
+  if (speed === 1) return null
+  return (
+    <span className="text-muted-foreground" data-testid="track-bpm-at-speed">
+      {` · ${formatBpm(bpmAtSpeed(bpm, speed))} at ${formatSpeed(speed)}`}
+    </span>
+  )
+}
+
 function Playback({ track }: { track: Track }) {
   const state = usePlayer()
   const current = currentTrack(state)?.id === track.id

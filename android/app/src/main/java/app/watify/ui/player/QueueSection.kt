@@ -10,28 +10,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -48,10 +45,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.core.settings.ThemeChoice
 import app.watify.player.PlaybackStatus
 import app.watify.player.PlayerUiState
-import app.watify.player.queue.clearManual
-import app.watify.player.queue.removeAt
 import app.watify.ui.common.QueueCover
 import app.watify.ui.common.SecondaryButton
+import app.watify.ui.common.WatCard
 import app.watify.ui.common.WatIcons
 import app.watify.ui.common.formatDuration
 import app.watify.ui.common.tracksLabel
@@ -59,69 +55,62 @@ import app.watify.ui.theme.Ink950
 import app.watify.ui.theme.TABULAR_NUMS
 import app.watify.ui.theme.WatifyTheme
 
-/** The queue: what plays now, what comes next and what has played, with jumping, moving and removing. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Upcoming tracks shown before "Show all": a long playlist must not push the comments out of reach. */
+internal const val UPCOMING_SHOWN = 10
+
+/**
+ * The queue on the player screen, under the details (D-086): what plays now, what comes next and what
+ * has played, with jumping, moving and removing. Hidden while the queue is empty.
+ */
 @Composable
-fun QueueSheet(
-    player: PlayerViewModel,
-    onDismiss: () -> Unit,
-) {
+fun QueueSection(player: PlayerViewModel, modifier: Modifier = Modifier) {
     val sections by player.sections.collectAsStateWithLifecycle()
     val state by player.state.collectAsStateWithLifecycle()
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        QueueSheetContent(
-            sections = sections,
-            total = state.queue.items.size,
-            isActive = state.isActive,
-            onClose = onDismiss,
-            onPlayPause = player::togglePlayPause,
-            onJumpTo = player::jumpTo,
-            onMoveUp = player::moveUp,
-            onMoveDown = player::moveDown,
-            onRemove = player::removeAt,
-            onClearManual = player::clearManual,
-        )
-    }
+    if (state.queue.items.isEmpty()) return
+    QueueSectionContent(
+        sections = sections,
+        total = state.queue.items.size,
+        isActive = state.isActive,
+        onPlayPause = player::togglePlayPause,
+        onJumpTo = player::jumpTo,
+        onMoveUp = player::moveUp,
+        onMoveDown = player::moveDown,
+        onRemove = player::removeAt,
+        onClearManual = player::clearManual,
+        modifier = modifier,
+    )
 }
 
-/** The sheet without its state, also for previews. */
+/** The section without its state, also for previews. */
 @Composable
-internal fun QueueSheetContent(
+internal fun QueueSectionContent(
     sections: QueueSections,
     total: Int,
     isActive: Boolean,
-    onClose: () -> Unit,
     onPlayPause: () -> Unit,
     onJumpTo: (Int) -> Unit,
     onMoveUp: (Int) -> Unit,
     onMoveDown: (Int) -> Unit,
     onRemove: (Int) -> Unit,
     onClearManual: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    var showPlayed by rememberSaveable { mutableStateOf(false) }
+    WatCard(modifier, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 8.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(Modifier.weight(1f)) {
+                Text("Queue", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(
-                    "Queue",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() },
+                    tracksLabel(total),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_NUMS),
+                    color = colors.onSurfaceVariant,
                 )
-                if (total > 0) {
-                    Text(
-                        tracksLabel(total),
-                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_NUMS),
-                        color = colors.onSurfaceVariant,
-                    )
-                }
             }
             if (sections.manualCount > 0) {
                 SecondaryButton(
@@ -132,24 +121,14 @@ internal fun QueueSheetContent(
                     },
                 ) { Text("Clear queue (${sections.manualCount})") }
             }
-            IconButton(onClick = onClose) {
-                Icon(Icons.Filled.Close, contentDescription = "Close the queue")
-            }
         }
-        if (total == 0) {
-            Text(
-                "The queue is empty. Pick something to listen to from any list.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
-            )
-        } else {
-            val firstUpcoming = sections.upcoming.firstOrNull()?.index
-            val lastUpcoming = sections.upcoming.lastOrNull()?.index
-            val row: @Composable (QueueRow) -> Unit = { r ->
-                val isCurrent = r.index == sections.current?.index
-                // Only upcoming tracks can be moved or removed.
-                val upcoming = sections.upcoming.any { it.index == r.index }
+        val firstUpcoming = sections.upcoming.firstOrNull()?.index
+        val lastUpcoming = sections.upcoming.lastOrNull()?.index
+        val row: @Composable (QueueRow) -> Unit = { r ->
+            val isCurrent = r.index == sections.current?.index
+            // Only upcoming tracks can be moved or removed.
+            val upcoming = sections.upcoming.any { it.index == r.index }
+            key(r.track.uid) {
                 QueueRowItem(
                     row = r,
                     isCurrent = isCurrent,
@@ -163,28 +142,39 @@ internal fun QueueSheetContent(
                     onRemove = { onRemove(r.index) },
                 )
             }
-            LazyColumn(contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
-                sections.current?.let { current -> section("Now playing", listOf(current), row) }
-                if (sections.upcoming.isNotEmpty()) {
-                    section("Next in the queue", sections.upcoming, row)
-                } else {
-                    item(key = "upcoming-empty") {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            SectionTitle("Next in the queue")
-                            Text("Nothing else is waiting.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                        }
-                    }
+        }
+        sections.current?.let { current ->
+            SectionTitle("Now playing", SectionTitlePadding)
+            row(current)
+        }
+        SectionTitle("Next in the queue", SectionTitlePadding)
+        if (sections.upcoming.isEmpty()) {
+            Text(
+                "Nothing else is waiting.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        } else {
+            val shown = if (showAll) sections.upcoming else sections.upcoming.take(UPCOMING_SHOWN)
+            shown.forEach { row(it) }
+            val hidden = sections.upcoming.size - UPCOMING_SHOWN
+            if (hidden > 0) {
+                TextButton(onClick = { showAll = !showAll }) {
+                    Text(if (showAll) "Show fewer" else "Show all (${sections.upcoming.size})")
                 }
-                if (sections.played.isNotEmpty()) section("Played", sections.played, row)
             }
+        }
+        if (sections.played.isNotEmpty()) {
+            TextButton(onClick = { showPlayed = !showPlayed }) {
+                Text(if (showPlayed) "Hide played" else "Show played (${sections.played.size})")
+            }
+            if (showPlayed) sections.played.forEach { row(it) }
         }
     }
 }
 
-private fun LazyListScope.section(title: String, rows: List<QueueRow>, row: @Composable (QueueRow) -> Unit) {
-    item(key = "title-$title") { SectionTitle(title, Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp)) }
-    items(rows, key = { it.track.uid }) { row(it) }
-}
+private val SectionTitlePadding = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp)
 
 @Composable
 private fun SectionTitle(title: String, modifier: Modifier = Modifier) {
@@ -313,32 +303,28 @@ private fun ManualBadge() {
 // --- Previews ---
 
 @Composable
-internal fun QueueSheetPreviewContent(state: PlayerUiState = previewPlayerState) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        QueueSheetContent(
-            sections = queueSections(state),
-            total = state.queue.items.size,
-            isActive = state.isActive,
-            onClose = {}, onPlayPause = {}, onJumpTo = {}, onMoveUp = {}, onMoveDown = {}, onRemove = {},
-            onClearManual = {},
-        )
+internal fun QueueSectionPreviewContent(state: PlayerUiState = previewPlayerState) {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.padding(16.dp)) {
+            QueueSectionContent(
+                sections = queueSections(state),
+                total = state.queue.items.size,
+                isActive = state.isActive,
+                onPlayPause = {}, onJumpTo = {}, onMoveUp = {}, onMoveDown = {}, onRemove = {},
+                onClearManual = {},
+            )
+        }
     }
 }
 
 @Preview(name = "Queue, light", widthDp = 360)
 @Composable
-private fun QueueSheetLightPreview() {
-    WatifyTheme(ThemeChoice.Light) { QueueSheetPreviewContent() }
+private fun QueueSectionLightPreview() {
+    WatifyTheme(ThemeChoice.Light) { QueueSectionPreviewContent() }
 }
 
 @Preview(name = "Queue, dark", widthDp = 360)
 @Composable
-private fun QueueSheetDarkPreview() {
-    WatifyTheme(ThemeChoice.Dark) { QueueSheetPreviewContent(previewPlayerState.copy(status = PlaybackStatus.Paused)) }
-}
-
-@Preview(name = "Empty queue, light", widthDp = 360)
-@Composable
-private fun QueueSheetEmptyPreview() {
-    WatifyTheme(ThemeChoice.Light) { QueueSheetPreviewContent(PlayerUiState()) }
+private fun QueueSectionDarkPreview() {
+    WatifyTheme(ThemeChoice.Dark) { QueueSectionPreviewContent(previewPlayerState.copy(status = PlaybackStatus.Paused)) }
 }
