@@ -54,8 +54,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -67,8 +65,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -166,10 +162,8 @@ fun TrackScreen(
     speed: Float = 1f,
     /** Null hides the speed button. */
     onSpeedChange: ((Float) -> Unit)? = null,
-    /** The queue, under the details (D-084). */
+    /** The queue, first under the player (D-084). */
     queue: @Composable () -> Unit = {},
-    /** Scroll to [queue] once the track is shown. */
-    scrollToQueue: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val showMessage = LocalPlayerMessages.current
@@ -202,7 +196,6 @@ fun TrackScreen(
             speed = speed,
             onSpeedChange = onSpeedChange,
             queue = queue,
-            scrollToQueue = scrollToQueue,
         )
     }
 }
@@ -268,20 +261,9 @@ private fun PlayerContent(
     speed: Float = 1f,
     onSpeedChange: ((Float) -> Unit)? = null,
     queue: @Composable () -> Unit = {},
-    scrollToQueue: Boolean = false,
 ) {
     val scroll = rememberScrollState()
     val dismiss = rememberDragToDismiss(scroll, onMinimize)
-    val queueView = remember { BringIntoViewRequester() }
-    // Once per opening from the menu, after the first layout has placed the queue.
-    var scrolledToQueue by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(scrollToQueue) {
-        if (scrollToQueue && !scrolledToQueue) {
-            withFrameNanos { }
-            queueView.bringIntoView()
-            scrolledToQueue = true
-        }
-    }
     // Without a Scaffold nobody sets this, and the icons would be black on black.
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Box(
@@ -340,10 +322,10 @@ private fun PlayerContent(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         manage(track)
-                        DetailsCard(track, speed)
-                        Box(Modifier.bringIntoViewRequester(queueView)) { queue() }
+                        queue()
                         if (similar.isNotEmpty()) SimilarTracks(similar, onPlaySimilar)
                         social(track)
+                        DetailsCard(track, speed)
                     }
                 }
             }

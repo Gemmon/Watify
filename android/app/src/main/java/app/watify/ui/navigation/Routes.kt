@@ -38,11 +38,7 @@ data class FollowsRoute(val userId: String, val list: FollowList)
 data object BlockedRoute
 
 @Serializable
-data class TrackRoute(
-    val id: String,
-    /** Scrolls to the queue under the details (the menu's "Queue", D-084). */
-    val toQueue: Boolean = false,
-)
+data class TrackRoute(val id: String)
 
 /** [addTracks] opens the "Add tracks" panel, right after creating the playlist. */
 @Serializable

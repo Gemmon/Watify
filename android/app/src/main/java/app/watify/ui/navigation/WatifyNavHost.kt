@@ -219,21 +219,6 @@ fun WatifyNavHost(
                     accountViewModel.logout()
                 },
                 onSelectTheme = themeViewModel::select,
-                extraMainEntries = listOf(
-                    MenuEntry(
-                        "Queue",
-                        WatIcons.Queue,
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            // The queue lives on the player screen, under the details (D-084).
-                            val id = playerState.current?.id ?: playerState.queue.items.firstOrNull()?.id
-                            if (id != null) navController.navigate(TrackRoute(id, toQueue = true)) { launchSingleTop = true }
-                        },
-                        badge = playerState.queue.items.size,
-                        badgeLabel = "in the queue",
-                    ),
-                ),
             )
         },
     ) {
@@ -608,8 +593,7 @@ private fun TrackDestination(
     onReport: ((ReportTarget, String) -> Unit)?,
 ) {
     val translator = container.errorTranslator
-    val route = entry.toRoute<TrackRoute>()
-    val routeId = route.id
+    val routeId = entry.toRoute<TrackRoute>().id
     val playerState by playerVm.state.collectAsStateWithLifecycle()
     val currentId = playerState.current?.id
     var follow by rememberSaveable(stateSaver = FollowStateSaver) { mutableStateOf(followStart(routeId, currentId)) }
@@ -673,7 +657,6 @@ private fun TrackDestination(
         onMinimize = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
         onOpenProfile = openProfile,
         queue = { QueueSection(playerVm) },
-        scrollToQueue = route.toQueue,
         menuActions = listOfNotNull(
             PlayerMenuAction("Add to playlist", WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
             onReport?.takeIf { track != null && track.ownerId != userId }?.let { open ->
