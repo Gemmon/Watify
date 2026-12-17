@@ -97,6 +97,7 @@ import app.watify.ui.menu.MenuEntry
 import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.player.MiniPlayer
 import app.watify.ui.player.NotificationPermissionEffect
+import app.watify.ui.player.PlaybackSpeedViewModel
 import app.watify.ui.player.PlayerViewModel
 import app.watify.ui.player.QueueSheet
 import app.watify.ui.playlists.AddTracksViewModel
@@ -655,9 +656,14 @@ private fun TrackDestination(
         }
     }
 
+    val speedVm = vm("playback-speed") { PlaybackSpeedViewModel(container.playbackSpeedStore) }
+    val speed by speedVm.speed.collectAsStateWithLifecycle()
+
     val openProfile = { id: String -> navController.navigate(ProfileRoute(id)) }
     TrackScreen(
         viewModel = trackVm,
+        speed = speed,
+        onSpeedChange = speedVm::set,
         // A double tap, or the gesture with the button, must not close the screen below too.
         onMinimize = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
         onOpenProfile = openProfile,

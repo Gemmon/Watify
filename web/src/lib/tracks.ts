@@ -3,7 +3,12 @@ import type { QueueTrack } from '../player/store'
 import { formatBpm } from '../upload/bpm'
 
 export function toQueueTrack(track: Track): QueueTrack {
-  return { id: track.id, title: track.title, coverUrl: track.media?.cover_512_url ?? null }
+  return {
+    id: track.id,
+    title: track.title,
+    coverUrl: track.media?.cover_512_url ?? null,
+    bpm: track.effective.bpm ?? null,
+  }
 }
 
 /** Genre and BPM as one line, or null when the track has neither yet. */

@@ -11,6 +11,7 @@ import {
   usePlayer,
   type QueueTrack,
 } from './store'
+import { usePlaybackSpeed } from './speed'
 
 /**
  * The player (plan.md § 11, D-018, D-024): the one HTMLAudioElement in the root layout,
@@ -200,6 +201,17 @@ function onPageHide() {
   flushOnPageHide()
 }
 
+/**
+ * The speed (D-083), kept in pitch. `defaultPlaybackRate` too: loading a new source sets
+ * `playbackRate` back to it. The time listened stays in track time (`currentTime`), so a
+ * listen at 2× counts the music heard, not the minutes spent.
+ */
+function applySpeed(element: HTMLAudioElement, speed: number) {
+  element.preservesPitch = true
+  element.defaultPlaybackRate = speed
+  element.playbackRate = speed
+}
+
 /** Give the player its element; returns the function that takes it back. */
 export function attachAudio(element: HTMLAudioElement): () => void {
   audio = element
@@ -207,10 +219,16 @@ export function attachAudio(element: HTMLAudioElement): () => void {
   const { volume, muted } = get()
   element.volume = volume
   element.muted = muted
+  applySpeed(element, usePlaybackSpeed.getState().speed)
+  const stopSpeed = usePlaybackSpeed.subscribe(({ speed }) => {
+    applySpeed(element, speed)
+    updatePositionState()
+  })
   for (const [name, handler] of Object.entries(handlers)) element.addEventListener(name, handler)
   window.addEventListener('pagehide', onPageHide)
   setupMediaSession()
   return () => {
+    stopSpeed()
     for (const [name, handler] of Object.entries(handlers)) {
       element.removeEventListener(name, handler)
     }

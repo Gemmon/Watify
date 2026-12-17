@@ -13,9 +13,10 @@ const track = (id: string) =>
     id,
     title: id,
     media: null,
+    effective: { genre: null, style: null, bpm: 120 },
     stats: { likes: 0, plays: 0, updated_at: null },
   }) as unknown as Track
-const queued = (id: string) => ({ id, title: id, coverUrl: null })
+const queued = (id: string) => ({ id, title: id, coverUrl: null, bpm: 120 })
 
 describe('PlayAllButton', () => {
   beforeEach(() => {

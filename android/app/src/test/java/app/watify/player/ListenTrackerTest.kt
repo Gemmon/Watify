@@ -86,6 +86,22 @@ class ListenTrackerTest {
         assertEquals(emptyList<String>(), sink.events)
     }
 
+    @Test
+    fun `at another speed the time listened is track time`() {
+        tracker.speedChanged(2f)
+        tracker.playing(A, 0)
+        clock.now += 5_000 // ten seconds of the track
+        tracker.speedChanged(0.5f)
+        clock.now += 4_000 // two seconds of the track
+        tracker.paused()
+        clock.now += 60_000 // paused: nothing counts
+        tracker.speedChanged(1f)
+        tracker.playing(A, 12_000)
+        clock.now += 1_000
+        tracker.end(ListenEnd.Stop, 13_000)
+        assertEquals(listOf("start jan rA 0", "end jan rA 13000 played 13000 Stop"), sink.events)
+    }
+
     private class RecordingSink : ListenSink {
         var user: String? = "jan"
         val events = mutableListOf<String>()

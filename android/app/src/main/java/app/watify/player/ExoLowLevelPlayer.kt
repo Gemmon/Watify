@@ -83,6 +83,11 @@ class ExoLowLevelPlayer(private val exo: ExoPlayer) : LowLevelPlayer {
         exo.seekTo(positionMs.coerceAtLeast(0))
     }
 
+    override fun setSpeed(speed: Float) {
+        // Sonic keeps the pitch; the speed stays for later media items.
+        exo.setPlaybackSpeed(speed)
+    }
+
     override fun unload() {
         // stop() comes first: an empty list in the READY state would turn into ENDED.
         exo.stop()

@@ -27,6 +27,9 @@ interface LowLevelPlayer {
     fun pause()
     fun seekTo(positionMs: Long)
 
+    /** The playback speed, in pitch (D-083); it holds for every source after it. */
+    fun setSpeed(speed: Float)
+
     /** Stops and drops the source. */
     fun unload()
 }

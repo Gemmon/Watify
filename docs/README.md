@@ -143,6 +143,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-082](adr/0082-uploads-finish-without-the-page.md) | Uploads finish and publish without the page |
 | [D-083](adr/0083-user-management.md) | User management and timed suspensions (amends D-029, D-043) |
 | [D-084](adr/0084-track-stats.md) | Public like and play counts on tracks (amends D-042) |
+| [D-083](adr/0083-playback-speed.md) | Playback speed for every track, 0.5× to 2× in pitch, with the tempo heard |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 

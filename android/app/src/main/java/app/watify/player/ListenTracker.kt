@@ -3,6 +3,7 @@ package app.watify.player
 import androidx.compose.material.icons.filled.Close
 import app.watify.core.Clock
 import app.watify.player.queue.QueueTrack
+import kotlin.math.roundToLong
 
 enum class ListenEnd { Complete, Skip, Stop, Close }
 
@@ -28,6 +29,23 @@ class ListenTracker(private val sink: ListenSink, private val clock: Clock) {
 
     private var listen: Listen? = null
 
+    /** The playback speed (D-083): the time listened is track time, so a minute at 2× counts two. */
+    private var speed = 1f
+
+    /** The speed changes; the time played so far counts at the old one. */
+    fun speedChanged(speed: Float) {
+        val current = listen
+        val since = current?.playingSince
+        if (current != null && since != null) {
+            val now = clock.nowMillis()
+            current.listenedMs += trackTime(now - since)
+            current.playingSince = now
+        }
+        this.speed = speed
+    }
+
+    private fun trackTime(clockMs: Long): Long = (clockMs.coerceAtLeast(0) * speed.toDouble()).roundToLong()
+
     /** [track] plays now. Saying so again changes nothing. */
     fun playing(track: QueueTrack, positionMs: Long) {
         val open = listen
@@ -43,7 +61,7 @@ class ListenTracker(private val sink: ListenSink, private val clock: Clock) {
     fun paused() {
         val current = listen ?: return
         val since = current.playingSince ?: return
-        current.listenedMs += (clock.nowMillis() - since).coerceAtLeast(0)
+        current.listenedMs += trackTime(clock.nowMillis() - since)
         current.playingSince = null
     }
 

@@ -14,7 +14,9 @@ import app.watify.core.session.KeystoreTokenCipher
 import app.watify.core.session.SessionStore
 import app.watify.core.session.sessionDataStore
 import app.watify.core.settings.DataStoreSettingsStore
+import app.watify.core.settings.DataStorePlaybackSpeedStore
 import app.watify.core.settings.DataStoreTempoTickStore
+import app.watify.core.settings.PlaybackSpeedStore
 import app.watify.core.settings.SettingsStore
 import app.watify.core.settings.TempoTickStore
 import app.watify.core.settings.settingsDataStore
@@ -135,6 +137,9 @@ class AppContainer(context: Context) {
 
     /** Whether the tempo slider ticks; in the same file as the theme. */
     val tempoTickStore: TempoTickStore = DataStoreTempoTickStore(appContext.settingsDataStore)
+
+    /** The playback speed (D-083); the playback service applies it, the player screen sets it. */
+    val playbackSpeedStore: PlaybackSpeedStore = DataStorePlaybackSpeedStore(appContext.settingsDataStore)
 
     // --- Uploads ---
 

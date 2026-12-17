@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { client } from '../api/generated/client.gen'
 import { attachAudio, next, playQueue, previous, scrub, seek, stopPlayback } from './controller'
 import { queueEnd, queueStart } from './listens'
+import { setPlaybackSpeed } from './speed'
 import { currentTrack, shownMs, usePlayer } from './store'
 
 vi.mock('./listens', () => ({
@@ -22,6 +23,8 @@ class FakeAudio extends EventTarget {
   muted = false
   preload = ''
   playbackRate = 1
+  defaultPlaybackRate = 1
+  preservesPitch = false
   play() {
     this.paused = false
     this.dispatchEvent(new Event('playing'))
@@ -126,6 +129,27 @@ describe('player controller', () => {
     await vi.waitFor(() => {
       expect(queueStart).toHaveBeenLastCalledWith(expect.objectContaining({ trackId: 'a' }))
     })
+  })
+
+  it('plays at the chosen speed in pitch, and counts track time listened, not minutes spent', async () => {
+    setPlaybackSpeed(1.5)
+    expect(audio).toMatchObject({
+      playbackRate: 1.5,
+      defaultPlaybackRate: 1.5,
+      preservesPitch: true,
+    })
+    playQueue(tracks, 0, 'playlist')
+    await vi.waitFor(() => {
+      expect(queueStart).toHaveBeenCalledWith(expect.objectContaining({ trackId: 'a' }))
+    })
+    audio.tick(1.5)
+    audio.tick(3) // two seconds of a clock at 1.5×
+    next()
+    expect(queueEnd).toHaveBeenCalledWith(
+      expect.objectContaining({ trackId: 'a', reason: 'skip', listenedMs: 3000 }),
+    )
+    setPlaybackSpeed(1)
+    expect(audio.playbackRate).toBe(1)
   })
 
   it('ends with complete at the end of the queue and stops', async () => {

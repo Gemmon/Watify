@@ -109,12 +109,13 @@ import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
 import app.watify.ui.common.WatCard
 import app.watify.ui.common.WatIcons
-import app.watify.ui.common.formatBpm
 import app.watify.ui.common.formatDate
 import app.watify.ui.common.formatDuration
 import app.watify.ui.common.visibilityLabel
 import app.watify.ui.player.ENQUEUED_MESSAGE
 import app.watify.ui.player.LocalPlayerMessages
+import app.watify.ui.player.SpeedButton
+import app.watify.ui.player.tempoDetail
 import app.watify.ui.social.LikeToggle
 import app.watify.ui.theme.Accent400
 import app.watify.ui.theme.Ink200
@@ -158,6 +159,10 @@ fun TrackScreen(
     /** Comments. */
     social: @Composable (Track) -> Unit = {},
     onPlaySimilar: (tracks: List<Track>, index: Int) -> Unit = { _, _ -> },
+    /** The playback speed (D-083), for every track. */
+    speed: Float = 1f,
+    /** Null hides the speed button. */
+    onSpeedChange: ((Float) -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val showMessage = LocalPlayerMessages.current
@@ -188,6 +193,8 @@ fun TrackScreen(
             peaks = state.peaks,
             similar = state.similar,
             onPlaySimilar = onPlaySimilar,
+            speed = speed,
+            onSpeedChange = onSpeedChange,
         )
     }
 }
@@ -251,6 +258,8 @@ private fun PlayerContent(
     peaks: List<Float>? = null,
     similar: List<Track> = emptyList(),
     onPlaySimilar: (List<Track>, Int) -> Unit = { _, _ -> },
+    speed: Float = 1f,
+    onSpeedChange: ((Float) -> Unit)? = null,
 ) {
     val scroll = rememberScrollState()
     val dismiss = rememberDragToDismiss(scroll, onMinimize)
@@ -297,7 +306,10 @@ private fun PlayerContent(
                         }
                         Spacer(Modifier.height(12.dp))
                         TitleBlock(track, onOpenProfile)
-                        ActionRow { like(track) }
+                        ActionRow(
+                            speed = { onSpeedChange?.let { SpeedButton(speed, track.bpm, it) } },
+                            like = { like(track) },
+                        )
                         NowPlayingControls(playback, onPlayPause, onSeek, onPrevious, onNext, peaks = peaks)
                         Spacer(Modifier.height(12.dp))
                     }
@@ -309,7 +321,7 @@ private fun PlayerContent(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         manage(track)
-                        DetailsCard(track)
+                        DetailsCard(track, speed)
                         if (similar.isNotEmpty()) SimilarTracks(similar, onPlaySimilar)
                         social(track)
                     }
@@ -452,13 +464,13 @@ private fun TitleBlock(track: Track, onOpenProfile: (String) -> Unit) {
 
 /** The heart on the right; the left side is kept for shuffle and repeat. */
 @Composable
-private fun ActionRow(like: @Composable () -> Unit) {
+private fun ActionRow(speed: @Composable () -> Unit, like: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.size(width = 96.dp, height = 48.dp))
+        Box(Modifier.size(width = 96.dp, height = 48.dp), contentAlignment = Alignment.CenterStart) { speed() }
         like()
     }
 }
@@ -674,7 +686,7 @@ private fun SimilarTracks(tracks: List<Track>, onPlay: (List<Track>, Int) -> Uni
 /** What is known about the track: the description, what the analysis found, tags and dates. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailsCard(track: Track) {
+private fun DetailsCard(track: Track, speed: Float = 1f) {
     WatCard {
         Text("Details", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(12.dp))
@@ -685,7 +697,7 @@ private fun DetailsCard(track: Track) {
             }
             track.genre?.let { DetailRow("Genre", it) }
             track.style?.let { DetailRow("Style", it) }
-            track.bpm?.let { DetailRow("Tempo", formatBpm(it)) }
+            track.bpm?.let { DetailRow("Tempo", tempoDetail(it, speed)) }
             track.key?.let { DetailRow("Key", it) }
             if (track.tags.isNotEmpty()) DetailRow("Tags", track.tags.joinToString(", "))
             track.publishedAtMillis?.let { DetailRow("Published", formatDate(it)) }
