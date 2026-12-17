@@ -54,7 +54,7 @@ Other users see your display name, avatar, bio, public tracks, playlists, likes 
 ## 5. Deleting your account and exporting your data
 
 - **Delete.** Delete your account in the app or on the public deletion page. We remove your profile, tracks, playlists, likes, follows and comments, and the stored files. Your listening events are kept only after we irreversibly anonymise them (the link to you is removed), because they feed aggregate statistics.
-- **Ban list.** If your account had an upheld copyright strike or a ban, we keep a one-way SHA-256 hash of your normalised email address, with the reason and strike count, so the ban cannot be avoided by signing up again. The hash is not your email address, but it is still personal data; our basis is our legitimate interest in enforcing the terms and protecting rights holders.
+- **Ban list.** If your account had an upheld copyright strike or a ban, we keep a one-way SHA-256 hash of your normalised email address, with the reason and strike count, so the ban cannot be avoided by signing up again. If your account was suspended when you deleted it, we keep the same hash only until the suspension would have ended, then delete it. The hash is not your email address, but it is still personal data; our basis is our legitimate interest in enforcing the terms and protecting rights holders.
 - **Export.** You can download your personal data as a JSON file (profile, track metadata, likes, playlists, follows, comments) from your settings.
 
 ## 6. Your rights

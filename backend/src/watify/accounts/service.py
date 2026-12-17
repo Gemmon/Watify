@@ -93,9 +93,13 @@ def normalised_email_sha256(email: str) -> str:
 
 
 async def banned_identity(session: AsyncSession, email: str) -> bool:
-    """Whether `email` belongs to an account deleted with an upheld strike or a ban (D-029)."""
+    """Whether `email` belongs to an account deleted with an upheld strike or a ban (D-029), or
+    while suspended, until that suspension would have ended (D-083)."""
     banned = await session.execute(
-        text("SELECT EXISTS (SELECT 1 FROM banned_identities WHERE email_sha256 = :sha)"),
+        text(
+            "SELECT EXISTS (SELECT 1 FROM banned_identities WHERE email_sha256 = :sha "
+            "AND (expires_at IS NULL OR expires_at > now()))"
+        ),
         {"sha": normalised_email_sha256(email)},
     )
     return bool(banned.scalar_one())

@@ -11,6 +11,7 @@ from alembic import command
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
+from sqlalchemy.exc import IntegrityError
 from structlog.testing import capture_logs
 
 from tests.conftest import (
@@ -33,6 +34,7 @@ from tests.integration.test_auth import (
     android_refresh,
     login,
     new_email,
+    register,
     register_verified,
     token_from,
 )
@@ -467,7 +469,7 @@ def test_unblocking_from_settings_api(app: FastAPI, client: TestClient, db: Engi
     assert client.get("/me/blocks", headers=headers).json()["items"] == []
 
 
-def test_deleting_a_suspended_user_erases_the_notice_without_a_permanent_ban(
+def test_deleting_a_suspended_user_erases_the_notice_and_blocks_sign_up_until_the_end(
     app: FastAPI, client: TestClient, db: Engine
 ) -> None:
     email, user = registered_user(client, db)
@@ -484,11 +486,115 @@ def test_deleting_a_suspended_user_erases_the_notice_without_a_permanent_ban(
         db, "SELECT reason_for_user FROM moderation_actions WHERE target_id = :id", id=user
     )
     assert action.reason_for_user is None
-    assert not rows(
-        db,
-        "SELECT 1 FROM banned_identities WHERE email_sha256 = :sha",
-        sha=normalised_email_sha256(email),
+    sha = normalised_email_sha256(email)
+    (identity,) = rows(
+        db, "SELECT reason, expires_at FROM banned_identities WHERE email_sha256 = :sha", sha=sha
     )
+    assert identity.reason == "suspension" and identity.expires_at is not None
+
+    # The account row is gone once the job ran; the address cannot sign up before the end.
+    set_row(db, "DELETE FROM users WHERE id = :id", id=user)
+    assert register(client, email).status_code == 202  # the same answer as any registration
+    assert not rows(db, "SELECT 1 FROM users WHERE email = :email", email=email)
+
+    # After the end it can, and the daily job forgets the hash.
+    set_row(
+        db,
+        "UPDATE banned_identities SET expires_at = now() - interval '1 second' "
+        "WHERE email_sha256 = :sha",
+        sha=sha,
+    )
+
+    async def sweep() -> None:
+        async with app.state.sessionmaker() as session:
+            await lift_due_suspensions(session)
+
+    assert client.portal is not None
+    client.portal.call(sweep)
+    assert not rows(db, "SELECT 1 FROM banned_identities WHERE email_sha256 = :sha", sha=sha)
+    assert register(client, email).status_code == 202
+    assert rows(db, "SELECT 1 FROM users WHERE email = :email", email=email)
+
+
+def test_a_strike_or_a_ban_outlasts_a_suspension_hash(
+    app: FastAPI, client: TestClient, db: Engine
+) -> None:
+    sha = normalised_email_sha256(new_email())
+    set_row(
+        db,
+        "INSERT INTO banned_identities (email_sha256, reason, expires_at) "
+        "VALUES (:sha, 'suspension', now() + interval '7 days')",
+        sha=sha,
+    )
+    with pytest.raises(IntegrityError):
+        # A suspension's row always ends; any other reason never does.
+        set_row(
+            db,
+            "INSERT INTO banned_identities (email_sha256, reason) VALUES (:sha, 'suspension')",
+            sha=normalised_email_sha256(new_email()),
+        )
+    tombstone = create_user(db)
+    set_row(
+        db,
+        "UPDATE users SET email = :email, status = 'deleted' WHERE id = :id",
+        email=sha + "@deleted.invalid",
+        id=tombstone,
+    )
+    staff = bearer(app, make_admin(db))
+    track = make_track(db, tombstone)
+    assert act(client, staff, "track", track, "uphold_copyright_strike").status_code == 200
+    (identity,) = rows(
+        db, "SELECT reason, expires_at FROM banned_identities WHERE email_sha256 = :sha", sha=sha
+    )
+    assert (identity.reason, identity.expires_at) == ("copyright_strikes", None)
+
+
+def test_approving_reported_content_tells_the_reporter_no_action(
+    app: FastAPI, client: TestClient, db: Engine
+) -> None:
+    owner, reader = create_user(db), create_user(db)
+    viewer, staff = bearer(app, reader), bearer(app, make_admin(db))
+    track = make_track(db, owner)
+    sent = report(client, viewer, "track", track)
+    assert sent.status_code == 201
+    set_row(db, "UPDATE tracks SET status = 'held_for_review' WHERE id = :id", id=track)
+    assert act(client, staff, "track", track, "restore").status_code == 200
+    (item,) = client.get("/me/reports", headers=viewer).json()["items"]
+    assert (item["state"], item["outcome"]) == ("resolved", "no_action")
+    with pytest.raises(IntegrityError):
+        set_row(db, "UPDATE reports SET outcome = 'dismissed' WHERE id = :id", id=sent.json()["id"])
+
+
+def test_rolling_back_0015_restores_suspended_accounts() -> None:
+    with scratch_database() as url:
+        command.upgrade(alembic_config(url), "head")
+        db = create_engine(url)
+        try:
+            suspended, banned = create_user(db), create_user(db)
+            set_row(
+                db,
+                "UPDATE users SET status = 'banned', banned_until = now() + interval '7 days' "
+                "WHERE id = :id",
+                id=suspended,
+            )
+            set_row(db, "UPDATE users SET status = 'banned' WHERE id = :id", id=banned)
+            set_row(
+                db,
+                "INSERT INTO banned_identities (email_sha256, reason, expires_at) "
+                "VALUES (:sha, 'suspension', now() + interval '7 days')",
+                sha=normalised_email_sha256(new_email()),
+            )
+            command.downgrade(alembic_config(url), "0014")
+            states = {
+                row.id: row.status
+                for row in rows(
+                    db, "SELECT id, status FROM users WHERE id IN (:a, :b)", a=suspended, b=banned
+                )
+            }
+            assert states == {suspended: "active", banned: "banned"}
+            assert not rows(db, "SELECT 1 FROM banned_identities")
+        finally:
+            db.dispose()
 
 
 def test_last_active_admin_excludes_deleted_and_banned_admins(

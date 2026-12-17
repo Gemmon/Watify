@@ -1,4 +1,7 @@
-"""Add suspension, report outcome and user-management indexes (#116).
+"""Add suspension, report outcome and user-management indexes (#116, D-083).
+
+A suspended account deleted before its end keeps its email hash in `banned_identities`
+until `expires_at`, so the same address cannot register again before then.
 
 Revision ID: 0015
 Revises: 0014
@@ -21,6 +24,24 @@ def upgrade() -> None:
     op.add_column("users", sa.Column("banned_until", sa.DateTime(timezone=True)))
     op.add_column("moderation_actions", sa.Column("reason_for_user", sa.String(500)))
     op.add_column("reports", sa.Column("outcome", sa.Text()))
+    op.create_check_constraint(
+        op.f("reports_outcome_check"),
+        "reports",
+        "outcome IS NULL OR outcome IN ('action_taken', 'no_action')",
+    )
+    op.add_column("banned_identities", sa.Column("expires_at", sa.DateTime(timezone=True)))
+    op.drop_constraint(op.f("banned_identities_reason_check"), "banned_identities", type_="check")
+    op.create_check_constraint(
+        op.f("banned_identities_reason_check"),
+        "banned_identities",
+        "reason IN ('copyright_strikes', 'ban', 'suspension')",
+    )
+    # Only a suspension ends; a strike or a ban keeps the hash for good (D-029).
+    op.create_check_constraint(
+        op.f("banned_identities_expires_at_check"),
+        "banned_identities",
+        "(reason = 'suspension') = (expires_at IS NOT NULL)",
+    )
     op.drop_constraint(op.f("moderation_actions_action_check"), "moderation_actions", type_="check")
     op.create_check_constraint(
         op.f("moderation_actions_action_check"),
@@ -42,6 +63,24 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Without `banned_until` a suspension could never end: restore those accounts instead of
+    # leaving them banned for good, and drop identity hashes that only last a suspension.
+    op.execute(
+        "UPDATE users SET status = 'active', updated_at = now() "
+        "WHERE status = 'banned' AND banned_until IS NOT NULL"
+    )
+    op.execute("DELETE FROM banned_identities WHERE reason = 'suspension'")
+    op.drop_constraint(
+        op.f("banned_identities_expires_at_check"), "banned_identities", type_="check"
+    )
+    op.drop_constraint(op.f("banned_identities_reason_check"), "banned_identities", type_="check")
+    op.create_check_constraint(
+        op.f("banned_identities_reason_check"),
+        "banned_identities",
+        "reason IN ('copyright_strikes', 'ban')",
+    )
+    op.drop_column("banned_identities", "expires_at")
+    op.drop_constraint(op.f("reports_outcome_check"), "reports", type_="check")
     op.execute("UPDATE moderation_actions SET action = 'ban' WHERE action = 'suspend'")
     op.drop_constraint(op.f("moderation_actions_action_check"), "moderation_actions", type_="check")
     op.create_check_constraint(

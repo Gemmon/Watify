@@ -199,13 +199,12 @@ async def list_blocks(
 
 
 # An older API wrote both timestamps with now() in the same transaction. Preserve those
-# outcomes during rollout, without treating later actions or automatic lifts as resolutions.
+# outcomes during rollout: as `apply_action` now records, a restore is no action taken.
 REPORT_OUTCOME_SQL: Final = (
     "CASE WHEN r.status = 'resolved' THEN COALESCE(r.outcome, CASE WHEN EXISTS ("
     "SELECT 1 FROM moderation_actions a WHERE a.target_type = r.target_type "
     "AND a.target_id = r.target_id AND a.created_at = r.resolved_at "
-    "AND (a.action <> 'restore' OR a.moderator_id IS NOT NULL OR a.note IS DISTINCT FROM "
-    "'Suspension expired')) THEN 'action_taken' ELSE 'no_action' END) END"
+    "AND a.action <> 'restore') THEN 'action_taken' ELSE 'no_action' END) END"
 )
 
 

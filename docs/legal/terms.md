@@ -50,7 +50,7 @@ Do not post content, or behave in a way, that:
 ## 6. Ending your account
 
 - You can delete your account at any time in the app or on the public deletion page. This deletes your profile and your content (see the privacy policy for what is kept and for how long).
-- We may suspend or end your account, and remove content, if you break these terms or the law, or if we have to stop the service. A ban stays in place if you delete your account and sign up again: for that purpose we keep a one-way hash of your email address (see the privacy policy).
+- We may suspend or end your account, and remove content, if you break these terms or the law, or if we have to stop the service. A ban stays in place if you delete your account and sign up again, and so does a suspension until it ends: for that purpose we keep a one-way hash of your email address (see the privacy policy).
 
 ## 7. No warranty, limited liability
 

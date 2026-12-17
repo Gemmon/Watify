@@ -64,6 +64,7 @@ erDiagram
     text email_sha256
     text reason
     integer strike_count
+    timestamptz expires_at
   }
   procrastinate_workers |o--o{ procrastinate_jobs : runs
   procrastinate_jobs ||--o{ procrastinate_events : "logged in"
@@ -480,7 +481,7 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 | status | text | no | `open` (default) or `resolved` |
 | created_at | timestamptz | no | |
 | resolved_at | timestamptz | yes | |
-| outcome | text | yes | `action_taken` or `no_action` when resolved. Older resolutions may have no stored outcome (D-083). |
+| outcome | text | yes | `action_taken` or `no_action` (a restore) when resolved; checked. Older resolutions may have no stored outcome (D-083). |
 
 - Keys and indexes: index (`status`, `created_at`); index (`target_type`, `target_id`); index `reporter_id`; index (`reporter_id`, `created_at`, `id`) for My reports.
 
@@ -520,11 +521,12 @@ Keeps the repeat-infringer rule working after an account is deleted (D-029).
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | email_sha256 | text | no | Primary key; lower-case hex SHA-256 of the normalised email (trimmed, lower-cased) |
-| reason | text | no | `copyright_strikes` or `ban` |
+| reason | text | no | `copyright_strikes`, `ban` or `suspension` |
 | strike_count | integer | no | Default 0; upheld copyright strikes at deletion |
 | created_at | timestamptz | no | |
+| expires_at | timestamptz | yes | Set exactly when `reason = 'suspension'`: the end of the suspension; the row stops counting then and the daily suspension job deletes it (0015, D-083) |
 
-- Written by `delete_account` when the user had at least one upheld strike or a permanent ban; holds no other personal data and no foreign key.
+- Written by `delete_account` when the user had at least one upheld strike or a permanent ban, or was suspended (until the suspension's end); holds no other personal data and no foreign key. A strike or a ban turns a suspension's row into a lasting one.
 - Registration and Google sign-in hash the normalised email and refuse a match with the same generic error as other refusals.
 
 ### audit_log

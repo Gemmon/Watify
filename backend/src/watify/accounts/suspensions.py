@@ -34,8 +34,13 @@ async def lift_if_expired(session: AsyncSession, user_id: UUID) -> bool:
     return (await session.execute(_LIFT_ONE, {"id": user_id})).first() is not None
 
 
+_FORGET_ENDED = text("DELETE FROM banned_identities WHERE expires_at <= now()")
+
+
 async def lift_due_suspensions(session: AsyncSession) -> int:
     restored = (await session.execute(_LIFT_DUE)).all()
+    # A deleted account's suspension has ended too: its email hash is no longer needed.
+    await session.execute(_FORGET_ENDED)
     await session.commit()
     return len(restored)
 

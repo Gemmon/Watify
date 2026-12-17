@@ -4,7 +4,9 @@
 
 1. A user with an upheld copyright strike, or a permanently banned one, leaves a
    `banned_identities` row (SHA-256 of the normalised email, reason, strike count), so registration
-   refuses the same address (D-029). It is written here because the email is still known.
+   refuses the same address (D-029). A suspended one leaves a row that expires with the
+   suspension (D-083), so deleting the account does not end it early. It is written here because
+   the email is still known.
 2. The account becomes `deleted`: every read hides it (`watify.visibility`), sign-in and
    refresh refuse it, and its tokens are revoked.
 3. `accounts.delete_account` is enqueued, once per user.
@@ -31,6 +33,7 @@ and actions, once none of its content has an open report, or 90 days after the d
 
 import asyncio
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Final, Literal
 from uuid import UUID
 
@@ -72,20 +75,28 @@ KEPT_DATA: Final = (
     "hidden from everyone but moderators, without your name, and deleted once the report is "
     "resolved or after 90 days",
     "If your account had an upheld copyright strike or a ban: a one-way hash of your email "
-    "address with the reason and the strike count, so the same address cannot register again",
+    "address with the reason and the strike count, so the same address cannot register again; "
+    "if it was suspended: the same hash until the suspension would have ended",
     "Copies in database backups, until they expire 14 days after the deletion",
 )
 
-_BAN_REASON: Final = {"ban": "ban", "strikes": "copyright_strikes"}
+_BAN_REASON: Final = {"ban": "ban", "strikes": "copyright_strikes", "suspension": "suspension"}
 
+_IS_ADMIN = text("SELECT role = 'admin' FROM users WHERE id = :id")
 _USER_ROW = text(
     "SELECT email, status, avatar_key, banned_until FROM users WHERE id = :id FOR NO KEY UPDATE"
 )
 _STRIKES = text("SELECT count(*) FROM strikes WHERE user_id = :id AND kind = 'copyright'")
+# A lasting row (no `expires_at`) is never shortened by a suspension; two suspensions keep the
+# later end.
 _REMEMBER_IDENTITY = text(
-    "INSERT INTO banned_identities (email_sha256, reason, strike_count) "
-    "VALUES (:sha, :reason, :count) "
-    "ON CONFLICT (email_sha256) DO UPDATE SET reason = EXCLUDED.reason, "
+    "INSERT INTO banned_identities (email_sha256, reason, strike_count, expires_at) "
+    "VALUES (:sha, :reason, :count, :expires) "
+    "ON CONFLICT (email_sha256) DO UPDATE SET "
+    "reason = CASE WHEN banned_identities.expires_at IS NULL AND EXCLUDED.expires_at IS NOT NULL "
+    "THEN banned_identities.reason ELSE EXCLUDED.reason END, "
+    "expires_at = CASE WHEN banned_identities.expires_at IS NULL OR EXCLUDED.expires_at IS NULL "
+    "THEN NULL ELSE greatest(banned_identities.expires_at, EXCLUDED.expires_at) END, "
     "strike_count = greatest(banned_identities.strike_count, EXCLUDED.strike_count)"
 )
 
@@ -103,17 +114,32 @@ async def request_deletion(
 
     Calling it for an account that is already `deleted` changes nothing.
     """
-    admins = await lock_active_admins(session, user_id)
+    # Only an admin's deletion can leave Watify without one, so only then lock the active admins
+    # (in UUID order, as role changes do) before the slow password check. A promotion racing
+    # with this read comes from another active admin, who then remains.
+    is_admin = (await session.execute(_IS_ADMIN, {"id": user_id})).scalar_one_or_none() is True
+    admins = await lock_active_admins(session, user_id) if is_admin else set[UUID]()
     if password is not None:
         await verify_account_password(session, user_id, password)
-    require_another_admin(admins, user_id)
+    if is_admin:
+        require_another_admin(admins, user_id)
     user = (await session.execute(_USER_ROW, {"id": user_id})).first()
     if user is None or user.status == "deleted":
         return DeletionRequest(scheduled=False, identity_kept=False)
 
     strikes = int((await session.execute(_STRIKES, {"id": user_id})).scalar_one())
-    permanently_banned = user.status == "banned" and user.banned_until is None
-    reason = "ban" if permanently_banned else "strikes" if strikes > 0 else None
+    banned = user.status == "banned"
+    permanently_banned = banned and user.banned_until is None
+    suspended = banned and user.banned_until is not None and user.banned_until > datetime.now(UTC)
+    reason = (
+        "ban"
+        if permanently_banned
+        else "strikes"
+        if strikes > 0
+        else "suspension"
+        if suspended
+        else None
+    )
     if reason is not None:
         await session.execute(
             _REMEMBER_IDENTITY,
@@ -121,6 +147,7 @@ async def request_deletion(
                 "sha": normalised_email_sha256(user.email),
                 "reason": _BAN_REASON[reason],
                 "count": strikes,
+                "expires": user.banned_until if reason == "suspension" else None,
             },
         )
     await session.execute(

@@ -259,7 +259,11 @@ async def _uphold_strike(
             "SELECT split_part(email, '@', 1), 'copyright_strikes', 1 FROM users "
             "WHERE id = :id AND email LIKE '%@deleted.invalid' "
             "ON CONFLICT (email_sha256) DO UPDATE "
-            "SET strike_count = banned_identities.strike_count + 1"
+            "SET strike_count = banned_identities.strike_count + 1, "
+            # A strike outlasts a suspension's row (D-083): it stays for good.
+            "reason = CASE WHEN banned_identities.expires_at IS NULL "
+            "THEN banned_identities.reason ELSE 'copyright_strikes' END, "
+            "expires_at = NULL"
         ),
         {"id": target.owner_id},
     )
@@ -357,15 +361,18 @@ async def apply_action(
             details |= {"strike_count": strike_count, "upload_banned": upload_banned}
             details["user_id"] = str(target.owner_id)
 
+    # Restoring (approving a held track, lifting a ban) leaves the reported content up:
+    # the reporter is told that no action was taken.
+    outcome = "no_action" if action is ModAction.RESTORE else "action_taken"
     resolved = (
         await session.execute(
             text(
                 "UPDATE reports SET status = 'resolved', resolved_at = now(), "
-                "outcome = 'action_taken' "
+                "outcome = :outcome "
                 "WHERE target_type = :type AND target_id = :target AND status = 'open' "
                 "RETURNING id"
             ),
-            {"type": target_type.value, "target": target_id},
+            {"type": target_type.value, "target": target_id, "outcome": outcome},
         )
     ).all()
     details["resolved_reports"] = len(resolved)
