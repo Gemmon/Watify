@@ -33,12 +33,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.data.playlists.Playlist
-import app.watify.data.tracks.Visibility
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.VisibilityBadge
+import app.watify.ui.common.playlistBadge
 import app.watify.ui.common.tracksLabel
 
 /** Own playlists and a form for a new one, while the sheet is open. */
@@ -106,7 +106,7 @@ private fun PlaylistRow(playlist: Playlist, state: AddToPlaylistUiState, onAdd: 
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (playlist.visibility == Visibility.Private) VisibilityBadge()
+                playlistBadge(playlist.visibility)?.let { VisibilityBadge(text = it) }
             }
             Text(
                 tracksLabel(playlist.trackCount),

@@ -17,7 +17,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.watify.data.playlists.Playlist
-import app.watify.data.tracks.Visibility
 
 /** One playlist in a list: its title, the number of tracks and a badge. The card is one target. */
 @Composable
@@ -45,8 +44,8 @@ fun PlaylistListItem(playlist: Playlist, onClick: () -> Unit, modifier: Modifier
             )
             if (playlist.isRemoved) {
                 VisibilityBadge(text = "Removed")
-            } else if (playlist.visibility == Visibility.Private) {
-                VisibilityBadge()
+            } else {
+                playlistBadge(playlist.visibility)?.let { VisibilityBadge(text = it) }
             }
             Text(
                 tracksLabel(playlist.trackCount),

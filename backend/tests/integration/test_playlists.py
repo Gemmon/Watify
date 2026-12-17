@@ -349,3 +349,52 @@ def test_a_playlist_holds_at_most_500_tracks(app: FastAPI, client: TestClient, d
             {"p": playlist, "t": track},
         )
     assert add(client, headers, playlist, track).status_code == 409
+
+
+def test_an_unlisted_playlist_opens_by_link_and_is_listed_nowhere(
+    app: FastAPI, client: TestClient, db: Engine
+) -> None:
+    owner, viewer, blocked = create_user(db), create_user(db), create_user(db)
+    owner_headers = bearer(app, owner)
+    playlist = make(client, owner_headers, title="Link only", visibility="unlisted")
+    assert playlist["visibility"] == "unlisted"
+    track = make_track(db, owner)
+    add(client, owner_headers, playlist["id"], track)
+
+    # Anyone with the link opens it, signed in or not.
+    for headers in ({}, bearer(app, viewer)):
+        seen = client.get(f"/playlists/{playlist['id']}", headers=headers)
+        assert seen.status_code == 200 and seen.json()["visibility"] == "unlisted"
+        assert listed(client, headers, playlist["id"]) == [track]
+        # Not on the owner's profile.
+        assert ids(client.get(f"/users/{owner}/playlists", headers=headers)) == []
+    assert ids(client.get("/me/playlists", headers=owner_headers)) == [playlist["id"]]
+    assert ids(client.get(f"/users/{owner}/playlists", headers=owner_headers)) == [playlist["id"]]
+
+    # Blocks still hide it, and it can be reported like a public one.
+    block(db, owner, blocked)
+    assert (
+        client.get(f"/playlists/{playlist['id']}", headers=bearer(app, blocked)).status_code == 404
+    )
+    report = client.post(
+        "/reports",
+        json={"target_type": "playlist", "target_id": playlist["id"], "reason": "spam"},
+        headers=bearer(app, viewer),
+    )
+    assert report.status_code == 201, report.text
+
+    # Made private, the link stops working; tracks still refuse `unlisted`.
+    client.patch(
+        f"/playlists/{playlist['id']}", json={"visibility": "private"}, headers=owner_headers
+    )
+    assert (
+        client.get(f"/playlists/{playlist['id']}", headers=bearer(app, viewer)).status_code == 404
+    )
+    assert (
+        client.post(
+            "/tracks",
+            json={"title": "x", "content_type": "audio/wav", "visibility": "unlisted"},
+            headers=owner_headers,
+        ).status_code
+        == 422
+    )

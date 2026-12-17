@@ -1,15 +1,9 @@
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type SyntheticEvent } from 'react'
-import {
-  addPlaylistTrack,
-  createPlaylist,
-  likeTrack,
-  listMyPlaylists,
-  unlikeTrack,
-} from '../api/generated'
-import { problemMessage } from '../lib/problem'
+import { addPlaylistTrack, createPlaylist, likeTrack, unlikeTrack } from '../api/generated'
 import { useFollowToggle } from '../lib/follow'
-import { useLikedIds } from '../lib/queries'
+import { problemMessage } from '../lib/problem'
+import { useLikedIds, useMyPlaylists } from '../lib/queries'
 import { isTermsProblem } from '../lib/terms'
 import { cachedTrackLikes, likeRefetchKeys, setTrackLikes, trackQueries } from '../lib/track-likes'
 import { TermsPrompt } from './TermsPrompt'
@@ -163,11 +157,7 @@ function AddToPlaylist({ trackId, onClose }: { trackId: string; onClose: () => v
   const queryClient = useQueryClient()
   const selectId = useId()
   const nameId = useId()
-  const playlists = useQuery({
-    queryKey: ['me', 'playlists'],
-    queryFn: async () =>
-      (await listMyPlaylists({ query: { limit: 100 }, throwOnError: true })).data.items,
-  })
+  const playlists = useMyPlaylists()
   const [chosen, setChosen] = useState<string | null>(null)
   const [name, setName] = useState('')
   const own = (playlists.data ?? []).filter((playlist) => !playlist.removed)

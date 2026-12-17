@@ -36,6 +36,8 @@ found: curl at /usr/bin/curl
 - The owner accepted D-060 and D-061 on 2026-12-10 (commit 3434178 by Gemmon, merged as d2a64b3); `sh ./verify` passes all 8 checks after that · source: docs/adr/0061-for-you-anchor-tracks.md:5 · how: read
 - The `Gemmon` account also pushes to `chrapson551/Watify`'s main, so fetch and check main before a PR that touches docs or decisions · source: docs/decisions-log.md:1 · how: ran
 - gitleaks flags fake `curl -u` credentials in rook-loop's self-test; it is ignored by fingerprint so the skill text stays as its source · source: .gitleaksignore:3 · how: ran
+- PR #130 (#110) was merged into `feat/issue-119-search-filters`, not `main`: #129 merged 24 s before it and GitHub had not yet moved its base, so the tempo slider missed `main` (PR #132 brings it there); a PR stacked on another PR's branch needs its base set to `main` before it is merged, and "merged" alone does not say the code is on `main` · source: KEEP.md:115 · how: ran
+- The test phone LG-M250 (USB `1004:633e`) has its ADB interface only in USB configuration 2; Linux picks configuration 1 (MTP only) on every plug-in, so `adb devices` is empty until `echo 2 | sudo tee /sys/bus/usb/devices/<port>/bConfigurationValue` (lost on replug) and an adb server restart; a udev rule setting `ATTR{bConfigurationValue}="2"` for `1004:633e` makes it stick · source: /sys/bus/usb/devices/1-1/bConfigurationValue:1 · how: ran
 
 ## Receipts
 
@@ -109,4 +111,17 @@ FAILED tests/integration/test_worker.py::test_woken_worker_runs_jobs_retries_fai
 command: docker compose run --rm --no-deps tests tests/unit tests/integration -q -rs -m "not benchmark" (test variables only)
 ```
 520 passed, 11 deselected in 171.00s (0:02:50)
+```
+
+command: gh pr view 130 -R Gemmon/Watify --json number,baseRefName,mergedAt; gh pr view 129 -R Gemmon/Watify --json number,baseRefName,mergedAt
+```
+{"baseRefName":"feat/issue-119-search-filters","mergedAt":"2026-12-15T08:37:17Z","number":130}
+{"baseRefName":"main","mergedAt":"2026-12-15T08:36:53Z","number":129}
+```
+
+command: cat /sys/bus/usb/devices/1-1/bConfigurationValue; ~/Android/Sdk/platform-tools/adb kill-server; ~/Android/Sdk/platform-tools/adb devices -l (excerpt, lines copied as printed)
+```
+2
+List of devices attached
+LGM250AIORRONZ7LMN     device usb:1-1 product:mlv5n_global_com model:LG_M250 device:mlv5n transport_id:1
 ```

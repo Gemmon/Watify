@@ -3,13 +3,15 @@ package app.watify.data.playlists
 import app.watify.core.ApiResult
 import app.watify.data.Page
 import app.watify.data.tracks.Track
-import app.watify.data.tracks.Visibility
+
+/** Who may open a playlist (D-087). [Unlisted] opens for anyone with its link and is listed nowhere. */
+enum class PlaylistVisibility { Public, Unlisted, Private }
 
 /** Rules Y in docs/mobile/android-contract.md. */
 data class Playlist(
     val id: String,
     val title: String,
-    val visibility: Visibility,
+    val visibility: PlaylistVisibility,
     val ownerId: String,
     /** Stored entries, including tracks this viewer may not see. */
     val trackCount: Int,
@@ -30,10 +32,10 @@ interface PlaylistsRepository {
     /** Every entry the viewer may see, in order. A playlist holds at most 500 tracks. */
     suspend fun entries(id: String): ApiResult<List<PlaylistEntry>>
 
-    suspend fun create(title: String, visibility: Visibility): ApiResult<Playlist>
+    suspend fun create(title: String, visibility: PlaylistVisibility): ApiResult<Playlist>
 
     /** null leaves the field as it is. */
-    suspend fun update(id: String, title: String? = null, visibility: Visibility? = null): ApiResult<Playlist>
+    suspend fun update(id: String, title: String? = null, visibility: PlaylistVisibility? = null): ApiResult<Playlist>
     suspend fun delete(id: String): ApiResult<Unit>
 
     /** Adds at the end and answers the position. */

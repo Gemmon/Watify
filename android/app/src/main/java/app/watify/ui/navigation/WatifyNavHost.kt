@@ -154,6 +154,7 @@ import app.watify.ui.upload.UploadViewModel
 import app.watify.ui.users.UserListScreen
 import app.watify.ui.users.UserListViewModel
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /** The whole app: the drawer, the screens, and the player under them. */
@@ -162,6 +163,8 @@ fun WatifyNavHost(
     container: AppContainer,
     themeViewModel: ThemeViewModel,
     navController: NavHostController = rememberNavController(),
+    /** A playlist to open from a shared link (D-087); set back to null once it is open. */
+    playlistLinks: MutableStateFlow<String?> = MutableStateFlow(null),
 ) {
     val scope = rememberCoroutineScope()
     val accountViewModel = vm { AccountViewModel(container.accountRepository, container::beforeLogout) }
@@ -170,6 +173,13 @@ fun WatifyNavHost(
     val theme by themeViewModel.theme.collectAsStateWithLifecycle()
     val blocked by container.safetyRepository.justBlocked.collectAsStateWithLifecycle()
     val user = (session as? SessionState.LoggedIn)?.user
+    // A shared playlist link, when the app starts or while it runs (D-087).
+    val linkedPlaylist by playlistLinks.collectAsStateWithLifecycle()
+    LaunchedEffect(linkedPlaylist) {
+        val id = linkedPlaylist ?: return@LaunchedEffect
+        playlistLinks.value = null
+        navController.navigate(PlaylistRoute(id)) { launchSingleTop = true }
+    }
 
     val playerVm = vm { PlayerViewModel(container.musicPlayer) }
     val playerState by playerVm.state.collectAsStateWithLifecycle()

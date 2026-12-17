@@ -508,7 +508,7 @@ export const getUploadQuota = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Create a playlist
  *
- * Public unless `visibility` says `private`. Needs accepted terms.
+ * Public unless `visibility` says `unlisted` or `private`. Needs accepted terms.
  */
 export const createPlaylist = <ThrowOnError extends boolean = false>(options: Options<CreatePlaylistData, ThrowOnError>): RequestResult<CreatePlaylistResponses, CreatePlaylistErrors, ThrowOnError> => (options.client ?? client).post<CreatePlaylistResponses, CreatePlaylistErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -534,7 +534,7 @@ export const deletePlaylist = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Read a playlist
  *
- * 404 for a private playlist of someone else, a removed one, and when either side blocked the other.
+ * An unlisted playlist opens for anyone with its id. 404 for a private playlist of someone else, a removed one, and when either side blocked the other.
  */
 export const getPlaylist = <ThrowOnError extends boolean = false>(options: Options<GetPlaylistData, ThrowOnError>): RequestResult<GetPlaylistResponses, GetPlaylistErrors, ThrowOnError> => (options.client ?? client).get<GetPlaylistResponses, GetPlaylistErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -977,7 +977,7 @@ export const listFollowing = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * A user's public playlists, newest first
  *
- * Empty for a user the caller cannot see (blocked either way, banned).
+ * Unlisted and private ones only for the user themself. Empty for a user the caller cannot see (blocked either way, banned).
  */
 export const listUserPlaylists = <ThrowOnError extends boolean = false>(options: Options<ListUserPlaylistsData, ThrowOnError>): RequestResult<ListUserPlaylistsResponses, ListUserPlaylistsErrors, ThrowOnError> => (options.client ?? client).get<ListUserPlaylistsResponses, ListUserPlaylistsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

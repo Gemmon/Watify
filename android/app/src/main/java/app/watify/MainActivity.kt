@@ -1,5 +1,6 @@
 package app.watify
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,13 +19,20 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.watify.ui.navigation.WatifyNavHost
+import app.watify.ui.navigation.playlistIdFromLink
+import kotlinx.coroutines.flow.MutableStateFlow
 import app.watify.ui.theme.ThemeViewModel
 import app.watify.ui.theme.WatifyTheme
 
 class MainActivity : ComponentActivity() {
+    /** A shared playlist link the app was opened with, until the navigation takes it (D-087). */
+    private val openPlaylist = MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // After a rotation or a restore the link was already followed.
+        if (savedInstanceState == null) takeLink(intent)
         val container = (application as WatifyApp).container
         setContent {
             // In the scope of the activity: the drawer changes it.
@@ -36,11 +44,21 @@ class MainActivity : ComponentActivity() {
             theme?.let { choice ->
                 WatifyTheme(choice) {
                     Box(Modifier.noFocusOnWindowReturn()) {
-                        WatifyNavHost(container, themeViewModel)
+                        WatifyNavHost(container, themeViewModel, playlistLinks = openPlaylist)
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeLink(intent)
+    }
+
+    private fun takeLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        playlistIdFromLink(intent.dataString, BuildConfig.WEB_BASE_URL)?.let { openPlaylist.value = it }
     }
 
     override fun onStart() {

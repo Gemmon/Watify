@@ -17,6 +17,7 @@ import app.watify.data.tracks.Track
 import app.watify.data.tracks.TrackFilters
 import app.watify.data.tracks.TrackSort
 import app.watify.data.tracks.TrackStatus
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.data.tracks.Visibility
 import app.watify.data.upload.PickedFile
 import app.watify.data.upload.UploadContent
@@ -204,7 +205,7 @@ class LiveApiTest {
         val owner = signedUp("owner")
         val visible1 = owner.upload("One $run").let { owner.tracks.publish(it.id).ok() }
         val hidden = owner.upload("Hidden $run", Visibility.Private).let { owner.tracks.publish(it.id).ok() }
-        val playlist = owner.playlists.create("Live $run", Visibility.Public).ok()
+        val playlist = owner.playlists.create("Live $run", PlaylistVisibility.Public).ok()
         listOf(visible1, hidden, visible1).forEachIndexed { i, t ->
             val added = owner.playlists.addTrack(playlist.id, t.id)
             if (i < 2) added.ok() // the same track twice may be refused

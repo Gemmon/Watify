@@ -31,7 +31,7 @@ _OWNER_SQL: Final = {
     TargetType.COMMENT: f"SELECT c.author_id AS owner_id FROM comments c "
     f"WHERE c.id = :id AND {comment_visible('c')}",
     TargetType.PLAYLIST: f"SELECT p.owner_id AS owner_id FROM playlists p "
-    f"WHERE p.id = :id AND {playlist_visible('p')}",
+    f"WHERE p.id = :id AND {playlist_visible('p', by_link=True)}",
     TargetType.USER: f"SELECT u.id AS owner_id FROM users u "
     f"WHERE u.id = :id AND {profile_visible('u')}",
 }
@@ -238,7 +238,7 @@ async def list_my_reports(
             "LEFT JOIN comments c ON r.target_type = 'comment' AND c.id = r.target_id "
             f"AND {comment_visible('c')} "
             "LEFT JOIN playlists p ON r.target_type = 'playlist' AND p.id = r.target_id "
-            f"AND {playlist_visible('p')} "
+            f"AND {playlist_visible('p', by_link=True)} "
             "LEFT JOIN users u ON r.target_type = 'user' AND u.id = r.target_id "
             f"AND {profile_visible('u')} ORDER BY r.created_at DESC, r.id DESC"
         ),
