@@ -4,7 +4,7 @@ import {
   type UploadTarget,
   type UploadParts,
 } from '../api/generated'
-import { putFile } from './put'
+import { putFile, StorageRefusal } from './put'
 
 export type UploadDraft = { track: { id: string }; upload?: UploadTarget | null }
 export type CoverType = 'image/jpeg' | 'image/png' | 'image/webp'
@@ -39,6 +39,12 @@ export function listUploadParts(id: string, signal: AbortSignal) {
   }).then(({ data }) => data)
 }
 
+/** Ask for new part URLs when the ones in hand expire within this time: about one slow part. */
+export const PART_URL_MARGIN_MS = 120_000
+
+const expiresSoon = (plan: UploadParts) =>
+  Date.parse(plan.expires_at) - Date.now() < PART_URL_MARGIN_MS
+
 export async function sendMultipart(
   id: string,
   file: File,
@@ -46,20 +52,39 @@ export async function sendMultipart(
   progress: (loaded: number) => void,
   listed?: UploadParts,
 ) {
-  const plan = listed ?? (await listUploadParts(id, signal))
+  let plan = listed ?? (await listUploadParts(id, signal))
   const missingBytes = plan.missing.reduce((sum, part) => sum + part.size_bytes, 0)
   let sent = plan.size_bytes - missingBytes
   progress(sent)
-  for (const part of plan.missing) {
+  // Part URLs expire (`expires_at`); a slow upload outlives them, so list again before then.
+  const done = new Set<number>()
+  let refused = false
+  for (;;) {
+    const part = plan.missing.find(({ part_number }) => !done.has(part_number))
+    if (!part) return
+    if (expiresSoon(plan)) {
+      plan = await listUploadParts(id, signal)
+      if (!expiresSoon(plan)) continue
+    }
     const slice = file.slice(part.offset, part.offset + part.size_bytes)
-    await putFile(
-      { url: part.url, headers: {} },
-      slice,
-      (loaded) => {
-        progress(sent + loaded)
-      },
-      signal,
-    )
+    try {
+      await putFile(
+        { url: part.url, headers: {} },
+        slice,
+        (loaded) => {
+          progress(sent + loaded)
+        },
+        signal,
+      )
+    } catch (error) {
+      // A 403 is most often a URL that expired during a stalled part: one new list, then retry.
+      if (refused || !(error instanceof StorageRefusal) || error.status !== 403) throw error
+      refused = true
+      plan = await listUploadParts(id, signal)
+      continue
+    }
+    refused = false
+    done.add(part.part_number)
     sent += slice.size
   }
 }
