@@ -402,3 +402,51 @@ def test_the_periodic_job_finishes_before_it_deletes(
             ).scalars()
         )
     assert left == {ids[0], ids[2], ids[3]}
+
+
+def test_a_storage_error_on_one_draft_keeps_only_that_draft(
+    app: FastAPI,
+    client: TestClient,
+    db: Engine,
+    migrated_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner = bearer(app, create_user(db))
+    storage = storage_of(app)
+    broken, stale = (start_upload(client, owner)["track"]["id"] for _ in range(2))
+    for track_id in (broken, stale):
+        set_row(
+            db,
+            "UPDATE tracks SET created_at = now() - CAST(:age AS interval), "
+            "updated_at = now() - interval '23 hours', "
+            "upload_expires_at = now() - interval '23 hours' WHERE id = :id",
+            age=DRAFT_TTL + timedelta(hours=1),
+            id=track_id,
+        )
+    head = storage.head
+
+    def broken_for_one(key: str) -> int | None:
+        if broken in key:
+            raise EndpointConnectionError(endpoint_url=key)
+        return head(key)
+
+    unchecked: set[UUID] = set()
+
+    async def periodic(sessions: Sessions) -> None:
+        # The two steps of `tracks.delete_stale_drafts`, as the job runs them.
+        await finish_arrived_uploads(sessions, storage, unchecked)
+        async with sessions() as session:
+            assert await delete_stale_drafts(session, storage, keep=unchecked) == 1
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "head", broken_for_one)
+        with_sessions(migrated_database_url, periodic)
+    assert unchecked == {UUID(broken)}
+    assert status_of(db, broken) == ("draft", None)
+    with db.connect() as connection:
+        assert (
+            connection.execute(
+                text("SELECT count(*) FROM tracks WHERE id = CAST(:id AS uuid)"), {"id": stale}
+            ).scalar_one()
+            == 0
+        )
