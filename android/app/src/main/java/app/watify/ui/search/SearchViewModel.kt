@@ -34,12 +34,6 @@ const val BPM_SPREAD = 10
 /** Where the slider rests until a tempo is chosen. */
 const val DEFAULT_TEMPO = 120
 
-/** The tempo in words, for the text by the slider. */
-fun tempoLabel(tempo: Int?): String = if (tempo == null) "Any BPM" else "$tempo BPM ±$BPM_SPREAD"
-
-/** The limits around [tempo] in words. */
-fun rangeLabel(tempo: Int): String = "${tempo - BPM_SPREAD} to ${tempo + BPM_SPREAD} BPM"
-
 data class SearchForm(
     val query: String = "",
     val genre: String? = null,
@@ -121,7 +115,7 @@ class SearchViewModel(
         val form = _uiState.value.form
         val query = when (val check = checkSearchQuery(form.query)) {
             is FieldCheck.Invalid -> {
-                _uiState.update { it.copy(queryError = check.message) }
+                _uiState.update { it.copy(queryError = check.message.resolve(translator)) }
                 return
             }
             is FieldCheck.Ok -> check.value

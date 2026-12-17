@@ -24,7 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -32,13 +32,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.data.playlists.Playlist
 import app.watify.data.tracks.Visibility
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
-import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.VisibilityBadge
+import app.watify.ui.common.describe
 import app.watify.ui.common.tracksLabel
 
 /** Own playlists and a form for a new one, while the sheet is open. */
@@ -62,17 +63,17 @@ private fun SheetContent(state: AddToPlaylistUiState, viewModel: AddToPlaylistVi
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            "Add to playlist",
+            stringResource(R.string.navigation_add_to_playlist),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.semantics { heading() },
         )
         when {
             list.items.isEmpty() && list.error != null -> {
                 ErrorMessage(list.error)
-                SecondaryButton(onClick = viewModel::retry) { Text(RETRY) }
+                SecondaryButton(onClick = viewModel::retry) { Text(stringResource(R.string.common_retry)) }
             }
             list.items.isEmpty() && list.endReached -> Text(
-                "You have no playlists yet.",
+                stringResource(R.string.playlist_you_have_no_playlists_yet),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -81,7 +82,7 @@ private fun SheetContent(state: AddToPlaylistUiState, viewModel: AddToPlaylistVi
                 list.items.forEach { PlaylistRow(it, state, onAdd = { viewModel.add(it.id) }) }
                 if (!list.endReached) {
                     list.loadMoreError?.let { ErrorMessage(it) }
-                    LinkButton(onClick = viewModel::loadMore, enabled = !list.isLoadingMore) { Text("Show more") }
+                    LinkButton(onClick = viewModel::loadMore, enabled = !list.isLoadingMore) { Text(stringResource(R.string.playlist_show_more)) }
                 }
             }
         }
@@ -117,15 +118,13 @@ private fun PlaylistRow(playlist: Playlist, state: AddToPlaylistUiState, onAdd: 
         SecondaryButton(
             onClick = onAdd,
             enabled = !isAdded && !playlist.isRemoved && state.addingTo == null && !state.isCreating,
-            modifier = Modifier.semantics {
-                contentDescription = if (isAdded) "Added to ${playlist.title}" else "Add to ${playlist.title}"
-            },
+            modifier = Modifier.describe(if (isAdded) stringResource(R.string.playlist_added_to, playlist.title) else stringResource(R.string.playlist_add_to, playlist.title)),
         ) {
             Text(
                 when {
-                    isAdded -> "Added"
-                    state.addingTo == playlist.id -> "Adding…"
-                    else -> "Add"
+                    isAdded -> stringResource(R.string.playlist_added)
+                    state.addingTo == playlist.id -> stringResource(R.string.playlist_adding)
+                    else -> stringResource(R.string.playlist_add)
                 },
             )
         }
@@ -135,12 +134,12 @@ private fun PlaylistRow(playlist: Playlist, state: AddToPlaylistUiState, onAdd: 
 @Composable
 private fun NewPlaylistForm(state: AddToPlaylistUiState, viewModel: AddToPlaylistViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("New playlist", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.menu_new_playlist), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = state.newTitle,
                 onValueChange = viewModel::onNewTitleChange,
-                label = { Text("Title") },
+                label = { Text(stringResource(R.string.playlist_title)) },
                 singleLine = true,
                 enabled = !state.isCreating,
                 isError = state.newTitleError != null,
@@ -153,7 +152,7 @@ private fun NewPlaylistForm(state: AddToPlaylistUiState, viewModel: AddToPlaylis
                 onClick = viewModel::createAndAdd,
                 enabled = !state.isCreating,
                 modifier = Modifier.padding(top = 8.dp),
-            ) { Text(if (state.isCreating) "Creating…" else "Create") }
+            ) { Text(if (state.isCreating) stringResource(R.string.playlist_creating) else stringResource(R.string.playlist_create)) }
         }
         state.createError?.let { ErrorMessage(it) }
     }

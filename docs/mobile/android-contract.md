@@ -17,16 +17,17 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - S9. At start, stored tokens give a signed-in session at once from the stored user, then `GET /me` updates it. No network keeps the session; only S6 ends it.
 - S10. `login` stores the pair, reads `GET /me`, then the session is signed in. If `GET /me` fails the tokens are cleared and the failure is returned.
 - S11. `logout` sends `POST /auth/logout` with the refresh token, ignores the result, and always clears the local session.
-- S12. `register` sends the terms version from `GET /auth/terms` that the user accepted. 202 does not sign in: the app shows "Check your email", and the link opens the web app.
+- S12. `register` sends the current app language and the terms version from `GET /auth/terms` that the user accepted. 202 does not sign in: the app shows "Check your email", and the link opens the web app.
 - S13. `POST /me/password` returns a new pair, which replaces the stored one.
 - S14. The app keeps a note of the API URL its stored data was written for. When it starts with another URL, or with no note (an install from before it), it drops the session, the player's queue, the uploads on the device and the listens not yet sent, before anything reads them. The theme stays.
+- S15. Settings offers English, Polish, French, German and Spanish for guests and signed-in users. The app starts with the phone’s language when supported and uses English as the resource fallback. Signing in applies the account language from `GET /me` when present. A signed-in change saves through `PATCH /me` before applying the new language.
 
 ## N. Errors
 
 - N1. Errors are RFC 9457 bodies. The message is chosen by the last segment of `type` first, then by status.
-- N2. `type` messages exist for: `email-not-verified`, `account-banned`, `invalid-token`, `wrong-password`, `password-required`, `terms-not-accepted`, `terms-outdated`, `upload-banned`, `upload-quota-exceeded`, `upload-not-found`, `upload-url-expired`, `upload-too-large`, `upload-not-audio`, `illegal-transition`, `stream-not-ready`.
-- N3. 429 is "Too many attempts. Wait a moment and try again." unless its `type` has a message. 422 without a known `type` joins `errors[].msg`, else uses `detail`.
-- N4. Any other 4xx with a `detail` shows the `detail`. 5xx and unreadable bodies show "Something went wrong. Try again in a moment." No network shows "Could not reach Watify. Check your connection and try again."
+- N2. Known problem types use the same slug lookup as the web and display Android string resources in the active app language.
+- N3. An unknown 429 uses the localized rate-limit message. A network failure uses the localized connection message.
+- N4. Other problems display field messages when available, then the server detail or title. If the body is unreadable or has neither, the app displays a localized generic error.
 
 ## L. Lists
 

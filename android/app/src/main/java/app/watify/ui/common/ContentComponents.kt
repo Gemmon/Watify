@@ -15,14 +15,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.watify.R
 import app.watify.data.tracks.Visibility
 
 /** Marks a private track or playlist. */
 @Composable
-fun VisibilityBadge(modifier: Modifier = Modifier, text: String = PRIVATE_BADGE) {
+fun VisibilityBadge(modifier: Modifier = Modifier, text: String = stringResource(R.string.common_private)) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.secondary,
@@ -48,7 +51,7 @@ fun VisibilityChooser(
     enabled: Boolean = true,
 ) {
     Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Visibility", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.common_visibility), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
         Visibility.entries.forEach { option ->
             Row(
                 Modifier
@@ -64,7 +67,7 @@ fun VisibilityChooser(
             ) {
                 // The whole row handles the tap: a bigger target and one node for TalkBack.
                 RadioButton(selected = option == selected, onClick = null, enabled = enabled)
-                Text(visibilityLabel(option), modifier = Modifier.padding(start = 8.dp))
+                Text(stringResource(if (option == Visibility.Public) R.string.common_public else R.string.common_private), modifier = Modifier.padding(start = 8.dp))
             }
         }
         if (selected == Visibility.Private) {
@@ -76,3 +79,6 @@ fun VisibilityChooser(
         }
     }
 }
+
+@Composable
+fun tracksLabel(count: Int): String = pluralStringResource(R.plurals.common_track_count, count, count)

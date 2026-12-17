@@ -222,7 +222,7 @@ class PlaylistViewModel(
         val playlist = s.playlist ?: return
         val checked = when (val check = checkPlaylistTitle(s.titleDraft)) {
             is FieldCheck.Invalid -> {
-                _uiState.update { it.copy(titleError = check.message) }
+                _uiState.update { it.copy(titleError = check.message.resolve(translator)) }
                 return
             }
             is FieldCheck.Ok -> check.value

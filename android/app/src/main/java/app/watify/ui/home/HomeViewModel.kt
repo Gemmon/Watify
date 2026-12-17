@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
+import app.watify.core.error.TextResource
 import app.watify.core.map
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.SessionState
@@ -27,9 +29,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class ShelfUi(
-    val title: String,
+    val title: TextResource,
     val source: String,
-    val emptyText: String,
+    val emptyText: TextResource? = null,
     /** null while it loads. */
     val tracks: List<Track>? = null,
     val error: String? = null,
@@ -99,7 +101,7 @@ class HomeViewModel(
         viewer = id
         shelvesJob?.cancel()
         pager.reset()
-        _uiState.value = HomeUiState(isGuest = id == null, shelves = if (id == null) emptyList() else EMPTY_SHELVES)
+        _uiState.value = HomeUiState(isGuest = id == null, shelves = if (id == null) emptyList() else emptyShelves())
         if (id == null) pager.start() else loadShelves()
     }
 
@@ -113,7 +115,7 @@ class HomeViewModel(
                         val result = home.shelf(kind)
                         setShelf(kind.source, result.map { it.tracks }) { shelf ->
                             val because = (result as? ApiResult.Success)?.value?.because
-                            if (because == null) shelf else shelf.copy(title = "Because you listened to $because")
+                            if (because == null) shelf else shelf.copy(title = TextResource(R.string.home_because_you_listened_to_because, because))
                         }
                     }
                 }
@@ -176,19 +178,17 @@ class HomeViewModel(
     private fun editOnboarding(change: (OnboardingUi) -> OnboardingUi) =
         _uiState.update { it.copy(onboarding = it.onboarding?.let(change)) }
 
-    private companion object {
-        /** In the order of the web app. An empty "Because you listened" stays hidden. */
-        val EMPTY_SHELVES = listOf(
-            ShelfUi(
-                "For you", ShelfKind.ForYou.source,
-                "Nothing to recommend yet. Pick some genres, follow people or listen to a few tracks.",
-            ),
-            ShelfUi("Because you listened", ShelfKind.BecauseYouListened.source, emptyText = ""),
-            ShelfUi(
-                "New from people you follow", ListenSource.FEED,
-                "Follow creators on their profiles to see their new tracks here.",
-            ),
-            ShelfUi("Popular in your genres", ShelfKind.PopularInGenres.source, "Nothing here yet."),
-        )
-    }
+    /** In the order of the web app. An empty TextResource(R.string.home_because_you_listened) stays hidden. */
+    private fun emptyShelves() = listOf(
+        ShelfUi(
+            TextResource(R.string.home_for_you), ShelfKind.ForYou.source,
+            TextResource(R.string.home_nothing_to_recommend_yet_pick_some_genres),
+        ),
+        ShelfUi(TextResource(R.string.home_because_you_listened), ShelfKind.BecauseYouListened.source),
+        ShelfUi(
+            TextResource(R.string.home_new_from_people_you_follow), ListenSource.FEED,
+            TextResource(R.string.home_followed_creators_empty),
+        ),
+        ShelfUi(TextResource(R.string.home_popular_in_your_genres), ShelfKind.PopularInGenres.source, TextResource(R.string.home_nothing_here_yet)),
+    )
 }

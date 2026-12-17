@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -58,20 +59,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.watify.R
 import app.watify.core.settings.ThemeChoice
 import app.watify.data.tracks.Track
 import app.watify.data.tracks.Visibility
 import app.watify.player.queue.enqueue
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.PagedState
-import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
 import app.watify.ui.common.VisibilityBadge
 import app.watify.ui.common.WatIcons
 import app.watify.ui.common.formatDate
 import app.watify.ui.common.formatDuration
-import app.watify.ui.player.ENQUEUED_MESSAGE
 import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.player.PlayerViewModel
 import app.watify.ui.theme.Ink950
@@ -104,7 +104,8 @@ internal fun trackListShape(isFirst: Boolean, isLast: Boolean): Shape {
 }
 
 /** What a tap on a row does, for TalkBack. */
-internal fun rowTapLabel(isCurrent: Boolean): String = if (isCurrent) "Open the player" else "Play"
+internal fun rowTapLabel(isCurrent: Boolean): Int =
+    if (isCurrent) R.string.player_open_the_player else R.string.player_play
 
 /** An entry of a row's menu; the enabled ones are accessibility actions of the row too. */
 internal data class RowMenuItem(
@@ -128,26 +129,27 @@ internal fun trackMenuItems(
     onOpenProfile: ((String) -> Unit)?,
     onReport: ((Track) -> Unit)? = LocalTrackReport.current,
 ): List<RowMenuItem> {
+    val enqueuedMessage = stringResource(R.string.queue_enqueued)
     val showMessage = LocalPlayerMessages.current
     val ownId = LocalUserId.current
     return buildList {
-        add(RowMenuItem("Open track", Icons.Default.Info) { onOpenTrack(track.id) })
+        add(RowMenuItem(stringResource(R.string.track_list_open_track), Icons.Default.Info) { onOpenTrack(track.id) })
         if (onEnqueue != null) {
             add(
-                RowMenuItem("Add to queue", WatIcons.QueueAdd) {
+                RowMenuItem(stringResource(R.string.track_add_to_queue), WatIcons.QueueAdd) {
                     onEnqueue(track)
-                    showMessage(ENQUEUED_MESSAGE)
+                    showMessage(enqueuedMessage)
                 },
             )
         }
         if (onAddToPlaylist != null) {
-            add(RowMenuItem("Add to playlist", WatIcons.Playlists) { onAddToPlaylist(track.id) })
+            add(RowMenuItem(stringResource(R.string.navigation_add_to_playlist), WatIcons.Playlists) { onAddToPlaylist(track.id) })
         }
         if (onOpenProfile != null && track.ownerId.isNotEmpty()) {
-            add(RowMenuItem("Creator’s profile", Icons.Default.Person) { onOpenProfile(track.ownerId) })
+            add(RowMenuItem(stringResource(R.string.track_list_creator_s_profile), Icons.Default.Person) { onOpenProfile(track.ownerId) })
         }
         if (onReport != null && track.ownerId != ownId) {
-            add(RowMenuItem("Report", Icons.Default.Warning) { onReport(track) })
+            add(RowMenuItem(stringResource(R.string.navigation_report), Icons.Default.Warning) { onReport(track) })
         }
     }
 }
@@ -172,7 +174,7 @@ internal fun RowMoreMenu(title: String, items: List<RowMenuItem>, modifier: Modi
         IconButton(onClick = { expanded = true }) {
             Icon(
                 Icons.Default.MoreVert,
-                contentDescription = "More: $title",
+                contentDescription = stringResource(R.string.track_list_more, title),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -288,7 +290,7 @@ internal fun PlayableTrackRow(
         onClick = {
             if (player != null) player.onRowTap(items, index, listenSource, openPlayer = onOpenTrack) else onOpenTrack(track.id)
         },
-        onClickLabel = if (player != null) rowTapLabel(isCurrent) else null,
+        onClickLabel = if (player != null) stringResource(rowTapLabel(isCurrent)) else null,
         onAuthorClick = onOpenProfile,
         isCurrent = isCurrent,
         menuItems = trackMenuItems(
@@ -328,7 +330,7 @@ internal fun RowCover(track: Track, isCurrent: Boolean) {
 @Composable
 private fun AuthorName(track: Track, onAuthorClick: ((String) -> Unit)?, modifier: Modifier = Modifier) {
     val clickable = onAuthorClick != null && track.ownerId.isNotEmpty()
-    val label = "Profile: ${track.authorName}"
+    val label = stringResource(R.string.track_profile, track.authorName)
     Text(
         track.authorName,
         style = MaterialTheme.typography.bodyMedium,
@@ -380,7 +382,7 @@ internal fun ListFooter(state: PagedState<*>, onRetry: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ErrorMessage(state.loadMoreError)
-                SecondaryButton(onClick = onRetry) { Text(RETRY) }
+                SecondaryButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
             }
         }
     }
@@ -427,7 +429,7 @@ internal fun TrackListPreviewContent(currentIndex: Int? = null) {
                 TrackListItem(
                     track,
                     onClick = {},
-                    onClickLabel = rowTapLabel(isCurrent),
+                    onClickLabel = stringResource(rowTapLabel(isCurrent)),
                     onAuthorClick = {},
                     isCurrent = isCurrent,
                     menuItems = trackMenuItems(track, {}, onEnqueue = {}, onAddToPlaylist = {}, onOpenProfile = {}),

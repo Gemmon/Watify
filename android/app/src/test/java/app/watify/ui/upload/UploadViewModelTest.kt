@@ -81,9 +81,9 @@ class UploadViewModelTest {
     fun `a file that cannot be read is an error`() = runTest {
         val vm = vm()
         vm.onAudioPicked(null)
-        assertEquals(UploadViewModel.UNREADABLE, vm.uiState.value.audioError)
+        assertEquals("The file cannot be read. Pick another one.", vm.uiState.value.audioError)
         vm.onCoverPicked(null)
-        assertEquals(UploadViewModel.UNREADABLE, vm.uiState.value.coverError)
+        assertEquals("The file cannot be read. Pick another one.", vm.uiState.value.coverError)
     }
 
     @Test

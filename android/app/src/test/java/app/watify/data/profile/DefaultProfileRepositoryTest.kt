@@ -161,7 +161,7 @@ class DefaultProfileRepositoryTest {
     private fun me(name: String, bio: String?) =
         """{"avatar_url":"http://s/av","avatar_url_expires_at":"${Fixtures.AT}","bio":${bio?.let { "\"$it\"" }},""" +
             """"created_at":"${Fixtures.AT}","display_name":"$name","email":"jan@example.com","email_verified":true,""" +
-            """"has_password":true,"id":"${Fixtures.USER_ID}","role":"user","terms_accepted":true,"upload_banned":false}"""
+            """"has_password":true,"id":"${Fixtures.USER_ID}","role":"user","locale":null,"terms_accepted":true,"upload_banned":false}"""
 
     private inner class RecordingStorage : StoragePut {
         val targets = CopyOnWriteArrayList<PresignedPut>()

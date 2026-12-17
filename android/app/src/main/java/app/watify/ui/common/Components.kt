@@ -25,8 +25,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.watify.R
 
 /** A loading indicator in the middle of the given space. */
 @Composable
@@ -59,7 +64,7 @@ fun ErrorScreen(text: String, onRetry: () -> Unit, modifier: Modifier = Modifier
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ErrorMessage(text)
-        SecondaryButton(onClick = onRetry) { Text(RETRY) }
+        SecondaryButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
     }
 }
 
@@ -134,7 +139,7 @@ fun ConfirmDialog(
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) { Text(confirmLabel) }
         },
-        dismissButton = { LinkButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { LinkButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -160,3 +165,7 @@ fun CenteredMessage(
         if (buttonLabel != null) Button(onClick = onClick) { Text(buttonLabel) }
     }
 }
+
+fun Modifier.describe(label: String): Modifier = semantics { contentDescription = label }
+
+fun Modifier.describePane(label: String): Modifier = semantics { paneTitle = label }

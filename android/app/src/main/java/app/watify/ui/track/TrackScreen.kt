@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -96,6 +97,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
+import app.watify.R
 import app.watify.core.settings.ThemeChoice
 import app.watify.data.tracks.AnalysisStatus
 import app.watify.data.tracks.Track
@@ -113,7 +115,6 @@ import app.watify.ui.common.formatBpm
 import app.watify.ui.common.formatDate
 import app.watify.ui.common.formatDuration
 import app.watify.ui.common.visibilityLabel
-import app.watify.ui.player.ENQUEUED_MESSAGE
 import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.social.LikeToggle
 import app.watify.ui.theme.Accent400
@@ -124,10 +125,10 @@ import app.watify.ui.theme.WatifyTheme
 import app.watify.ui.theme.isDark
 import app.watify.ui.tracks.TrackListItem
 import app.watify.ui.tracks.rowTapLabel
-import kotlin.math.abs
-import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sin
 
 /** An entry of the player's "⋮" menu. */
 @Immutable
@@ -160,6 +161,7 @@ fun TrackScreen(
     onPlaySimilar: (tracks: List<Track>, index: Int) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val enqueuedMessage = stringResource(R.string.queue_enqueued)
     val showMessage = LocalPlayerMessages.current
     val track = state.track
     when {
@@ -177,9 +179,9 @@ fun TrackScreen(
             onOpenProfile = onOpenProfile,
             onOpenQueue = onOpenQueue,
             menuActions = listOf(
-                PlayerMenuAction("Add to queue", WatIcons.QueueAdd) {
+                PlayerMenuAction(stringResource(R.string.track_add_to_queue), WatIcons.QueueAdd) {
                     viewModel.onEnqueue()
-                    showMessage(ENQUEUED_MESSAGE)
+                    showMessage(enqueuedMessage)
                 },
             ) + menuActions,
             like = like,
@@ -224,8 +226,8 @@ private fun NotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("This track does not exist.", style = MaterialTheme.typography.titleMedium)
-        SecondaryButton(onClick = onBack) { Text("Go back") }
+        Text(stringResource(R.string.track_this_track_does_not_exist), style = MaterialTheme.typography.titleMedium)
+        SecondaryButton(onClick = onBack) { Text(stringResource(R.string.playlist_go_back)) }
     }
 }
 
@@ -369,10 +371,10 @@ private fun PlayerTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onMinimize) {
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Minimise the player", modifier = Modifier.size(32.dp))
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.track_minimise_the_player), modifier = Modifier.size(32.dp))
         }
         Text(
-            "Now playing",
+            stringResource(R.string.player_now_playing),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -380,7 +382,7 @@ private fun PlayerTopBar(
         )
         if (onOpenQueue != null) {
             IconButton(onClick = onOpenQueue) {
-                Icon(WatIcons.Queue, contentDescription = "Queue")
+                Icon(WatIcons.Queue, contentDescription = stringResource(R.string.queue_title))
             }
         }
         if (menuActions.isNotEmpty()) {
@@ -396,7 +398,7 @@ private fun MoreMenu(actions: List<PlayerMenuAction>) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = "More options")
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.track_more_options))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             actions.forEach { action ->
@@ -442,7 +444,7 @@ private fun TitleBlock(track: Track, onOpenProfile: (String) -> Unit) {
                 .clip(MaterialTheme.shapes.small)
                 .clickable(
                     enabled = track.ownerId.isNotEmpty(),
-                    onClickLabel = "Profile: ${track.authorName}",
+                    onClickLabel = stringResource(R.string.track_profile, track.authorName),
                     role = Role.Button,
                 ) { onOpenProfile(track.ownerId) }
                 .padding(vertical = 4.dp),
@@ -482,6 +484,8 @@ fun NowPlayingControls(
     val positionMs = (dragMs?.toLong() ?: playback.positionMs).coerceIn(0, durationMs)
     val position = formatDuration(positionMs / 1000.0)
     val total = formatDuration(durationMs / 1000.0)
+    val playbackLabel = stringResource(R.string.track_playback_position)
+    val playbackState = stringResource(R.string.player_position, position, total)
     val loading = playback.isPreparing || (playback.isCurrent && playback.status == PlaybackStatus.Buffering)
 
     Column(modifier.fillMaxWidth()) {
@@ -496,8 +500,8 @@ fun NowPlayingControls(
                 dragMs = null
             },
             modifier = Modifier.fillMaxWidth().semantics {
-                contentDescription = "Playback position"
-                stateDescription = "$position of $total"
+                contentDescription = playbackLabel
+                stateDescription = playbackState
             },
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -506,7 +510,7 @@ fun NowPlayingControls(
             Text(position, style = style, color = color)
             // Between the times, so the layout does not jump.
             Text(
-                if (playback.isPreparing) "Getting the track…" else "",
+                if (playback.isPreparing) stringResource(R.string.track_getting_the_track) else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = color,
                 textAlign = TextAlign.Center,
@@ -522,7 +526,7 @@ fun NowPlayingControls(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onPrevious, enabled = playback.canPrevious, modifier = Modifier.size(56.dp)) {
-                Icon(WatIcons.Prev, contentDescription = "Previous", modifier = Modifier.size(30.dp))
+                Icon(WatIcons.Prev, contentDescription = stringResource(R.string.track_previous), modifier = Modifier.size(30.dp))
             }
             PlayPauseButton(
                 active = playback.isActive,
@@ -531,7 +535,7 @@ fun NowPlayingControls(
                 onClick = onPlayPause,
             )
             IconButton(onClick = onNext, enabled = playback.canNext, modifier = Modifier.size(56.dp)) {
-                Icon(WatIcons.Next, contentDescription = "Next", modifier = Modifier.size(30.dp))
+                Icon(WatIcons.Next, contentDescription = stringResource(R.string.player_next), modifier = Modifier.size(30.dp))
             }
         }
     }
@@ -540,6 +544,8 @@ fun NowPlayingControls(
 
 @Composable
 private fun PlayPauseButton(active: Boolean, loading: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val action = stringResource(if (active) R.string.player_pause else R.string.player_play)
+    val loadingDescription = stringResource(R.string.player_loading)
     Box(contentAlignment = Alignment.Center) {
         Surface(
             onClick = onClick,
@@ -552,8 +558,8 @@ private fun PlayPauseButton(active: Boolean, loading: Boolean, enabled: Boolean,
                 .size(68.dp)
                 .alpha(if (enabled) 1f else 0.6f)
                 .semantics {
-                    contentDescription = if (active) "Pause" else "Play"
-                    if (loading) stateDescription = "Loading"
+                    contentDescription = action
+                    if (loading) stateDescription = loadingDescription
                 },
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -656,13 +662,13 @@ private fun Waveform(peaks: List<Float>, fraction: Float, played: Color, rest: C
 @Composable
 private fun SimilarTracks(tracks: List<Track>, onPlay: (List<Track>, Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("More like this", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.track_more_like_this), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Column {
             tracks.forEachIndexed { index, track ->
                 TrackListItem(
                     track,
                     onClick = { onPlay(tracks, index) },
-                    onClickLabel = rowTapLabel(isCurrent = false),
+                    onClickLabel = stringResource(rowTapLabel(isCurrent = false)),
                     isFirst = index == 0,
                     isLast = index == tracks.lastIndex,
                 )
@@ -676,27 +682,28 @@ private fun SimilarTracks(tracks: List<Track>, onPlay: (List<Track>, Int) -> Uni
 @Composable
 private fun DetailsCard(track: Track) {
     WatCard {
-        Text("Details", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.track_details), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             track.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             analysisNote(track)?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            track.genre?.let { DetailRow("Genre", it) }
-            track.style?.let { DetailRow("Style", it) }
-            track.bpm?.let { DetailRow("Tempo", formatBpm(it)) }
-            track.key?.let { DetailRow("Key", it) }
-            if (track.tags.isNotEmpty()) DetailRow("Tags", track.tags.joinToString(", "))
-            track.publishedAtMillis?.let { DetailRow("Published", formatDate(it)) }
-            DetailRow("Visibility", visibilityLabel(track.visibility))
+            track.genre?.let { DetailRow(stringResource(R.string.browse_genre), it) }
+            track.style?.let { DetailRow(stringResource(R.string.browse_style), it) }
+            track.bpm?.let { DetailRow(stringResource(R.string.browse_tempo), formatBpm(it)) }
+            track.key?.let { DetailRow(stringResource(R.string.search_key), it) }
+            if (track.tags.isNotEmpty()) DetailRow(stringResource(R.string.track_tags), track.tags.joinToString(", "))
+            track.publishedAtMillis?.let { DetailRow(stringResource(R.string.track_published), formatDate(it)) }
+            DetailRow(stringResource(R.string.common_visibility), visibilityLabel(track.visibility))
         }
     }
 }
 
+@Composable
 private fun analysisNote(track: Track): String? = when {
-    track.isAnalysing -> "Working out the genre and tempo…"
-    track.analysisStatus == AnalysisStatus.Failed -> "The genre and tempo could not be worked out."
+    track.isAnalysing -> stringResource(R.string.track_working_out_the_genre_and)
+    track.analysisStatus == AnalysisStatus.Failed -> stringResource(R.string.track_the_genre_and_tempo_could)
     else -> null
 }
 
@@ -808,7 +815,7 @@ internal fun TrackPreviewContent(playback: PlaybackUi, liked: Boolean = true) {
         onMinimize = {},
         onOpenProfile = {},
         onOpenQueue = {},
-        menuActions = listOf(PlayerMenuAction("Add to queue", WatIcons.QueueAdd) {}),
+        menuActions = listOf(PlayerMenuAction(stringResource(R.string.track_add_to_queue), WatIcons.QueueAdd) {}),
         like = { LikeToggle(liked = liked, enabled = true, onToggle = {}) },
         manage = {},
         social = {},

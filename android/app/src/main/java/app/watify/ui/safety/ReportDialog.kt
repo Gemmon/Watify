@@ -17,11 +17,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.data.safety.ReportReason
@@ -83,15 +85,15 @@ fun ReportDialog(subject: ReportSubject, viewModel: ReportViewModel, onClose: ()
     if (state.isSent) {
         AlertDialog(
             onDismissRequest = onClose,
-            title = { Text("Thank you") },
-            text = { Text("A moderator will look at your report.") },
-            confirmButton = { LinkButton(onClick = onClose) { Text("Close") } },
+            title = { Text(stringResource(R.string.report_thank_you)) },
+            text = { Text(stringResource(R.string.report_a_moderator_will_look_at)) },
+            confirmButton = { LinkButton(onClick = onClose) { Text(stringResource(R.string.report_close)) } },
         )
         return
     }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Report this ${subject.target.label}") },
+        title = { Text(stringResource(subject.target.labelRes)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Column(Modifier.selectableGroup()) {
@@ -109,18 +111,18 @@ fun ReportDialog(subject: ReportSubject, viewModel: ReportViewModel, onClose: ()
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = reason == state.reason, onClick = null)
-                            Text(reason.label, Modifier.padding(start = 8.dp))
+                            Text(stringResource(reason.labelRes), Modifier.padding(start = 8.dp))
                         }
                     }
                 }
                 OutlinedTextField(
                     value = state.details,
                     onValueChange = viewModel::onDetailsChange,
-                    label = { Text("Details (optional)") },
+                    label = { Text(stringResource(R.string.report_details_optional)) },
                     minLines = 2,
                     enabled = !state.isSending,
                     isError = state.details.codePointLength() > REPORT_DETAILS_MAX,
-                    supportingText = { Text("${state.details.codePointLength()}/$REPORT_DETAILS_MAX") },
+                    supportingText = { Text(stringResource(R.string.common_character_count, state.details.codePointLength(), REPORT_DETAILS_MAX)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 state.error?.let { ErrorMessage(it) }
@@ -128,9 +130,9 @@ fun ReportDialog(subject: ReportSubject, viewModel: ReportViewModel, onClose: ()
         },
         confirmButton = {
             LinkButton(onClick = viewModel::send, enabled = !state.isSending) {
-                Text(if (state.isSending) "Sending…" else "Report")
+                Text(if (state.isSending) stringResource(R.string.common_sending) else stringResource(R.string.navigation_report))
             }
         },
-        dismissButton = { LinkButton(onClick = onClose) { Text("Cancel") } },
+        dismissButton = { LinkButton(onClick = onClose) { Text(stringResource(R.string.common_cancel)) } },
     )
 }

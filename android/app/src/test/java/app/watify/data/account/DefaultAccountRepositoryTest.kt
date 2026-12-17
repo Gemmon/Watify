@@ -47,9 +47,9 @@ class DefaultAccountRepositoryTest {
         server.stop()
     }
 
-    private fun repository(store: SessionStore): DefaultAccountRepository {
+    private fun repository(store: SessionStore, language: String = "en"): DefaultAccountRepository {
         val network = server.network(store)
-        return DefaultAccountRepository(network.api, store, network.refresher, scope)
+        return DefaultAccountRepository(network.api, store, network.refresher, scope) { language }
     }
 
     private suspend fun DefaultAccountRepository.awaitUser(check: (User) -> Boolean = { true }): User =
@@ -167,7 +167,7 @@ class DefaultAccountRepositoryTest {
     }
 
     @Test
-    fun `register sends the accepted terms version and does not sign in`() = net {
+    fun `register sends the accepted terms version and app language and does not sign in`() = net {
         server.answer = { request ->
             when (request.route) {
                 "GET /auth/terms" -> Fixtures.json(200, """{"published_at":"${Fixtures.AT}","version":"2026-02"}""")
@@ -176,7 +176,7 @@ class DefaultAccountRepositoryTest {
             }
         }
         val store = FakeSessionStore()
-        val repository = repository(store)
+        val repository = repository(store, language = "pl")
         repository.restore()
         val version = (repository.currentTermsVersion() as ApiResult.Success).value
         assertEquals("2026-02", version)
@@ -186,6 +186,7 @@ class DefaultAccountRepositoryTest {
         assertEquals("long password", sent.str("password"))
         assertEquals("Jan", sent.str("display_name"))
         assertEquals("2026-02", sent.str("terms_version"))
+        assertEquals("pl", sent.str("locale"))
         assertNull(store.persisted)
         assertEquals(SessionState.Guest, repository.session.value)
     }
@@ -202,7 +203,7 @@ class DefaultAccountRepositoryTest {
     private fun me(name: String = "Jan", role: String = "user", termsAccepted: Boolean = true) =
         """{"avatar_url":null,"avatar_url_expires_at":null,"bio":null,"created_at":"${Fixtures.AT}",""" +
             """"display_name":"$name","email":"jan@example.com","email_verified":true,"has_password":true,""" +
-            """"id":"${Fixtures.USER_ID}","role":"$role","terms_accepted":$termsAccepted,"upload_banned":false}"""
+            """"id":"${Fixtures.USER_ID}","role":"$role","locale":null,"terms_accepted":$termsAccepted,"upload_banned":false}"""
 
     private companion object {
         val USER = User(Fixtures.USER_ID, "jan@example.com", "Jan")

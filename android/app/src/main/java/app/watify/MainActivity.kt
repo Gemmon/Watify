@@ -1,23 +1,40 @@
 package app.watify
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.watify.core.settings.applyLanguage
+import app.watify.data.account.SessionState
 import app.watify.ui.navigation.WatifyNavHost
 import app.watify.ui.theme.ThemeViewModel
 import app.watify.ui.theme.WatifyTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as WatifyApp).container
+        lifecycleScope.launch {
+            container.accountRepository.session
+                .map { (it as? SessionState.LoggedIn)?.user?.let { user -> user.id to user.locale } }
+                .distinctUntilChanged()
+                .collect { account ->
+                    if (account != appliedAccountLocale) {
+                        appliedAccountLocale = account
+                        account?.second?.let(::applyLanguage)
+                    }
+                }
+        }
         setContent {
             // In the scope of the activity: the drawer changes it.
             val themeViewModel: ThemeViewModel = viewModel(
@@ -31,6 +48,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private companion object {
+        // AppCompat can recreate the activity while the same account is still signed in.
+        var appliedAccountLocale: Pair<String, String?>? = null
     }
 
     override fun onStart() {

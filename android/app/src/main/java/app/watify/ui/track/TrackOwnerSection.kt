@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.data.tracks.Change
@@ -100,9 +102,9 @@ class TrackOwnerViewModel(
         val s = _uiState.value
         val track = s.track ?: return
         val text = s.bpm.trim().replace(',', '.')
-        val bpm = text.toDoubleOrNull()
+        val bpm = text.replace(java.text.DecimalFormatSymbols.getInstance().decimalSeparator, '.').toDoubleOrNull()
         if (text.isNotEmpty() && (bpm == null || bpm !in BPM_RANGE)) {
-            _uiState.update { it.copy(bpmError = BPM_ERROR) }
+            _uiState.update { it.copy(bpmError = translator.string(R.string.track_invalid_tempo)) }
             return
         }
         val corrections = Corrections(
@@ -144,7 +146,6 @@ class TrackOwnerViewModel(
 
     companion object {
         val BPM_RANGE = 1.0..400.0
-        const val BPM_ERROR = "Enter a tempo from 1 to 400 BPM."
         private fun bpmText(bpm: Double): String = formatBpm(bpm).removeSuffix(" BPM")
     }
 }
@@ -157,26 +158,26 @@ fun TrackOwnerSection(viewModel: TrackOwnerViewModel, modifier: Modifier = Modif
     val enabled = !state.isBusy
     WatCard(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Your track", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.track_your_track), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (track.status == TrackStatus.Ready) {
-                Text("It is ready. Nobody else can hear it until you publish it.")
-                Button(onClick = viewModel::publish, enabled = enabled) { Text("Publish") }
+                Text(stringResource(R.string.track_it_is_ready_nobody_else))
+                Button(onClick = viewModel::publish, enabled = enabled) { Text(stringResource(R.string.track_publish)) }
             }
             if (state.isEditing) {
                 CorrectionsForm(state, viewModel)
             } else {
                 Text(
                     listOfNotNull(track.genre, track.style, track.bpm?.let(::formatBpm)).joinToString(" · ")
-                        .ifEmpty { "The analysis found no genre or tempo." },
+                        .ifEmpty { stringResource(R.string.track_the_analysis_found_no_genre) },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SecondaryButton(onClick = viewModel::startEdit, enabled = enabled) { Text("Correct") }
+                    SecondaryButton(onClick = viewModel::startEdit, enabled = enabled) { Text(stringResource(R.string.track_correct)) }
                     if (track.bpm != null) {
-                        SecondaryButton(onClick = { viewModel.scaleBpm(double = false) }, enabled = enabled) { Text("Half tempo") }
-                        SecondaryButton(onClick = { viewModel.scaleBpm(double = true) }, enabled = enabled) { Text("Double tempo") }
+                        SecondaryButton(onClick = { viewModel.scaleBpm(double = false) }, enabled = enabled) { Text(stringResource(R.string.track_half_tempo)) }
+                        SecondaryButton(onClick = { viewModel.scaleBpm(double = true) }, enabled = enabled) { Text(stringResource(R.string.track_double_tempo)) }
                     }
-                    if (track.isCorrected) LinkButton(onClick = viewModel::reset, enabled = enabled) { Text("Undo corrections") }
+                    if (track.isCorrected) LinkButton(onClick = viewModel::reset, enabled = enabled) { Text(stringResource(R.string.track_undo_corrections)) }
                 }
             }
             state.error?.let { ErrorMessage(it) }
@@ -187,13 +188,13 @@ fun TrackOwnerSection(viewModel: TrackOwnerViewModel, modifier: Modifier = Modif
 @Composable
 private fun CorrectionsForm(state: OwnerUiState, viewModel: TrackOwnerViewModel) {
     val enabled = !state.isBusy
-    ChoiceField("Genre", state.genre, state.genres.map { it.name }, viewModel::onGenreChange, enabled)
+    ChoiceField(stringResource(R.string.browse_genre), state.genre, state.genres.map { it.name }, viewModel::onGenreChange, enabled)
     val styles = state.genres.firstOrNull { it.name == state.genre }?.styles.orEmpty()
-    if (styles.isNotEmpty()) ChoiceField("Style", state.style, styles, viewModel::onStyleChange, enabled)
+    if (styles.isNotEmpty()) ChoiceField(stringResource(R.string.browse_style), state.style, styles, viewModel::onStyleChange, enabled)
     OutlinedTextField(
         value = state.bpm,
         onValueChange = viewModel::onBpmChange,
-        label = { Text("Tempo (BPM)") },
+        label = { Text(stringResource(R.string.track_tempo_bpm)) },
         singleLine = true,
         enabled = enabled,
         isError = state.bpmError != null,
@@ -202,7 +203,7 @@ private fun CorrectionsForm(state: OwnerUiState, viewModel: TrackOwnerViewModel)
         modifier = Modifier.fillMaxWidth(),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = viewModel::save, enabled = enabled) { Text(if (state.isBusy) "Saving…" else "Save") }
-        LinkButton(onClick = viewModel::cancelEdit, enabled = enabled) { Text("Cancel") }
+        Button(onClick = viewModel::save, enabled = enabled) { Text(if (state.isBusy) stringResource(R.string.common_saving) else stringResource(R.string.playlist_save)) }
+        LinkButton(onClick = viewModel::cancelEdit, enabled = enabled) { Text(stringResource(R.string.common_cancel)) }
     }
 }

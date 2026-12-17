@@ -27,6 +27,10 @@ JDK 21 or newer and the Android SDK (Android Studio installs both; set `ANDROID_
 ./gradlew :api:generateApiClient                                     # after a change of openapi.json, as a call of its own
 ```
 
+## Interface strings
+
+Add new text to `app/src/main/res/values/strings.xml` and the four translated catalogs. Use plurals for counts that change the surrounding words. Polish uses `one`, `few`, `many` and `other`. Run `sh scripts/check-literals.sh` from this directory, then run Android lint.
+
 ## Running it against the local stack
 
 A debug build talks to `http://localhost:8000/`. `adb reverse` forwards that, and the port of the storage, from a phone or an emulator to the computer:

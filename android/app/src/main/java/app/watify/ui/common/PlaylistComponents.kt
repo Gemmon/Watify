@@ -13,9 +13,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.watify.R
 import app.watify.data.playlists.Playlist
 import app.watify.data.tracks.Visibility
 
@@ -44,7 +46,7 @@ fun PlaylistListItem(playlist: Playlist, onClick: () -> Unit, modifier: Modifier
                 modifier = Modifier.weight(1f),
             )
             if (playlist.isRemoved) {
-                VisibilityBadge(text = "Removed")
+                VisibilityBadge(text = stringResource(R.string.playlist_removed))
             } else if (playlist.visibility == Visibility.Private) {
                 VisibilityBadge()
             }

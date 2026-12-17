@@ -2,6 +2,7 @@ package app.watify.ui.common
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.DecimalFormatSymbols
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -21,15 +22,16 @@ fun formatDuration(seconds: Double): String {
 fun formatSize(bytes: Long): String = when {
     bytes < 1024 -> "$bytes B"
     bytes < 1024L * 1024 -> "${BigDecimal(bytes).divide(BigDecimal(1024), 0, RoundingMode.HALF_UP)} KB"
-    else -> BigDecimal(bytes).divide(BigDecimal(1024L * 1024), 1, RoundingMode.HALF_UP).toPlainString() + " MB"
+    else -> BigDecimal(bytes).divide(BigDecimal(1024L * 1024), 1, RoundingMode.HALF_UP).localizedDecimal() + " MB"
 }
 
 /** `128 BPM`, `92.5 BPM`. */
 fun formatBpm(bpm: Double): String =
-    BigDecimal.valueOf(bpm).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + " BPM"
-
-private val dateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+    BigDecimal.valueOf(bpm).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().localizedDecimal() + " BPM"
 
 /** `14 Dec 2026` in [zone]. */
 fun formatDate(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
-    dateFormatter.withZone(zone).format(Instant.ofEpochMilli(epochMillis))
+    DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()).withZone(zone).format(Instant.ofEpochMilli(epochMillis))
+
+private fun BigDecimal.localizedDecimal(): String =
+    toPlainString().replace('.', DecimalFormatSymbols.getInstance().decimalSeparator)

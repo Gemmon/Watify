@@ -7,7 +7,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import app.watify.R
 
 /** Opens the drawer; provided by WatifyNavHost. */
 val LocalOpenMenu = staticCompositionLocalOf<() -> Unit> { {} }
@@ -17,7 +19,7 @@ val LocalOpenMenu = staticCompositionLocalOf<() -> Unit> { {} }
 fun MenuButton() {
     val openMenu = LocalOpenMenu.current
     IconButton(onClick = openMenu) {
-        Icon(Icons.Filled.Menu, contentDescription = "Open the menu")
+        Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.menu_open_the_menu))
     }
 }
 
@@ -25,6 +27,6 @@ fun MenuButton() {
 @Composable
 fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.menu_back))
     }
 }

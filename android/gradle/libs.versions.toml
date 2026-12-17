@@ -1,4 +1,5 @@
 [versions]
+appcompat = "1.7.1"
 agp = "9.5.1"
 kotlin = "2.4.21"
 coreKtx = "1.19.1"
@@ -24,6 +25,7 @@ espressoCore = "3.5.1"
 screenshot = "0.0.1-alpha16"
 
 [libraries]
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }

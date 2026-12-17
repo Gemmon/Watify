@@ -1,14 +1,15 @@
 package app.watify.core.error
 
+import app.watify.ui.testing.testString
 import app.watify.core.ApiFailure
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Messages for failures: N1 to N4. */
 class ProblemTranslatorTest {
-    private val translator = ProblemTranslator()
+    private val translator = ProblemTranslator { id, args -> testString(id, *args) }
 
     private fun say(status: Int, body: String?) = translator.translate(ApiFailure.Http(status, body))
 
@@ -28,8 +29,9 @@ class ProblemTranslatorTest {
             "upload-url-expired", "upload-too-large", "upload-not-audio", "illegal-transition", "stream-not-ready",
         )
         for (type in types) {
-            val message = ProblemTranslator.BY_TYPE[type]
-            assertFalse(type, message.isNullOrBlank())
+            val id = ProblemTranslator.BY_TYPE[type]
+            assertNotNull(type, id)
+            val message = testString(requireNotNull(id))
             assertEquals(type, message, say(403, body(403, type, detail = "Raw detail")))
         }
     }
@@ -44,7 +46,7 @@ class ProblemTranslatorTest {
     @Test
     fun `429 with a known type uses the message of the type`() {
         assertEquals(
-            ProblemTranslator.BY_TYPE["upload-quota-exceeded"],
+            testString(ProblemTranslator.BY_TYPE.getValue("upload-quota-exceeded")),
             say(429, body(429, "upload-quota-exceeded", "Slow down")),
         )
     }
@@ -72,9 +74,9 @@ class ProblemTranslatorTest {
     }
 
     @Test
-    fun `5xx never shows its detail`() {
-        assertEquals(GENERIC, say(500, body(500, detail = "Stack trace")))
-        assertEquals(GENERIC, say(503, body(503, "unavailable", "Database down")))
+    fun `a problem uses detail before the generic fallback`() {
+        assertEquals("Service unavailable", say(500, body(500, detail = "Service unavailable")))
+        assertEquals("Try again later", say(503, body(503, "unavailable", "Try again later")))
         assertEquals(GENERIC, say(502, null))
     }
 

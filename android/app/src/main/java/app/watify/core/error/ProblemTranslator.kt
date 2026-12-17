@@ -1,7 +1,7 @@
 package app.watify.core.error
 
+import app.watify.R
 import app.watify.core.ApiFailure
-import app.watify.core.network.Network
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -11,9 +11,7 @@ import kotlinx.serialization.json.contentOrNull
 /** The last segment of the problem `type` (`terms-not-accepted`), or null without a known one. */
 fun ApiFailure.problemType(): String? =
     (this as? ApiFailure.Http)?.body?.let(::parseProblem)?.text("type")
-        ?.takeIf { it.startsWith(PROBLEM_TYPE_BASE) }?.removePrefix(PROBLEM_TYPE_BASE)
-
-private const val PROBLEM_TYPE_BASE = "https://watify.app/problems/"
+        ?.substringAfterLast('/')
 
 private fun parseProblem(body: String): JsonObject? = try {
     Json.parseToJsonElement(body) as? JsonObject
@@ -25,50 +23,51 @@ private fun JsonObject.text(name: String): String? =
     (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.ifBlank { null }
 
 /** Sentences for API failures: rules N in docs/mobile/android-contract.md. Never throws. */
-class ProblemTranslator : ErrorTranslator {
+class ProblemTranslator(private val lookup: (Int, Array<out Any>) -> String) : ErrorTranslator {
+    override fun string(id: Int, vararg arguments: Any): String = lookup(id, arguments)
+
     override fun translate(failure: ApiFailure): String = when (failure) {
         is ApiFailure.Http -> http(failure)
-        ApiFailure.Network -> NETWORK
-        is ApiFailure.Unexpected -> GENERIC
+        ApiFailure.Network -> string(R.string.errors_network)
+        is ApiFailure.Unexpected -> string(R.string.errors_generic)
     }
 
     private fun http(failure: ApiFailure.Http): String {
-        failure.problemType()?.let { type -> BY_TYPE[type]?.let { return it } }
-        if (failure.status == 429) return TOO_MANY
-        if (failure.status !in 400..499) return GENERIC
         val problem = failure.body?.let(::parseProblem)
-        if (failure.status == 422) validation(problem)?.let { return it }
-        return problem?.text("detail") ?: GENERIC
+        problem?.text("type")?.substringAfterLast('/')?.let { slug ->
+            BY_TYPE[slug]?.let { return string(it) }
+        }
+        if (failure.status == 429) return string(R.string.errors_rate_limit)
+        return validation(problem) ?: problem?.text("detail") ?: problem?.text("title") ?: string(R.string.errors_generic)
     }
 
     private fun validation(problem: JsonObject?): String? =
         (problem?.get("errors") as? JsonArray)
             ?.mapNotNull { (it as? JsonObject)?.text("msg") }
             ?.distinct()
-            ?.joinToString("\n")
+            ?.joinToString(" ")
             ?.ifEmpty { null }
 
     companion object {
-        const val NETWORK = "Could not reach Watify. Check your connection and try again."
-        const val GENERIC = "Something went wrong. Try again in a moment."
-        const val TOO_MANY = "Too many attempts. Wait a moment and try again."
-
-        val BY_TYPE: Map<String, String> = mapOf(
-            "email-not-verified" to "Confirm your email first. Open the link we sent you, then log in.",
-            "account-banned" to "This account is blocked.",
-            "invalid-token" to "This link does not work any more. Ask for a new one.",
-            "wrong-password" to "The password is not correct.",
-            "password-required" to "Set a password first with “Forgot password”.",
-            "terms-not-accepted" to "Accept the terms of use first.",
-            "terms-outdated" to "The terms have changed. Read and accept the new version.",
-            "upload-banned" to "Uploading is switched off for this account.",
-            "upload-quota-exceeded" to "You have reached the daily upload limit. Try again tomorrow.",
-            "upload-not-found" to "The file has not arrived yet. Try the upload again.",
-            "upload-url-expired" to "The upload took too long. Start it again.",
-            "upload-too-large" to "The file is over the 200 MB limit.",
-            "upload-not-audio" to "This file is not audio Watify can read.",
-            "illegal-transition" to "The track cannot be changed this way right now.",
-            "stream-not-ready" to "The track is still being processed.",
+        val BY_TYPE: Map<String, Int> = mapOf(
+            "account-banned" to R.string.errors_account_banned,
+            "email-not-verified" to R.string.errors_email_not_verified,
+            "illegal-transition" to R.string.errors_illegal_transition,
+            "invalid-token" to R.string.errors_invalid_token,
+            "password-required" to R.string.errors_password_required,
+            "stream-not-ready" to R.string.errors_stream_not_ready,
+            "terms-not-accepted" to R.string.errors_terms_not_accepted,
+            "terms-outdated" to R.string.errors_terms_outdated,
+            "upload-banned" to R.string.errors_upload_banned,
+            "upload-details-pending" to R.string.errors_upload_details_pending,
+            "upload-draft-expired" to R.string.errors_upload_draft_expired,
+            "upload-not-audio" to R.string.errors_upload_not_audio,
+            "upload-not-found" to R.string.errors_upload_not_found,
+            "upload-not-in-parts" to R.string.errors_upload_not_in_parts,
+            "upload-quota-exceeded" to R.string.errors_upload_quota_exceeded,
+            "upload-too-large" to R.string.errors_upload_too_large,
+            "upload-url-expired" to R.string.errors_upload_url_expired,
+            "wrong-password" to R.string.errors_wrong_password,
         )
     }
 }

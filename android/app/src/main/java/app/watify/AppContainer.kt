@@ -1,6 +1,7 @@
 package app.watify
 
 import android.content.Context
+import androidx.core.content.ContextCompat
 import app.watify.core.ApiResult
 import app.watify.core.Clock
 import app.watify.core.SystemClock
@@ -17,6 +18,7 @@ import app.watify.core.settings.DataStoreSettingsStore
 import app.watify.core.settings.DataStoreTempoTickStore
 import app.watify.core.settings.SettingsStore
 import app.watify.core.settings.TempoTickStore
+import app.watify.core.settings.currentLanguage
 import app.watify.core.settings.settingsDataStore
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.DefaultAccountRepository
@@ -75,20 +77,20 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Dns
 import okio.Path.Companion.toOkioPath
+import java.io.File
 
 /** Manual dependency injection: one instance per process, made in [WatifyApp] (ADR 0068). */
 class AppContainer(context: Context) {
@@ -97,7 +99,9 @@ class AppContainer(context: Context) {
     /** Lives as long as the process. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val clock: Clock = SystemClock
-    val errorTranslator: ErrorTranslator = ProblemTranslator()
+    val errorTranslator: ErrorTranslator = ProblemTranslator { id, args ->
+        ContextCompat.getContextForLanguage(appContext).getString(id, *args)
+    }
 
     private val sessionStore: SessionStore = DataStoreSessionStore(appContext.sessionDataStore, KeystoreTokenCipher())
     private val network = Network(
@@ -108,7 +112,16 @@ class AppContainer(context: Context) {
     private val api = network.api
     val termsRequired: SharedFlow<Unit> = network.termsRequired
 
-    val accountRepository: AccountRepository = DefaultAccountRepository(api, sessionStore, network.refresher, appScope)
+    private val accounts = DefaultAccountRepository(api, sessionStore, network.refresher, appScope) {
+        currentLanguage(appContext).tag
+    }
+    val accountRepository: AccountRepository = accounts
+
+    suspend fun saveLanguage(tag: String): ApiResult<Unit> {
+        val session = accountRepository.session.first { it !is SessionState.Loading }
+        val user = (session as? SessionState.LoggedIn)?.user
+        return if (user == null) ApiResult.Success(Unit) else accounts.updateLocale(user.id, tag)
+    }
 
     /** Id of the signed-in user, null for a guest; nothing until the session is known. */
     private val userId: Flow<String?> = accountRepository.session

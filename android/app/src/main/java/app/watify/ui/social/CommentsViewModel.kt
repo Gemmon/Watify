@@ -138,7 +138,7 @@ class CommentsViewModel(
         if (draft.isSending) return
         val text = when (val check = checkComment(draft.text)) {
             is FieldCheck.Invalid -> {
-                editDraft { it.copy(error = check.message) }
+                editDraft { it.copy(error = check.message.resolve(translator)) }
                 return
             }
             is FieldCheck.Ok -> check.value

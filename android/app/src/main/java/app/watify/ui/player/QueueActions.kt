@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.map
 
 // Parts of the player that several screens share.
 
-const val ENQUEUED_MESSAGE = "Added to the queue"
-
 /**
  * Shows a message of the player in the snackbar above the player bar; screens call it for example
  * after "Add to queue". Does nothing in previews.

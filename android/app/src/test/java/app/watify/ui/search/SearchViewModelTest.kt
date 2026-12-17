@@ -138,9 +138,6 @@ class SearchViewModelTest {
         val moved = SearchForm().withTempo(128)
         assertFalse(moved.anyBpm)
         assertEquals(TrackFilters(bpmMin = 118.0, bpmMax = 138.0), moved.filters)
-        assertEquals("128 BPM ±10", tempoLabel(moved.chosenTempo))
-        assertEquals("118 to 138 BPM", rangeLabel(128))
-        assertEquals("Any BPM", tempoLabel(SearchForm().chosenTempo))
     }
 
     @Test

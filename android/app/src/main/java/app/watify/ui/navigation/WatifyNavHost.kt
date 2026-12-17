@@ -44,7 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +63,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.watify.AppContainer
+import app.watify.R
 import app.watify.core.session.User
 import app.watify.data.account.SessionState
 import app.watify.data.history.HistoryEntry
@@ -214,7 +217,7 @@ fun WatifyNavHost(
                 onSelectTheme = themeViewModel::select,
                 extraMainEntries = listOf(
                     MenuEntry(
-                        "Queue",
+                        stringResource(R.string.queue_title),
                         WatIcons.Queue,
                         selected = false,
                         onClick = {
@@ -222,7 +225,7 @@ fun WatifyNavHost(
                             queueOpen = true
                         },
                         badge = playerState.queue.items.size,
-                        badgeLabel = "in the queue",
+                        badgeLabel = stringResource(R.string.queue_badge_description, playerState.queue.items.size),
                     ),
                 ),
             )
@@ -419,8 +422,8 @@ private fun Screens(
             val route = entry.toRoute<FollowsRoute>()
             val isFollowers = route.list == FollowList.Followers
             UserListScreen(
-                title = if (isFollowers) "Followers" else "Following",
-                emptyText = if (isFollowers) "Nobody follows this profile yet." else "This profile follows nobody yet.",
+                title = if (isFollowers) stringResource(R.string.navigation_followers) else stringResource(R.string.navigation_following),
+                emptyText = if (isFollowers) stringResource(R.string.navigation_nobody_follows_this_profile_yet) else stringResource(R.string.navigation_this_profile_follows_nobody_yet),
                 viewModel = vm {
                     UserListViewModel(translator) { cursor ->
                         container.usersRepository.follows(route.userId, route.list, cursor = cursor)
@@ -433,8 +436,8 @@ private fun Screens(
         composable<BlockedRoute> {
             SignedInOnly(session, back)
             UserListScreen(
-                title = "Blocked people",
-                emptyText = "You have not blocked anyone.",
+                title = stringResource(R.string.navigation_blocked_people),
+                emptyText = stringResource(R.string.navigation_you_have_not_blocked_anyone),
                 viewModel = vm {
                     UserListViewModel(translator, unblock = container.safetyRepository::unblock) { cursor ->
                         container.safetyRepository.blocked(cursor = cursor)
@@ -486,9 +489,14 @@ private fun Screens(
             )
         }
         composable<SettingsRoute> {
-            SignedInOnly(session, back)
             SettingsScreen(
-                viewModel = vm { SettingsViewModel(container.profileRepository, translator) },
+                viewModel = if (session is SessionState.LoggedIn) {
+                    vm { SettingsViewModel(container.profileRepository, translator) }
+                } else {
+                    null
+                },
+                saveLanguage = container::saveLanguage,
+                translator = translator,
                 files = container.files,
                 onOpenBlocked = { navController.navigate(BlockedRoute) },
                 onOpenLegal = openLegal,
@@ -498,7 +506,7 @@ private fun Screens(
         }
         composable<LegalRoute> { entry ->
             val doc = entry.toRoute<LegalRoute>().doc
-            LegalScreen(doc.title, vm { LegalViewModel(doc, container.legalRepository, translator) }, back)
+            LegalScreen(stringResource(doc.titleRes), vm { LegalViewModel(doc, container.legalRepository, translator) }, back)
         }
         composable<LoginRoute> { entry ->
             val returnTo = entry.toRoute<LoginRoute>().returnTo
@@ -567,7 +575,8 @@ private fun PlaylistDestination(
     LaunchedEffect(state.entries, state.playlist?.trackCount) {
         addVm.onPlaylist(state.entries.mapTo(HashSet()) { it.track.id }, state.playlist?.trackCount ?: 0)
     }
-    LaunchedEffect(playlistVm, addVm) {
+    val context = LocalContext.current
+    LaunchedEffect(playlistVm, addVm, context) {
         launch {
             addVm.added.collect { track ->
                 playlistVm.onTrackAdded()
@@ -576,7 +585,7 @@ private fun PlaylistDestination(
         }
         playlistVm.effects.collect { effect ->
             when (effect) {
-                is PlaylistEffect.Deleted -> navController.afterPlaylistDeleted(effect.title)
+                is PlaylistEffect.Deleted -> navController.afterPlaylistDeleted(context.getString(R.string.playlist_deleted, effect.title))
             }
         }
     }
@@ -663,9 +672,9 @@ private fun TrackDestination(
         onOpenProfile = openProfile,
         onOpenQueue = onOpenQueue,
         menuActions = listOfNotNull(
-            PlayerMenuAction("Add to playlist", WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
+            PlayerMenuAction(stringResource(R.string.navigation_add_to_playlist), WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
             onReport?.takeIf { track != null && track.ownerId != userId }?.let { open ->
-                PlayerMenuAction("Report", Icons.Default.Warning) { open(ReportTarget.Track, shownId) }
+                PlayerMenuAction(stringResource(R.string.navigation_report), Icons.Default.Warning) { open(ReportTarget.Track, shownId) }
             },
         ),
         like = { LikeButton(likeVm) },
@@ -772,11 +781,11 @@ private fun NavHostController.navigateFromMenu(destination: MenuDestination, use
 }
 
 /** Back to the library, where a message says which playlist is gone. */
-private fun NavHostController.afterPlaylistDeleted(title: String) {
+private fun NavHostController.afterPlaylistDeleted(message: String) {
     if (!popBackStack<LibraryRoute>(inclusive = false)) {
         navigate(LibraryRoute) { popUpTo<PlaylistRoute> { inclusive = true } }
     }
-    currentBackStackEntry?.savedStateHandle?.set(FLASH_KEY, "Deleted the playlist “$title”.")
+    currentBackStackEntry?.savedStateHandle?.set(FLASH_KEY, message)
 }
 
 /** The entry of the menu to mark for the current screen. */

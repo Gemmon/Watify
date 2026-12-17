@@ -1,5 +1,6 @@
 package app.watify.data.upload
 
+import app.watify.R
 import app.watify.api.models.NewTrack
 import app.watify.api.models.UploadTarget
 import app.watify.core.ApiFailure
@@ -167,10 +168,10 @@ class Uploader(
     private suspend fun settled(id: String, track: Track): Outcome {
         val message = when (track.status) {
             TrackStatus.Ready, TrackStatus.Published -> null
-            TrackStatus.Rejected -> REJECTED[track.statusReason] ?: "The file was not accepted."
-            TrackStatus.HeldForReview -> "A moderator has to look at this track first."
-            TrackStatus.Removed -> "A moderator removed this track."
-            else -> "The track could not be processed. Try the upload again."
+            TrackStatus.Rejected -> REJECTED[track.statusReason]?.let { translator.string(it) } ?: translator.string(R.string.upload_rejected)
+            TrackStatus.HeldForReview -> translator.string(R.string.upload_held)
+            TrackStatus.Removed -> translator.string(R.string.upload_removed)
+            else -> translator.string(R.string.upload_processing_failed)
         }
         store.update(id) {
             it.copy(stage = if (message == null) UploadStage.Ready else UploadStage.Failed, message = message)
@@ -179,7 +180,7 @@ class Uploader(
     }
 
     private suspend fun unreadable(id: String): Step.Stop {
-        store.update(id) { it.copy(stage = UploadStage.Failed, message = UNREADABLE) }
+        store.update(id) { it.copy(stage = UploadStage.Failed, message = translator.string(R.string.upload_file_lost)) }
         return Step.Stop(Outcome.Finished)
     }
 
@@ -213,12 +214,11 @@ class Uploader(
         const val FIRST_POLL_MS = 1_000L
         const val LONGEST_POLL_MS = 5_000L
         const val POLL_LIMIT_MS = 10 * 60 * 1000L
-        const val UNREADABLE = "The file cannot be read any more. Pick it again."
 
         private val REJECTED = mapOf(
-            "too_large" to "The file is over the 200 MB limit.",
-            "not_audio" to "This file is not audio Watify can read.",
-            "too_long" to "The track is longer than 20 minutes.",
+            "too_large" to R.string.upload_too_large,
+            "not_audio" to R.string.upload_not_audio,
+            "too_long" to R.string.upload_too_long,
         )
     }
 }

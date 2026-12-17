@@ -20,12 +20,14 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.data.tracks.BpmRange
@@ -43,7 +45,6 @@ import app.watify.ui.tracks.LoadMoreEffect
 import app.watify.ui.tracks.RowActions
 import app.watify.ui.tracks.trackItems
 import app.watify.ui.tracks.withoutBlocked
-import kotlin.math.max
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.max
 
 data class BrowseUiState(
     val genres: List<GenreInfo> = emptyList(),
@@ -150,7 +152,7 @@ internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions) {
     val listState = rememberLazyListState()
     LoadMoreEffect(listState, list, onLoadMore = viewModel::loadMore)
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Browse") }, navigationIcon = { MenuButton() }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.browse_title)) }, navigationIcon = { MenuButton() }) },
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = list.isRefreshing,
@@ -161,17 +163,17 @@ internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions) {
                 item(key = "filters") {
                     Column(Modifier.padding(bottom = 8.dp)) {
                         val filters = state.filters
-                        ChipRow("Genre", "All genres", filters.genre == null, { viewModel.selectGenre(null) }) {
+                        ChipRow(stringResource(R.string.browse_genre), stringResource(R.string.browse_all_genres), filters.genre == null, { viewModel.selectGenre(null) }) {
                             items(state.genres, key = { it.name }) { genre ->
                                 FilterChip(
                                     selected = genre.name == filters.genre,
                                     onClick = { viewModel.selectGenre(genre.name) },
-                                    label = { Text("${genre.name} (${genre.trackCount})") },
+                                    label = { Text(stringResource(R.string.browse_label_with_count, genre.name, genre.trackCount)) },
                                 )
                             }
                         }
                         if (state.styles.isNotEmpty()) {
-                            ChipRow("Style", "All styles", filters.style == null, { viewModel.selectStyle(null) }) {
+                            ChipRow(stringResource(R.string.browse_style), stringResource(R.string.browse_all_styles), filters.style == null, { viewModel.selectStyle(null) }) {
                                 items(state.styles, key = { it }) { style ->
                                     FilterChip(
                                         selected = style == filters.style,
@@ -182,21 +184,21 @@ internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions) {
                             }
                         }
                         val anyTempo = filters.bpmMin == null && filters.bpmMax == null
-                        ChipRow("Tempo", "Any tempo", anyTempo, { viewModel.selectRange(null) }) {
+                        ChipRow(stringResource(R.string.browse_tempo), stringResource(R.string.browse_any_tempo), anyTempo, { viewModel.selectRange(null) }) {
                             items(state.ranges, key = { it.label }) { range ->
                                 FilterChip(
                                     selected = !anyTempo && range.min == filters.bpmMin && range.max == filters.bpmMax,
                                     onClick = { viewModel.selectRange(range) },
-                                    label = { Text("${range.label} (${range.trackCount})") },
+                                    label = { Text(stringResource(R.string.browse_label_with_count, range.label, range.trackCount)) },
                                 )
                             }
                         }
-                        ChipRow("Order", "Newest", state.sort == TrackSort.New, { viewModel.selectSort(TrackSort.New) }) {
+                        ChipRow(stringResource(R.string.browse_order), stringResource(R.string.browse_newest), state.sort == TrackSort.New, { viewModel.selectSort(TrackSort.New) }) {
                             item {
                                 FilterChip(
                                     selected = state.sort == TrackSort.Popular,
                                     onClick = { viewModel.selectSort(TrackSort.Popular) },
-                                    label = { Text("Most played") },
+                                    label = { Text(stringResource(R.string.browse_most_played)) },
                                 )
                             }
                         }
@@ -204,7 +206,7 @@ internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions) {
                 }
                 trackItems(
                     list, currentId, actions,
-                    emptyText = "No tracks here yet.",
+                    emptyText = stringResource(R.string.browse_no_tracks_here_yet),
                     listenSource = ListenSource.SEARCH,
                     onRetry = viewModel::retry,
                     onLoadMore = viewModel::loadMore,

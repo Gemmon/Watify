@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.data.upload.ContentResolverFiles
 import app.watify.data.upload.PickedFile
 import app.watify.data.upload.UploadJob
@@ -45,7 +47,6 @@ import app.watify.data.upload.UploadStage
 import app.watify.ui.common.Cover
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
-import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.VisibilityChooser
 import app.watify.ui.common.WatCard
@@ -85,7 +86,7 @@ fun UploadScreen(
         }
     }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Upload") }, navigationIcon = { BackButton(onBack) }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.upload_title)) }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
         Column(
             Modifier
@@ -97,9 +98,9 @@ fun UploadScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (state.uploads.isNotEmpty()) {
-                Text("Your uploads", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.upload_your_uploads), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 state.uploads.forEach { job -> key(job.id) { UploadCard(job, state, viewModel, onOpenTrack) } }
-                Text("New track", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.upload_new_track), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             }
             Form(state, viewModel, files)
         }
@@ -128,27 +129,27 @@ private fun rememberFilePicker(files: ContentResolverFiles, onPicked: (PickedFil
 private fun Form(state: UploadUiState, viewModel: UploadViewModel, files: ContentResolverFiles) {
     val pickAudio = rememberFilePicker(files, viewModel::onAudioPicked)
     val pickCover = rememberFilePicker(files, viewModel::onCoverPicked)
-    FileField("Audio file", "Up to 200 MB and 20 minutes", state.audio, state.audioError, "Choose audio") {
+    FileField(stringResource(R.string.upload_audio_file), stringResource(R.string.upload_up_to_200_mb_and), state.audio, state.audioError, stringResource(R.string.upload_choose_audio)) {
         pickAudio(AUDIO_TYPES)
     }
     OutlinedTextField(
         value = state.title,
         onValueChange = viewModel::onTitleChange,
-        label = { Text("Title") },
+        label = { Text(stringResource(R.string.playlist_title)) },
         singleLine = true,
         isError = state.titleError != null,
-        supportingText = { Text(state.titleError ?: "${state.title.codePointLength()}/${UploadValidation.TITLE_MAX}") },
+        supportingText = { Text(state.titleError ?: stringResource(R.string.common_character_count, state.title.codePointLength(), UploadValidation.TITLE_MAX)) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth(),
     )
-    FileField("Cover (optional)", "JPEG, PNG or WebP, up to 10 MB", state.cover, state.coverError, "Choose cover") {
+    FileField(stringResource(R.string.upload_cover_optional), stringResource(R.string.upload_jpeg_png_or_webp_up), state.cover, state.coverError, stringResource(R.string.upload_choose_cover)) {
         pickCover(UploadValidation.COVER_TYPES.toTypedArray())
     }
-    if (state.cover != null) LinkButton(onClick = viewModel::onCoverRemoved) { Text("Remove cover") }
+    if (state.cover != null) LinkButton(onClick = viewModel::onCoverRemoved) { Text(stringResource(R.string.upload_remove_cover)) }
     OutlinedTextField(
         value = state.description,
         onValueChange = viewModel::onDescriptionChange,
-        label = { Text("Description (optional)") },
+        label = { Text(stringResource(R.string.upload_description_optional)) },
         minLines = 3,
         isError = state.descriptionError != null,
         supportingText = state.descriptionError?.let { { Text(it) } },
@@ -158,18 +159,18 @@ private fun Form(state: UploadUiState, viewModel: UploadViewModel, files: Conten
     OutlinedTextField(
         value = state.tags,
         onValueChange = viewModel::onTagsChange,
-        label = { Text("Tags (optional)") },
+        label = { Text(stringResource(R.string.upload_tags_optional)) },
         singleLine = true,
         isError = state.tagsError != null,
-        supportingText = { Text(state.tagsError ?: "Separate them with commas, at most ${UploadValidation.TAGS_MAX}") },
+        supportingText = { Text(state.tagsError ?: stringResource(R.string.upload_separate_them_with_commas_at, UploadValidation.TAGS_MAX)) },
         modifier = Modifier.fillMaxWidth(),
     )
     VisibilityChooser(
         selected = state.visibility,
         onSelect = viewModel::onVisibilityChange,
-        privateHint = "Only you can see and play a private track.",
+        privateHint = stringResource(R.string.upload_only_you_can_see_and),
     )
-    Button(onClick = viewModel::submit, modifier = Modifier.fillMaxWidth()) { Text("Upload") }
+    Button(onClick = viewModel::submit, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.upload_title)) }
 }
 
 @Composable
@@ -200,13 +201,14 @@ private fun FileField(
     }
 }
 
+@Composable
 internal fun stageLabel(job: UploadJob): String = when (job.stage) {
-    UploadStage.Waiting -> "Waiting to start"
-    UploadStage.Sending -> "Uploading, ${job.percent}%"
-    UploadStage.Processing -> "Processing"
-    UploadStage.Ready -> "Ready to publish"
-    UploadStage.Failed -> "Not uploaded"
-    UploadStage.NeedsTerms -> "Waiting for you to accept the terms"
+    UploadStage.Waiting -> stringResource(R.string.upload_waiting_to_start)
+    UploadStage.Sending -> stringResource(R.string.upload_uploading, job.percent)
+    UploadStage.Processing -> stringResource(R.string.upload_processing)
+    UploadStage.Ready -> stringResource(R.string.upload_ready_to_publish)
+    UploadStage.Failed -> stringResource(R.string.upload_not_uploaded)
+    UploadStage.NeedsTerms -> stringResource(R.string.upload_waiting_for_you_to_accept)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -233,19 +235,19 @@ private fun UploadCard(
                 when (job.stage) {
                     UploadStage.Ready -> {
                         Button(onClick = { viewModel.publish(job) }, enabled = !isPublishing) {
-                            Text(if (isPublishing) "Publishing…" else "Publish")
+                            Text(if (isPublishing) stringResource(R.string.upload_publishing) else stringResource(R.string.track_publish))
                         }
-                        job.trackId?.let { id -> SecondaryButton(onClick = { onOpenTrack(id) }) { Text("Open track") } }
+                        job.trackId?.let { id -> SecondaryButton(onClick = { onOpenTrack(id) }) { Text(stringResource(R.string.track_list_open_track)) } }
                     }
-                    UploadStage.Failed -> SecondaryButton(onClick = { viewModel.retry(job.id) }) { Text(RETRY) }
-                    UploadStage.NeedsTerms -> Button(onClick = { viewModel.onAcceptTerms(job.id) }) { Text("Read the terms") }
+                    UploadStage.Failed -> SecondaryButton(onClick = { viewModel.retry(job.id) }) { Text(stringResource(R.string.common_retry)) }
+                    UploadStage.NeedsTerms -> Button(onClick = { viewModel.onAcceptTerms(job.id) }) { Text(stringResource(R.string.upload_read_the_terms)) }
                     else -> Unit
                 }
                 LinkButton(onClick = { viewModel.dismiss(job.id) }, enabled = !isPublishing) {
                     Text(
                         when (job.stage) {
-                            UploadStage.Ready, UploadStage.Failed -> "Remove from this list"
-                            else -> "Cancel upload"
+                            UploadStage.Ready, UploadStage.Failed -> stringResource(R.string.upload_remove_from_this_list)
+                            else -> stringResource(R.string.upload_cancel_upload)
                         },
                     )
                 }

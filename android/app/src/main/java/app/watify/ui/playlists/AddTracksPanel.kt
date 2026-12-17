@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -29,10 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.watify.R
 import app.watify.data.tracks.Track
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.PLAYLIST_MAX_TRACKS
-import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
 import app.watify.ui.common.formatDuration
@@ -59,12 +60,12 @@ internal fun LazyListScope.addTracksPanel(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ErrorMessage(state.error)
-                SecondaryButton(onClick = viewModel::retry) { Text(RETRY) }
+                SecondaryButton(onClick = viewModel::retry) { Text(stringResource(R.string.common_retry)) }
             }
         }
         state.results.isEmpty() -> item(key = "add-empty") {
             Text(
-                "Nothing found.",
+                stringResource(R.string.playlist_nothing_found),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -83,32 +84,32 @@ private fun PanelHeader(state: AddTracksUiState, viewModel: AddTracksViewModel, 
         HorizontalDivider(Modifier.padding(bottom = 4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Add tracks",
+                stringResource(R.string.playlist_add_tracks),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            SecondaryButton(onClick = onClose) { Text("Done") }
+            SecondaryButton(onClick = onClose) { Text(stringResource(R.string.playlist_done)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = state.query,
                 onValueChange = viewModel::onQueryChange,
-                label = { Text("Search for tracks") },
-                placeholder = { Text("Title, tag or creator") },
+                label = { Text(stringResource(R.string.playlist_search_for_tracks)) },
+                placeholder = { Text(stringResource(R.string.playlist_title_tag_or_creator)) },
                 singleLine = true,
                 isError = state.queryError != null,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { viewModel.submit() }),
                 modifier = Modifier.weight(1f),
             )
-            Button(onClick = viewModel::submit) { Text("Search") }
+            Button(onClick = viewModel::submit) { Text(stringResource(R.string.search_title)) }
         }
         state.queryError?.let { ErrorMessage(it) }
-        if (state.isFull) ErrorMessage("The playlist is full: it holds $PLAYLIST_MAX_TRACKS tracks.")
+        if (state.isFull) ErrorMessage(stringResource(R.string.playlist_the_playlist_is_full_it, PLAYLIST_MAX_TRACKS))
         state.addError?.let { ErrorMessage(it) }
         Text(
-            state.submittedQuery?.let { "Results for “$it”" } ?: "The newest tracks",
+            state.submittedQuery?.let { stringResource(R.string.playlist_search_results, it) } ?: stringResource(R.string.playlist_the_newest_tracks),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -149,7 +150,7 @@ private fun ResultRow(
                 )
             }
         }
-        val label = if (present) "Add ${track.title} again" else "Add ${track.title}"
+        val label = if (present) stringResource(R.string.playlist_add_again_description, track.title) else stringResource(R.string.playlist_add_description, track.title)
         SecondaryButton(
             onClick = onAdd,
             enabled = !state.isFull && state.addingId == null,
@@ -157,9 +158,9 @@ private fun ResultRow(
         ) {
             Text(
                 when {
-                    adding -> "Adding…"
-                    present -> "Add again"
-                    else -> "Add"
+                    adding -> stringResource(R.string.playlist_adding)
+                    present -> stringResource(R.string.playlist_add_again)
+                    else -> stringResource(R.string.playlist_add)
                 },
             )
         }

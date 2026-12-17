@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import app.watify.R
 
 /** One value out of a list, or none of them ([emptyLabel]). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,7 +27,8 @@ fun ChoiceField(
     onChange: (String?) -> Unit,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
-    emptyLabel: String = "None",
+    allowNone: Boolean = true,
+    emptyLabel: String = stringResource(R.string.common_none),
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
@@ -44,7 +47,7 @@ fun ChoiceField(
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
         )
         ExposedDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
-            (listOf(null) + options).forEach { option ->
+            (if (allowNone) listOf(null) + options else options).forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option ?: emptyLabel) },
                     onClick = {
