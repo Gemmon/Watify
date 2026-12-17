@@ -10,23 +10,22 @@ from watify import queue
 
 LIFT_SUSPENSIONS: Final = "accounts.lift_suspensions"
 
-_RESTORE = (
+# Whole literals: Semgrep blocks `text()` built from pieces (avoid-sqlalchemy-text).
+_LIFT_ONE = text(
+    "WITH restored AS ("
     "UPDATE users SET status = 'active', banned_until = NULL, updated_at = now() "
-    "WHERE status = 'banned' AND banned_until <= now() "
-)
-_RECORD = (
-    " RETURNING id) INSERT INTO moderation_actions (target_type, target_id, action, note) "
+    "WHERE status = 'banned' AND banned_until <= now() AND id = :id "
+    "RETURNING id) INSERT INTO moderation_actions (target_type, target_id, action, note) "
     "SELECT 'user', id, 'restore', 'Suspension expired' FROM restored RETURNING target_id"
 )
-
-_LIFT_ONE = text("WITH restored AS (" + _RESTORE + "AND id = :id" + _RECORD)
 _LIFT_DUE = text(
     # Take locks in the same order as admin role changes. The UPDATE tests expiry again.
     "WITH due AS (SELECT id FROM users WHERE status = 'banned' AND banned_until <= now() "
     "ORDER BY id FOR NO KEY UPDATE), restored AS ("
-    + _RESTORE
-    + "AND id IN (SELECT id FROM due)"
-    + _RECORD
+    "UPDATE users SET status = 'active', banned_until = NULL, updated_at = now() "
+    "WHERE status = 'banned' AND banned_until <= now() AND id IN (SELECT id FROM due) "
+    "RETURNING id) INSERT INTO moderation_actions (target_type, target_id, action, note) "
+    "SELECT 'user', id, 'restore', 'Suspension expired' FROM restored RETURNING target_id"
 )
 
 
