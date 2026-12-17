@@ -15,6 +15,7 @@ wake has arrived for that long, and nothing is waiting: no `todo` job due within
 that moment, it first stops accepting wakes (`/wake` answers 503, so the API retries
 and Fly starts a fresh machine), checks the queue once more and exits only if it is
 still empty. Unset, the worker stays on (the VPS).
+Expired originals are swept at startup and again before an idle exit (D-088).
 
 Jobs of a worker that died (no heartbeat for `STALLED_WORKER_SECONDS`) go back to
 `todo` at start and every `STALLED_WORKER_SECONDS` after.
@@ -41,6 +42,8 @@ from watify.db import create_engine
 from watify.logs import configure_logging
 from watify.sentry import init_sentry
 from watify.settings import Settings, get_settings
+from watify.storage import Storage
+from watify.tracks.jobs import delete_expired_originals
 
 logger = structlog.stdlib.get_logger("watify.worker")
 
@@ -161,6 +164,7 @@ class Worker:
             with queue.app.replace_connector(connector):
                 async with queue.app.open_async():
                     await self._recover_stalled_jobs()
+                    await self._sweep_originals(resources.sessionmaker, phase="startup")
                     jobs = asyncio.create_task(
                         queue.app.run_worker_async(
                             name="watify-worker",
@@ -178,6 +182,8 @@ class Worker:
                     try:
                         await self._until_serving(server, http)
                         reason = await self._watch(jobs)
+                        if reason == "idle":
+                            await self._sweep_originals(resources.sessionmaker, phase="idle exit")
                     finally:
                         self.accepting_wakes = False
                         server.should_exit = True
@@ -243,6 +249,15 @@ class Worker:
         # `doing` jobs other than ours belong to a worker that runs or has died; the
         # stalled-job recovery turns the latter back into `todo`.
         return int(row["todo"]) > 0 or int(row["doing"]) > self.in_flight
+
+    async def _sweep_originals(
+        self, sessions: async_sessionmaker[AsyncSession], *, phase: str
+    ) -> None:
+        try:
+            async with sessions() as session:
+                await delete_expired_originals(session, Storage(self.settings))
+        except Exception:
+            logger.exception("could not sweep expired originals", phase=phase)
 
     async def _recover_stalled_jobs(self) -> None:
         manager = queue.app.job_manager

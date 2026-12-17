@@ -6,19 +6,22 @@ import itertools
 import time
 from collections import defaultdict
 from collections.abc import Coroutine, Iterator
+from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx2 as httpx
 import pytest
 from alembic import command
 from procrastinate import JobContext
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from tests.conftest import BACKEND_OPTIONS, make_client, make_settings
+from tests.conftest import BACKEND_OPTIONS, create_user, make_client, make_settings, s3_settings
 from tests.database import alembic_config, needs_database, scratch_database
 from watify import queue
 from watify.api import create_app
+from watify.storage import Storage, original_key
 from watify.worker import Worker
 
 IDLE_SECONDS = 1.0
@@ -143,6 +146,88 @@ def test_woken_worker_runs_jobs_retries_failures_and_exits_when_idle(
     queue_database_url: str,
 ) -> None:
     run(end_to_end(queue_database_url))
+
+
+@needs_database
+@pytest.mark.parametrize("when", ["startup", "idle exit", "later", "already missing"])
+def test_worker_sweeps_due_originals_and_exits_idle(
+    queue_database_url: str, tmp_path: Path, when: str
+) -> None:
+    storage_settings = s3_settings()
+    storage = Storage(make_settings(**storage_settings))
+    storage.ensure_bucket()
+    engine = create_engine(queue_database_url)
+    try:
+        owner = create_user(engine)
+        delay = timedelta(minutes=5) if when in {"idle exit", "later"} else timedelta(0)
+        with engine.begin() as connection:
+            track_id = connection.execute(
+                text(
+                    "INSERT INTO tracks (owner_id, title, status) "
+                    "VALUES (:owner, 'Sweep test', 'ready') RETURNING id"
+                ),
+                {"owner": owner},
+            ).scalar_one()
+            key = original_key(str(track_id))
+            connection.execute(
+                text(
+                    "INSERT INTO track_files (track_id, kind, storage_key, delete_after) "
+                    "VALUES (:id, 'original', :key, now() + :delay)"
+                ),
+                {"id": track_id, "key": key, "delay": delay},
+            )
+
+        path = tmp_path / "original"
+        path.write_bytes(b"original")
+        if when != "already missing":
+            storage.upload_file(path, key, "audio/flac")
+
+        async def check() -> None:
+            worker = local_worker(
+                queue_database_url, worker_exit_when_idle_seconds=IDLE_SECONDS, **storage_settings
+            )
+            running = start(worker)
+            try:
+                await asyncio.wait_for(worker.started.wait(), 30)
+                if when == "startup":
+                    assert storage.head(key) is None
+                if when == "idle exit":
+                    assert storage.head(key) == path.stat().st_size
+                    with engine.begin() as connection:
+                        connection.execute(
+                            text(
+                                "UPDATE track_files SET delete_after = now() "
+                                "WHERE track_id = :id AND kind = 'original'"
+                            ),
+                            {"id": track_id},
+                        )
+                assert await asyncio.wait_for(running, 30) == "idle"
+            finally:
+                worker.stop()
+                await asyncio.wait([running], timeout=30)
+
+        try:
+            run(check())
+            with engine.connect() as connection:
+                row = connection.execute(
+                    text(
+                        "SELECT storage_key, object_deleted_at FROM track_files "
+                        "WHERE track_id = :id AND kind = 'original'"
+                    ),
+                    {"id": track_id},
+                ).one()
+            if when == "later":
+                assert row.storage_key == key and row.object_deleted_at is None
+                assert storage.head(key) == path.stat().st_size
+            else:
+                assert row.storage_key is None and row.object_deleted_at is not None
+                assert storage.head(key) is None
+        finally:
+            storage.delete(key)
+            with engine.begin() as connection:
+                connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": owner})
+    finally:
+        engine.dispose()
 
 
 async def stays_on(url: str) -> None:

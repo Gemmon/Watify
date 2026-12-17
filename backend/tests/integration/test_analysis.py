@@ -12,6 +12,7 @@ import asyncio
 import json
 from collections.abc import AsyncGenerator, Callable, Coroutine, Iterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -27,10 +28,9 @@ from tests.database import needs_database
 from tests.fake_analyzer import EMBEDDING_DIMENSIONS, FakeAnalyzer, fake_result
 from watify import queue
 from watify.api import create_app
-from watify.domain.tracks import AnalysisStatus, TrackStatus
+from watify.domain.tracks import ORIGINAL_DELETED, AnalysisStatus, TrackStatus
 from watify.storage import Storage, original_key
 from watify.tracks.analyze import (
-    ORIGINAL_DELETED,
     AnalysisRecord,
     TrackToAnalyse,
     analysis_record,
@@ -181,6 +181,19 @@ def original_row(db: Engine, track_id: UUID) -> Any:
     )
 
 
+def test_success_starts_the_originals_clock_once(db: Engine, migrated_database_url: str) -> None:
+    track_id = ready_track(db, migrated_database_url)
+    analyser = FakeAnalyser()
+    before = one(db, "SELECT clock_timestamp() AS ts").ts
+    assert run(_analyse(migrated_database_url, track_id, analyser)) is AnalysisStatus.DONE
+    after = one(db, "SELECT clock_timestamp() AS ts").ts
+    deadline = original_row(db, track_id).delete_after
+    assert before + timedelta(hours=1) <= deadline <= after + timedelta(hours=1)
+    assert run(_analyse(migrated_database_url, track_id, analyser)) is AnalysisStatus.DONE
+    assert len(analyser.seen) == 1
+    assert original_row(db, track_id).delete_after == deadline
+
+
 @pytest.fixture
 def api(migrated_database_url: str) -> Iterator[tuple[FastAPI, TestClient]]:
     app = create_app(make_settings(database_url=migrated_database_url))
@@ -322,8 +335,10 @@ def test_a_failed_analysis_retries_without_touching_the_track(
         assert get(track_id)["analysis_status"] == "pending"
 
     # The last attempt records the failure; the track stays ready, and publishable.
+    before = one(db, "SELECT clock_timestamp() AS ts").ts
     with pytest.raises(RuntimeError):
         run(_analyse(migrated_database_url, track_id, analyser, attempt=3, last=True))
+    after = one(db, "SELECT clock_timestamp() AS ts").ts
     failure = one(
         db,
         "SELECT model_version, attempts, error FROM track_analysis_failures WHERE track_id = :id",
@@ -339,7 +354,11 @@ def test_a_failed_analysis_retries_without_touching_the_track(
         None,
     )
     # The original's 7 days start, so an admin can still retry the job meanwhile.
-    assert original_row(db, track_id).delete_after is not None
+    failed_deadline = original_row(db, track_id).delete_after
+    assert before + timedelta(days=7) <= failed_deadline <= after + timedelta(days=7)
+    with pytest.raises(RuntimeError):
+        run(_analyse(migrated_database_url, track_id, analyser, attempt=3, last=True))
+    assert original_row(db, track_id).delete_after == failed_deadline
     app, client = api
     published = client.post(f"/tracks/{track_id}/publish", headers=bearer(app, owner))
     assert published.status_code == 200
@@ -347,7 +366,12 @@ def test_a_failed_analysis_retries_without_touching_the_track(
 
     # An admin's retry succeeds: the failure goes, the results come.
     analyser.error = None
+    before = one(db, "SELECT clock_timestamp() AS ts").ts
     assert run(_analyse(migrated_database_url, track_id, analyser)) is AnalysisStatus.DONE
+    after = one(db, "SELECT clock_timestamp() AS ts").ts
+    deadline = original_row(db, track_id).delete_after
+    assert before + timedelta(hours=1) <= deadline <= after + timedelta(hours=1)
+    assert deadline < failed_deadline
     assert counts(db, track_id) == (1, 1, 0)
     assert get(track_id)["analysis_status"] == "done"
     assert status_of(db, track_id) == "published"
@@ -458,3 +482,17 @@ def test_a_result_without_an_embedding_stores_only_the_row(
     analyser = FakeAnalyser(FakeAnalyzer(result=fake_result(embedding=False)))
     assert run(_analyse(migrated_database_url, track_id, analyser)) is AnalysisStatus.DONE
     assert counts(db, track_id) == (1, 0, 0)
+
+
+def test_an_existing_backfill_result_can_start_the_originals_clock(
+    db: Engine, migrated_database_url: str
+) -> None:
+    track_id = ready_track(db, migrated_database_url)
+    record = AnalysisRecord("fake", "discogs-effnet-bs64-1", VERSION, fake_result())
+    run(_record(migrated_database_url, track_id, record))
+    assert original_row(db, track_id).delete_after is None
+
+    analyser = FakeAnalyser()
+    assert run(_analyse(migrated_database_url, track_id, analyser)) is AnalysisStatus.DONE
+    assert analyser.seen == []
+    assert original_row(db, track_id).delete_after is not None

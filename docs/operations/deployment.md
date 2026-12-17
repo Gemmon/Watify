@@ -167,7 +167,34 @@ The weekly workflow `.github/workflows/budget.yml` (also on demand) calls the Ne
 | Fly bill | $5 allowance | $5 | passes $5 |
 | Analysis wait | none | not defined | grows |
 
-R2 beyond 10 GB costs $0.015 per GB-month; keeping only stream copies fits about 2,000 tracks in the free 10 GB (D-016).
+### Media storage
+
+The 2026-12-17 measurements use Watify's transcode functions on a four-minute track. The
+test WAVs were decoded from lossy Ogg. Peaks were about 6 KB and the two WebP covers
+together about 18 KB. The stream accounts for about 99% of retained media. Before this
+change, a WAV upload held about 47 MB with its stream and derived files for seven days.
+[Issue #120 measurements](../plan/next/120-compression.md)
+
+| Upload | Temporary original | Retained stream, peaks and covers |
+|---|---:|---:|
+| WAV, 16-bit | 42.3 MB | 4.86 MB |
+| FLAC, ffmpeg level 5 | 9–13 MB on the Ogg-derived tracks. To be measured on real CD audio. | 4.86 MB on the test track |
+| MP3, 320 kbps | 9.6 MB | 4.86 MB |
+| MP3, 192 kbps | 5.8 MB | 4.86 MB |
+| MP3, 128 kbps | 3.8 MB | 4.86 MB before D-088, about 3.9 MB after |
+
+| Retained media | 1,000 tracks | 10,000 tracks |
+|---|---:|---:|
+| At 4.86 MB per track | 4.86 GB | 48.6 GB |
+| At about 3.9 MB per track | about 3.9 GB | about 39 GB |
+
+These are decimal GB and assume four-minute tracks of one bitrate class. Add backups and
+originals awaiting processing, analysis or cleanup. Originals expire one hour after
+successful analysis or seven days after terminal failure. The worker sweeps at startup
+and idle exit, with a daily backstop. Above the 10 GB free tier,
+R2 storage at $0.015 per GB-month puts 10,000 tracks at about $0.58/month for the 160 kbps
+example and $0.44/month for the 128 kbps example, for retained media alone.
+[D-016](../adr/0016-object-storage-r2.md) and [D-088](../adr/0088-temporary-originals-and-audio-compression.md)
 
 ## Observability
 

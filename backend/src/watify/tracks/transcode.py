@@ -8,7 +8,7 @@ runs one job at a time on its event loop. In a temporary directory it:
 3. decodes it once for two things (D-081): the loudness (ffmpeg `ebur128`, pass 1) and,
    through a pipe, one maximum per `PEAK_BLOCK` samples for the waveform (numpy, bounded
    memory);
-4. encodes AAC-LC 160 kbps, 48 kHz stereo `.m4a` with faststart, brought to -14 LUFS by
+4. encodes AAC-LC at 128 or 160 kbps (D-088), 48 kHz stereo `.m4a` with faststart, to -14 LUFS by
    one gain for the whole track and a limiter that holds down only the loudest peaks
    (pass 2, D-072), and writes `PEAK_BINS` peaks scaled by the same gain;
 5. resizes an uploaded cover to WebP 512 and 256 (Pillow) and deletes `cover-original`;
@@ -61,7 +61,25 @@ TARGET_LUFS: Final = -14.0
 LIMITER_CEILING: Final = 0.84
 # Below this the file is (near) silence: it is encoded as it is, not amplified.
 QUIETEST_NORMALISED_LUFS: Final = -60.0
-STREAM_BITRATE: Final = "160k"
+STREAM_BITRATE: Final = 160_000
+LOW_STREAM_BITRATE: Final = 128_000
+LOSSLESS_CODECS: Final = frozenset(
+    {
+        "flac",
+        "alac",
+        "wav",
+        "aiff",
+        "wavpack",
+        "ape",
+        "tta",
+        "tak",
+        "shorten",
+        "mlp",
+        "truehd",
+        "wmalossless",
+        "mp4als",
+    }
+)
 STREAM_SAMPLE_RATE: Final = 48000
 
 PEAK_BINS: Final = 1000
@@ -135,6 +153,15 @@ class Probe:
     bit_rate: int | None = None
 
 
+def stream_bit_rate(codec: str | None, bit_rate: int | None) -> int:
+    """Choose the AAC-LC target, keeping 128 kbps as the floor for lossy sources."""
+    if codec is None or codec in LOSSLESS_CODECS or codec.startswith("pcm_"):
+        return STREAM_BITRATE
+    if bit_rate is None or bit_rate <= 0 or bit_rate >= STREAM_BITRATE:
+        return STREAM_BITRATE
+    return LOW_STREAM_BITRATE
+
+
 def _number(value: object) -> float | None:
     try:
         number = float(str(value))
@@ -169,7 +196,11 @@ def probe(path: Path) -> Probe:
     seconds = _number(audio.get("duration")) or _number(form.get("duration"))
     rate = _number(audio.get("sample_rate"))
     channels = _number(audio.get("channels"))
-    bit_rate = _number(audio.get("bit_rate")) or _number(form.get("bit_rate"))
+    bit_rate = _number(audio.get("bit_rate"))
+    if bit_rate is None and len(streams) == 1:
+        # A container rate can approximate an audio-only stream. With other streams it
+        # would include video, cover art or other audio.
+        bit_rate = _number(form.get("bit_rate"))
     return Probe(
         has_audio=True,
         duration_ms=round(seconds * 1000) if seconds is not None else None,
@@ -244,8 +275,10 @@ def encode_filters(measured: Loudness) -> str:
     return f"{STEREO},volume={gain:.2f}dB,{resample},{limiter}"
 
 
-def encode_stream(source: Path, target: Path, measured: Loudness) -> None:
-    """Pass 2: AAC-LC 160 kbps, 48 kHz stereo, faststart, metadata stripped."""
+def encode_stream(
+    source: Path, target: Path, measured: Loudness, bit_rate: int = STREAM_BITRATE
+) -> None:
+    """Pass 2: AAC-LC at the selected bitrate, 48 kHz stereo, faststart."""
     result = _run(
         [
             tool("ffmpeg"),
@@ -269,7 +302,7 @@ def encode_stream(source: Path, target: Path, measured: Loudness) -> None:
             "-profile:a",
             "aac_low",
             "-b:a",
-            STREAM_BITRATE,
+            str(bit_rate),
             "-movflags",
             "+faststart",
             "-f",
@@ -444,12 +477,13 @@ class Transcoder:
             return Rejected(reason)
 
         stream = work / "stream.m4a"
+        bit_rate = stream_bit_rate(probed.codec, probed.bit_rate)
         try:
             with stage("measure"):
                 measurement = measure(original)
             measured = measurement.loudness
             with stage("encode"):
-                encode_stream(original, stream, measured)
+                encode_stream(original, stream, measured, bit_rate)
         except UnusableAudioError as error:
             log.info("ffmpeg could not read the track", error=str(error))
             return Rejected(RejectReason.NOT_AUDIO)
@@ -470,7 +504,9 @@ class Transcoder:
 
         with stage("upload"):
             files = [
-                self._upload(stream, "stream", stream_key(key), STREAM_CONTENT_TYPE),
+                self._upload(
+                    stream, "stream", stream_key(key), STREAM_CONTENT_TYPE, bit_rate=bit_rate
+                ),
                 self._upload(peaks, "peaks", peaks_key(key), PEAKS_CONTENT_TYPE),
             ]
         with stage("covers"):
@@ -479,6 +515,7 @@ class Transcoder:
             "track transcoded",
             duration_ms=duration_ms,
             input_lufs=measured.integrated,
+            stream_bit_rate=bit_rate,
             stream_bytes=files[0].size_bytes,
         )
         return Ready(
@@ -495,6 +532,8 @@ class Transcoder:
         storage_key: str,
         content_type: str,
         variant: str | None = None,
+        *,
+        bit_rate: int | None = None,
     ) -> StoredFile:
         self.storage.upload_file(path, storage_key, content_type)
         return StoredFile(
@@ -503,6 +542,7 @@ class Transcoder:
             variant=variant,
             size_bytes=path.stat().st_size,
             sha256=sha256_of(path),
+            bit_rate=bit_rate,
         )
 
     def _covers(self, track: TrackToProcess, work: Path) -> list[StoredFile]:
