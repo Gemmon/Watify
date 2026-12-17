@@ -428,8 +428,10 @@ jobs:
           MAIL_BACKEND: console
           LOG_FORMAT: json
           PUBLIC_WEB_URL: http://localhost:5173
-          # Every browser test signs up from 127.0.0.1; production keeps 10 per hour.
+          # Every browser test signs up and verifies from 127.0.0.1; production keeps 10 sign-ups
+          # and 20 verifications per hour.
           REGISTER_PER_IP_PER_HOUR: '1000'
+          VERIFY_PER_IP_PER_HOUR: '1000'
         run: |
           nohup uv run uvicorn --factory watify.api:create_app --port 8000 > "$API_LOG_FILE" 2>&1 &
           for _ in $(seq 1 30); do

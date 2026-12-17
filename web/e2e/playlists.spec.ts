@@ -12,7 +12,8 @@ function logFile(): string {
 /**
  * Playlists after D-087: the owner reorders tracks with the move buttons, makes the playlist
  * "Link only" and copies its link; someone else opens it by that link but does not find it
- * on the owner's profile, and cannot open it at all once it is private.
+ * on the owner's profile, and cannot open it at all once it is private. One sign-up only:
+ * the CI run verifies every account from one address.
  */
 test('reorder a playlist, share it by link, then make it private', async ({
   page,
@@ -75,15 +76,13 @@ test('reorder a playlist, share it by link, then make it private', async ({
   )
   expect(copied).toBe(`${new URL(baseURL ?? '').origin}/playlists/${playlist.id}`)
 
-  // Someone else: the link opens it, the owner's profile does not list it.
+  // A guest without an account: the link opens it, the owner's profile does not list it.
   const other = await playwright.request.newContext({ baseURL: baseURL ?? '' })
   try {
-    const guest = await signUpAs(other, logFile(), 'playlist-guest', `Guest ${stamp}`)
-    const guestAuth = bearer(guest.token)
-    const opened = await other.get(`/api/playlists/${playlist.id}`, { headers: guestAuth })
+    const opened = await other.get(`/api/playlists/${playlist.id}`)
     expect(opened.status(), 'an unlisted playlist opens by its link').toBe(200)
     const listed = await json<{ items: { id: string }[] }>(
-      await other.get(`/api/users/${playlist.owner_id}/playlists`, { headers: guestAuth }),
+      await other.get(`/api/users/${playlist.owner_id}/playlists`),
     )
     expect(listed.items.map((item) => item.id)).not.toContain(playlist.id)
 
@@ -93,7 +92,7 @@ test('reorder a playlist, share it by link, then make it private', async ({
     await form.getByRole('button', { name: 'Save' }).click()
     await expect(form).toBeHidden()
     await expect(page.getByRole('button', { name: 'Copy link' })).toHaveCount(0)
-    const closed = await other.get(`/api/playlists/${playlist.id}`, { headers: guestAuth })
+    const closed = await other.get(`/api/playlists/${playlist.id}`)
     expect(closed.status(), 'a private playlist is not found by others').toBe(404)
   } finally {
     await other.dispose()

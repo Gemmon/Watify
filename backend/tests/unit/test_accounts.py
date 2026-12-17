@@ -217,3 +217,17 @@ def test_empty_auth_variables_mean_unset(monkeypatch: pytest.MonkeyPatch) -> Non
     assert settings.jwt_signing_keys == {}
     assert settings.jwt_active_kid is None
     assert settings.proxy_shared_secret is None  # an empty secret must never match
+
+
+def test_sign_up_and_verification_limits_come_from_the_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from watify.accounts import ratelimit
+
+    assert ratelimit.verify_per_ip(Settings()).count == 20
+    assert ratelimit.register_per_ip(Settings()).count == 10
+    monkeypatch.setenv("VERIFY_PER_IP_PER_HOUR", "1000")
+    monkeypatch.setenv("REGISTER_PER_IP_PER_HOUR", "1000")
+    raised = Settings()
+    assert ratelimit.verify_per_ip(raised) == ratelimit.Limit("verify-ip", 1000, 3600)
+    assert ratelimit.register_per_ip(raised).count == 1000
