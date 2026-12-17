@@ -207,7 +207,7 @@ function UploadForm({ owner }: { owner: string | null }) {
               }`}
             >
               <p className="text-sm">
-                Drop audio files here, or use the button. Up to 200 MB each.
+                Drop audio files here, or use the button. Up to 200 MB per upload after preparation.
               </p>
               {snapshot && (
                 <label className="mt-3 inline-flex cursor-pointer items-center rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-muted">
@@ -215,7 +215,7 @@ function UploadForm({ owner }: { owner: string | null }) {
                   <input
                     type="file"
                     multiple
-                    accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.opus"
+                    accept="audio/*,.mp3,.wav,.aif,.aiff,.aifc,.flac,.ogg,.m4a,.aac,.opus"
                     className="sr-only"
                     onChange={(event) => {
                       chooseFiles(event.currentTarget.files)
@@ -344,11 +344,13 @@ function UploadRow({
           ? 'Needs attention'
           : row.queued
             ? 'Queued'
-            : row.sending
-              ? 'Sending audio…'
-              : row.saving
-                ? 'Saving upload…'
-                : 'Audio sent'
+            : row.preparing !== undefined
+              ? `Preparing… ${String(row.preparing)} %`
+              : row.sending
+                ? 'Sending audio…'
+                : row.saving
+                  ? 'Saving upload…'
+                  : 'Audio sent'
   return (
     <li
       className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
