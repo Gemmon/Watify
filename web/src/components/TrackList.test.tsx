@@ -26,6 +26,7 @@ function track(id: string, title: string, bpm: number | null = null): Track {
   return {
     id,
     title,
+    stats: { likes: 0, plays: 0, updated_at: null },
     effective: { genre: bpm ? 'House' : null, style: null, bpm },
     media: { cover_256_url: null, cover_512_url: null },
   } as unknown as Track

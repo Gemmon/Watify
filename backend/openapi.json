@@ -3994,6 +3994,9 @@
             ],
             "title": "Published At"
           },
+          "stats": {
+            "$ref": "#/components/schemas/TrackStats"
+          },
           "status": {
             "$ref": "#/components/schemas/TrackStatus",
             "description": "draft → uploaded → processing → ready → published; or rejected, failed, held_for_review, removed"
@@ -4045,7 +4048,8 @@
           "created_at",
           "updated_at",
           "analysis_status",
-          "effective"
+          "effective",
+          "stats"
         ],
         "title": "Track",
         "type": "object"
@@ -4402,6 +4406,40 @@
           "bpm"
         ],
         "title": "TrackOverrides",
+        "type": "object"
+      },
+      "TrackStats": {
+        "properties": {
+          "likes": {
+            "minimum": 0.0,
+            "title": "Likes",
+            "type": "integer"
+          },
+          "plays": {
+            "minimum": 0.0,
+            "title": "Plays",
+            "type": "integer"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When plays were last counted",
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "likes",
+          "plays",
+          "updated_at"
+        ],
+        "title": "TrackStats",
         "type": "object"
       },
       "TrackStatus": {

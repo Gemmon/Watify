@@ -426,10 +426,12 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 |---|---|---|---|
 | track_id | uuid | no | Primary key; FK `tracks`, ON DELETE CASCADE |
 | play_count | bigint | no | Default 0; plays with at least 30 s listened |
-| like_count | bigint | no | Default 0 |
-| updated_at | timestamptz | no | Written by the stats job (#18) |
+| like_count | bigint | no | Default 0, maintained in the transaction that changes likes (D-084) |
+| updated_at | timestamptz | no | Last stats write |
+| plays_counted_at | timestamptz | yes | Last play recount, null until recorded (D-084) |
 
-- Rows exist for tracks with at least one like or play; the nightly job `listens.nightly` recomputes `play_count` as the raw `end` events of 30 s or more plus `listen_daily.plays` (D-042).
+- Rows are created by likes or the nightly job and can remain after the counts drop to zero. The job `listens.nightly` recomputes `play_count` from raw `end` events of 30 s or more plus `listen_daily.plays`. It also reconciles `like_count` (D-042, D-084).
+- Like and unlike changes apply only to inserted or deleted rows. Account erasure deletes the account's likes and applies the same decrement. A transaction advisory lock serializes these writes with the recount. Track deletion cascades both likes and stats.
 
 ### user_taste
 
@@ -622,7 +624,7 @@ Running workers and their heartbeats (every 10 s).
 
 | When | What happens | Source |
 |---|---|---|
-| User deletes their account | Status `deleted`, refresh tokens revoked, `delete_account` job removes the storage prefixes of the user's tracks, then deletes the `users` row: tracks, playlists, comments, likes, follows, blocks, impressions, taste, onboarding, identities, tokens, terms acceptances and strikes cascade; `listen_events`, `listen_daily`, `reports.reporter_id`, `moderation_actions.moderator_id`, `playlists.removed_by` and `audit_log.actor_id` are set to null | plan.md § 6, D-029, #16 |
+| User deletes their account | Status `deleted`, refresh tokens revoked, `delete_account` job removes the storage prefixes of the user's tracks, then removes the user's likes, updates their counts and deletes the `users` row: tracks, playlists, comments, follows, blocks, impressions, taste, onboarding, identities, tokens, terms acceptances and strikes cascade; `listen_events`, `listen_daily`, `reports.reporter_id`, `moderation_actions.moderator_id`, `playlists.removed_by` and `audit_log.actor_id` are set to null | plan.md § 6, D-029, #16 |
 | User with an upheld strike or a permanent ban deletes their account | As above, plus one `banned_identities` row (hashed email, reason, strike count) written before the `users` row goes | plan.md § 10, D-029, #16, #26 |
 | A track is deleted | Its files, analysis, embedding, override, stats, likes, playlist entries, comments, listen events, daily roll-ups and impressions cascade; tracks that named it as `matched_track_id` keep their row with the key set to null | #6 |
 | Moderator removes a track, comment or playlist | Status `removed` or `removed_at` set; restorable; hidden by the visibility helper | plan.md § 10, #26 |

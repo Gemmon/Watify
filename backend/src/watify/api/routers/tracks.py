@@ -4,13 +4,20 @@ Every read goes through `watify.visibility`: the owner sees their track in any s
 anyone else only once it is published and public.
 """
 
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Final
+from functools import cache
+from typing import Annotated, Any, Final
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import bindparam, text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import TextClause
 
 from watify.accounts.deps import CurrentUser, current_user, optional_user, require_uploader
 from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
@@ -70,6 +77,12 @@ class TrackMedia(BaseModel):
     expires_at: datetime | None = Field(default=None, description="When the URLs stop working")
 
 
+class TrackStats(BaseModel):
+    likes: int = Field(ge=0)
+    plays: int = Field(ge=0)
+    updated_at: datetime | None = Field(description="When plays were last counted")
+
+
 class Track(BaseModel):
     id: UUID
     owner_id: UUID
@@ -105,6 +118,7 @@ class Track(BaseModel):
         default=None, description="The uploader's corrections of genre, style and BPM (D-055)"
     )
     effective: TrackEffective
+    stats: TrackStats
     media: TrackMedia = Field(default_factory=TrackMedia)
 
 
@@ -147,6 +161,56 @@ AppSettings = Annotated[Settings, Depends(_settings)]
 Poster = Annotated[CurrentUser, Depends(require_uploader)]
 
 
+@cache
+def _track_details_query() -> TextClause:
+    # Worker startup imports this router while tracks.service is still initializing.
+    # Only the fixed analysis query is interpolated. The page ids and version are bound.
+    # nosemgrep: avoid-sqlalchemy-text
+    return text(
+        f"""
+        SELECT ids.id, row_to_json(a) AS analysis, row_to_json(o) AS overrides,
+          EXISTS (SELECT 1 FROM track_analysis_failures f
+                  WHERE f.track_id = ids.id AND f.model_version = :version) AS analysis_failed,
+          coalesce(s.like_count, 0) AS likes, coalesce(s.play_count, 0) AS plays,
+          s.plays_counted_at, files.media
+        FROM unnest(:ids) AS ids(id)
+        LEFT JOIN track_stats s ON s.track_id = ids.id
+        LEFT JOIN LATERAL ({service.ACTIVE_ANALYSIS_SQL.replace(":id", "ids.id")}) a ON true
+        LEFT JOIN LATERAL (
+          SELECT genre, style, bpm FROM track_overrides WHERE track_id = ids.id
+        ) o ON true
+        LEFT JOIN LATERAL (
+          SELECT json_agg(json_build_object('kind', kind, 'variant', variant, 'key', storage_key))
+            AS media
+          FROM track_files
+          WHERE track_id = ids.id AND kind IN ('cover', 'peaks') AND storage_key IS NOT NULL
+            AND object_deleted_at IS NULL
+        ) files ON true
+        """
+    ).bindparams(bindparam("ids", type_=ARRAY(PG_UUID(as_uuid=True))))
+
+
+async def track_answers(
+    session: AsyncSession,
+    storage: Storage,
+    settings: Settings,
+    tracks: Iterable[service.Track],
+    viewer_id: UUID | None,
+) -> dict[UUID, Track]:
+    """Hydrate a page of already-authorized tracks in one query."""
+    by_id = {track.id: track for track in tracks}
+    if not by_id:
+        return {}
+    result = await session.execute(
+        _track_details_query(), {"ids": list(by_id), "version": settings.active_analyzer_version}
+    )
+    details = {row.id: row for row in result}
+    return {
+        track_id: _track_answer(storage, track, viewer_id, details[track_id])
+        for track_id, track in by_id.items()
+    }
+
+
 async def track_answer(
     session: AsyncSession,
     storage: Storage,
@@ -154,7 +218,12 @@ async def track_answer(
     track: service.Track,
     viewer_id: UUID | None,
 ) -> Track:
-    """The API view of a track: analysis and presigned media URLs where they exist."""
+    return (await track_answers(session, storage, settings, [track], viewer_id))[track.id]
+
+
+def _track_answer(
+    storage: Storage, track: service.Track, viewer_id: UUID | None, row: Row[tuple[Any, ...]]
+) -> Track:
     answer = Track(
         id=track.id,
         owner_id=track.owner_id,
@@ -171,17 +240,15 @@ async def track_answer(
         updated_at=track.updated_at,
         analysis_status=AnalysisStatus.PENDING,
         effective=TrackEffective(genre=None, style=None, bpm=None),
+        stats=TrackStats(likes=row.likes, plays=row.plays, updated_at=row.plays_counted_at),
     )
-    version = settings.active_analyzer_version
-    analysis = await service.active_analysis(session, track.id, version)
-    if analysis is not None:
-        answer.analysis = TrackAnalysis.model_validate(analysis, from_attributes=True)
+    if row.analysis is not None:
+        answer.analysis = TrackAnalysis.model_validate(row.analysis)
         answer.analysis_status = AnalysisStatus.DONE
-    elif await service.analysis_failed(session, track.id, version):
+    elif row.analysis_failed:
         answer.analysis_status = AnalysisStatus.FAILED
-    found = await corrections.get_overrides(session, track.id)
-    if found is not None:
-        answer.overrides = TrackOverrides(genre=found.genre, style=found.style, bpm=found.bpm)
+    found = TrackOverrides.model_validate(row.overrides) if row.overrides else None
+    answer.overrides = found
     answer.effective = TrackEffective(
         genre=(found.genre if found else None)
         or (answer.analysis.top_genre if answer.analysis else None),
@@ -189,16 +256,15 @@ async def track_answer(
         or (answer.analysis.top_style if answer.analysis else None),
         bpm=(found.bpm if found else None) or (answer.analysis.bpm if answer.analysis else None),
     )
-    files = await service.media_files(session, track.id)
-    if files:
+    if row.media:
         media = TrackMedia(expires_at=datetime.now(UTC) + timedelta(seconds=MEDIA_URL_SECONDS))
-        for file in files:
-            url = storage.presign_get(file.storage_key, expires=MEDIA_URL_SECONDS)
-            if file.kind == "peaks":
+        for file in row.media:
+            url = storage.presign_get(file["key"], expires=MEDIA_URL_SECONDS)
+            if file["kind"] == "peaks":
                 media.peaks_url = url
-            elif file.variant == "512":
+            elif file["variant"] == "512":
                 media.cover_512_url = url
-            elif file.variant == "256":
+            elif file["variant"] == "256":
                 media.cover_256_url = url
         answer.media = media
     return answer
@@ -255,8 +321,8 @@ async def list_my_tracks(
         session, user.id, status=status, after=after, limit=params.limit + 1
     )
     page = build_page(rows, params.limit, key=lambda row: (row.created_at, row.id))
-    items = [await track_answer(session, storage, settings, row, user.id) for row in page.items]
-    return Page[Track](items=items, next_cursor=page.next_cursor)
+    answers = await track_answers(session, storage, settings, page.items, user.id)
+    return Page[Track](items=list(answers.values()), next_cursor=page.next_cursor)
 
 
 @router.get(

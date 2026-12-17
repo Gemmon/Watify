@@ -253,7 +253,8 @@ def test_deleting_an_account_removes_it_and_leaves_other_users_alone(
     set_row(db, "INSERT INTO likes (user_id, track_id) VALUES (:u, :t)", u=fan, t=mine_a)
     set_row(
         db,
-        "INSERT INTO track_stats (track_id, like_count) VALUES (:t, 2)",
+        "INSERT INTO track_stats (track_id, like_count, play_count, plays_counted_at) "
+        "VALUES (:t, 2, 3, '2026-01-01T00:00:00Z')",
         t=theirs_a,
     )
 
@@ -516,6 +517,13 @@ def test_deleting_an_account_removes_it_and_leaves_other_users_alone(
         == 1
     )
     assert scalar(db, "SELECT like_count FROM track_stats WHERE track_id = :t", t=theirs_a) == 1
+    result = client.get(f"/tracks/{theirs_a}", headers=bearer(app, other))
+    assert result.status_code == 200
+    assert result.json()["stats"] == {
+        "likes": 1,
+        "plays": 3,
+        "updated_at": "2026-01-01T00:00:00Z",
+    }
     assert (
         scalar(
             db,
@@ -538,6 +546,7 @@ def test_deleting_an_account_removes_it_and_leaves_other_users_alone(
 
     # A second run finds nothing to do.
     assert delete_now(migrated_database_url, storage, victim) == "gone"
+    assert scalar(db, "SELECT like_count FROM track_stats WHERE track_id = :t", t=theirs_a) == 1
     # The address is free again (no strike, no ban), so a new account can use it.
     terms = client.get("/auth/terms").json()["version"]
     assert (

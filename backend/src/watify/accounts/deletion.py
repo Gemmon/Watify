@@ -47,6 +47,7 @@ from watify import queue
 from watify.accounts.roles import lock_active_admins, require_another_admin
 from watify.accounts.service import normalised_email_sha256, verify_account_password
 from watify.storage import Storage, avatar_prefix, track_prefix
+from watify.tracks import stats
 
 logger = structlog.stdlib.get_logger("watify.accounts")
 
@@ -337,11 +338,12 @@ _COMPACT_PLAYLISTS = text(
     "FROM playlist_tracks WHERE playlist_id = ANY(:ids)) r "
     "WHERE pt.playlist_id = r.playlist_id AND pt.position = r.position AND r.n <> r.position"
 ).bindparams(bindparam("ids", type_=_UUID_LIST))
-_LOWER_LIKE_COUNTS = text(
-    "UPDATE track_stats s SET like_count = greatest(s.like_count - 1, 0), updated_at = now() "
-    "FROM likes l JOIN tracks t ON t.id = l.track_id "
-    "WHERE l.user_id = :id AND s.track_id = l.track_id AND t.owner_id <> :id"
+_LOCK_OWN_TRACKS = text("SELECT id FROM tracks WHERE owner_id = :id ORDER BY id FOR NO KEY UPDATE")
+_PIN_LIKED_TRACKS = text(
+    "SELECT t.id FROM tracks t JOIN likes l ON l.track_id = t.id "
+    "WHERE l.user_id = :id ORDER BY t.id FOR KEY SHARE OF t"
 )
+_DELETE_LIKES = text("DELETE FROM likes WHERE user_id = :id RETURNING track_id")
 _DELETE_USER = text("DELETE FROM users WHERE id = :id AND status = 'deleted'")
 # No actor and no target: nothing in the log names the deleted account.
 _AUDIT = text("INSERT INTO audit_log (action) VALUES (:action)")
@@ -427,6 +429,9 @@ async def _remove_rows(
     session: AsyncSession, user_id: UUID, email: str, *, keep_evidence: bool, audit: str
 ) -> None:
     params = {"id": user_id}
+    # Lock parents before touching entries that a concurrent track delete would cascade.
+    await session.execute(_LOCK_OWN_TRACKS, params)
+    await session.execute(_PIN_LIKED_TRACKS, params)
     if keep_evidence:
         await _hand_over_evidence(session, user_id, email)
     await session.execute(_TARGETS_TABLE)
@@ -441,7 +446,8 @@ async def _remove_rows(
         await session.execute(_LOCK_PLAYLISTS, {"ids": playlists})
         await session.execute(_DROP_OWN_TRACKS_FROM_PLAYLISTS, {"id": user_id, "ids": playlists})
         await session.execute(_COMPACT_PLAYLISTS, {"ids": playlists})
-    await session.execute(_LOWER_LIKE_COUNTS, params)
+    removed_likes = await session.execute(_DELETE_LIKES, params)
+    await stats.apply_like_delta(session, list(removed_likes.scalars()), -1)
 
     await session.execute(_DELETE_USER, params)
     await session.execute(_AUDIT, {"action": audit})
@@ -470,6 +476,7 @@ async def _erase(
         sessionmaker, storage, user_id, keep_evidence=keep_evidence, avatar_dir=avatar_dir
     )
     async with sessionmaker() as session:
+        await stats.lock_writes(session)
         user = (await session.execute(_USER_ROW, {"id": user_id})).first()
         if user is None:
             return False

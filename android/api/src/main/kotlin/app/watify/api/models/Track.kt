@@ -28,6 +28,7 @@ import app.watify.api.models.TrackAnalysis
 import app.watify.api.models.TrackEffective
 import app.watify.api.models.TrackMedia
 import app.watify.api.models.TrackOverrides
+import app.watify.api.models.TrackStats
 import app.watify.api.models.TrackStatus
 import app.watify.api.models.Visibility
 
@@ -49,6 +50,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param ownerId
  * @param publishWhenReady Whether the track is published by itself once it is ready; shown to the owner only
  * @param publishedAt
+ * @param stats
  * @param status draft → uploaded → processing → ready → published; or rejected, failed, held_for_review, removed
  * @param statusReason Why the track was rejected, failed or held; shown to the owner only
  * @param tags
@@ -91,6 +93,9 @@ data class Track (
 
     @Contextual @SerialName(value = "published_at")
     val publishedAt: java.time.OffsetDateTime?,
+
+    @SerialName(value = "stats")
+    val stats: TrackStats,
 
     /* draft → uploaded → processing → ready → published; or rejected, failed, held_for_review, removed */
     @Contextual @SerialName(value = "status")

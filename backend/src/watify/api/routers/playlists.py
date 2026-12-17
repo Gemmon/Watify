@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from watify.accounts.deps import CurrentUser, current_user, optional_user, require_current_terms
 from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
 from watify.api.problems import problem_responses
-from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answer
+from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answers
 from watify.domain.tracks import Visibility
 from watify.playlists import service
 
@@ -183,15 +183,19 @@ async def list_playlist_tracks(
         limit=params.limit + 1,
         after=after[0] if after else None,
     )
+    page = build_page(rows, params.limit, key=lambda row: (row.position,))
+    answers = await track_answers(
+        session, storage, settings, (row.track for row in page.items), viewer_id
+    )
     items = [
         PlaylistEntry(
             position=row.position,
             added_at=row.added_at,
-            track=await track_answer(session, storage, settings, row.track, viewer_id),
+            track=answers[row.track.id],
         )
-        for row in rows
+        for row in page.items
     ]
-    return build_page(items, params.limit, key=lambda item: (item.position,))
+    return Page(items=items, next_cursor=page.next_cursor)
 
 
 @router.patch(
