@@ -123,6 +123,13 @@ class PlayerViewModelTest {
         assertEquals(queueSections(st), vm.sections.value)
     }
 
+    @Test
+    fun `removeTrack takes out every entry of a deleted track, from the end`() = runTest {
+        player.state.value = PlayerUiState(queue = QueueState(listOf(a, b, a.copy(uid = "a-again"), c), 2))
+        vm().removeTrack(a.id)
+        assertEquals(listOf(FakeMusicPlayer.Call.RemoveAt(2), FakeMusicPlayer.Call.RemoveAt(0)), player.calls)
+    }
+
     // --- LQ1–LQ3 ---
 
     @Test

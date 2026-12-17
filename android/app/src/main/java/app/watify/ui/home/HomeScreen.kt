@@ -229,6 +229,7 @@ private fun ShelfCard(track: Track, isCurrent: Boolean, menuItems: List<RowMenuI
                 .size(148.dp)
                 .clip(MaterialTheme.shapes.medium)
                 .then(if (isCurrent) Modifier.border(2.dp, colors.tertiary, MaterialTheme.shapes.medium) else Modifier),
+            version = track.coverVersion,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(start = 4.dp)) {

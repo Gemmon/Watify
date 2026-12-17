@@ -104,6 +104,15 @@ class PlayerViewModel(private val player: MusicPlayer) : ViewModel() {
     fun previous() = player.previous()
     fun seekTo(positionMs: Long) = player.seekTo(positionMs)
     fun jumpTo(index: Int) = player.jumpTo(index)
+    /** Every entry of a track that is gone (its owner deleted it, #122), the current one too. */
+    fun removeTrack(trackId: String) {
+        val items = player.state.value.queue.items
+        // From the end, so the indexes not yet removed stay right.
+        for (index in items.indices.reversed()) {
+            if (items[index].id == trackId) player.removeAt(index)
+        }
+    }
+
     /** Only upcoming tracks, not the current one or the history. */
     fun removeAt(index: Int) {
         val q = player.state.value.queue

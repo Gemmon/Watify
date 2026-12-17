@@ -52,6 +52,8 @@ import app.watify.data.tracks.TracksRepository
 import app.watify.data.upload.ContentResolverFiles
 import app.watify.data.upload.DataStoreUploadJobStore
 import app.watify.data.upload.DefaultUploadsRepository
+import app.watify.data.tracks.DefaultTrackEditingRepository
+import app.watify.data.tracks.TrackEditingRepository
 import app.watify.data.upload.OkHttpStoragePut
 import app.watify.data.upload.StoragePut
 import app.watify.data.upload.UploadJobStore
@@ -145,6 +147,8 @@ class AppContainer(context: Context) {
 
     val files = ContentResolverFiles(appContext.contentResolver)
     private val storagePut: StoragePut = OkHttpStoragePut(network.storageClient)
+    val trackEditingRepository: TrackEditingRepository =
+        DefaultTrackEditingRepository(api, api.nullable, userNames, storagePut)
     val uploadJobStore: UploadJobStore = DataStoreUploadJobStore(appContext.uploadsDataStore)
     val uploader = Uploader(api, tracksRepository, uploadJobStore, storagePut, files, errorTranslator, clock)
     val uploadsRepository: UploadsRepository =
@@ -196,7 +200,7 @@ class AppContainer(context: Context) {
         .build()
 
     private suspend fun coverLinks(trackId: String): CoverLinks? =
-        (tracksRepository.get(trackId) as? ApiResult.Success)?.value?.let { CoverLinks(it.coverSmallUrl, it.coverLargeUrl) }
+        (tracksRepository.get(trackId) as? ApiResult.Success)?.value?.let { CoverLinks(it.coverSmallUrl, it.coverLargeUrl, it.coverVersion) }
 
     // --- The life of the app ---
 

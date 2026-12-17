@@ -394,9 +394,12 @@ def test_a_discarded_draft_leaves_nothing(
     assert not exists(db, "discarded_uploads", "track_id", track_id)
 
 
-def test_only_a_draft_can_be_discarded(app: FastAPI, client: TestClient, db: Engine) -> None:
+def test_an_upload_being_processed_cannot_be_deleted(
+    app: FastAPI, client: TestClient, db: Engine
+) -> None:
+    # Ready and later tracks are deleted, not discarded: test_track_deletion (#122).
     user = create_user(db)
-    for status in ("uploaded", "ready", "published", "rejected"):
+    for status in ("uploaded", "processing"):
         track_id = make_track(db, user, status=status)
         refused = client.delete(f"/tracks/{track_id}", headers=bearer(app, user))
         assert refused.status_code == 409

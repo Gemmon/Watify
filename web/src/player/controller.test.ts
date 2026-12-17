@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { client } from '../api/generated/client.gen'
-import { attachAudio, next, playQueue, previous, scrub, seek, stopPlayback } from './controller'
+import {
+  attachAudio,
+  next,
+  playQueue,
+  previous,
+  refreshCover,
+  removeFromQueue,
+  scrub,
+  seek,
+  stopPlayback,
+} from './controller'
 import { queueEnd, queueStart } from './listens'
 import { setPlaybackSpeed } from './speed'
 import { currentTrack, shownMs, usePlayer } from './store'
@@ -80,6 +90,51 @@ describe('player controller', () => {
   afterEach(async () => {
     await stopPlayback()
     detach()
+  })
+
+  it('gives queued copies of a track its changed cover, and leaves the rest alone', () => {
+    playQueue(
+      [
+        { id: 'a', title: 'A', coverUrl: 'https://s/a?sig=1', coverVersion: 'v1' },
+        { id: 'b', title: 'B', coverUrl: 'https://s/b', coverVersion: 'b1' },
+      ],
+      0,
+      'playlist',
+    )
+    const before = usePlayer.getState().tracks
+    refreshCover({ id: 'a', title: 'A', coverUrl: 'https://s/a?sig=2', coverVersion: 'v1' })
+    expect(usePlayer.getState().tracks).toBe(before)
+    refreshCover({ id: 'a', title: 'A', coverUrl: 'https://s/a?sig=3', coverVersion: 'v2' })
+    expect(usePlayer.getState().tracks).toEqual([
+      { id: 'a', title: 'A', coverUrl: 'https://s/a?sig=3', coverVersion: 'v2' },
+      { id: 'b', title: 'B', coverUrl: 'https://s/b', coverVersion: 'b1' },
+    ])
+    refreshCover({ id: 'a', title: 'A', coverUrl: null, coverVersion: null })
+    expect(currentTrack(usePlayer.getState())?.coverUrl).toBeNull()
+  })
+
+  it('takes a deleted track out of the queue and plays the next one in its place', async () => {
+    playQueue(
+      [
+        { id: 'a', title: 'A' },
+        { id: 'gone', title: 'Gone' },
+        { id: 'b', title: 'B' },
+        { id: 'gone', title: 'Gone' },
+      ],
+      1,
+      'playlist',
+    )
+    removeFromQueue('b')
+    expect(currentTrack(usePlayer.getState())?.id).toBe('gone')
+    removeFromQueue('gone')
+    const state = usePlayer.getState()
+    expect(state.tracks.map((track) => track.id)).toEqual(['a'])
+    expect(currentTrack(state)?.id).toBe('a')
+    await vi.waitFor(() => {
+      expect(audio.src).toBe('https://media.test/a')
+    })
+    removeFromQueue('a')
+    expect(usePlayer.getState().tracks).toEqual([])
   })
 
   it('shows a drag without moving the audio, and the new place at once after the seek', async () => {

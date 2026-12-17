@@ -33,6 +33,7 @@ import kotlinx.serialization.Contextual
  *
  * @param cover256Url
  * @param cover512Url
+ * @param coverVersion Changes whenever the cover does; clients cache covers by it, not by the URL
  * @param expiresAt When the URLs stop working
  * @param peaksUrl
  */
@@ -45,6 +46,10 @@ data class TrackMedia (
 
     @SerialName(value = "cover_512_url")
     val cover512Url: kotlin.String? = null,
+
+    /* Changes whenever the cover does; clients cache covers by it, not by the URL */
+    @SerialName(value = "cover_version")
+    val coverVersion: kotlin.String? = null,
 
     /* When the URLs stop working */
     @Contextual @SerialName(value = "expires_at")

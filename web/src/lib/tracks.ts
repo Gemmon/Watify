@@ -7,6 +7,7 @@ export function toQueueTrack(track: Track): QueueTrack {
     id: track.id,
     title: track.title,
     coverUrl: track.media?.cover_512_url ?? null,
+    coverVersion: track.media?.cover_version ?? null,
     bpm: track.effective.bpm ?? null,
   }
 }

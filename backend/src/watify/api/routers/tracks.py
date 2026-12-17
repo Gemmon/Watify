@@ -74,6 +74,10 @@ class TrackMedia(BaseModel):
     cover_512_url: str | None = None
     cover_256_url: str | None = None
     peaks_url: str | None = None
+    cover_version: str | None = Field(
+        default=None,
+        description="Changes whenever the cover does; clients cache covers by it, not by the URL",
+    )
     expires_at: datetime | None = Field(default=None, description="When the URLs stop working")
 
 
@@ -120,6 +124,11 @@ class Track(BaseModel):
     effective: TrackEffective
     stats: TrackStats
     media: TrackMedia = Field(default_factory=TrackMedia)
+    cover_processing: bool = Field(
+        default=False,
+        description="A new cover is being resized; `media` still has the previous one "
+        "(owner only, #122)",
+    )
 
 
 class OverridesRequest(BaseModel):
@@ -180,7 +189,8 @@ def _track_details_query() -> TextClause:
           SELECT genre, style, bpm FROM track_overrides WHERE track_id = ids.id
         ) o ON true
         LEFT JOIN LATERAL (
-          SELECT json_agg(json_build_object('kind', kind, 'variant', variant, 'key', storage_key))
+          SELECT json_agg(json_build_object(
+            'kind', kind, 'variant', variant, 'key', storage_key, 'sha256', sha256))
             AS media
           FROM track_files
           WHERE track_id = ids.id AND kind IN ('cover', 'peaks') AND storage_key IS NOT NULL
@@ -241,6 +251,7 @@ def _track_answer(
         analysis_status=AnalysisStatus.PENDING,
         effective=TrackEffective(genre=None, style=None, bpm=None),
         stats=TrackStats(likes=row.likes, plays=row.plays, updated_at=row.plays_counted_at),
+        cover_processing=track.cover_pending and viewer_id == track.owner_id,
     )
     if row.analysis is not None:
         answer.analysis = TrackAnalysis.model_validate(row.analysis)
@@ -264,6 +275,7 @@ def _track_answer(
                 media.peaks_url = url
             elif file["variant"] == "512":
                 media.cover_512_url = url
+                media.cover_version = (file.get("sha256") or file["key"])[:16]
             elif file["variant"] == "256":
                 media.cover_256_url = url
         answer.media = media

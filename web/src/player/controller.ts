@@ -100,8 +100,13 @@ async function setSource(seq: number, trackId: string, startAt: number): Promise
     loadedTrackId = trackId
     scheduleRefresh(data.expires_at, seq, trackId)
     return true
-  } catch {
+  } catch (error) {
     if (seq !== loadSeq) return false
+    // Deleted (or hidden) since it was queued (#122): drop it and go on with the rest.
+    if (isNotFound(error)) {
+      removeFromQueue(trackId)
+      return false
+    }
     wantPlay = false
     set({ loading: false, playing: false, error: 'This track cannot be played right now.' })
     return false
@@ -287,6 +292,70 @@ export async function play() {
       set({ playing: false, loading: false, error: 'Press play to start listening.' })
     }
   }
+}
+
+/**
+ * A newer answer for a track that may be in the queue: when its cover changed (#122), every copy
+ * of it in the queue takes the new cover, and so does the system's media notification.
+ */
+export function refreshCover(track: QueueTrack) {
+  const state = usePlayer.getState()
+  const stale = state.tracks.some(
+    (queued) =>
+      queued.id === track.id && (queued.coverVersion ?? null) !== (track.coverVersion ?? null),
+  )
+  if (!stale) return
+  set({
+    tracks: state.tracks.map((queued) =>
+      queued.id === track.id
+        ? { ...queued, coverUrl: track.coverUrl ?? null, coverVersion: track.coverVersion ?? null }
+        : queued,
+    ),
+  })
+  const current = currentTrack(usePlayer.getState())
+  if (current?.id === track.id) updateMetadata(current)
+}
+
+/**
+ * Takes a track out of the queue, every copy of it: after its owner deleted it, or when the
+ * API no longer finds it (#122). When it was playing, the next track starts in its place.
+ */
+export function removeFromQueue(trackId: string) {
+  const state = get()
+  if (!state.tracks.some((track) => track.id === trackId)) return
+  const current = currentTrack(state)
+  const kept: number[] = []
+  const newIndex = new Map<number, number>()
+  state.tracks.forEach((track, index) => {
+    if (track.id === trackId) return
+    newIndex.set(index, kept.length)
+    kept.push(index)
+  })
+  if (kept.length === 0) {
+    void stopPlayback()
+    return
+  }
+  const order: number[] = []
+  let position = 0
+  state.order.forEach((index, at) => {
+    const moved = newIndex.get(index)
+    if (at === state.position) position = order.length
+    if (moved !== undefined) order.push(moved)
+  })
+  const tracks = kept.map((index) => state.tracks[index] as QueueTrack)
+  if (current?.id !== trackId) {
+    set({ tracks, order, position })
+    return
+  }
+  // The playing track went: the one after it takes its place, wrapping round at the end.
+  closeListen('skip')
+  const resume = wantPlay
+  set({ tracks, order, position: position % order.length })
+  void load(resume)
+}
+
+function isNotFound(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'status' in error && error.status === 404
 }
 
 export function pause() {

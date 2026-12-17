@@ -7,6 +7,7 @@ import okhttp3.RequestBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+import app.watify.api.models.CoverRequest
 import app.watify.api.models.HTTPValidationError
 import app.watify.api.models.MultipartDraft
 import app.watify.api.models.NewMultipartTrack
@@ -18,8 +19,27 @@ import app.watify.api.models.TrackChanges
 import app.watify.api.models.TrackDraft
 import app.watify.api.models.UploadParts
 import app.watify.api.models.UploadRenewal
+import app.watify.api.models.UploadTarget
 
 interface UploadsApi {
+    /**
+     * POST tracks/{track_id}/cover/complete
+     * Use the uploaded cover
+     * Owner only (404 for anyone else). Checks the image (JPEG, PNG or WebP, at most 10 MB; 422 and deleted otherwise) and resizes it in the background: the track answers &#x60;cover_processing: true&#x60; until the new cover is in &#x60;media&#x60;. 409 while the image has not arrived.
+     * Responses:
+     *  - 200: Successful Response
+     *  - 401: Unauthorized
+     *  - 403: Forbidden
+     *  - 404: Not Found
+     *  - 409: Conflict
+     *  - 422: Unprocessable Content
+     *
+     * @param trackId 
+     * @return [Track]
+     */
+    @POST("tracks/{track_id}/cover/complete")
+    suspend fun completeTrackCover(@Path("track_id") trackId: java.util.UUID): Response<Track>
+
     /**
      * POST tracks/{track_id}/complete
      * Finish an upload: check the file and start processing
@@ -74,9 +94,45 @@ interface UploadsApi {
     suspend fun createTrack(@Body newTrack: NewTrack): Response<TrackDraft>
 
     /**
+     * POST tracks/{track_id}/cover
+     * Get an upload URL for a new cover
+     * Owner only (404 for anyone else). For a &#x60;ready&#x60;, &#x60;published&#x60; or &#x60;held_for_review&#x60; track (409 otherwise; a draft uses &#x60;renew-upload&#x60;). PUT the image to the URL, then call &#x60;POST /tracks/{id}/cover/complete&#x60;. The audio never changes.
+     * Responses:
+     *  - 200: Successful Response
+     *  - 401: Unauthorized
+     *  - 403: Forbidden
+     *  - 404: Not Found
+     *  - 409: Conflict
+     *  - 422: Unprocessable Content
+     *
+     * @param trackId 
+     * @param coverRequest 
+     * @return [UploadTarget]
+     */
+    @POST("tracks/{track_id}/cover")
+    suspend fun createTrackCoverUpload(@Path("track_id") trackId: java.util.UUID, @Body coverRequest: CoverRequest): Response<UploadTarget>
+
+    /**
+     * DELETE tracks/{track_id}/cover
+     * Remove the cover
+     * Owner only (404 for anyone else). The track shows the generated cover instead. Same states as &#x60;POST /tracks/{id}/cover&#x60;.
+     * Responses:
+     *  - 204: Successful Response
+     *  - 401: Unauthorized
+     *  - 404: Not Found
+     *  - 409: Conflict
+     *  - 422: Validation Error
+     *
+     * @param trackId 
+     * @return [Unit]
+     */
+    @DELETE("tracks/{track_id}/cover")
+    suspend fun deleteTrackCover(@Path("track_id") trackId: java.util.UUID): Response<Unit>
+
+    /**
      * DELETE tracks/{track_id}
-     * Discard an upload that has not ended
-     * Owner only (404 for anyone else, and when repeated). Deletes a &#x60;draft&#x60; and what was sent for it, for a user who picked another file or none; stop the PUT first. Five discarded uploads in 24 hours do not count towards the daily quota, further ones do. Any other state answers 409.
+     * Delete a track, or discard an upload that has not ended
+     * Owner only (404 for anyone else, and when repeated). A &#x60;draft&#x60; is discarded with what was sent for it, for a user who picked another file or none; stop the PUT first. A track whose upload has ended is deleted for good: it leaves search, likes and every playlist, and its files are deleted. With an open report it is hidden at once and kept for moderators until the report is closed or for 90 days (#122). Deleted and discarded tracks from the last 24 hours count towards the daily quota, except five discarded drafts. 409 while the track is &#x60;uploaded&#x60; or &#x60;processing&#x60;, and for a &#x60;removed&#x60; one.
      * Responses:
      *  - 204: Successful Response
      *  - 401: Unauthorized

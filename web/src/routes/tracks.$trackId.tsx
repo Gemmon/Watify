@@ -1,29 +1,34 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getTrack, listSimilarTracks, type Track } from '../api/generated'
 import { Comments } from '../components/Comments'
 import { Cover } from '../components/Cover'
 import { Fact, Hero, Owner } from '../components/Hero'
 import { AnalysisNote } from '../components/analysis-note'
-import { AddToPlaylistButton, FollowButton, LikeButton } from '../components/TrackActions'
+import { AddToPlaylistButton, LikeButton } from '../components/TrackActions'
 import { TrackCounts } from '../components/TrackCounts'
 import { TrackList } from '../components/TrackList'
 import { IconButton } from '../components/ui/icon-button'
+import { Menu, type MenuItem } from '../components/ui/menu'
 import { useCurrentUserId } from '../lib/current-user'
+import { useFollowToggle } from '../lib/follow'
 import { problemMessage } from '../lib/problem'
 import { useSignedIn } from '../lib/session'
 import { toQueueTrack } from '../lib/tracks'
-import { playQueue, togglePlay } from '../player/controller'
+import { playQueue, refreshCover, togglePlay } from '../player/controller'
 import { formatTime } from '../player/format'
 import { bpmAtSpeed, formatSpeed, usePlaybackSpeed } from '../player/speed'
 import { currentTrack, shownMs, usePlayer } from '../player/store'
 import { Waveform } from '../player/Waveform'
-import { BlockButton } from '../safety/BlockDialog'
-import { ReportButton } from '../safety/ReportDialog'
+import { BlockDialog } from '../safety/BlockDialog'
+import { ReportDialog } from '../safety/ReportDialog'
 import { formatBpm } from '../upload/bpm'
 import { isAnalysing, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
-import { TrackEditButton } from '../upload/TrackEditButton'
+import { useCanEditTrack } from '../upload/can-edit'
+import { TrackEditDialog } from '../upload/TrackEditButton'
+import { canDelete } from '../upload/track-manage'
+import { DeleteTrackDialog } from '../upload/TrackManage'
 
 export const Route = createFileRoute('/tracks/$trackId')({ component: TrackPage })
 
@@ -37,11 +42,18 @@ function TrackPage() {
     // off, until its results arrive or it fails.
     refetchInterval: (query) => {
       const data = query.state.data
+      // A new cover is resized in the background (D-088): look again until it is in.
+      if (data?.cover_processing) return 2000
       if (!data || !isAnalysing(data)) return false
       if (Date.now() - startedAt > POLL_GIVE_UP_MS) return false
       return pollDelayMs(query.state.dataUpdateCount)
     },
   })
+  // The player keeps its own copy of a queued track: give it a cover that changed here (#122).
+  const shown = track.data
+  useEffect(() => {
+    if (shown) refreshCover(toQueueTrack(shown))
+  }, [shown])
 
   if (track.isPending) return <p role="status">Loading…</p>
   if (track.isError) {
@@ -66,6 +78,7 @@ function TrackPage() {
           />
         }
         backdrop={<Cover trackId={data.id} url={data.media?.cover_256_url} className="size-full" />}
+        menu={<TrackMenu key={data.id} track={data} />}
         facts={
           <>
             {data.effective.genre && (
@@ -84,19 +97,20 @@ function TrackPage() {
           </>
         }
       >
-        <TrackCounts stats={data.stats} />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <TrackCounts stats={data.stats} />
+          <QuickActions
+            trackId={data.id}
+            likes={data.stats.likes}
+            published={data.status === 'published'}
+          />
+        </div>
         {playable && <Playback track={data} />}
         {playable && data.analysis_status !== 'done' && (
           <AnalysisNote status={data.analysis_status} analysing={isAnalysing(data)} />
         )}
         {data.description && <p className="break-words whitespace-pre-line">{data.description}</p>}
-        <TrackEditButton key={data.id} track={data} />
-        <Actions
-          trackId={data.id}
-          ownerId={data.owner_id}
-          likes={data.stats.likes}
-          published={data.status === 'published'}
-        />
+        <SignInPrompt published={data.status === 'published'} />
       </Hero>
       {data.status === 'published' && <MoreLikeThis trackId={data.id} />}
       <Comments trackId={data.id} ownerId={data.owner_id} />
@@ -148,49 +162,146 @@ function Playback({ track }: { track: Track }) {
   )
 }
 
-/** Like, follow the uploader and add to a playlist; report and block on other people's tracks. */
-function Actions({
+/** Like and add to a playlist: the two actions kept next to the counts. */
+function QuickActions({
   trackId,
-  ownerId,
-  published,
   likes,
+  published,
 }: {
   trackId: string
-  ownerId: string
-  published: boolean
   likes: number
+  published: boolean
 }) {
   const signedIn = useSignedIn()
-  const me = useCurrentUserId()
-  if (!signedIn) {
-    if (!published) return null
-    return (
-      <p className="text-sm">
-        <Link to="/login" className="text-primary underline underline-offset-4">
-          Sign in
-        </Link>{' '}
-        to like, follow and add to playlists.
-      </p>
-    )
-  }
-  const others = me !== null && me !== ownerId
-  if (!published && !others) return null
+  if (!signedIn || !published) return null
   return (
-    <section aria-label="Actions" className="flex flex-wrap items-start gap-2">
-      {published && (
-        <>
-          <LikeButton trackId={trackId} likes={likes} />
-          {others && <FollowButton userId={ownerId} />}
-          <AddToPlaylistButton trackId={trackId} />
-        </>
-      )}
-      {others && (
-        <div className="ml-auto flex gap-2">
-          <ReportButton targetType="track" targetId={trackId} />
-          <BlockButton userId={ownerId} displayName="the uploader" />
-        </div>
-      )}
+    <section aria-label="Actions" className="flex items-start gap-2">
+      <LikeButton trackId={trackId} likes={likes} />
+      <AddToPlaylistButton trackId={trackId} />
     </section>
+  )
+}
+
+function SignInPrompt({ published }: { published: boolean }) {
+  const signedIn = useSignedIn()
+  if (signedIn || !published) return null
+  return (
+    <p className="text-sm">
+      <Link to="/login" className="text-primary underline underline-offset-4">
+        Sign in
+      </Link>{' '}
+      to like, follow and add to playlists.
+    </p>
+  )
+}
+
+type TrackDialog = 'edit' | 'delete' | 'report' | 'block'
+
+/**
+ * The "⋮" menu in the corner of the track: editing and deleting for its owner (D-088);
+ * following, reporting and blocking the uploader for everyone else who is signed in.
+ */
+function TrackMenu({ track }: { track: Track }) {
+  const signedIn = useSignedIn()
+  const me = useCurrentUserId()
+  const canEdit = useCanEditTrack(track)
+  const [dialog, setDialog] = useState<TrackDialog | null>(null)
+  const close = () => {
+    setDialog(null)
+  }
+  const others = signedIn && me !== null && me !== track.owner_id
+  const ownerItems: MenuItem[] = []
+  if (canEdit) {
+    ownerItems.push({
+      label: 'Edit details',
+      icon: 'edit',
+      onSelect: () => {
+        setDialog('edit')
+      },
+    })
+  }
+  if (me === track.owner_id && canDelete(track.status)) {
+    ownerItems.push({
+      label: 'Delete track',
+      icon: 'remove',
+      destructive: true,
+      onSelect: () => {
+        setDialog('delete')
+      },
+    })
+  }
+  return (
+    <>
+      {others ? (
+        <OthersMenu
+          ownerId={track.owner_id}
+          published={track.status === 'published'}
+          onOpen={setDialog}
+        />
+      ) : (
+        ownerItems.length > 0 && <Menu label="Track options" items={ownerItems} />
+      )}
+      {dialog === 'edit' && <TrackEditDialog track={track} onClose={close} />}
+      {dialog === 'delete' && <DeleteTrackDialog track={track} onClose={close} />}
+      {dialog === 'report' && (
+        <ReportDialog targetType="track" targetId={track.id} onClose={close} />
+      )}
+      {dialog === 'block' && (
+        <BlockDialog userId={track.owner_id} displayName="the uploader" onClose={close} />
+      )}
+    </>
+  )
+}
+
+function OthersMenu({
+  ownerId,
+  published,
+  onOpen,
+}: {
+  ownerId: string
+  published: boolean
+  onOpen: (dialog: TrackDialog) => void
+}) {
+  const { profile, following, toggle } = useFollowToggle(ownerId)
+  const name = profile.data?.display_name ?? 'the uploader'
+  const items: MenuItem[] = [
+    ...(published
+      ? [
+          {
+            label: following ? `Unfollow ${name}` : `Follow ${name}`,
+            icon: following ? ('following' as const) : ('follow' as const),
+            disabled: profile.isPending || toggle.isPending,
+            onSelect: () => {
+              toggle.mutate()
+            },
+          },
+        ]
+      : []),
+    {
+      label: 'Report track',
+      icon: 'report',
+      onSelect: () => {
+        onOpen('report')
+      },
+    },
+    {
+      label: 'Block the uploader',
+      icon: 'block',
+      destructive: true,
+      onSelect: () => {
+        onOpen('block')
+      },
+    },
+  ]
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Menu label="Track options" items={items} />
+      {toggle.isError && (
+        <p role="alert" className="max-w-64 text-right text-sm text-danger">
+          {problemMessage(toggle.error)}
+        </p>
+      )}
+    </div>
   )
 }
 
