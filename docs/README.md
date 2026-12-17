@@ -43,7 +43,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-083 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-084 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [Upload split](plan/uploads-split.md) | Faster uploads that continue away from the upload page (D-081, D-082), approved for local implementation. |
@@ -142,6 +142,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-081](adr/0081-faster-processing.md) | Faster processing: one measuring decode, uploads before analysis (amends D-041) |
 | [D-082](adr/0082-uploads-finish-without-the-page.md) | Uploads finish and publish without the page |
 | [D-083](adr/0083-user-management.md) | User management and timed suspensions (amends D-029, D-043) |
+| [D-084](adr/0084-track-stats.md) | Public like and play counts on tracks (amends D-042) |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 

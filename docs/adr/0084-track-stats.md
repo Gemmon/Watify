@@ -2,7 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-16
-- Decided by: the owner (scope). Implementation details for review.
+- Decided by: the owner (scope on 2026-12-16; implementation, including the one site-wide
+  lock, approved on 2026-12-17)
 - Amends: [D-042](0042-likes-and-listen-events.md)
 - Log: [decisions log](../decisions-log.md)
 
@@ -28,10 +29,12 @@ the page size.
 ## Consequences
 
 Like changes, the database phase of account erasure and the recount share a transaction
-advisory lock. They take it before row locks, and the recount takes its snapshot in a
-separate statement after acquiring it. Writers pin track parents before changing their
+advisory lock. They take it before row locks. The recount counts plays first, without the
+lock (likes never touch the listen tables), then takes the lock and snapshots the likes in
+a separate statement, so likes wait only for that short part. Writers pin track parents before changing their
 likes or stats. A hard track deletion cascades both and can proceed once the pins clear.
-Account erasure and draft discard acquire the user row before owned track rows.
+Account erasure and draft discard acquire the user row before owned track rows; erasure
+takes it FOR UPDATE, so a discard that already holds the user waits instead of deadlocking.
 The advisory lock can briefly queue writes across different tracks. The MVP's traffic and
 daily recount cadence fit this trade-off.
 
