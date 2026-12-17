@@ -408,7 +408,7 @@ function UploadRow({
               Retry
             </Button>
           )}
-          {!row.resultId && (
+          {!row.resultId && (row.closed || !row.detailsSaved) && (
             <Button
               type="button"
               variant="outline"

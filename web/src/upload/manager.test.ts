@@ -1,6 +1,6 @@
 import type { Transfer } from './transfer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setSession, signOut } from '../lib/session'
+import { clearSession, setSession, signOut } from '../lib/session'
 import {
   abandonUnsubmitted,
   cancelUpload,
@@ -494,5 +494,77 @@ describe('web upload manager', () => {
     expect(rows()).toEqual([])
     expect(saved.readSavedUpload).not.toHaveBeenCalled()
     expect(saved.removeOwnerUploads).toHaveBeenCalledWith('owner')
+  })
+
+  it('keeps saved uploads when the session ends without a sign-out and resumes them', async () => {
+    const transfer = heldTransfer()
+    send.mockReturnValueOnce(transfer.pending)
+    pickAudio(file())
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledOnce()
+    })
+    const signal = (send.mock.calls[0]?.[0] as { signal: AbortSignal }).signal
+    // A refresh that fails offline clears the session; nobody signed out.
+    clearSession()
+    expect(signal.aborted).toBe(true)
+    expect(rows()).toEqual([])
+    expect(saved.removeOwnerUploads).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+    saved.canResumeUploads.mockReturnValue(true)
+    saved.ownerUploadIds.mockResolvedValue([])
+    setSession(ownerToken(), 900)
+    await vi.waitFor(() => {
+      expect(saved.ownerUploadIds).toHaveBeenCalledWith('owner')
+    })
+    expect(saved.removeOwnerUploads).not.toHaveBeenCalled()
+    transfer.release()
+  })
+
+  it('forgets a paused owner’s saved uploads when another user signs in', async () => {
+    saved.canResumeUploads.mockReturnValue(true)
+    saved.ownerUploadIds.mockResolvedValue([])
+    clearSession()
+    expect(saved.removeOwnerUploads).not.toHaveBeenCalled()
+    setSession(ownerToken('next'), 900)
+    await vi.waitFor(() => {
+      expect(saved.removeOwnerUploads).toHaveBeenCalledWith('owner')
+    })
+  })
+
+  it('shows an upload that the server already took instead of hiding it on cancel', async () => {
+    const saving = heldTransfer()
+    api.updateTrack.mockReturnValueOnce(saving.pending)
+    pickAudio(file())
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledOnce()
+      expect(first()?.sending).toBe(false)
+    })
+    submitSingle()
+    await vi.waitFor(() => {
+      expect(api.updateTrack).toHaveBeenCalledOnce()
+    })
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 409 }))
+    await cancelUpload(row(0).id)
+    expect(rows()).toHaveLength(1)
+    expect(first()).toMatchObject({
+      resultId: 'draft',
+      closed: true,
+      notice: 'This upload already finished. View track status.',
+    })
+    saving.release()
+  })
+
+  it('offers no Cancel once the details are saved', async () => {
+    const transfer = heldTransfer()
+    send.mockReturnValueOnce(transfer.pending)
+    pickAudio(file())
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledOnce()
+    })
+    submitSingle()
+    await vi.waitFor(() => {
+      expect(first()?.detailsSaved).toBe(true)
+    })
+    transfer.release()
   })
 })
