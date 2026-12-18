@@ -204,3 +204,5 @@ Decisions: D-096
 ## Done
 
 One line per finished row, in the shape of the AGENTS.md closing comment (`done:` / `worker:` / `commit:`).
+
+- A2 — done: version from the tag (scripts/version-from-tag.sh, 31 cases) and release signing from the four ANDROID_RELEASE_* variables in app/build.gradle.kts; unsigned assembleRelease builds and android-v1.2.3 gives versionCode 10203 / versionName 1.2.3, but the signed check with a throwaway keystore waits on the human (the guardrail hook refuses an agent-made .p12) and CI waits on a push · worker: claude-code · claude-opus-5-5 · high · commit: f4fcc51
