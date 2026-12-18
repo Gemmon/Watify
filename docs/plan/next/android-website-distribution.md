@@ -4,16 +4,16 @@
 - Done when: pushing a tag `android-v<X.Y.Z>` builds an APK signed with Watify's own key, puts it and its version manifest in R2, and nothing else; an Android phone that opens the web for the first time lands on `/download`, which offers that version with its size, SHA-256 and the signing certificate's fingerprint, and "Continue in the browser" opens the page that was asked for and is remembered; iPhone, desktop and crawlers are never sent there; an installed app that is older than the manifest says "Update available" at start and opens the download; the docs and decisions below say so, and D-096 is accepted.
 - Worker: per issue, see [the split](../android-website-distribution-split.md): claude-opus-5-5 · high for signing, the release workflow and the API endpoint; claude-sonnet-5-5 for the web page, the app prompt and the docs; the owner for the key.
 - Depends on: `main` at 97b7b54 or newer. #43 (Maestro) stays the check before a release, as it was for Play.
-- Decision: D-096, [proposed](../../adr/0096-android-distribution-from-the-website.md). It supersedes the distribution part of D-025 and the Android line of D-027 (§ 9).
+- Decision: D-096, [accepted by the owner on 2026-12-18](../../adr/0096-android-distribution-from-the-website.md). It supersedes the distribution part of D-025 and the Android line of D-027 (§ 9).
 
-Every point the owner still has to decide is marked **Open for the owner:** with a recommendation. The list is repeated at the end.
+The owner answered every open point on 2026-12-18. Each is marked **Decided (owner, 2026-12-18):** where it comes up, and the list is repeated at the end.
 
 ## 1. Scope: what changes and what stays
 
 What changes:
 
 - Distribution: an APK from Watify's own R2 storage, offered on the web's `/download` page, instead of an AAB on Play's internal testing track.
-- Signing: Watify's own release key, kept by the owner (§ 2), instead of Play App Signing with an upload key.
+- Signing: Watify's own release key, held by the owner and JJaneq (§ 2), instead of Play App Signing with an upload key.
 - Updates: the app checks the latest version itself (§ 8), because nothing updates a sideloaded app.
 
 What stays:
@@ -31,22 +31,22 @@ Without Play App Signing, the key that signs the APK is the app's identity. Andr
 Steps, done by the owner on their own machine, never by an agent:
 
 1. Create a PKCS12 keystore with one RSA 4096 key, validity at least 30 years, with `keytool -genkeypair` (JDK). Alias `watify-release`. Store and key use the same password (PKCS12 does not keep two).
-2. Back it up offline before anything else: two copies (for example an encrypted USB stick and the owner's password manager as an attachment), with the password stored separately from the file. Write in the owner's own notes where the copies are; the repo never says where.
+2. Back it up offline before anything else, in two places: the owner's offline copy (for example an encrypted USB stick, or the owner's password manager as an attachment) and JJaneq's offline copy. The owner gives JJaneq the copy in person or through an end-to-end-encrypted channel, never through GitHub, chat or email in plain text, and the password travels by a different way than the file. Each keeps the password separately from the file. Each writes in their own notes where their copy is; the repo never says where.
 3. Store it as repository secrets (names only here, never values):
    - `ANDROID_RELEASE_KEYSTORE_BASE64`: the keystore file, base64.
    - `ANDROID_RELEASE_KEYSTORE_PASSWORD`
    - `ANDROID_RELEASE_KEY_ALIAS`
    - `ANDROID_RELEASE_KEY_PASSWORD` (the same value as the store password with PKCS12; kept as its own secret so a JKS keystore also works).
-   The four `ANDROID_UPLOAD_*` names planned in #39 and `PLAY_SERVICE_ACCOUNT_JSON` are not created.
+   The CI secret is the third place the key lives, and the only working copy outside the two offline ones. The four `ANDROID_UPLOAD_*` names planned in #39 and `PLAY_SERVICE_ACCOUNT_JSON` are not created.
 4. Print the certificate's SHA-256 fingerprint (`keytool -list -v`, or `apksigner verify --print-certs` on a signed APK) and commit it to `android/release-cert.sha256` (one line, uppercase hex with colons). A fingerprint is public by design: it is what users compare with.
 
 The fingerprint is then published in three places: on `/download` (§ 7), in the version manifest (§ 5), and in `web/public/.well-known/assetlinks.json` (§ 7), which today does not exist, so the `autoVerify` app link for shared playlists (D-087) cannot verify on any device.
 
 If Play comes back later, Play App Signing can take an existing key ("use my own key", exported with Google's PEPK tool). Keeping this key then keeps the update path for everyone who installed from the website.
 
-**Open for the owner:** who else holds a copy of the key. Recommendation: the owner only, plus the two offline backups; the CI secret is the only working copy outside them.
+**Decided (owner, 2026-12-18):** the key is held by the owner and JJaneq (GitHub `JJaneq`, a team member), each with an offline copy, plus the CI secret. This differs from the recommendation (the owner only), and it means that a second person can still sign an update when the owner cannot. Either of them may rotate the CI secrets or revoke access to the key's copies, and each tells the other when they do; only the two of them hold the key, so nobody else is given a copy without a new decision.
 
-**Open for the owner:** a tag ruleset so that only the owner (and admins) can create `android-v*` tags, since a tag is what publishes. Recommendation: yes, a repository ruleset on tags `android-v*`, restricted to admins. It is a settings change only the owner can make.
+**Decided (owner, 2026-12-18):** yes, a repository ruleset on tags `android-v*`, so that only admins can create them, since a tag is what publishes. It is a settings change only the owner can make.
 
 ## 3. Version numbers and the release build in Gradle
 
@@ -89,9 +89,9 @@ Older APKs stay under their `app/android/<versionCode>/` prefix (6.6 MB each; R2
 
 Sentry: D-028 plans Sentry in the Android app, but the app has no Sentry SDK today (no reference in `android/`, checked 2026-12-18), so there is nothing to send a mapping file to. The mapping goes to R2 as above; when the Android SDK lands, its issue adds `sentry-cli` upload to this workflow.
 
-**Open for the owner:** release notes in English only, or in all five languages (D-091). Recommendation: English only, from the tag message, like the legal texts. Five translations per release would make every release wait on translations, and the notes are a few lines.
+**Decided (owner, 2026-12-18):** release notes in English only, from the tag message, like the legal texts (not in all five languages of D-091). Five translations per release would make every release wait on translations, and the notes are a few lines.
 
-**Open for the owner:** reuse the existing R2 keys in the release workflow, or create a second R2 API token for it. Recommendation: reuse them. R2 tokens are scoped to buckets, not to prefixes, so a second token for `watify-media` would have the same reach and add one more secret to rotate.
+**Decided (owner, 2026-12-18):** the release workflow reuses the existing `R2_*` secrets; no second token. R2 tokens are scoped to buckets, not to prefixes, so a second token for `watify-media` would have the same reach and add one more secret to rotate.
 
 ## 5. How the web and the app learn the latest version
 
@@ -107,9 +107,9 @@ Two ways were weighed.
 - For: no new bucket, no public object, nothing outside the S3 API, the same adapter (`watify/storage.py`) and the same SeaweedFS in local runs and CI; one place that decides what "latest" is, where a minimum supported version can be added later; the web and the app already have generated clients for the API.
 - Against: needs the API up (an app that cannot reach the API cannot play anything either); one more public endpoint to rate-limit; an API change, so `openapi.json` and both clients are regenerated (AGENTS.md).
 
-**Recommendation: (b).** It keeps every rule of D-006 and D-016 as they are (one private bucket, every read presigned), and the one cost, needing the API, does not matter for an app that needs the API for everything else. **Open for the owner:** (a) or (b).
+**Decided (owner, 2026-12-18): (b).** It keeps every rule of D-006 and D-016 as they are (one private bucket, every read presigned), and the one cost, needing the API, does not matter for an app that needs the API for everything else.
 
-## 6. The API endpoint (if (b))
+## 6. The API endpoint
 
 - `GET /app/android` (no account needed): reads `app/android/latest.json` through `Storage`, keeps it in memory for 60 s, and answers `AndroidRelease`: every manifest field except `apk_key` and `commit`, plus `download_url` (a presigned GET of the APK, 1 hour, like stream URLs, D-018) and `download_expires_at`. No manifest: 404 problem `no-android-release`. A manifest that does not parse: 503 problem, logged, never a 500 with the content.
 - `GET /app/android/apk`: a 302 to a fresh presigned URL of the current APK. It is the stable link that `/download` and the app open, and that can be shared; the Pages proxy passes redirects back without following them (`web/functions/api/[[path]].ts`), so the browser downloads from R2 directly and no APK bytes pass through the proxy (D-023).
@@ -122,7 +122,7 @@ Two ways were weighed.
 
 **Who is sent to `/download`.** An Android phone: `navigator.userAgentData.mobile` with platform `Android` where the browser offers User-Agent Client Hints, otherwise a user agent with both `Android` and `Mobile` (Android tablets' Chrome leaves out `Mobile`). The check runs in the browser only; the static Pages build has no server that could read the `Sec-CH-UA-Platform` header (and Chrome sends that one only on request).
 
-**Open for the owner:** tablets. Recommendation: phones only. The owner asked about phones; the app's layouts are made and tested for phones (the LG-M250); the web works well on a large screen. A tablet user still finds the app through the footer link.
+**Decided (owner, 2026-12-18):** phones only, no tablets. The owner asked about phones; the app's layouts are made and tested for phones (the LG-M250); the web works well on a large screen. A tablet user still finds the app through the footer link.
 
 **Who is never sent there:**
 
@@ -135,7 +135,7 @@ Two ways were weighed.
 
 **The choice is remembered** in `localStorage` under `watify.android-download` (`browser` or `app`), on the device, without an account, like the theme and the playback speed. "Continue in the browser" stores `browser` and goes to `next` (or `/`). "Download the app" stores `app` and starts the download; the page stays, with the install steps. Either choice ends the redirect for good on that browser. Clearing site data brings the page back once, which is acceptable.
 
-**Open for the owner:** ask again after some time (for example after 90 days, or when a new major version comes out) or never. Recommendation: never; the footer link is always there, and a page that comes back feels like an advert.
+**Decided (owner, 2026-12-18):** never ask again after "Continue in the browser" (not after 90 days, not at a new major version); the footer link is always there, and a page that comes back feels like an advert.
 
 **The `/download` page** (a route `web/src/routes/download.tsx`, every text in the five locale files, D-091):
 
@@ -171,16 +171,16 @@ Opening the browser (V4) instead of downloading inside the app keeps the app fre
 
 Strings in English, Polish, French, German and Spanish (M3, S15); `check-literals.sh` passes. Tests with MockWebServer and the fake stores: newer version shows the dialog, same or older does not, a too-high `min_sdk` does not, a failure shows nothing and does not retry before 24 hours, "Later" hides that version for 7 days and not a newer one.
 
-**Open for the owner:** send the app's version with every API request (`X-Client-Version: <versionCode>` next to S1's `X-Client: android`), so the API logs show which versions are still in use before a field is removed. Recommendation: yes. Sideloaded apps update only when their users tap "Download", so old versions will stay in use longer than on Play, and android.md's open question ("how long the API keeps fields that old app versions still read") then has an answer from data. It is one interceptor and one more rule in S.
+**Decided (owner, 2026-12-18):** yes, the app sends its version with every API request (`X-Client-Version: <versionCode>` next to S1's `X-Client: android`), so the API logs show which versions are still in use before a field is removed. Sideloaded apps update only when their users tap "Download", so old versions will stay in use longer than on Play, and android.md's open question ("how long the API keeps fields that old app versions still read") then has an answer from data. It is one interceptor and one more rule in S.
 
 ## 9. Docs and decisions to change
 
-When D-096 is accepted:
+D-096 is accepted (2026-12-18); these follow:
 
 - D-025 ([ADR 0025](../../adr/0025-android-stack-details.md) and its log row): the clause "distribution through Google Play internal testing" is superseded by D-096, and "the target SDK Google Play requires at release time" reads "the newest stable target SDK at release time". Its alternative "Firebase App Distribution instead of Play internal testing" and its consequence "Play Console needs the foreground-service declaration, Data safety form, UGC declaration and an account-deletion URL (owner task)" get a note: no longer applies while Play is dropped. D-025 stays `accepted` with an "Amended" line naming D-096, like D-068 amended it.
 - D-027 ([ADR 0027](../../adr/0027-ci-cd-github-actions.md)): "signed AAB to Play internal testing on version tags" reads "signed APK and version manifest to R2 on version tags (D-096)".
-- D-096 itself: status `accepted`, with the owner's answers to the open points.
-- [android.md](../../mobile/android.md): the Stack row "Distribution" (APK from the website, D-096) and "SDK levels"; the "Google Play requirements checklist" becomes "Store and safety checklist": the UGC rows (report, block, terms, filter, contact, account deletion in the app and on the web, takedown) stay as Watify's own rules; the Play Console rows (Data safety form, foreground-service declarations in Play Console) are marked not applicable while Play is dropped; the manifest rows (`mediaPlayback`, `dataSync`, `POST_NOTIFICATIONS`) stay, since Android enforces them on every install; the paragraph "Owner steps in Play Console (#39)" goes. "Release flow" is rewritten from § 4 (diagram, trigger, secret names, the key and its backup, the Maestro run before a release). The open question about old app versions points at § 8's version header if accepted.
+- D-096 itself: status `accepted`, with the owner's answers to the points that were open (done with this decision).
+- [android.md](../../mobile/android.md): the Stack row "Distribution" (APK from the website, D-096) and "SDK levels"; the "Google Play requirements checklist" becomes "Store and safety checklist": the UGC rows (report, block, terms, filter, contact, account deletion in the app and on the web, takedown) stay as Watify's own rules; the Play Console rows (Data safety form, foreground-service declarations in Play Console) are marked not applicable while Play is dropped; the manifest rows (`mediaPlayback`, `dataSync`, `POST_NOTIFICATIONS`) stay, since Android enforces them on every install; the paragraph "Owner steps in Play Console (#39)" goes. "Release flow" is rewritten from § 4 (diagram, trigger, secret names, the key and its backup, the Maestro run before a release). The open question about old app versions points at § 8's version header.
 - [android-contract.md](../../mobile/android-contract.md): section V (§ 8), written by the app issue.
 - [architecture/overview.md](../../architecture/overview.md): the "Google Play internal testing" node and the "Google Play Console" row become "APK in R2, offered on `/download`".
 - [plan.md](../../../plan.md): the Android row of "Architecture at a glance", the store-tasks line of § 12, the Android release line of § 14, the beta checklist line of § 15, the M3 milestone and the risk about new Play accounts, each with "(replaced by D-096)" rather than rewritten, since plan.md is the MVP plan of record.
@@ -209,9 +209,19 @@ The team's part ends with a release that a person installs:
 
 What Play Protect showed goes into the `/download` copy if it differs from § 7.
 
+## 12. Registering the app with Google (owner)
+
+Before the first release reaches anyone outside the team (before step 4 of § 11 turns the redirect on), the owner registers Watify with Google's developer verification, as the Risks section says it is expected from 2027. Steps, done by the owner:
+
+1. Sign up for an Android Developer Console account (a full distribution account as an individual: $25, a government-issued photo ID, a proof of address and a verified phone and email), after § 2 has made the key.
+2. Register the package name `app.watify` with the SHA-256 fingerprint in `android/release-cert.sha256`; the console asks for an APK signed with the release key as proof (a build from A2 signed locally with the key is enough; it does not have to be a published release).
+3. Write in the issue that the console shows `Registered`, and read the pages in the Risks section again: if Google has since set a date or changed the rules for apps installed from a website, the plan changes with a note here.
+
+The console also has an API for registration (the Android Developer Console API). Using it in the release workflow is not planned; it is a later issue if the key ever changes.
+
 ## Order
 
-§ 2 (owner) can start at once and blocks only what must run with the real key. § 3 and § 6 can be built in parallel; § 4 needs § 3; § 7 and § 8 need § 6's generated clients; § 9 comes once D-096 is accepted, and the GitHub edits of § 10 with it; § 11 is last.
+§ 2 (owner) can start at once and blocks only what must run with the real key; § 12 (owner) follows § 2 and comes before § 11. § 3 and § 6 can be built in parallel; § 4 needs § 3; § 7 and § 8 need § 6's generated clients; § 9 comes once D-096 is accepted, and the GitHub edits of § 10 with it; § 11 is last.
 
 ## Checks
 
@@ -227,9 +237,16 @@ On this Windows machine `npx -y pnpm@12.26.0` stands in for `corepack pnpm`, and
 ## Risks
 
 - **Sideloading friction.** Each user allows their browser to install unknown apps once, and Play Protect may warn. Some people stop there. The page explains both in plain words, and the web keeps working for anyone who stops.
-- **Play Protect.** It can flag an unknown app more strongly, or in rare cases block it, especially a new key with few installs. If it blocks installs, the options are registering the app with Google's developer verification for sideloaded apps, or bringing Play back; both are a new decision. Google has announced developer verification for apps installed outside Play on certified Android devices, starting in some countries in 2026; whether and when it applies to Watify's users was not researched and is **unconfirmed**. It is the largest open risk of this plan; the issue for § 11 checks the current state before the first release.
+- **Play Protect.** It can flag an unknown app more strongly, or in rare cases block it, especially a new key with few installs. If it blocks installs, the option is bringing Play back, which is a new decision.
+- **Google's developer verification (checked 2026-12-18).** Read on Google's own pages on 2026-12-18: [developer.android.com/developer-verification](https://developer.android.com/developer-verification), its [guides](https://developer.android.com/developer-verification/guides.md.txt), [FAQ](https://developer.android.com/developer-verification/guides/faq.md.txt), [Android Developer Console](https://developer.android.com/developer-verification/guides/android-developer-console.md.txt), [full distribution](https://developer.android.com/developer-verification/guides/full-distribution) and [limited distribution](https://developer.android.com/developer-verification/guides/limited-distribution.md.txt) pages. Not read: the Google blog posts and the Help Center pages on support.google.com (only their titles came up in a search).
+  - The rule: "Android requires all apps to be registered by verified developers for users to install them on certified Android devices", Android 8 (API 26) and newer, "regardless of your app's download source". Watify's `minSdk` is 26, so every certified phone it supports is inside the rule once it is enforced.
+  - When and where: enforcement began on 2026-09-30 in Brazil, Indonesia, Singapore and Thailand, and checks installs from the listed stores only (Google Play, Honor, OPPO, Samsung Galaxy Store, Transsion Palm Store, vivo, Xiaomi GetApps). The FAQ (updated 2026-07-15) says of an app that users sideload from a website: "these new verification requirements won't apply to your app yet", and "we still recommend that you plan to complete your verification before the global rollout begins in 2027". No exact date for 2027 is given. So today it does not apply to an APK from Watify's website, outside those four countries or inside them.
+  - What it asks of Watify: a developer account in the Android Developer Console ("Distribute exclusively outside Google Play"), with the package name `app.watify` registered against the SHA-256 fingerprint of the release key; for a package name already in use, the console asks for an APK signed with the key as proof. "If you lose your signing key you won't be able to register your packages", which adds to § 2.
+  - Cost: the full distribution account is $25, with identity verification: an individual gives a government-issued photo ID, a proof of address, and an email and phone number verified by a one-time code ("about 10 minutes"); an organization also needs a D-U-N-S number and a website verified in Google Search Console. The limited distribution account for students and hobbyists is free and needs no government ID (a Google Account with 2-step verification and a payments profile), but "share apps with up to 50 devices", which does not fit an app for up to 1,000 users, so it is not an option for Watify beyond the first test phones.
+  - If the developer is not verified: the user's phone does not install the app until the user turns on the "advanced flow", a one-time setup (developer mode, a check that nobody is coaching them, a restart, a one-day wait, biometric or PIN, then "for 7 days or indefinitely"); after that the user "will still see a warning that the app is from an unverified developer" and taps "Install Anyway". "Unregistered apps can only be installed or updated when the advanced flow is enabled or by using ADB", so updates fail when it is off. That would end the page's three install steps for most users.
+  - So it is not a blocker now and is expected to be one from 2027: Watify registers the package name before the first release reaches users outside the team (§ 12), which makes the install work as it does today.
 - **Old versions.** Nobody is forced to update, so old apps stay in use. The API's expand-then-contract rule (AGENTS.md) now has to hold across app versions for longer; the version header (§ 8, open) shows how long.
-- **Key loss or leak.** Loss forces every user to uninstall; a leak lets someone sign a fake update (it still has to reach the user, through our download or a lookalike site). Two offline backups, the secret only in CI, the fingerprint on the page and checked in the workflow.
+- **Key loss or leak.** Loss forces every user to uninstall; a leak lets someone sign a fake update (it still has to reach the user, through our download or a lookalike site). Two offline copies (the owner's and JJaneq's), the secret in CI, the fingerprint on the page and checked in the workflow.
 - **The API decides what users download** (with (b)). A wrong manifest in R2 would offer a wrong file; only the workflow writes `app/android/`, and the app's update still needs the same signing key, so Android refuses a foreign APK as an update.
 - **One APK for every phone.** 6.6 MB with all densities and languages, against Play's split APKs; it does not matter at this size.
 - **Licensing (D-005):** unchanged, see § 1. Bundled fonts are OFL (`android/licenses/`), which allows redistribution with the licence text.
@@ -238,14 +255,15 @@ On this Windows machine `npx -y pnpm@12.26.0` stands in for `corepack pnpm`, and
 
 Google Play in any form; an iOS app; F-Droid or other stores; installing updates inside the app (`REQUEST_INSTALL_PACKAGES`); forced or minimum-version updates; QR codes on the desktop page; delta updates; signing with more than one key (key rotation with APK signature scheme v3 lineage, if the key ever has to change on purpose, is its own decision).
 
-## Open for the owner
+## Decided (owner, 2026-12-18)
 
-1. (§ 5) Where the clients learn the latest version: **(b) an API endpoint over the private bucket**, recommended, or (a) a public bucket.
-2. (§ 7) Tablets: **phones only**, recommended.
-3. (§ 7) Ask again after a while: **never**, recommended; the footer link stays.
-4. (§ 4) Release notes: **English only**, from the tag message, recommended.
-5. (§ 4) R2 keys for the release workflow: **reuse the existing ones**, recommended.
-6. (§ 2) Who holds the key: **the owner only**, plus two offline backups, recommended.
-7. (§ 2) A tag ruleset for `android-v*`: **yes, admins only**, recommended.
-8. (§ 8) The app sends its version with every request: **yes**, recommended.
-9. (§ 10) #39 closed as not planned, #48 rewritten in place, #53 kept with one line changed: **as described**, recommended.
+1. D-096 is accepted.
+2. (§ 5) Where the clients learn the latest version: **(b) an API endpoint over the private bucket**, with presigned URLs.
+3. (§ 7) Tablets: **phones only**; tablets reach `/download` through the footer link.
+4. (§ 7) Ask again after a while: **never**; the footer link stays.
+5. (§ 4) Release notes: **English only**, from the tag message.
+6. (§ 4) R2 keys for the release workflow: **reuse the existing `R2_*` secrets**.
+7. (§ 2) Who holds the key: **the owner and JJaneq**, each with an offline copy, plus the CI secret (the recommendation was the owner only).
+8. (§ 2) A tag ruleset for `android-v*`: **yes, admins only**.
+9. (§ 8) The app sends its version with every request: **yes**, `X-Client-Version`.
+10. (§ 10) #39 closed as not planned, #48 rewritten in place as A4, #53 kept with one line changed: **yes, as described**.

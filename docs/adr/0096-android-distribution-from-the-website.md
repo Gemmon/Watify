@@ -1,8 +1,8 @@
 # D-096. The Android app is downloaded from Watify's website, not from Google Play
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-18
-- Decided by: the owner (direction, 2026-12-18); details pending review
+- Decided by: the owner, 2026-12-18
 - Log: [decisions log](../decisions-log.md)
 - Plan: [Android app from the website](../plan/next/android-website-distribution.md)
 
@@ -16,13 +16,13 @@ The Android app is distributed from Watify's own website. Google Play is dropped
 
 - **Download page.** The web client sends an Android phone, on its first page load, to `/download`, which offers "Download the app" and "Continue in the browser". The choice is remembered on the device, and "Continue in the browser" opens the page that was asked for. iPhone and desktop are never sent there (there is no iOS app, D-004), and neither are crawlers. A footer link reaches the page at any time.
 - **Storage.** The APK and a small version manifest live in R2 under `app/android/`, written and read only through the S3 API (D-006).
-- **Signing.** The APK is signed with Watify's own release key, created and backed up offline by the owner and kept in CI only as repository secrets. Its certificate fingerprint is published on the download page.
+- **Signing.** The APK is signed with Watify's own release key, created by the owner, kept offline by the owner and by JJaneq (a team member), and in CI as repository secrets. Its certificate fingerprint is published on the download page.
 - **Releases.** A tag `android-v<X.Y.Z>` builds the signed APK and uploads it, then the manifest, to R2; a failed run changes nothing users see.
 - **Updates.** At start the app checks the latest released version and, if it is newer, shows "Update available" and opens the download. The update is never forced.
 
 This supersedes, in D-025, the clause "distribution through Google Play internal testing" (and with it the alternative "Firebase App Distribution instead of Play internal testing" and the consequence "Play Console needs the foreground-service declaration, Data safety form, UGC declaration and an account-deletion URL (owner task)"), and, in D-027, the sentence part "signed AAB to Play internal testing on version tags". The rest of D-025 and D-027 stays. D-029's safety rules stay for every client, store or no store.
 
-Details still open for the owner's review, each with a recommendation, are listed at the end of the plan: whether the clients learn the latest version from an API endpoint over the private bucket (recommended) or from a public bucket; phones only or tablets too (phones only recommended); release notes in English only (recommended); and five smaller points.
+The owner settled the details on 2026-12-18, and the plan lists each: the clients learn the latest version from an API endpoint over the private bucket, with presigned URLs; the redirect is for phones only, and nobody is asked again after "Continue in the browser"; release notes are in English only, from the tag message; the release workflow reuses the existing `R2_*` secrets; only admins can create `android-v*` tags; the app sends its version in an `X-Client-Version` header; #39 is closed as not planned, #48 is rewritten in place, #53 is kept with one line changed.
 
 ## Reason
 
@@ -38,8 +38,8 @@ Play blocks the Android release on several owner steps with a store and its form
 
 ## Consequences
 
-- The owner holds the only key that can update the app. Losing it means every user uninstalls to update; the plan sets two offline backups.
-- Users must allow their browser to install unknown apps once, and Play Protect may warn about an app from outside Play. Google's announced developer verification for apps installed outside Play is the largest open risk; its reach for Watify's users is **unconfirmed**.
+- The owner and JJaneq hold the only key that can update the app, each with an offline copy, plus the CI secret. Losing every copy means every user uninstalls to update; the key is handed over only in person or through an end-to-end-encrypted channel.
+- Users must allow their browser to install unknown apps once, and Play Protect may warn about an app from outside Play. Google's developer verification (checked 2026-12-18) does not yet apply to an APK installed from a website, and is to reach all certified phones in 2027; the owner registers `app.watify` with the release key's fingerprint before the first release reaches people outside the team (plan § 12).
 - Old app versions stay in use longer, because updates are not automatic; the API's backward-compatibility rule has to hold across app versions for longer.
 - #39 is closed as not planned, #48 is rewritten for R2, and #53 keeps its checklist with the Android line changed.
 - `android.md`'s Play checklist becomes a store-and-safety checklist; D-005 is unchanged (the app holds no Essentia code or weights).

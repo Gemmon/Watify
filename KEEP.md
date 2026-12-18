@@ -55,6 +55,7 @@ found: curl at /usr/bin/curl
 - `sh ./verify` check 3 accepts only `accepted` or `superseded by D-###` in the decisions log, so a branch that adds a `proposed` decision (D-096 on `plan/android-website-distribution`) passes 7 of 8 until the owner accepts it · source: verify:90 · how: ran
 - The Android app has no Sentry SDK yet (no `sentry` in `android/` Gradle or Kotlin files), although D-028 plans Sentry for Android · source: android/app/build.gradle.kts:1 · how: ran
 - On Windows (Node 22.14) `keep-check.mjs` always stops with `"KEEP.md" changed. Run this again.`: `lstat` gives `dev` 0 and `fstat` the real volume number for the same file, so its `dev` comparison never matches; the findings were checked by eye · source: .agents/skills/keep/scripts/keep-check.mjs:248 · how: ran
+- With D-096 `accepted` in the log, `sh ./verify` passes all 8 checks on `plan/android-website-distribution`, so the 7-of-8 finding above holds only while D-096 is `proposed` · source: verify:90 · how: ran
 
 ## Receipts
 
@@ -193,4 +194,11 @@ command: grep -n "Sentry" android -r --include=*.kts --include=*.toml --include=
 command: node -e "...lstatSync('KEEP.md',{bigint:true}) ... fstatSync(fd,{bigint:true}); console.log(s.ino,f.ino,s.dev,f.dev,s.nlink,f.nlink)"
 ```
 1688849861929761n 1688849861929761n 0n 3836263179n 1n 1n
+```
+
+command: sh ./verify (on plan/android-website-distribution with D-096 accepted, excerpt, lines copied as printed)
+```
+PASS 3 decisions log rows have reasons, none pending, each links an ADR with Decision + Reason
+PASS 7 every relative Markdown link resolves
+verify: PASS (all 8 checks)
 ```
