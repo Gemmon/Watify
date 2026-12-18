@@ -70,6 +70,9 @@ android {
         unitTests.isReturnDefaultValues = true
         // For the tests against a running API (package app.watify.live, see README).
         unitTests.all { test ->
+            // Numbers and dates follow the system language (D-091); the tests expect English on every machine.
+            listOf("user.language", "user.language.format").forEach { test.systemProperty(it, "en") }
+            listOf("user.country", "user.country.format").forEach { test.systemProperty(it, "US") }
             listOf("watify.live", "watify.live.container").forEach { name ->
                 providers.gradleProperty(name).orNull?.let { test.systemProperty(name, it) }
             }
