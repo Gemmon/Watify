@@ -37,6 +37,10 @@ data class FollowsRoute(val userId: String, val list: FollowList)
 @Serializable
 data object BlockedRoute
 
+/** The reports the signed-in user filed (C7). */
+@Serializable
+data object MyReportsRoute
+
 @Serializable
 data class TrackRoute(val id: String)
 

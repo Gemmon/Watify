@@ -94,6 +94,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - C4. Blocking a user asks first, then leaves their screen and removes their tracks and comments from what is shown.
 - C5. Sending `null` clears a bio, an avatar or a correction. A field that did not change is left out.
 - C6. Deleting the account needs the password and a confirmation, then ends the session.
+- C7. Settings, next to the blocked people, has "My reports" for a signed-in user (D-083): a screen of its own with a back arrow (M1), read from `GET /me/reports` by `cursor` (L1 to L3). Each report shows the type of its target and its label, or "Content unavailable" when the caller may no longer see the target, the date it was filed, and a coarse status: open, resolved with action taken, or resolved with no action (a resolved report without an outcome reads as no action, as on the web). Nothing else about the report is shown.
 
 ## M. Navigation
 

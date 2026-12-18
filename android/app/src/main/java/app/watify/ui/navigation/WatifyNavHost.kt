@@ -125,6 +125,8 @@ import app.watify.ui.safety.ReportSubject
 import app.watify.ui.safety.ReportViewModel
 import app.watify.ui.search.SearchScreen
 import app.watify.ui.search.SearchViewModel
+import app.watify.ui.settings.MyReportsScreen
+import app.watify.ui.settings.MyReportsViewModel
 import app.watify.ui.settings.SettingsScreen
 import app.watify.ui.settings.SettingsViewModel
 import app.watify.ui.social.CommentsSection
@@ -483,6 +485,13 @@ private fun Screens(
                 canUnblock = true,
             )
         }
+        composable<MyReportsRoute> {
+            SignedInOnly(session, back)
+            MyReportsScreen(
+                viewModel = vm { MyReportsViewModel(translator) { cursor -> container.safetyRepository.myReports(cursor = cursor) } },
+                onBack = back,
+            )
+        }
         composable<NewPlaylistRoute> {
             val newVm = vm { NewPlaylistViewModel(container.playlistsRepository, container.accountRepository, translator) }
             NewPlaylistScreen(
@@ -534,6 +543,7 @@ private fun Screens(
                 translator = translator,
                 files = container.files,
                 onOpenBlocked = { navController.navigate(BlockedRoute) },
+                onOpenMyReports = { navController.navigate(MyReportsRoute) },
                 onOpenLegal = openLegal,
                 onForgotPassword = { navController.navigate(ForgotPasswordRoute) },
                 onBack = back,

@@ -88,6 +88,40 @@ class DefaultSafetyRepositoryTest {
         assertEquals("/users/${Fixtures.USER_ID}/block", server.seen.last().url.encodedPath)
     }
 
+    private fun myReport(id: String, type: String, state: String, outcome: String?, label: String?) =
+        """{"id":"$id","outcome":${outcome?.let { "\"$it\"" }},"state":"$state","submitted_at":"${Fixtures.AT}",""" +
+            """"target_label":${label?.let { "\"$it\"" }},"target_type":"$type"}"""
+
+    @Test
+    fun `my reports show the label, target, date and a coarse status`() = net {
+        val ids = listOf(Fixtures.TRACK_ID, Fixtures.COMMENT_ID, Fixtures.USER_ID, Fixtures.OWNER_ID)
+        val items = listOf(
+            myReport(ids[0], "track", "open", null, "Night drive"),
+            myReport(ids[1], "comment", "resolved", "action_taken", "Nice one"),
+            myReport(ids[2], "user", "resolved", "no_action", "Jan"),
+            myReport(ids[3], "playlist", "resolved", null, null),
+        )
+        server.answer = { Fixtures.json(200, """{"items":[${items.joinToString(",")}],"next_cursor":"c2"}""") }
+        val page = (safety.myReports(cursor = "c1") as ApiResult.Success).value
+        assertEquals("c2", page.next)
+        assertEquals(listOf(ReportTarget.Track, ReportTarget.Comment, ReportTarget.User, ReportTarget.Playlist), page.items.map { it.target })
+        assertEquals(
+            listOf(ReportStatus.Open, ReportStatus.ActionTaken, ReportStatus.NoAction, ReportStatus.NoAction),
+            page.items.map { it.status },
+        )
+        assertEquals(listOf("Night drive", "Nice one", "Jan", null), page.items.map { it.targetLabel })
+        assertEquals(ids, page.items.map { it.id })
+        assertEquals(java.time.Instant.parse(Fixtures.AT).toEpochMilli(), page.items.first().submittedAtMillis)
+        val sent = server.calls("GET", "/me/reports").single()
+        assertEquals("c1", sent.url.queryParameter("cursor"))
+    }
+
+    @Test
+    fun `a failed list of my reports is a failure`() = net {
+        server.answer = { Fixtures.empty(500) }
+        assertTrue(safety.myReports() is ApiResult.Failure)
+    }
+
     @Test
     fun `a failed block hides nothing`() = net {
         server.answer = { Fixtures.empty(404) }
