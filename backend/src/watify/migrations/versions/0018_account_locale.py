@@ -1,7 +1,7 @@
 """Store the optional account language (#117, D-086).
 
-Revision ID: 0017
-Revises: 0016
+Revision ID: 0018
+Revises: 0017 (0017_stream_bit_rate, #120: #120 merges first)
 Create Date: 2026-12-17
 """
 
@@ -10,8 +10,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0017"
-down_revision: str | Sequence[str] | None = "0016"
+revision: str = "0018"
+down_revision: str | Sequence[str] | None = "0017"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

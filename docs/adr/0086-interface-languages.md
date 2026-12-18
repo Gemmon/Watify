@@ -36,7 +36,7 @@ translations in the format its UI already reads.
 
 ## Consequences
 
-Migration 0017 adds the nullable locale without backfilling existing accounts. The
+Migration 0018 adds the nullable locale without backfilling existing accounts. The
 language picker lets users switch to English if translated wording is unclear.
 
 ## Sources
