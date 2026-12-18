@@ -2,60 +2,49 @@
 
 The values the web and Android clients share (#144). The web's [`index.css`](../../web/src/index.css) is the source (D-065); Android's [`ui/theme`](../../android/app/src/main/java/app/watify/ui/theme/) follows it. Change a value there first, then here, then on Android. The differences between the screens are in [android-web-audit.md](android-web-audit.md).
 
-State of the "Android now" columns: `dae84d4`, 2026-12-18, before any change. "Proposed" waits for the owner's approval. No Dynamic Color: the palette is Watify's own.
+No Dynamic Color: the palette is Watify's own. `ContrastTest` on Android checks the contrast of these pairs.
 
 ## Colours
 
-Contrast is the WCAG ratio on the background / on a surface. Text needs 4.5:1; icons, field edges and control fills need 3:1.
+Contrast is the WCAG ratio on the background / on a surface. Text needs 4.5:1; icons, field edges and control fills need 3:1. The values are the same on both clients; the last column is what Android had before #144 where it differed.
 
 ### Light
 
-| Web token | Web | Android now (M3 role) | Android now | Contrast now | Contrast of the web value | Match |
-|---|---|---|---|---|---|---|
-| `background` | `#f6f5fb` | `background` | `#F6F5FB` | – | – | yes |
-| `surface` | `#ffffff` | `surface` | `#FFFFFF` | – | – | yes |
-| `foreground` | `#1d1b33` | `onBackground`, `onSurface` | `#1D1B33` | – | – | yes |
-| `muted` | `#ecebf4` | `surfaceVariant` | `#ECEBF4` | – | – | yes |
-| `muted-foreground` | `#565176` | `onSurfaceVariant` | `#736D96` | **4.45** / 4.82 | 6.84 / 7.41 | **no** |
-| `border` | `#dbd8e8` | `outlineVariant` | `#DBD8E8` | decorative | decorative | yes |
-| `input` | `#857fa5` | `outline` | `#DBD8E8` | **1.29 / 1.40** | 3.47 / 3.77 | **no** |
-| `primary` (accent text) | `#9c5402` | `tertiary` | `#A65A02` | 4.74 / 5.14 | 5.26 / 5.70 | **no** |
-| `action` (fill) | `#ffae1f` | `primary` | `#D17600` | 3.07 / **3.33 as text** | 1.71 / 1.85: never text or a control's fill | **no** |
-| `action-foreground` | `#131224` | `onPrimary` | `#131224` | 5.53 on the fill | 9.94 on the fill | yes |
-| `danger` | `#b91c1c` | `error` | `#B91C1C` | 5.97 / 6.47 | the same | yes |
+| Web token | Value | Android (M3 role) | Contrast | Android before |
+|---|---|---|---|---|
+| `background` | `#f6f5fb` | `background` | – | |
+| `surface` | `#ffffff` | `surface` | – | |
+| `foreground` | `#1d1b33` | `onBackground`, `onSurface` | – | |
+| `muted` | `#ecebf4` | `surfaceVariant` | – | |
+| `muted-foreground` | `#565176` | `onSurfaceVariant` | 6.84 / 7.41 | `#736D96`, 4.45 / 4.82 |
+| `border` | `#dbd8e8` | `outlineVariant` | decorative | |
+| `input` | `#857fa5` | `outline` | 3.47 / 3.77 | `#DBD8E8`, 1.29 / 1.40 |
+| `primary` (accent text) | `#9c5402` | `primary` | 5.26 / 5.70 | `#A65A02`, as `tertiary` |
+| `action` (fill) | `#ffae1f` | `ColorScheme.action` | 1.71 / 1.85: never text or a thin control | `#D17600`, as `primary` |
+| `action-foreground` | `#131224` | `ColorScheme.onAction` | 9.94 on the fill | |
+| `danger` | `#b91c1c` | `error` | 5.97 / 6.47 | |
 
 ### Dark
 
-| Web token | Web | Android now (M3 role) | Android now | Contrast now | Contrast of the web value | Match |
-|---|---|---|---|---|---|---|
-| `background` | `#131224` | `background` | `#131224` | – | – | yes |
-| `surface` | `#1a182e` | `surface` | `#1D1B33` | – | – | **no** |
-| `foreground` | `#ecebf4` | `onBackground`, `onSurface` | `#F6F5FB` | – | – | **no** |
-| `muted` | `#2a2744` | `surfaceVariant` | `#2A2744` | – | – | yes |
-| `muted-foreground` | `#a5a0be` | `onSurfaceVariant` | `#9690B2` | 6.08 / 5.51 | 7.35 / 6.90 | **no** |
-| `border` | `#2a2744` | `outlineVariant` | `#2A2744` | decorative | decorative | yes |
-| `input` | `#7d77a0` | `outline` | `#3F3B5C` | **1.75 / 1.58** | 4.40 / 4.13 | **no** |
-| `primary` (accent text) | `#ffc24d` | `tertiary` | `#FFC24D` | 11.47 / 10.40 | 11.47 / 10.77 | yes |
-| `action` (fill) | `#ffae1f` | `primary` | `#FFAE1F` | 9.94 / 9.01 | 9.94 / 9.33 | yes |
-| `action-foreground` | `#131224` | `onPrimary` | `#131224` | 9.94 on the fill | the same | yes |
-| `danger` | `#f87171` | `error` | `#FCA5A5` | 9.71 / 8.80 | 6.66 / 6.25 | **no** |
+| Web token | Value | Android (M3 role) | Contrast | Android before |
+|---|---|---|---|---|
+| `background` | `#131224` | `background` | – | |
+| `surface` | `#1a182e` | `surface` | – | `#1D1B33` |
+| `foreground` | `#ecebf4` | `onBackground`, `onSurface` | – | `#F6F5FB` |
+| `muted` | `#2a2744` | `surfaceVariant` | – | |
+| `muted-foreground` | `#a5a0be` | `onSurfaceVariant` | 7.35 / 6.90 | `#9690B2` |
+| `border` | `#2a2744` | `outlineVariant` | decorative | |
+| `input` | `#7d77a0` | `outline` | 4.40 / 4.13 | `#3F3B5C`, 1.75 / 1.58 |
+| `primary` (accent text) | `#ffc24d` | `primary` | 11.47 / 10.77 | the same, as `tertiary` |
+| `action` (fill) | `#ffae1f` | `ColorScheme.action` | 9.94 / 9.33 | the same, as `primary` |
+| `action-foreground` | `#131224` | `ColorScheme.onAction` | 9.94 on the fill | |
+| `danger` | `#f87171` | `error` | 6.66 / 6.25 | `#FCA5A5` |
 
 `action-hover` (`#ffc24d`) has no Android role: a touch screen has no hover.
 
-### Proposed names on Android
+### Names on Android
 
-| Web token | M3 role or name | Used for |
-|---|---|---|
-| `primary` | `primary` | Accent text, and what Material colours by itself: text buttons, radios, checkboxes, sliders, progress |
-| `action`, `action-foreground` | `action`, `onAction` (own names beside the colour scheme) | Filled buttons, play buttons, the floating button, the avatar initial |
-| `input` | `outline` | Edges of fields and outlined buttons |
-| `border` | `outlineVariant` | Edges of cards, dividers |
-| `muted`, `muted-foreground` | `surfaceVariant`, `onSurfaceVariant` | Quiet fills and secondary text |
-| `danger` | `error` | Errors and destructive actions |
-
-On the web, `border` draws the edge of an outlined button, whose label identifies it. Material takes the edge from `outline`; Android's `SecondaryButton` should name `outlineVariant` itself.
-
-Colours outside the tokens now: the liked heart (`LikeButton.kt:57-58`), the drawer (`AppMenu.kt:183-190`), progress tracks (`MiniPlayer.kt:170`, `TrackScreen.kt:601`). Colours of the generated covers come from the track id on both clients and are not tokens. White signs on a dark veil over a cover stay as they are in both themes.
+M3 `primary` is the web's `primary`, because Material draws text buttons, radios, sliders and progress with it by itself. The fill of buttons is a name of its own, `action`, beside the colour scheme: use `ActionButton`, not Material's `Button`. An outlined button takes its edge from `outlineVariant` (web `border`): its label identifies it. Colours of the generated covers come from the track id on both clients and are not tokens. White signs on a dark veil over a cover are the same in both themes.
 
 ## Type
 
@@ -74,17 +63,16 @@ The scale stays Material's: the sizes used most are equal and the rest differ by
 
 ## Corners
 
-| Web class | px | Used for on the web | Android shape now | dp | Match |
-|---|---|---|---|---|---|
-| `rounded-sm` | 4 | 28 px playlist thumbnails | none | – | **no**, add |
-| `rounded-md` | 6 | – | `extraSmall`: also Material's text fields | 6 | fields **no**: the web has 12 |
-| `rounded-lg` | 8 | Covers of 40 to 80 px, menu entries | `small` | 8 | yes |
-| `rounded-xl` | 12 | Fields, menus, side menu entries, choices | `medium` | 12 | yes |
-| `rounded-2xl` | 16 | Cards, lists, dialogs, large covers | `large` | 16 | yes |
-| `rounded-3xl` | 24 | Hero panels | `extraLarge` | 24 | yes |
-| `rounded-full` | – | Buttons, chips, avatars | `CircleShape` | – | chips **no**: 8 |
+| Web class | px | Used for | Android shape | dp |
+|---|---|---|---|---|
+| `rounded-sm` | 4 | Playlist thumbnails of 28 | `Shapes.thumbnail` | 4 |
+| `rounded-lg` | 8 | Covers from 40 to 80 | `small` | 8 |
+| `rounded-xl` | 12 | Fields, menus, side menu entries, choices | `medium`, and `extraSmall`, which Material takes for fields and menus | 12 |
+| `rounded-2xl` | 16 | Cards, lists, dialogs, large covers | `large` | 16 |
+| `rounded-3xl` | 24 | Hero panels | `extraLarge` | 24 |
+| `rounded-full` | – | Buttons, chips, avatars | `CircleShape` | – |
 
-**Covers by size:** up to 32: 4. From 40 to 80: 8. From 120: 16. Exceptions now: home cards (148 dp) and the cover editor (72 dp) have 12.
+**Covers by size:** up to 32: 4. From 40 to 80: 8. From 120: 16 (`coverShape` on Android).
 
 ## Spacing
 
@@ -102,15 +90,12 @@ Both clients use steps of 4.
 
 Both clients draw line icons on a 24 grid with a stroke of 2 and round ends: `web/src/components/icons.tsx`, `common/WatIcons.kt`. Transport signs (play, pause, next) are filled on both.
 
-| Meaning | Web name | Android now | Proposed |
-|---|---|---|---|
-| Private | `lock` | text | add `Lock` |
-| Link only | `link` | text | add `Link` |
-| Home, Search, Settings | `home`, `search`, `settings` | filled Material | line versions |
-| Browse | `browse` (grid) | `Top` (star) | add `Browse` |
-| History | `history` (clock with an arrow back) | `Latest` (plain clock) | the web's drawing |
-| Report | `report` (flag) | Material warning | add `Report` |
-| Block | `block` | Material cross on the profile | `Block` |
-| Edit, delete | `edit`, `remove` | Material | line versions |
-| Drag handle | – | Material `Menu` | add `Grip` (Android only) |
-| Back, share, menu, ⋮ | – | Material | kept: platform signs |
+| Meaning | Web name | Android (`WatIcons`) |
+|---|---|---|
+| Private, link only | `lock`, `link` | `Lock`, `Link` |
+| Home, search, browse, history, settings | `home`, `search`, `browse`, `history`, `settings` | `Home`, `Search`, `Browse`, `History`, `Settings` |
+| Report, block | `report`, `block` | `Report`, `Block` |
+| Edit, delete | `edit`, `remove` | `Edit`, `Remove` |
+| Nothing here yet (tracks) | `music` | `Music` |
+| Drag handle | – | `Grip` (Android only) |
+| Back, share, menu, ⋮ | – | Material: platform signs |

@@ -43,6 +43,8 @@ found: curl at /usr/bin/curl
 - Whole-screen previews in `src/screenshotTest` stay at "loading" unless `Dispatchers.setMain(Dispatchers.Unconfined)` runs before the view model is created: the renderer has no running main thread · source: android/app/src/screenshotTest/kotlin/app/watify/ui/DesignScreenshots.kt:ready · how: ran
 - The web's delete button is white on `#f87171` in the dark theme, 2.77:1, below WCAG AA · source: web/src/upload/TrackManage.tsx:142 · how: ran
 - Android text buttons take M3 `primary` (#D17600), 3.33:1 on a light surface, below WCAG AA; `#ffae1f` there would be 1.85:1 · source: android/app/src/main/java/app/watify/ui/theme/Theme.kt:29 · how: ran
+- `ListenRecorder.sendSoon` returns while the previous send job is still active, so an event stored just after that job's last look at the store waits for the next event; `ListenSendingTest` failed on it once (timeout) and passed 6 reruns · source: android/app/src/main/java/app/watify/data/listens/Listens.kt:211 · how: ran
+- Since D-089 Android text buttons take M3 `primary` = the web's `primary` (#9C5402, at least 5.26:1); `ContrastTest` checks the shared pairs, so the #D17600 finding above describes the app before #144 · source: android/app/src/test/java/app/watify/ui/theme/ContrastTest.kt:29 · how: ran
 
 ## Receipts
 
