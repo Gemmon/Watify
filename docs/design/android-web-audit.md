@@ -4,11 +4,11 @@ The audit for [#144](https://github.com/Gemmon/Watify/issues/144), made on 2026-
 
 **Status: approved by the owner on 2026-12-18, every disputed row as proposed, and applied with [D-089](../adr/0089-shared-visual-language.md).** The "Android" column and its line numbers describe the app before the change.
 
-**Status of the fixes: complete as of [PR #147](https://github.com/Gemmon/Watify/pull/147) (2026-12-18); every remaining row is `kept` or `web, later`.**
+**Status of the fixes: complete as of [PR #147](https://github.com/Gemmon/Watify/pull/147) (2026-12-18); every remaining row is `kept`, `fixed (web)` or `web, later`.**
 
 How to read it:
 
-- **Decision**: `kept` is a difference that stays, with the reason. `fixed` was a difference that this issue removed on Android, in [#147](https://github.com/Gemmon/Watify/pull/147), unless the row names a later change. `web, later` needs a change in the web client (point 3 of #144) or a separate issue.
+- **Decision**: `kept` is a difference that stays, with the reason. `fixed` was a difference that this issue removed on Android, in [#147](https://github.com/Gemmon/Watify/pull/147), unless the row names a later change. `fixed (web)` was removed in the web client instead. `web, later` needs a change in the web client (point 3 of #144) or a separate issue.
 - **Priority**: P1 is named in "Done when" of #144 or fails WCAG AA; P2 is a visible difference on the main screens; P3 is a detail.
 - **Disputed** rows (marked ⚖) could reasonably go the other way; the owner decided.
 - Paths: web is under `web/src/`, Android under `android/app/src/main/java/app/watify/ui/`.
@@ -33,7 +33,7 @@ How to read it:
 | S14 | Buttons | pill, `components/ui/button.tsx:6-18` | pill, Material | fixed (#147) | Shape matches; the light fill is #d17600 instead of #ffae1f (part of S1). | P1 |
 | S15 | Fields | radius 12, border `input`, `components/ui/field-class.ts:2` | Material outlined, radius 6 | fixed (#147) | The edge colour is the AA part (S1). Radius 12 comes with the shapes. The floating label stays: platform convention. | P2 |
 | S16 | Confirm a deletion | filled danger button, `upload/TrackManage.tsx:142` | red text button, `common/Components.kt:120` | kept | The Material dialog puts text buttons at the bottom; the danger colour is there. | – |
-| S20 | The web's delete button in the dark theme | white on `#f87171`, 2.77:1, `upload/TrackManage.tsx:142` | – | web, later | Fails WCAG AA on the web; `#131224` on it would give 6.66:1. | – |
+| S20 | The web's delete button in the dark theme | white on `#f87171`, 2.77:1, `upload/TrackManage.tsx:142` | – | fixed (web) | Failed WCAG AA. The text on the fill is now `danger-foreground`, `#131224` in the dark theme: 6.66:1. | – |
 | S17 | Empty state | icon, dashed frame, text, action, `components/EmptyState.tsx:14-21` | text and button, `common/Components.kt:143` | fixed (#147) | Seen by every new user in the library, likes and history. The icon is enough; on a whole phone screen the dashed frame would frame the screen. | P3 |
 | S18 | Heart when liked | `primary`, `components/TrackActions.tsx:82-95` | rose, `social/LikeButton.kt:57-58` | fixed (#147) | The only colour outside the palette. The filled heart still carries the state. | P2 |
 | S19 | Page width, top search box, footer, skip link | `routes/__root.tsx` | none | kept | They belong to a browser window; Android has a top bar and the search entry. | – |
@@ -65,7 +65,7 @@ How to read it:
 | B3 | Search: sort order | next to the filters | inside the filter card | kept | Saves a row on a phone. | – |
 | PL1 | Library: form of the list | tiles, 2 columns on a phone, `components/PlaylistGrid.tsx:13-71` | text cards, `common/PlaylistComponents.kt:23-58` | fixed (#147) | Covers are named in #144. ⚖ Now rows with a 56 dp cover, not tiles: long titles and large font need the width, and the drawer and "Add to playlist" use the same row. | P1 |
 | PL2 | Library: "Liked tracks" tile | first tile | drawer entry only | kept | Likes are one tap away in the drawer. | – |
-| PL3 | Library: link-only playlists have no icon | `components/PlaylistGrid.tsx` shows private only | shows both | web, later | The web's own sidebar shows both. | – |
+| PL3 | Library: link-only playlists have no icon | `components/PlaylistGrid.tsx` shows private only | shows both | fixed (web) | The library now shows the link icon, as the web's own sidebar does. | – |
 | PL4 | Playlist page: cover | 160 px, `routes/playlists.$playlistId.tsx:127-225` | none, `playlists/PlaylistScreen.kt:303-345` | fixed (#147) | Named in #144. Beside the title, above it when the font is large. Also for an empty playlist. | P1 |
 | PL5 | Playlist page: backdrop | blurred cover | gradient in the colour of the playing track, `playlists/PlaylistScreen.kt:295` | kept | D-087. | – |
 | PL6 | Playlist page: tracks | one list | a separate card per track with a number, `playlists/PlaylistScreen.kt:422-485` | fixed (#147) | Every other list in the app is one panel with dividers. The numbers stay: the order matters here. | P2 |
@@ -73,7 +73,7 @@ How to read it:
 | PL8 ⚖ | Playlist page: play | round 56 px button that also pauses | "Play" pill, `playlists/PlaylistScreen.kt:328-334` | fixed (#147) | Two filled pills ("Play", "Add tracks") compete now. Round button that plays and pauses; "Add tracks" becomes outlined. | P2 |
 | PL9 | Playlist settings | dialog with bordered choices, `playlists/PlaylistSettings.tsx:76-133` | form inside the list, plain radio rows, `playlists/PlaylistScreen.kt:399`, `common/PlaylistVisibilityUi.kt:23-75` | fixed (#147) | Only the bordered choices with radius 12. The form stays where it is: moving it changes the flow. | P3 |
 | PL10 | Sharing | "Copy link" | system share sheet, `playlists/PlaylistScreen.kt:337-342` | kept | Platform convention; the sheet has "Copy" too. | – |
-| PL11 | Delete a playlist | not on the web page | button | web, later | Missing on the web, not on Android. | – |
+| PL11 | Delete a playlist | not on the web page | button | fixed (web) | The owner has a delete button on the playlist page, which asks first. | – |
 | PL12 | "Add to playlist" | select in a dialog, `components/TrackActions.tsx:131-156` | bottom sheet, text rows, `track/AddToPlaylistSheet.kt:94-133` | fixed (#147) | The sheet stays (platform convention); its rows get the cover and icon of S3 and S4. | P2 |
 | TR1 | Track: header | panel with the cover, `components/Hero.tsx:29-76` | full-screen player, `track/TrackScreen.kt:245` | kept | D-068 and D-086: on a phone the track page is the player. | – |
 | TR2 | Track: backdrop | uploaded cover, blurred | always the generated one, `track/TrackScreen.kt:340-372` | fixed (#147) | With an uploaded cover the colours behind it do not match it. Needs API 31 for blur; older phones keep today's. | P3 |
@@ -83,7 +83,7 @@ How to read it:
 | MP1 | Mini player | bar with waveform, `player/Player.tsx:94-225` | bar with a progress line, `player/MiniPlayer.kt:66-182` | kept | The whole player is one tap away. Cover size and radius match already. | – |
 | MP2 | Mini player: hard-coded track colour | – | `player/MiniPlayer.kt:170`, `track/TrackScreen.kt:601` | fixed (#147) | Use the tokens. | P3 |
 | L1 | Likes: play all | `routes/likes.tsx:30-58` | none, `tracks/LikesScreen.kt:42-57` | web, later | A new function on Android; a separate issue. | – |
-| L2 ⚖ | History: playing marker | shown, `routes/history.tsx:38-99` | dropped on purpose in #143, `history/HistoryScreen.kt:110-111` | kept | The same track can be in the history many times, and every row would light up. The web should follow: web, later. | – |
+| L2 ⚖ | History: playing marker | shown, `routes/history.tsx:38-99` | dropped on purpose in #143, `history/HistoryScreen.kt:110-111` | fixed (web) | The same track can be in the history many times, and every row would light up. The web no longer marks it either. | – |
 | U1 | Upload | one page, dashed drop area, `routes/upload.tsx:192-304` | file picker and cards, `upload/UploadScreen.kt:63-255` | kept | A phone has nothing to drop. | – |
 | U2 | My uploads | `routes/uploads.tsx:150-201` | only uploads from this device, on the upload screen | web, later | Rule U10 of the contract; a screen of its own is a feature. | – |
 | G1 | Settings: sections | radius 16, border, padding 20, `account/sections.tsx:29-33` | the same, `settings/SettingsScreen.kt:64-301` | kept | Already match. | – |

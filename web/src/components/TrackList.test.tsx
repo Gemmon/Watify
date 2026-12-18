@@ -110,4 +110,19 @@ describe('TrackList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Play Beta' }))
     expect(player.playQueue).toHaveBeenCalledWith(expect.anything(), 1, 'search')
   })
+
+  it('marks no row when told not to, and plays from the row again', async () => {
+    usePlayer.setState({
+      tracks: TRACKS.map(({ id, title }) => ({ id, title })),
+      order: [0, 1, 2],
+      position: 1,
+      source: 'playlist',
+      playing: true,
+    })
+    render(<TrackList tracks={TRACKS} label="Played" source="playlist" markCurrent={false} />)
+    expect(screen.getByRole('link', { name: 'Beta' })).not.toHaveAttribute('aria-current')
+    expect(screen.queryByRole('button', { name: /^Pause/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Play Beta' }))
+    expect(player.playQueue).toHaveBeenCalledWith(expect.anything(), 1, 'playlist')
+  })
 })

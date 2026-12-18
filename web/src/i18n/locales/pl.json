@@ -539,6 +539,8 @@
     "aModeratorRemovedThisPlaylist": "Moderator usunął tę playlistę.",
     "browseMusic": "Przeglądaj muzykę",
     "copyLink": "Kopiuj link",
+    "deletePlaylist": "Usuń playlistę",
+    "deleteWarning": "Utwory zostaną w Watify. Tego nie można cofnąć.",
     "empty": "Ta playlista jest pusta.",
     "factsTracks": "Utwory",
     "factsVisibility": "Widoczność",

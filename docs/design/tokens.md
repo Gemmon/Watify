@@ -23,6 +23,7 @@ Contrast is the WCAG ratio on the background / on a surface. Text needs 4.5:1; i
 | `action` (fill) | `#ffae1f` | `ColorScheme.action` | 1.71 / 1.85: never text or a thin control | `#D17600`, as `primary` |
 | `action-foreground` | `#131224` | `ColorScheme.onAction` | 9.94 on the fill | |
 | `danger` | `#b91c1c` | `error` | 5.97 / 6.47 | |
+| `danger-foreground` | `#ffffff` | – | 6.47 on the fill | |
 
 ### Dark
 
@@ -39,6 +40,7 @@ Contrast is the WCAG ratio on the background / on a surface. Text needs 4.5:1; i
 | `action` (fill) | `#ffae1f` | `ColorScheme.action` | 9.94 / 9.33 | the same, as `primary` |
 | `action-foreground` | `#131224` | `ColorScheme.onAction` | 9.94 on the fill | |
 | `danger` | `#f87171` | `error` | 6.66 / 6.25 | `#FCA5A5` |
+| `danger-foreground` | `#131224` | – | 6.66 on the fill | |
 
 `action-hover` (`#ffc24d`) has no Android role: a touch screen has no hover.
 

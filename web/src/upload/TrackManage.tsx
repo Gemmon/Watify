@@ -142,7 +142,7 @@ export function DeleteTrackDialog({ track, onClose }: { track: Track; onClose: (
       <div className="flex gap-2">
         <Button
           type="button"
-          className="bg-danger text-white hover:bg-danger/90"
+          variant="danger"
           disabled={remove.isPending}
           onClick={() => {
             remove.mutate()

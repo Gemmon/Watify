@@ -538,6 +538,8 @@
     "aModeratorRemovedThisPlaylist": "Un modérateur a retiré cette playlist.",
     "browseMusic": "Explorer la musique",
     "copyLink": "Copier le lien",
+    "deletePlaylist": "Supprimer la playlist",
+    "deleteWarning": "Les titres restent sur Watify. Cette action est irréversible.",
     "empty": "Cette playlist est vide.",
     "factsTracks": "Titres",
     "factsVisibility": "Visibilité",

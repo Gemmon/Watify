@@ -538,6 +538,8 @@
     "aModeratorRemovedThisPlaylist": "Un moderador retiró esta lista.",
     "browseMusic": "Explorar música",
     "copyLink": "Copiar enlace",
+    "deletePlaylist": "Eliminar lista",
+    "deleteWarning": "Las pistas seguirán en Watify. Esta acción no se puede deshacer.",
     "empty": "Esta lista está vacía.",
     "factsTracks": "Pistas",
     "factsVisibility": "Visibilidad",

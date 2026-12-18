@@ -173,7 +173,7 @@ The 2026-12-17 measurements use Watify's transcode functions on a four-minute tr
 test WAVs were decoded from lossy Ogg. Peaks were about 6 KB and the two WebP covers
 together about 18 KB. The stream accounts for about 99% of retained media. Before this
 change, a WAV upload held about 47 MB with its stream and derived files for seven days.
-[Issue #120 measurements](../plan/next/120-compression.md)
+[Issue #120 measurements](../plan/done/120-compression.md)
 
 | Upload | Temporary original | Retained stream, peaks and covers |
 |---|---:|---:|
