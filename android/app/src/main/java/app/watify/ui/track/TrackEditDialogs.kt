@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.data.tracks.Visibility
 import app.watify.data.upload.ContentResolverFiles
+import app.watify.ui.common.ActionButton
+import app.watify.ui.common.ChoiceChip
 import app.watify.ui.common.ConfirmDialog
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
@@ -113,7 +113,7 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
                 val change = state.coverChange
                 val hasCover = change is CoverChange.Replace || (change == null && track.coverSmallUrl != null)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val shape = Modifier.size(72.dp).clip(MaterialTheme.shapes.medium)
+                    val shape = Modifier.size(72.dp).clip(MaterialTheme.shapes.small)
                     when (change) {
                         is CoverChange.Replace -> AsyncImage(
                             model = change.preview,
@@ -174,17 +174,17 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Visibility")
                 listOf(Visibility.Public to "Public", Visibility.Private to "Private").forEach { (value, label) ->
-                    FilterChip(
+                    ChoiceChip(
+                        label,
                         selected = state.visibility == value,
                         onClick = { viewModel.onVisibilityChange(value) },
-                        label = { Text(label) },
                         enabled = enabled,
                     )
                 }
             }
             state.error?.let { ErrorMessage(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { leaving(viewModel::save) }, enabled = enabled) { Text(if (state.isBusy) "Saving…" else "Save changes") }
+                ActionButton(onClick = { leaving(viewModel::save) }, enabled = enabled) { Text(if (state.isBusy) "Saving…" else "Save changes") }
                 LinkButton(onClick = { leaving(viewModel::close) }, enabled = enabled) { Text("Cancel") }
             }
         }

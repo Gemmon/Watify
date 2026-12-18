@@ -52,11 +52,9 @@ import app.watify.ui.common.QueueCover
 import app.watify.ui.common.WatIcons
 import app.watify.ui.common.formatDuration
 import app.watify.ui.social.LikeToggle
-import app.watify.ui.theme.Accent400
-import app.watify.ui.theme.Ink200
-import app.watify.ui.theme.Ink950
 import app.watify.ui.theme.WatifyTheme
-import app.watify.ui.theme.isDark
+import app.watify.ui.theme.action
+import app.watify.ui.theme.onAction
 
 /**
  * The bar with the current track under every screen except the player, while the queue has tracks. Its
@@ -137,11 +135,12 @@ fun MiniPlayer(
 /** Play or pause: 40 dp to see, 48 dp to touch. */
 @Composable
 internal fun SmallPlayPauseButton(state: PlayerUiState, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     val loading = state.isPreparing || state.status == PlaybackStatus.Buffering
     Box(contentAlignment = Alignment.Center) {
         FilledIconButton(
             onClick = onClick,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent400, contentColor = Ink950),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = colors.action, contentColor = colors.onAction),
             shape = CircleShape,
             modifier = Modifier.semantics {
                 contentDescription = if (state.isActive) "Pause" else "Play"
@@ -153,7 +152,7 @@ internal fun SmallPlayPauseButton(state: PlayerUiState, onClick: () -> Unit) {
         if (loading) {
             CircularProgressIndicator(
                 Modifier.size(40.dp),
-                color = Ink950.copy(alpha = 0.6f),
+                color = colors.onAction.copy(alpha = 0.6f),
                 strokeWidth = 2.dp,
                 trackColor = Color.Transparent,
             )
@@ -167,12 +166,11 @@ private fun Progress(state: PlayerUiState, track: QueueTrack) {
     val scheme = MaterialTheme.colorScheme
     val total = state.durationMs ?: track.durationSeconds?.let { (it * 1000).toLong() } ?: 0L
     val fraction = if (total > 0) (state.positionMs.toFloat() / total).coerceIn(0f, 1f) else 0f
-    val trackColor = if (scheme.isDark) Color.White.copy(alpha = 0.10f) else Ink200
     Box(
         Modifier
             .fillMaxWidth()
             .height(2.dp)
-            .background(trackColor)
+            .background(scheme.outlineVariant)
             .clearAndSetSemantics {
                 stateDescription = "${formatDuration(state.positionMs / 1000.0)} of ${formatDuration(total / 1000.0)}"
             },

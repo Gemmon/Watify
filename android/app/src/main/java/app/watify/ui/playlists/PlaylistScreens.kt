@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -42,6 +41,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.data.playlists.Playlist
 import app.watify.data.playlists.PlaylistVisibility
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
@@ -50,9 +50,12 @@ import app.watify.ui.common.OwnListViewModel
 import app.watify.ui.common.PLAYLIST_TITLE_MAX
 import app.watify.ui.common.PlaylistListItem
 import app.watify.ui.common.PlaylistVisibilityChooser
+import app.watify.ui.common.WatIcons
 import app.watify.ui.common.codePointLength
 import app.watify.ui.menu.BackButton
 import app.watify.ui.menu.MenuButton
+import app.watify.ui.theme.action
+import app.watify.ui.theme.onAction
 import app.watify.ui.tracks.FlashSnackbarEffect
 import app.watify.ui.tracks.ListFooter
 import app.watify.ui.tracks.LoadMoreEffect
@@ -85,8 +88,8 @@ fun MyPlaylistsScreen(
             if (!state.isGuest) {
                 ExtendedFloatingActionButton(
                     onClick = onNewPlaylist,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = MaterialTheme.colorScheme.action,
+                    contentColor = MaterialTheme.colorScheme.onAction,
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     text = { Text("New playlist") },
                 )
@@ -107,7 +110,7 @@ fun MyPlaylistsScreen(
             ) {
                 when {
                     state.isGuest -> item {
-                        CenteredMessage("Log in to see your playlists.", Modifier.fillParentMaxSize(), "Log in", onLogin)
+                        CenteredMessage("Log in to see your playlists.", Modifier.fillParentMaxSize(), "Log in", onLogin, WatIcons.Playlists)
                     }
                     list.items.isEmpty() && list.error != null -> item {
                         ErrorScreen(list.error, onRetry = viewModel::retry, modifier = Modifier.fillParentMaxSize())
@@ -115,12 +118,13 @@ fun MyPlaylistsScreen(
                     list.items.isEmpty() && list.endReached -> item {
                         CenteredMessage(
                             "You have no playlists yet.", Modifier.fillParentMaxSize(), "Create a playlist", onNewPlaylist,
+                            WatIcons.Playlists,
                         )
                     }
                     list.items.isEmpty() -> item { LoadingBox(Modifier.fillParentMaxSize()) }
                     else -> {
                         list.error?.let { error -> item(key = "error") { ErrorMessage(error) } }
-                        items(list.items, key = { it.id }) { playlist ->
+                        items(list.items, key = { it.id }, contentType = { "playlist" }) { playlist ->
                             PlaylistListItem(playlist, onClick = { onOpenPlaylist(playlist.id) })
                         }
                         item(key = "footer") { ListFooter(list, onRetry = viewModel::loadMore) }
@@ -174,7 +178,7 @@ fun NewPlaylistScreen(
                 enabled = !state.isSaving,
             )
             state.error?.let { ErrorMessage(it) }
-            Button(onClick = viewModel::submit, enabled = !state.isSaving) {
+            ActionButton(onClick = viewModel::submit, enabled = !state.isSaving) {
                 Text(if (state.isSaving) "Creating…" else "Create playlist")
             }
         }

@@ -245,7 +245,7 @@ private fun QueueRowItem(
                 track.title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isCurrent) colors.tertiary else colors.onSurface,
+                color = if (isCurrent) colors.primary else colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -1,13 +1,17 @@
 package app.watify
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -18,11 +22,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.watify.core.settings.isDarkTheme
 import app.watify.ui.navigation.WatifyNavHost
 import app.watify.ui.navigation.playlistIdFromLink
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.watify.ui.theme.ThemeViewModel
 import app.watify.ui.theme.WatifyTheme
+
+// Under the three buttons of older navigation: the defaults of enableEdgeToEdge.
+private val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 class MainActivity : ComponentActivity() {
     /** A shared playlist link the app was opened with, until the navigation takes it (D-087). */
@@ -42,6 +51,14 @@ class MainActivity : ComponentActivity() {
             val theme by themeViewModel.theme.collectAsStateWithLifecycle()
             // Nothing is drawn until the choice is read (milliseconds), so the wrong theme never flashes.
             theme?.let { choice ->
+                val dark = isDarkTheme(choice, isSystemInDarkTheme())
+                // The icons of the system bars follow the theme chosen here, not the one of the device.
+                SideEffect(dark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                        navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+                    )
+                }
                 WatifyTheme(choice) {
                     Box(Modifier.noFocusOnWindowReturn()) {
                         WatifyNavHost(container, themeViewModel, playlistLinks = openPlaylist)

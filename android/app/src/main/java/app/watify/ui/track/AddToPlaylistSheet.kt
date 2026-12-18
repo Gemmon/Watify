@@ -13,7 +13,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -27,19 +26,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.data.playlists.Playlist
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
+import app.watify.ui.common.PlaylistSummary
 import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
-import app.watify.ui.common.VisibilityBadge
-import app.watify.ui.common.playlistBadge
-import app.watify.ui.common.tracksLabel
 
 /** Own playlists and a form for a new one, while the sheet is open. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,22 +95,7 @@ private fun PlaylistRow(playlist: Playlist, state: AddToPlaylistUiState, onAdd: 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    playlist.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                playlistBadge(playlist.visibility)?.let { VisibilityBadge(text = it) }
-            }
-            Text(
-                tracksLabel(playlist.trackCount),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        PlaylistSummary(playlist, 48.dp, Modifier.weight(1f))
         SecondaryButton(
             onClick = onAdd,
             enabled = !isAdded && !playlist.isRemoved && state.addingTo == null && !state.isCreating,
@@ -149,7 +131,7 @@ private fun NewPlaylistForm(state: AddToPlaylistUiState, viewModel: AddToPlaylis
                 keyboardActions = KeyboardActions(onDone = { viewModel.createAndAdd() }),
                 modifier = Modifier.weight(1f),
             )
-            Button(
+            ActionButton(
                 onClick = viewModel::createAndAdd,
                 enabled = !state.isCreating,
                 modifier = Modifier.padding(top = 8.dp),

@@ -30,6 +30,7 @@ import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.OwnListViewModel
+import app.watify.ui.common.WatIcons
 import app.watify.ui.menu.MenuButton
 import app.watify.ui.tracks.ListFooter
 import app.watify.ui.tracks.LoadMoreEffect
@@ -59,7 +60,7 @@ internal fun HistoryScreen(
     ) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
         if (state.isGuest) {
-            CenteredMessage("Log in to see what you played.", content, "Log in", onLogin)
+            CenteredMessage("Log in to see what you played.", content, "Log in", onLogin, WatIcons.History)
             return@Scaffold
         }
         PullToRefreshBox(isRefreshing = list.isRefreshing, onRefresh = viewModel::refresh, modifier = content) {
@@ -79,6 +80,7 @@ internal fun HistoryScreen(
                         CenteredMessage(
                             "Nothing here yet. Tracks you play will show up here.",
                             Modifier.fillParentMaxWidth(),
+                            icon = WatIcons.History,
                         )
                     }
                     else -> {
@@ -108,7 +110,7 @@ internal fun HistoryScreen(
                                     index,
                                     player = actions.player,
                                     // A track comes back many times here: no row is marked as the one playing.
-                                    currentId = null,
+                                    current = null,
                                     onOpenTrack = actions.onOpenTrack,
                                     onOpenProfile = actions.onOpenProfile,
                                     onAddToPlaylist = actions.onAddToPlaylist,

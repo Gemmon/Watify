@@ -123,6 +123,8 @@ dependencies {
 
     if (screenshotTests) {
         "screenshotTestImplementation"(libs.screenshot.validation.api)
+        // Runs the view models of whole-screen previews at once.
+        "screenshotTestImplementation"(libs.kotlinx.coroutines.test)
         "screenshotTestImplementation"(libs.androidx.compose.ui.tooling)
     }
 }

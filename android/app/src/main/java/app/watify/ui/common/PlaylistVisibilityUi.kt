@@ -1,5 +1,6 @@
 package app.watify.ui.common
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,10 +34,6 @@ fun playlistVisibilityHint(visibility: PlaylistVisibility): String = when (visib
     PlaylistVisibility.Private -> "Only you can open it."
 }
 
-/** The badge next to a playlist's title, none for a public one. */
-fun playlistBadge(visibility: PlaylistVisibility): String? =
-    if (visibility == PlaylistVisibility.Public) null else playlistVisibilityLabel(visibility)
-
 /** The three levels, each with what it means. */
 @Composable
 fun PlaylistVisibilityChooser(
@@ -44,23 +42,30 @@ fun PlaylistVisibilityChooser(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Who can open it", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
         PlaylistVisibility.entries.forEach { option ->
+            val isSelected = option == selected
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .border(
+                        1.dp,
+                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        MaterialTheme.shapes.medium,
+                    )
                     .selectable(
-                        selected = option == selected,
+                        selected = isSelected,
                         enabled = enabled,
                         role = Role.RadioButton,
                         onClick = { onSelect(option) },
                     )
-                    .padding(vertical = 8.dp),
+                    .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // The whole row handles the tap: a bigger target and one node for TalkBack.
-                RadioButton(selected = option == selected, onClick = null, enabled = enabled)
+                RadioButton(selected = isSelected, onClick = null, enabled = enabled)
                 Column(Modifier.padding(start = 8.dp)) {
                     Text(playlistVisibilityLabel(option))
                     Text(

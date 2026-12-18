@@ -20,9 +20,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.watify.data.tracks.Visibility
 
-/** Marks a private track or playlist. */
+/** A short status in a pill, such as "Removed". */
 @Composable
-fun VisibilityBadge(modifier: Modifier = Modifier, text: String = PRIVATE_BADGE) {
+fun StatusBadge(text: String, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.secondary,

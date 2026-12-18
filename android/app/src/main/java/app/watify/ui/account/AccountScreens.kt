@@ -13,7 +13,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.data.legal.LegalDoc
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.RETRY
@@ -71,14 +71,14 @@ fun LoginScreen(
             onDone = viewModel::submit,
         )
         state.error?.let { ErrorMessage(it) }
-        Button(onClick = viewModel::submit, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        ActionButton(onClick = viewModel::submit, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
             Text(if (state.isSubmitting) "Logging in…" else "Log in")
         }
         LinkButton(onClick = onForgotPassword, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text("Forgot password?")
         }
         LinkButton(onClick = onRegister, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("No account yet? Sign up")
+            Text("No account yet? Create one")
         }
     }
 }
@@ -106,12 +106,12 @@ fun RegisterScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text("Log in") }
+            ActionButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text("Log in") }
         }
         return
     }
 
-    AuthScaffold(title = "Sign up", onBack = onBack) {
+    AuthScaffold(title = "Create account", onBack = onBack) {
         EmailField(state.email, viewModel::onEmailChange, state.emailError, enabled)
         OutlinedTextField(
             value = state.displayName,
@@ -157,8 +157,8 @@ fun RegisterScreen(
             SecondaryButton(onClick = viewModel::loadTerms) { Text(RETRY) }
         }
         state.error?.let { ErrorMessage(it) }
-        Button(onClick = viewModel::submit, enabled = state.canSubmit, modifier = Modifier.fillMaxWidth()) {
-            Text(if (state.isSubmitting) "Signing up…" else "Sign up")
+        ActionButton(onClick = viewModel::submit, enabled = state.canSubmit, modifier = Modifier.fillMaxWidth()) {
+            Text(if (state.isSubmitting) "Creating…" else "Create account")
         }
         LinkButton(onClick = onLogin, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text("Already have an account? Log in")
@@ -174,12 +174,12 @@ fun ForgotPasswordScreen(viewModel: ForgotPasswordViewModel, onBack: () -> Unit)
     AuthScaffold(title = if (sentTo == null) "Forgot password" else "Check your email", onBack = onBack) {
         if (sentTo != null) {
             Text("If $sentTo has an account, a link to set a new password is on its way. Open it, then log in here.")
-            Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to login") }
+            ActionButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to login") }
         } else {
             Text("Enter the address of your account and we will send you a link to set a new password.")
             EmailField(state.email, viewModel::onEmailChange, state.emailError, !state.isSubmitting)
             state.error?.let { ErrorMessage(it) }
-            Button(onClick = viewModel::submit, enabled = !state.isSubmitting, modifier = Modifier.fillMaxWidth()) {
+            ActionButton(onClick = viewModel::submit, enabled = !state.isSubmitting, modifier = Modifier.fillMaxWidth()) {
                 Text(if (state.isSubmitting) "Sending…" else "Send the link")
             }
         }
@@ -194,7 +194,7 @@ internal fun PasswordRules(password: String) {
             Text(
                 (if (rule.isMet) "✓ " else "• ") + rule.label,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (rule.isMet) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (rule.isMet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics {
                     contentDescription = rule.label + if (rule.isMet) ": met" else ": not met yet"
                 },

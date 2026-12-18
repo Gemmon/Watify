@@ -102,7 +102,6 @@ import app.watify.data.tracks.Track
 import app.watify.data.tracks.Visibility
 import app.watify.data.tracks.barHeights
 import app.watify.player.PlaybackStatus
-import app.watify.ui.common.Cover
 import app.watify.ui.common.ErrorScreen
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.SecondaryButton
@@ -117,12 +116,12 @@ import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.player.SpeedButton
 import app.watify.ui.player.tempoDetail
 import app.watify.ui.social.LikeToggle
-import app.watify.ui.theme.Accent400
-import app.watify.ui.theme.Ink200
 import app.watify.ui.theme.Ink950
 import app.watify.ui.theme.TABULAR_NUMS
 import app.watify.ui.theme.WatifyTheme
+import app.watify.ui.theme.action
 import app.watify.ui.theme.isDark
+import app.watify.ui.theme.onAction
 import app.watify.ui.tracks.TrackListItem
 import app.watify.ui.tracks.rowTapLabel
 import kotlin.math.abs
@@ -273,7 +272,7 @@ private fun PlayerContent(
             .background(MaterialTheme.colorScheme.background)
             .clipToBounds(),
     ) {
-        PlayerBackdrop(track.id)
+        PlayerBackdrop(track)
         Column(Modifier.fillMaxSize().windowInsetsPadding(playerInsets)) {
             PlayerTopBar(onMinimize, menuActions, Modifier.dragToDismiss(dismiss))
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -337,14 +336,17 @@ private fun PlayerContent(
 
 /** The blurred cover (from Android 12, faded before that), running into the background colour. */
 @Composable
-private fun PlayerBackdrop(seed: String) {
+private fun PlayerBackdrop(track: Track) {
     val colors = MaterialTheme.colorScheme
     val dark = colors.isDark
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     Box(Modifier.fillMaxWidth().fillMaxHeight(0.75f).clipToBounds()) {
-        Cover(
-            seed,
-            Modifier
+        TrackCover(
+            track.id,
+            // Without the blur a photo would be too busy behind the text: the drawn cover stays.
+            track.coverSmallUrl.takeIf { canBlur },
+            version = track.coverVersion,
+            modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer { scaleX = 1.3f; scaleY = 1.3f }
                 .then(if (canBlur) Modifier.blur(64.dp) else Modifier)
@@ -554,8 +556,8 @@ private fun PlayPauseButton(active: Boolean, loading: Boolean, enabled: Boolean,
             onClick = onClick,
             enabled = enabled,
             shape = CircleShape,
-            color = Accent400,
-            contentColor = Ink950,
+            color = MaterialTheme.colorScheme.action,
+            contentColor = MaterialTheme.colorScheme.onAction,
             shadowElevation = 6.dp,
             modifier = Modifier
                 .size(68.dp)
@@ -576,7 +578,7 @@ private fun PlayPauseButton(active: Boolean, loading: Boolean, enabled: Boolean,
         if (loading) {
             CircularProgressIndicator(
                 Modifier.size(68.dp),
-                color = Ink950.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onAction.copy(alpha = 0.6f),
                 strokeWidth = 2.dp,
                 trackColor = Color.Transparent,
             )
@@ -598,7 +600,7 @@ private fun SeekSlider(
 ) {
     val scheme = MaterialTheme.colorScheme
     val fill = scheme.primary
-    val track = if (scheme.isDark) Color.White.copy(alpha = 0.15f) else Ink200
+    val track = scheme.outlineVariant
     val sliderColors = SliderDefaults.colors(
         thumbColor = fill,
         activeTrackColor = fill,

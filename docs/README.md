@@ -34,6 +34,8 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
 | [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, Play checklist, testing, release flow. |
 | [Android behaviour contract](mobile/android-contract.md) | What the Android app does against the API, as numbered rules; the source for its code and tests (D-068). |
+| [Shared design tokens](design/tokens.md) | Colours with contrast, type, corners, spacing and icons that the web and Android share (#144). |
+| [Android and web compared](design/android-web-audit.md) | Every difference between the two clients, screen by screen: kept with the reason, to fix, or for later (#144). |
 
 Documents that later issues create (not there yet): `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45).
 
@@ -145,6 +147,9 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-084](adr/0084-track-stats.md) | Public like and play counts on tracks (amends D-042) |
 | [D-085](adr/0085-playback-speed.md) | Playback speed for every track, 0.5× to 2× in pitch, with the tempo heard |
 | [D-086](adr/0086-like-in-the-player-queue-on-the-player-screen.md) | The heart with the player controls; on Android the queue on the player screen |
+| [D-087](adr/0087-playlist-expansion.md) | Link-only playlists, reordering, sharing a link and the playlist's colour (amends D-052) |
+| [D-088](adr/0088-owners-delete-tracks-and-change-covers.md) | Owners delete tracks and change covers after upload |
+| [D-089](adr/0089-shared-visual-language.md) | One visual language for the web and Android (amends D-065, D-068, D-087) |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 
