@@ -3,7 +3,8 @@ Postgres and S3: what goes where, what a report keeps, and who may."""
 
 import io
 from collections.abc import Iterator
-from uuid import UUID
+from typing import Any
+from uuid import UUID, uuid4
 
 import httpx2 as httpx
 import pytest
@@ -15,9 +16,18 @@ from sqlalchemy import Engine, text
 from tests.conftest import bearer, create_user, make_client, make_playlist, make_track, set_row
 from tests.database import needs_database
 from tests.integration.test_account_deletion import report_open
+from tests.integration.test_recs import (
+    VERSION,
+    direction,
+    ids,
+    refresh,
+    set_embedding,
+    set_genre_and_plays,
+    shelf,
+)
 from tests.integration.test_upload_arrival import Sessions, with_sessions
 from tests.integration.test_uploads import PNG, make_app, put, storage_of
-from watify.storage import Storage, cover_key, cover_upload_key, stream_key
+from watify.storage import Storage, cover_key, cover_upload_key, peaks_key, stream_key
 from watify.tracks.covers import process_cover
 from watify.tracks.deletion import purge_deleted
 
@@ -100,6 +110,70 @@ def test_the_owner_deletes_a_published_track_everywhere(
     # It stays in the daily quota.
     remembered = "SELECT count(*) FROM discarded_uploads WHERE track_id = :id"
     assert count(db, remembered, id=track) == 1
+
+
+def test_a_deleted_track_leaves_search_browse_recommendations_and_likes(
+    migrated_database_url: str, db: Engine
+) -> None:
+    app = make_app(migrated_database_url, active_analyzer_version=VERSION)
+    owner, fan, listener = create_user(db), create_user(db), create_user(db)
+    track, other = make_track(db, owner), make_track(db, owner)
+    title = f"Deletion {uuid4().hex}"
+    keys = [
+        stream_key(str(track)),
+        peaks_key(str(track)),
+        cover_key(str(track), 512),
+        cover_key(str(track), 256),
+    ]
+    for key in keys:
+        store(app, key)
+    for seed, item in enumerate((track, other)):
+        set_embedding(db, item, direction(700, 0.01, seed))
+        set_genre_and_plays(db, item, "Jazz", plays=0)
+
+    with make_client(app) as client:
+        as_fan, as_listener = bearer(app, fan), bearer(app, listener)
+
+        def get(path: str, headers: dict[str, str], **params: Any) -> dict[str, Any]:
+            response = client.get(path, params=params, headers=headers)
+            assert response.status_code == 200, response.text
+            body: dict[str, Any] = response.json()
+            return body
+
+        def places() -> dict[str, bool]:
+            """Where the track shows up, for people who are not its owner."""
+            found = get("/search", as_fan, q=title)["tracks"]["items"]
+            newest = get("/tracks", as_fan, genre="Jazz", sort="new", limit=100)["items"]
+            liked = get("/me/likes", as_fan, limit=50)["items"]
+            similar = get(f"/tracks/{other}/similar", as_fan)
+            return {
+                "search": str(track) in [item["id"] for item in found],
+                "browse": str(track) in [item["id"] for item in newest],
+                "likes": str(track) in str(liked),
+                "similar": str(track) in str(similar),
+                "for you": track in ids(shelf(client, as_listener, "for_you")),
+            }
+
+        for item in (track, other):
+            renamed = client.patch(
+                f"/tracks/{item}",
+                json={"title": title if item == track else "Kept"},
+                headers=bearer(app, owner),
+            )
+            assert renamed.status_code == 200, renamed.text
+            assert client.put(f"/tracks/{item}/like", headers=as_fan).status_code == 204
+        assert client.put(f"/tracks/{other}/like", headers=as_listener).status_code == 204
+        assert refresh(migrated_database_url, listener)
+        assert all(places().values()), places()
+
+        assert client.delete(f"/tracks/{track}", headers=bearer(app, owner)).status_code == 204
+
+        assert not any(places().values()), places()
+        # Its counts go with it; the likes of the fan's other track stay counted.
+        assert count(db, "SELECT count(*) FROM track_stats WHERE track_id = :id", id=track) == 0
+        kept = "SELECT like_count FROM track_stats WHERE track_id = :id"
+        assert count(db, kept, id=other) == 2
+    assert [key for key in keys if storage_of(app).head(key) is not None] == []
 
 
 def test_only_the_owner_deletes_and_not_while_it_is_processed(
@@ -208,6 +282,55 @@ def test_the_owner_replaces_the_cover_and_the_audio_stays(
     assert with_sessions(migrated_database_url, lambda s: process_cover(s, storage, track))
     again = client.get(f"/tracks/{track}", headers=headers).json()
     assert again["media"]["cover_version"] not in (None, first)
+
+
+def test_a_new_cover_leaves_the_peaks_and_the_analysis_alone(
+    app: FastAPI, client: TestClient, db: Engine, migrated_database_url: str
+) -> None:
+    owner = create_user(db)
+    track = make_track(db, owner)
+    set_genre_and_plays(db, track, "Jazz", plays=0)
+    set_embedding(db, track, direction(701))
+    for kind, key in (("stream", stream_key(str(track))), ("peaks", peaks_key(str(track)))):
+        store(app, key, kind.encode())
+        set_row(
+            db,
+            "INSERT INTO track_files (track_id, kind, storage_key) VALUES (:t, :kind, :key)",
+            t=track,
+            kind=kind,
+            key=key,
+        )
+
+    def sound() -> list[str]:
+        """Every row about the track's audio, as text."""
+        with db.connect() as connection:
+            return [
+                row
+                for table in ("track_files", "track_analysis", "track_embeddings_discogs_effnet")
+                for row in connection.execute(
+                    text(
+                        f"SELECT to_jsonb(r)::text FROM {table} r WHERE track_id = :t "
+                        "AND coalesce(to_jsonb(r)->>'kind', '') <> 'cover' ORDER BY 1"
+                    ),
+                    {"t": track},
+                ).scalars()
+            ]
+
+    before = sound()
+    assert len(before) == 4
+    headers = bearer(app, owner)
+    target = client.post(
+        f"/tracks/{track}/cover", json={"content_type": "image/png"}, headers=headers
+    )
+    assert put(target.json(), image()).status_code == 200
+    assert client.post(f"/tracks/{track}/cover/complete", headers=headers).status_code == 200
+    storage = storage_of(app)
+    assert with_sessions(migrated_database_url, lambda s: process_cover(s, storage, track))
+
+    assert count(db, "SELECT count(*) FROM track_files WHERE track_id = :id", id=track) == 4
+    assert sound() == before
+    assert storage.read_start(stream_key(str(track)), 10) == b"stream"
+    assert storage.read_start(peaks_key(str(track)), 10) == b"peaks"
 
 
 def test_a_cover_that_is_not_an_image_is_refused(
