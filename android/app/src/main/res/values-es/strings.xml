@@ -356,6 +356,7 @@
     <string name="upload_only_you_can_see_and">Solo tú puedes ver y reproducir una pista privada.</string>
     <string name="upload_processing">Procesando</string>
     <string name="upload_processing_failed">No se ha podido procesar la pista. Vuelve a subirla.</string>
+    <string name="upload_publish_when_ready">Publicar cuando esté lista</string>
     <string name="upload_publishing">Publicando…</string>
     <string name="upload_read_the_terms">Leer las condiciones</string>
     <string name="upload_ready_to_publish">Lista para publicar</string>

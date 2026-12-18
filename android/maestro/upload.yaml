@@ -1,4 +1,4 @@
-# Uploads a file from the device, waits for the processing, publishes it and finds it on the profile.
+# Uploads a file from the device, waits until the server has published it and finds it on the profile.
 # First: adb push backend/tests/fixtures/cc0/electronic-radiant-gift-nolan-capek.ogg /sdcard/Download/watify-upload.ogg
 # and adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/watify-upload.ogg
 # (the system picker lists only files the media store knows). The title stays the one taken from
@@ -41,21 +41,21 @@ appId: app.watify
     text: "Upload"
     index: -1
 - scrollUntilVisible:
-    element: "Publish"
+    element: "Published"
     direction: UP
     timeout: 120000
-- tapOn: "Publish"
-# A published upload opens its track.
+- tapOn: "Open track"
 - extendedWaitUntil:
     visible: "Now playing"
     timeout: 20000
 - assertVisible: "watify-upload"
 - back
-# Back on Upload, where the published track has left "Your uploads"; the menu is on main screens.
+# Back on Upload, where the published track stays until it is removed; the menu is on main screens.
 - extendedWaitUntil:
     visible: "Choose audio"
     timeout: 10000
-- assertNotVisible: "Ready to publish"
+- tapOn: "Remove from this list"
+- assertNotVisible: "Published"
 - tapOn: "Back"
 - tapOn: "Open the menu"
 - tapOn: "My profile"

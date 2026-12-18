@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -176,6 +179,17 @@ private fun Form(state: UploadUiState, viewModel: UploadViewModel, files: Conten
         onSelect = viewModel::onVisibilityChange,
         privateHint = stringResource(R.string.upload_only_you_can_see_and),
     )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(state.publishWhenReady, role = Role.Checkbox, onValueChange = viewModel::onPublishWhenReadyChange)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The whole row handles the tap: a bigger target and one node for TalkBack.
+        Checkbox(checked = state.publishWhenReady, onCheckedChange = null)
+        Text(stringResource(R.string.upload_publish_when_ready), modifier = Modifier.padding(start = 8.dp))
+    }
     ActionButton(onClick = viewModel::submit, modifier = Modifier.fillMaxWidth(), enabled = !state.isFindingCover) { Text(stringResource(R.string.upload_title)) }
 }
 
@@ -239,6 +253,7 @@ internal fun stageLabel(job: UploadJob): String = when (job.stage) {
     UploadStage.Sending -> stringResource(R.string.upload_uploading, job.percent)
     UploadStage.Processing -> stringResource(R.string.upload_processing)
     UploadStage.Ready -> stringResource(R.string.upload_ready_to_publish)
+    UploadStage.Published -> stringResource(R.string.track_published)
     UploadStage.Failed -> stringResource(R.string.upload_not_uploaded)
     UploadStage.NeedsTerms -> stringResource(R.string.upload_waiting_for_you_to_accept)
 }
@@ -271,6 +286,9 @@ private fun UploadCard(
                         }
                         job.trackId?.let { id -> SecondaryButton(onClick = { onOpenTrack(id) }) { Text(stringResource(R.string.track_list_open_track)) } }
                     }
+                    UploadStage.Published -> job.trackId?.let { id ->
+                        ActionButton(onClick = { onOpenTrack(id) }) { Text(stringResource(R.string.track_list_open_track)) }
+                    }
                     UploadStage.Failed -> SecondaryButton(onClick = { viewModel.retry(job.id) }) { Text(stringResource(R.string.common_retry)) }
                     UploadStage.NeedsTerms -> ActionButton(onClick = { viewModel.onAcceptTerms(job.id) }) { Text(stringResource(R.string.upload_read_the_terms)) }
                     else -> Unit
@@ -278,7 +296,7 @@ private fun UploadCard(
                 LinkButton(onClick = { viewModel.dismiss(job.id) }, enabled = !isPublishing) {
                     Text(
                         when (job.stage) {
-                            UploadStage.Ready, UploadStage.Failed -> stringResource(R.string.upload_remove_from_this_list)
+                            UploadStage.Ready, UploadStage.Published, UploadStage.Failed -> stringResource(R.string.upload_remove_from_this_list)
                             else -> stringResource(R.string.upload_cancel_upload)
                         },
                     )

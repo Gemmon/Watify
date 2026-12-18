@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,6 +34,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -136,7 +138,30 @@ class UploaderTest {
         assertEquals("image/png", sent.str("cover_content_type"))
         assertEquals("About", sent.str("description"))
         assertEquals("private", sent.str("visibility"))
+        assertFalse(sent["publish_when_ready"]?.jsonPrimitive?.boolean ?: false)
         assertEquals(listOf("a", "b"), sent.getValue("tags").jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun `the server is asked to publish, and then the upload says so`() = runTest {
+        api()
+        store.put(job().let { it.copy(form = it.form.copy(publishWhenReady = true)) })
+        uploader(StatusReads(this, TrackStatus.Processing, TrackStatus.Published)).run("job1")
+        assertEquals(true, server.calls("POST", "/tracks").single().json()["publish_when_ready"]?.jsonPrimitive?.boolean)
+        assertEquals(UploadStage.Published, store.get("job1")?.stage)
+        assertFalse("PUBLISH" in steps)
+    }
+
+    @Test
+    fun `a published upload that runs again stays published`() = runTest {
+        api()
+        store.put(job().let { it.copy(form = it.form.copy(publishWhenReady = true)) })
+        val uploader = uploader(StatusReads(this, TrackStatus.Published))
+        uploader.run("job1")
+        steps.clear()
+        assertEquals(Uploader.Outcome.Finished, uploader.run("job1"))
+        assertTrue("$steps", steps.isEmpty())
+        assertEquals(UploadStage.Published, store.get("job1")?.stage)
     }
 
     @Test

@@ -38,6 +38,8 @@ data class UploadUiState(
     val description: String = "",
     val tags: String = "",
     val visibility: Visibility = Visibility.Public,
+    /** On at first, as on the web (D-082). */
+    val publishWhenReady: Boolean = true,
     val titleError: String? = null,
     val audioError: String? = null,
     val coverError: String? = null,
@@ -93,6 +95,7 @@ class UploadViewModel(
     fun onDescriptionChange(v: String) = _uiState.update { it.copy(description = v, descriptionError = null) }
     fun onTagsChange(v: String) = _uiState.update { it.copy(tags = v, tagsError = null) }
     fun onVisibilityChange(v: Visibility) = _uiState.update { it.copy(visibility = v) }
+    fun onPublishWhenReadyChange(v: Boolean) = _uiState.update { it.copy(publishWhenReady = v) }
 
     /** null: the picked file cannot be read. The title is suggested only while it is empty. */
     fun onAudioPicked(file: PickedFile?) {
@@ -162,6 +165,7 @@ class UploadViewModel(
             description = s.description.trim().ifEmpty { null },
             tags = UploadValidation.parseTags(s.tags),
             visibility = s.visibility,
+            publishWhenReady = s.publishWhenReady,
         )
         // Empty at once, so a second tap does not send the same file again.
         _uiState.update { UploadUiState(uploads = it.uploads, publishing = it.publishing, publishErrors = it.publishErrors) }
