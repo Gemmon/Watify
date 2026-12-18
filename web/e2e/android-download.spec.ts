@@ -34,9 +34,17 @@ const release = {
  * A context with this agent. Playwright's browser reports navigator.webdriver, and the check
  * treats a driven browser as a bot, so the tests that expect a redirect hide it from this
  * context only.
+ *
+ * Playwright swaps the User-Agent string but not User-Agent Client Hints: navigator.userAgentData
+ * still names the runner's own platform (Linux, not mobile), and the check trusts the hints
+ * first. Every context hides them, so the check reads the agent under test; the unit tests
+ * cover the hints.
  */
 async function open(browser: Browser, userAgent: string, hideWebdriver = true) {
   const context = await browser.newContext({ userAgent })
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgentData', { get: () => undefined })
+  })
   if (hideWebdriver) {
     await context.addInitScript(() => {
       Object.defineProperty(navigator, 'webdriver', { get: () => false })

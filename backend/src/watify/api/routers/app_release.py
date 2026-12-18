@@ -34,7 +34,7 @@ NO_ANDROID_RELEASE: Final = PROBLEM_TYPE_BASE + "no-android-release"
 NO_STORE: Final = {"Cache-Control": "no-store"}
 
 # A cached outcome: the manifest, None for "no release yet", or the reason it is broken.
-type _Outcome = app_release.Manifest | None | app_release.BrokenManifest
+type _Outcome = app_release.Manifest | app_release.BrokenManifest | None
 Limiter = Annotated[RateLimiter, Depends(get_rate_limiter)]
 
 
