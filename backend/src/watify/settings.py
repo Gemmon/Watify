@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     # Sign-ups per client IP per hour (#14). Raised only for the CI end-to-end run, whose
     # browser tests all sign up from one address.
     register_per_ip_per_hour: int = Field(default=10, ge=1)
+    # Email verifications per client IP per hour; raised only for the same CI run, where every
+    # browser test that signs up also verifies from that one address.
+    verify_per_ip_per_hour: int = Field(default=20, ge=1)
     # Where links in emails point: the web app serves /verify-email and /reset-password.
     public_web_url: str = "http://localhost:5173"
 

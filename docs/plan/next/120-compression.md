@@ -4,7 +4,7 @@
 - Done when: an original is deleted at the first worker run at least 1 hour after its analysis succeeds (the nightly cleanup at the latest), and the worker never stays up only to wait for that, and still 7 days after a failed one; lossy uploads below 160 kbps get a 128 kbps stream and every other upload gets 160 kbps; a WAV picked on the web is sent as FLAC, decodes to the same samples (checked in CI), and the track becomes ready; `docs/operations/` records the storage numbers below.
 - Worker: codex · <the model id Codex reports, filled in when the issue is published> · high (S1, S2, S3); supervised by claude-code.
 - Depends on: nothing; built on `main` at 016e105 (uploads, #116, #121 merged).
-- Decision: next free number at merge (D-088 at the time of writing; D-085 is the public repository, D-086 languages, D-087 Google sign-in). Amends D-016 and D-051 (how long originals stay) and D-018 / D-072 (stream bitrate per source).
+- Decision: next free number at merge (D-090 at merge, 2026-12-18: D-085 to D-089 went to #113, #115, #122 and #144 on main). Amends D-016 and D-051 (how long originals stay) and D-018 / D-072 (stream bitrate per source).
 
 ## Measured (2026-12-17, Watify's own transcode functions, one 4-minute CD-quality track)
 
@@ -41,7 +41,7 @@ S2 **A stream no larger than the source needs.**
   - lossless or PCM sources (flac, alac, wav/pcm_*, aiff, wavpack, ape) and unknown bit rates: 160 kbps;
   - lossy sources (mp3, aac, vorbis, opus, wma, ...) at 160 kbps or more: 160 kbps;
   - lossy sources below 160 kbps: 128 kbps. Never go below 128 kbps: Opus and Vorbis are more efficient than AAC, so matching their rate would lose quality.
-- Record the bitrate used on the stream's `track_files` row if a column for it exists; if one is needed, a nullable column in an expand-only migration (0017).
+- Record the bitrate used on the stream's `track_files` row if a column for it exists; if one is needed, a nullable column in an expand-only migration (0019, after main's 0017 and 0018).
 - Tests: a 96 kbps MP3 fixture and a 128 kbps MP3 give a 128 kbps stream; a 192 kbps MP3 and a FLAC give 160 kbps; the loudness fixtures stay within 1 LU of -14 LUFS at 128 kbps.
 
 S3 **Web: send WAV and AIFF as FLAC.**

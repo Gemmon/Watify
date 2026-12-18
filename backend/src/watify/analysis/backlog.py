@@ -1,7 +1,7 @@
 """What an analyzer-version backfill still has to do (#13, D-060).
 
 A track with a stream is eligible for `version` until analysis succeeds or records a failure
-for that version. An `original_deleted` failure still allows analysis from the stream (D-088).
+for that version. An `original_deleted` failure still allows analysis from the stream (D-090).
 The data says what is left, so backfill is resumable and idempotent. The admin endpoint reads
 the backlog here and `watify.tracks.backfill` runs the job itself.
 """

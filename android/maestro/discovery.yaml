@@ -51,7 +51,7 @@ appId: app.watify
     timeout: 10000
 - tapOn: "Back"
 - tapOn: "Open the menu"
-- tapOn: "Likes"
+- tapOn: "Liked tracks"
 - extendedWaitUntil:
     visible: "At the park ${RUN}"
     timeout: 15000

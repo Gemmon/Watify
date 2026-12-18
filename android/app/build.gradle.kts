@@ -18,6 +18,8 @@ if (screenshotTests) apply(plugin = "com.android.compose.screenshot")
 // ./gradlew installDebug -Pwatify.apiUrl=https://watify.pages.dev/api/
 val debugApiUrl = providers.gradleProperty("watify.apiUrl").getOrElse("http://localhost:8000/")
 val releaseApiUrl = providers.gradleProperty("watify.apiUrl.release").getOrElse("https://watify.pages.dev/api/")
+// The web app: shared playlist links point there, and the app opens them (D-087).
+val webUrl = providers.gradleProperty("watify.webUrl").getOrElse("https://watify.pages.dev")
 
 android {
     namespace = "app.watify"
@@ -33,6 +35,8 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "WEB_BASE_URL", "\"$webUrl\"")
+        manifestPlaceholders["webHost"] = webUrl.substringAfter("://").substringBefore("/").substringBefore(":")
     }
 
     buildTypes {
@@ -99,6 +103,7 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.reorderable)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
@@ -118,6 +123,8 @@ dependencies {
 
     if (screenshotTests) {
         "screenshotTestImplementation"(libs.screenshot.validation.api)
+        // Runs the view models of whole-screen previews at once.
+        "screenshotTestImplementation"(libs.kotlinx.coroutines.test)
         "screenshotTestImplementation"(libs.androidx.compose.ui.tooling)
     }
 }

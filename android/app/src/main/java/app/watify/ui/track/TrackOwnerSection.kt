@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import app.watify.data.tracks.GenreInfo
 import app.watify.data.tracks.Track
 import app.watify.data.tracks.TrackStatus
 import app.watify.data.tracks.TracksRepository
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ChoiceField
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
@@ -160,7 +160,7 @@ fun TrackOwnerSection(viewModel: TrackOwnerViewModel, modifier: Modifier = Modif
             Text("Your track", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (track.status == TrackStatus.Ready) {
                 Text("It is ready. Nobody else can hear it until you publish it.")
-                Button(onClick = viewModel::publish, enabled = enabled) { Text("Publish") }
+                ActionButton(onClick = viewModel::publish, enabled = enabled) { Text("Publish") }
             }
             if (state.isEditing) {
                 CorrectionsForm(state, viewModel)
@@ -202,7 +202,7 @@ private fun CorrectionsForm(state: OwnerUiState, viewModel: TrackOwnerViewModel)
         modifier = Modifier.fillMaxWidth(),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = viewModel::save, enabled = enabled) { Text(if (state.isBusy) "Saving…" else "Save") }
+        ActionButton(onClick = viewModel::save, enabled = enabled) { Text(if (state.isBusy) "Saving…" else "Save") }
         LinkButton(onClick = viewModel::cancelEdit, enabled = enabled) { Text("Cancel") }
     }
 }

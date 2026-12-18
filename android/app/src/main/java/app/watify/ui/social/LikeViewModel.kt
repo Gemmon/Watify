@@ -29,7 +29,7 @@ data class LikeUiState(
 
 /** The heart of one track: T2 and T3 in docs/mobile/android-contract.md. */
 class LikeViewModel(
-    private val trackId: String,
+    trackId: String,
     private val likes: LikesRepository,
     private val account: AccountRepository,
     private val translator: ErrorTranslator,
@@ -38,7 +38,10 @@ class LikeViewModel(
 
     private val change = MutableStateFlow(Change())
 
-    val uiState: StateFlow<LikeUiState> = combine(likes.likedIds, account.session, change) { ids, session, change ->
+    /** The track; the mini player's heart follows the current one (D-086). */
+    private val track = MutableStateFlow(trackId)
+
+    val uiState: StateFlow<LikeUiState> = combine(track, likes.likedIds, account.session, change) { trackId, ids, session, change ->
         val signedIn = session is SessionState.LoggedIn
         LikeUiState(
             liked = signedIn && ids != null && trackId in ids,
@@ -57,6 +60,13 @@ class LikeViewModel(
         }
     }
 
+    /** Another track: a change on its way still lands on the one it was made for. */
+    fun setTrack(trackId: String) {
+        if (track.value == trackId) return
+        track.value = trackId
+        change.value = Change()
+    }
+
     fun toggle() {
         if (account.session.value is SessionState.Guest) {
             _effects.trySend(SocialEffect.RequireLogin)
@@ -64,9 +74,10 @@ class LikeViewModel(
         }
         val s = uiState.value
         if (!s.isEnabled) return
+        val id = track.value
         change.value = Change(isPending = true)
         viewModelScope.launch {
-            val result = likes.setLiked(trackId, !s.liked)
+            val result = likes.setLiked(id, !s.liked)
             change.value = Change(error = (result as? ApiResult.Failure)?.let { translator.translate(it.failure) })
         }
     }

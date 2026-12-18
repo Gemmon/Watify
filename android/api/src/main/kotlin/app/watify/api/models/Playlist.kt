@@ -23,7 +23,7 @@
 
 package app.watify.api.models
 
-import app.watify.api.models.Visibility
+import app.watify.api.models.PlaylistVisibility
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -71,7 +71,7 @@ data class Playlist (
     val updatedAt: java.time.OffsetDateTime,
 
     @Contextual @SerialName(value = "visibility")
-    val visibility: Visibility
+    val visibility: PlaylistVisibility
 
 ) {
 

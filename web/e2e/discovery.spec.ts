@@ -192,12 +192,12 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   await expect(dialog.getByRole('status').filter({ hasText: `Added to ${mix}` })).toBeVisible()
   await dialog.getByRole('button', { name: 'Close' }).click()
 
-  // Follow the uploader.
-  await page.getByRole('button', { name: 'Follow', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Following', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  // Follow the uploader, from the track's menu.
+  await page.getByRole('button', { name: 'Track options' }).click()
+  await page.getByRole('menuitem', { name: /^Follow / }).click()
+  await page.getByRole('button', { name: 'Track options' }).click()
+  await expect(page.getByRole('menuitem', { name: /^Unfollow / })).toBeVisible()
+  await page.keyboard.press('Escape')
 
   // Their next upload shows up on the home page's feed shelf.
   const freshId = await uploadTrack(uploader, uploaderToken, fresh, 1.06)

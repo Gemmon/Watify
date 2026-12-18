@@ -1,7 +1,6 @@
 package app.watify.ui.tracks
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +19,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -29,6 +27,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,37 +43,44 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.watify.core.settings.ThemeChoice
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.data.tracks.Track
 import app.watify.data.tracks.Visibility
 import app.watify.player.queue.enqueue
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.PagedState
+import app.watify.ui.common.PlayingMarker
 import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
-import app.watify.ui.common.VisibilityBadge
+import app.watify.ui.common.VisibilityIcon
 import app.watify.ui.common.WatIcons
-import app.watify.ui.common.formatDate
 import app.watify.ui.common.formatDuration
+import app.watify.ui.common.trackMeta
+import app.watify.ui.player.CurrentTrack
 import app.watify.ui.player.ENQUEUED_MESSAGE
 import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.player.PlayerViewModel
-import app.watify.ui.theme.Ink950
 import app.watify.ui.theme.TABULAR_NUMS
 import app.watify.ui.theme.WatifyTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -92,14 +98,36 @@ private const val LOAD_MORE_THRESHOLD = 5
 
 private val CoverSize = 48.dp
 
+/** As the cards: shapes.large, rounded-2xl on the web. */
+private val ListRadius = 16.dp
+
 /** The list is one rounded card: its first row rounds the top corners, its last the bottom ones. */
 internal fun trackListShape(isFirst: Boolean, isLast: Boolean): Shape {
-    val r = 16.dp
+    val r = ListRadius
     return RoundedCornerShape(
         topStart = if (isFirst) r else 0.dp,
         topEnd = if (isFirst) r else 0.dp,
         bottomStart = if (isLast) r else 0.dp,
         bottomEnd = if (isLast) r else 0.dp,
+    )
+}
+
+/**
+ * The thin frame around that card, drawn by every row for its own part: the sides, and the rounded end
+ * of the first and last one. Goes after the clip of [trackListShape], which cuts the rest.
+ */
+internal fun Modifier.trackListFrame(isFirst: Boolean, isLast: Boolean, color: Color): Modifier = drawWithContent {
+    drawContent()
+    val line = 1.dp.toPx()
+    val r = ListRadius.toPx()
+    val top = if (isFirst) line / 2 else -2 * r
+    val bottom = size.height + if (isLast) -line / 2 else 2 * r
+    drawRoundRect(
+        color,
+        topLeft = Offset(line / 2, top),
+        size = Size(size.width - line, bottom - top),
+        cornerRadius = CornerRadius(r - line / 2),
+        style = Stroke(line),
     )
 }
 
@@ -112,6 +140,8 @@ internal data class RowMenuItem(
     val icon: ImageVector,
     val enabled: Boolean = true,
     val dividerBefore: Boolean = false,
+    /** Drawn in the error colour. */
+    val destructive: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -147,7 +177,7 @@ internal fun trackMenuItems(
             add(RowMenuItem("Creator’s profile", Icons.Default.Person) { onOpenProfile(track.ownerId) })
         }
         if (onReport != null && track.ownerId != ownId) {
-            add(RowMenuItem("Report", Icons.Default.Warning) { onReport(track) })
+            add(RowMenuItem("Report", WatIcons.Report) { onReport(track) })
         }
     }
 }
@@ -179,10 +209,12 @@ internal fun RowMoreMenu(title: String, items: List<RowMenuItem>, modifier: Modi
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             items.forEach { item ->
                 if (item.dividerBefore) HorizontalDivider()
+                val tint = if (item.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                 DropdownMenuItem(
                     text = { Text(item.label) },
                     leadingIcon = { Icon(item.icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     enabled = item.enabled,
+                    colors = MenuDefaults.itemColors(textColor = tint, leadingIconColor = tint),
                     onClick = {
                         expanded = false
                         item.onClick()
@@ -194,7 +226,7 @@ internal fun RowMoreMenu(title: String, items: List<RowMenuItem>, modifier: Modi
 }
 
 /**
- * One row of a track list: cover, title, creator, date and length. The creator's name is a target of
+ * One row of a track list: cover, title, creator, genre, tempo and length. The creator's name is a target of
  * its own when [onAuthorClick] is given. [isFirst] and [isLast] round the corners of the group, and
  * [isCurrent] marks the track that is in the player.
  */
@@ -207,10 +239,12 @@ internal fun TrackListItem(
     onClickLabel: String? = null,
     onAuthorClick: ((String) -> Unit)? = null,
     isCurrent: Boolean = false,
+    /** The current track plays; otherwise it is paused. */
+    isPlaying: Boolean = false,
     menuItems: List<RowMenuItem> = emptyList(),
     isFirst: Boolean = true,
     isLast: Boolean = true,
-    /** Shown in place of the publication date, such as when the user played it. */
+    /** Shown in place of the genre and tempo, such as when the user played it. */
     detail: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -220,7 +254,9 @@ internal fun TrackListItem(
             .fillMaxWidth()
             .clip(shape)
             .background(colors.surface)
+            .trackListFrame(isFirst, isLast, colors.outlineVariant)
             .clickable(onClickLabel = onClickLabel, onClick = onClick)
+            .playingState(isCurrent, isPlaying)
             .rowCustomActions(menuItems),
     ) {
         if (!isFirst) HorizontalDivider(color = colors.outlineVariant)
@@ -231,13 +267,13 @@ internal fun TrackListItem(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RowCover(track, isCurrent)
+            RowCover(track, isCurrent, isPlaying)
             Column(Modifier.weight(1f)) {
                 Text(
                     track.title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isCurrent) colors.tertiary else colors.onSurface,
+                    color = if (isCurrent) colors.primary else colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -246,13 +282,17 @@ internal fun TrackListItem(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     AuthorName(track, onAuthorClick)
-                    Text(
-                        detail ?: formatDate(track.publishedAtMillis ?: track.createdAtMillis),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                    if (track.visibility == Visibility.Private) VisibilityBadge()
+                    (detail ?: trackMeta(track))?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    }
+                    if (track.visibility == Visibility.Private) {
+                        VisibilityIcon(PlaylistVisibility.Private, tint = colors.onSurfaceVariant)
+                    }
                 }
             }
             Text(
@@ -272,7 +312,7 @@ internal fun PlayableTrackRow(
     items: List<Track>,
     index: Int,
     player: PlayerViewModel?,
-    currentId: String?,
+    current: CurrentTrack?,
     onOpenTrack: (String) -> Unit,
     /** null where every row has the same creator. */
     onOpenProfile: ((String) -> Unit)?,
@@ -282,7 +322,7 @@ internal fun PlayableTrackRow(
     detail: String? = null,
 ) {
     val track = items[index]
-    val isCurrent = currentId == track.id
+    val isCurrent = current?.id == track.id
     TrackListItem(
         track,
         onClick = {
@@ -291,6 +331,7 @@ internal fun PlayableTrackRow(
         onClickLabel = if (player != null) rowTapLabel(isCurrent) else null,
         onAuthorClick = onOpenProfile,
         isCurrent = isCurrent,
+        isPlaying = isCurrent && current.isPlaying,
         menuItems = trackMenuItems(
             track,
             onOpenTrack,
@@ -304,23 +345,16 @@ internal fun PlayableTrackRow(
     )
 }
 
-/** The cover, with a frame and a play sign on the track that is in the player. */
+/** Says whether the track in the player plays or is paused, for TalkBack. */
+internal fun Modifier.playingState(isCurrent: Boolean, isPlaying: Boolean): Modifier =
+    if (isCurrent) semantics { stateDescription = if (isPlaying) "Playing" else "Paused" } else this
+
+/** The cover, with a veil and a sign on the track that is in the player. */
 @Composable
-internal fun RowCover(track: Track, isCurrent: Boolean) {
-    val shape = MaterialTheme.shapes.small
-    Box(
-        Modifier
-            .size(CoverSize)
-            .clip(shape)
-            .then(if (isCurrent) Modifier.border(2.dp, MaterialTheme.colorScheme.tertiary, shape) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        TrackCover(track.id, track.coverSmallUrl, Modifier.matchParentSize())
-        if (isCurrent) {
-            Box(Modifier.matchParentSize().background(Ink950.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
-                Icon(WatIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-            }
-        }
+internal fun RowCover(track: Track, isCurrent: Boolean, isPlaying: Boolean) {
+    Box(Modifier.size(CoverSize).clip(MaterialTheme.shapes.small)) {
+        TrackCover(track.id, track.coverSmallUrl, Modifier.matchParentSize(), version = track.coverVersion)
+        if (isCurrent) PlayingMarker(isPlaying, Modifier.matchParentSize())
     }
 }
 
@@ -405,11 +439,12 @@ private val previewTracks = listOf(
     Track(
         id = "00000000-0000-0000-0000-000000000000", title = "Night studio", authorName = "Ala Kowalska",
         durationSeconds = 214.0, createdAtMillis = 1_764_000_000_000, ownerId = "u1",
+        genre = "Electronic", style = "House", bpm = 124.0,
     ),
     Track(
         id = "3f2a9c4e-7b1d-4e8a-9c3f-1a2b3c4d5e6f", title = "VU lamps, a rehearsal with a very long title",
         authorName = "Jan", durationSeconds = 3725.0, createdAtMillis = 1_763_900_000_000, ownerId = "u2",
-        visibility = Visibility.Private,
+        visibility = Visibility.Private, genre = "Jazz", bpm = 92.5,
     ),
     Track(
         id = "d8e1f0a2-5c6b-4f7e-8a9d-0b1c2d3e4f50", title = "Tape noise", authorName = "Zażółć Gęślą",
@@ -419,7 +454,7 @@ private val previewTracks = listOf(
 )
 
 @Composable
-internal fun TrackListPreviewContent(currentIndex: Int? = null) {
+internal fun TrackListPreviewContent(currentIndex: Int? = null, isPlaying: Boolean = true) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(Modifier.padding(16.dp)) {
             previewTracks.forEachIndexed { i, track ->
@@ -430,6 +465,7 @@ internal fun TrackListPreviewContent(currentIndex: Int? = null) {
                     onClickLabel = rowTapLabel(isCurrent),
                     onAuthorClick = {},
                     isCurrent = isCurrent,
+                    isPlaying = isCurrent && isPlaying,
                     menuItems = trackMenuItems(track, {}, onEnqueue = {}, onAddToPlaylist = {}, onOpenProfile = {}),
                     isFirst = i == 0,
                     isLast = i == previewTracks.lastIndex,

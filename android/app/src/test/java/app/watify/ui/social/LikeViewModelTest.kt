@@ -65,6 +65,19 @@ class LikeViewModelTest {
     }
 
     @Test
+    fun `the mini player's heart follows the current track`() = runTest {
+        val likes = known("t2")
+        val vm = vm(likes)
+        assertFalse(vm.uiState.value.liked)
+        vm.setTrack("t2")
+        assertTrue(vm.uiState.value.liked)
+        vm.toggle()
+        assertEquals(listOf("t2" to false), likes.setLikedCalls)
+        vm.setTrack("t1")
+        assertFalse(vm.uiState.value.liked)
+    }
+
+    @Test
     fun `a failed unlike puts the heart back`() = runTest {
         val likes = known("t1")
         val gate = likes.setLikedResponses.enqueueGate()

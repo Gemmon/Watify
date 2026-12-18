@@ -8,19 +8,16 @@ import { Dialog } from '../components/ui/dialog'
 import { Label } from '../components/ui/label'
 import { Select } from '../components/ui/select'
 import { Textarea } from '../components/ui/textarea'
-import { useCurrentUserId } from '../lib/current-user'
 import { isTermsProblem } from '../lib/terms'
-import { problemType, useUpload } from './manager'
-import { myTracksKey, trackActions, trackEditError } from './my-uploads'
+import { useCanEditTrack } from './can-edit'
+import { problemType } from './manager'
+import { myTracksKey, trackEditError } from './my-uploads'
+import { canChangeCover, CoverError, sendCoverChange, type CoverChange } from './track-manage'
+import { CoverEditor } from './TrackManage'
 
 export function TrackEditButton({ track }: { track: Track }) {
   const [open, setOpen] = useState(false)
-  const owner = useCurrentUserId()
-  const managed = useUpload((view) =>
-    view.activeDrafts.some((draft) => draft.id === track.id && draft.owner === owner),
-  )
-  if (owner !== track.owner_id) return null
-  const canEdit = trackActions(track.status, managed).edit
+  const canEdit = useCanEditTrack(track)
   if (!canEdit && !open) return null
 
   return (
@@ -49,7 +46,7 @@ export function TrackEditButton({ track }: { track: Track }) {
   )
 }
 
-function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void }) {
+export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void }) {
   const queryClient = useQueryClient()
   const id = useId()
   const [original] = useState(track)
@@ -57,20 +54,38 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
   const [description, setDescription] = useState(original.description ?? '')
   const [tags, setTags] = useState(original.tags)
   const [visibility, setVisibility] = useState(original.visibility)
+  const [cover, setCover] = useState<CoverChange | null>(null)
+  const pickCover = (next: CoverChange | null) => {
+    if (cover?.kind === 'replace') URL.revokeObjectURL(cover.preview)
+    setCover(next)
+  }
+  const cancel = () => {
+    pickCover(null)
+    onClose()
+  }
+  // Details first, then the cover: a refused cover leaves saved details, and the dialog says why.
   const save = useMutation({
-    mutationFn: async (body: TrackChanges) =>
-      (await updateTrack({ path: { track_id: track.id }, body, throwOnError: true })).data,
+    mutationFn: async (body: TrackChanges) => {
+      const changed =
+        Object.keys(body).length > 0 || !cover
+          ? (await updateTrack({ path: { track_id: track.id }, body, throwOnError: true })).data
+          : null
+      if (!cover) return changed
+      return (await sendCoverChange(track.id, cover)) ?? changed
+    },
     onSuccess: async (updated) => {
-      const queryKey = ['track', updated.id]
+      const queryKey = ['track', track.id]
       await queryClient.cancelQueries({ queryKey, exact: true })
-      queryClient.setQueryData(queryKey, updated)
+      if (updated) queryClient.setQueryData(queryKey, updated)
+      pickCover(null)
       onClose()
-      await queryClient.invalidateQueries({ queryKey: myTracksKey(updated.owner_id) })
+      await queryClient.invalidateQueries({ queryKey, exact: true })
+      await queryClient.invalidateQueries({ queryKey: myTracksKey(track.owner_id) })
     },
   })
 
   return (
-    <Dialog title="Edit track" onClose={onClose}>
+    <Dialog title="Edit track" onClose={cancel}>
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -93,6 +108,14 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
         }}
       >
         <fieldset disabled={save.isPending} className="space-y-3">
+          {canChangeCover(track.status) && (
+            <CoverEditor
+              track={track}
+              change={cover}
+              onChange={pickCover}
+              disabled={save.isPending}
+            />
+          )}
           <Field
             label="Title"
             value={title}
@@ -156,7 +179,15 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
         {isTermsProblem(save.error) ? (
           <TermsPrompt onAccepted={save.reset} />
         ) : (
-          <FormError message={save.isError ? trackEditError(save.error) : null} />
+          <FormError
+            message={
+              save.error instanceof CoverError
+                ? save.error.message
+                : save.isError
+                  ? trackEditError(save.error)
+                  : null
+            }
+          />
         )}
         <div className="flex gap-2">
           <Button
@@ -165,7 +196,7 @@ function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void
           >
             {save.isPending ? 'Saving…' : 'Save changes'}
           </Button>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={cancel}>
             Cancel
           </Button>
         </div>

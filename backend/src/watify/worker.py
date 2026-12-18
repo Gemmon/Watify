@@ -17,7 +17,7 @@ and Fly starts a fresh machine), checks the queue once more and exits only if it
 still empty. Unset, the worker stays on (the VPS).
 Expired originals are swept once per start, in the background after the wake server is
 up, so wakes and jobs never wait for it; the worker does not exit idle while the sweep
-runs, and the daily `tracks.delete_expired_originals` is the backstop (D-088).
+runs, and the daily `tracks.delete_expired_originals` is the backstop (D-090).
 
 Jobs of a worker that died (no heartbeat for `STALLED_WORKER_SECONDS`) go back to
 `todo` at start and every `STALLED_WORKER_SECONDS` after.

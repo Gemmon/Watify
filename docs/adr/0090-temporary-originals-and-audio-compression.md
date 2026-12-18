@@ -1,4 +1,4 @@
-# D-088. Shorter original retention and source-aware compression
+# D-090. Shorter original retention and source-aware compression
 
 - Status: accepted
 - Date: 2026-12-17
@@ -15,7 +15,7 @@
   The daily cleanup remains the backstop.
 - Encode new streams as AAC-LC at 160 kbps for lossless audio, unknown bitrates and lossy
   audio at or above 160 kbps. Use 128 kbps for lossy audio below 160 kbps. Record the
-  target on the stream's `track_files` row. Migration 0017 adds a nullable column.
+  target on the stream's `track_files` row. Migration 0019 adds a nullable column.
 - On the web, a worker encodes supported PCM WAV and AIFF to FLAC before sending, preserving
   the samples. The multipart transfer and its resume copy use the FLAC. The 200 MB and
   20-minute limits apply to the file sent. Compressed formats, unsupported PCM variants,

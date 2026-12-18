@@ -3,6 +3,7 @@ package app.watify.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -57,11 +58,19 @@ val Typography = Typography(
     labelSmall = base.labelSmall.sans(FontWeight.Medium),
 )
 
-/** Corners: covers, fields and menus, cards, sheets. */
+/**
+ * Corners, with the web's class for each. Material takes extraSmall for text fields and menus, which
+ * are 12 on the web, so the small steps have names of their own: [Shapes.thumbnail] and small.
+ */
 val Shapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(12.dp), // rounded-xl: fields, menus
+    small = RoundedCornerShape(8.dp), // rounded-lg: covers from 40 to 80 dp
+    medium = RoundedCornerShape(12.dp), // rounded-xl: menu entries, choices
+    large = RoundedCornerShape(16.dp), // rounded-2xl: cards, lists, covers from 120 dp
+    extraLarge = RoundedCornerShape(24.dp), // rounded-3xl: hero panels, sheets
 )
+
+private val Thumbnail = RoundedCornerShape(4.dp)
+
+/** Web `rounded-sm`: covers up to 32 dp. */
+val Shapes.thumbnail: Shape get() = Thumbnail

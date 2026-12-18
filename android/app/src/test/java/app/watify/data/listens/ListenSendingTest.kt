@@ -12,6 +12,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -146,6 +147,24 @@ class ListenSendingTest {
     }
 
     @Test
+    fun `an event stored just after the last look at the store is sent too`() = net {
+        server.answer = { accepted() }
+        // The sender has read an empty store, and the event comes before its job is over.
+        val second = CompletableDeferred<Unit>()
+        store.onEmptyRead = {
+            store.onEmptyRead = null
+            recorder.end("jan", TRACK, 40_000, 35_000, ListenEnd.Complete)
+            eventually { store.size() == 1 }
+            delay(200) // Lets the recorder ask for a send while this one still runs.
+            second.complete(Unit)
+        }
+        recorder.start("jan", TRACK, 0)
+        second.await()
+        eventually { batches().flatten().size == 2 && store.size() == 0 }
+        assertEquals(listOf("start", "end"), batches().flatten().map { it.str("event") })
+    }
+
+    @Test
     fun `an event is stored before it is sent`() = net {
         val storedAtSend = CopyOnWriteArrayList<Int>()
         server.answer = { storedAtSend += store.size(); accepted() }
@@ -181,9 +200,17 @@ class ListenSendingTest {
 
     private class MemoryListenStore : ListenStore {
         private val events = CopyOnWriteArrayList<StoredListen>()
+
+        /** Runs after a read that found nothing, before the reader gets the answer. */
+        @Volatile
+        var onEmptyRead: (suspend () -> Unit)? = null
         fun size() = events.size
         override suspend fun add(event: StoredListen) { events += event }
-        override suspend fun of(userId: String): List<StoredListen> = events.filter { it.userId == userId }
+        override suspend fun of(userId: String): List<StoredListen> {
+            val found = events.filter { it.userId == userId }
+            if (found.isEmpty()) onEmptyRead?.invoke()
+            return found
+        }
         override suspend fun remove(ids: Set<String>) { events.removeAll { it.id in ids } }
         override suspend fun clear() = events.clear()
     }

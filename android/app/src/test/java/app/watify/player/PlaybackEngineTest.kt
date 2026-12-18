@@ -104,6 +104,20 @@ class PlaybackEngineTest {
         assertEquals("wywołania streamLink", linkMark, repo.streamLinkCalls.size)
     }
 
+    // --- D-085: prędkość ---
+
+    @Test
+    fun `the speed from the settings reaches the player and holds for the next track`() = runTest {
+        val e = playing(listOf(a, b))
+        e.setSpeed(1.5f)
+        val mark = low.calls.size
+        repo.streamLinkResponses.enqueue(link("u1"))
+        e.next()
+        runCurrent()
+        assertEquals("speed(1.5)", low.calls[mark - 1])
+        assertFalse("a new source does not set it again", low.calls.drop(mark).any { it.startsWith("speed") })
+    }
+
     // --- EN1–EN3: przywracanie ---
 
     @Test

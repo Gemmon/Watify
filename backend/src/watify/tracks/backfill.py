@@ -2,7 +2,7 @@
 
 `analysis.backfill` (payload `{"version": "2", "batch_size": 50}`) is started by an admin
 (`POST /admin/analysis/backfill`). Each run takes the next `batch_size` eligible tracks,
-analyses them from their **stream file** (`stream.m4a`; originals are temporary, D-088),
+analyses them from their **stream file** (`stream.m4a`; originals are temporary, D-090),
 stores the `track_analysis` and embedding rows of `version` beside the active version's,
 and, while tracks remain, queues itself again (one waiting job per version).
 

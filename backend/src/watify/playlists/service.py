@@ -15,7 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.api.problems import ProblemError
-from watify.domain.tracks import Visibility
+from watify.domain.playlists import PlaylistVisibility
 from watify.tracks import service as tracks
 from watify.visibility import playlist_visible, track_visible, visibility_params
 
@@ -33,7 +33,7 @@ class Playlist:
     id: UUID
     owner_id: UUID
     title: str
-    visibility: Visibility
+    visibility: PlaylistVisibility
     removed: bool
     track_count: int
     created_at: datetime
@@ -52,7 +52,7 @@ def _playlist(row: Any) -> Playlist:
         id=row.id,
         owner_id=row.owner_id,
         title=row.title,
-        visibility=Visibility(row.visibility),
+        visibility=PlaylistVisibility(row.visibility),
         removed=row.removed_at is not None,
         track_count=row.track_count,
         created_at=row.created_at,
@@ -69,7 +69,7 @@ def _removed() -> ProblemError:
 
 
 async def create(
-    session: AsyncSession, owner_id: UUID, title: str, visibility: Visibility
+    session: AsyncSession, owner_id: UUID, title: str, visibility: PlaylistVisibility
 ) -> Playlist:
     row = (
         await session.execute(
@@ -84,13 +84,14 @@ async def create(
 
 
 async def visible(session: AsyncSession, playlist_id: UUID, viewer_id: UUID | None) -> Playlist:
-    """The playlist if the viewer may see it (`watify.visibility`), else 404."""
+    """The playlist if the viewer may open it by its link (`watify.visibility`), else 404."""
     row = (
         await session.execute(
             # Only constants and a validated alias are interpolated; user values are bound.
             # nosemgrep: avoid-sqlalchemy-text
             text(
-                f"SELECT {_COLUMNS} FROM playlists p WHERE p.id = :id AND {playlist_visible('p')}"
+                f"SELECT {_COLUMNS} FROM playlists p "
+                f"WHERE p.id = :id AND {playlist_visible('p', by_link=True)}"
             ),
             {"id": playlist_id, **visibility_params(viewer_id)},
         )
@@ -150,7 +151,7 @@ async def update(
     owner_id: UUID,
     *,
     title: str | None,
-    visibility: Visibility | None,
+    visibility: PlaylistVisibility | None,
 ) -> Playlist:
     await _owned_for_update(session, playlist_id, owner_id)
     await session.execute(

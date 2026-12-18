@@ -174,6 +174,9 @@ class ListenRecorder(
     private val sendLater: () -> Unit,
 ) : ListenSink {
     private var sendJob: Job? = null
+
+    /** Asked to send while [sendJob] was running: it may have looked at the store for the last time. */
+    private var sendAgain = false
     private val writes = Mutex()
 
     /** Events on their way to the disk; [finish] waits for them. */
@@ -208,12 +211,24 @@ class ListenRecorder(
     /** Also at the start of the app, for events a closed process left behind. */
     @Synchronized
     fun sendSoon() {
-        if (sendJob?.isActive == true) return
-        sendJob = scope.launch {
-            delay(SEND_DELAY_MS)
-            val user = currentUser() ?: return@launch
-            if (!sender.flush(user)) sendLater()
+        if (sendJob?.isActive == true) {
+            sendAgain = true
+            return
         }
+        sendAgain = false
+        sendJob = scope.launch {
+            do {
+                delay(SEND_DELAY_MS)
+                currentUser()?.let { user -> if (!sender.flush(user)) sendLater() }
+            } while (askedAgain())
+        }
+    }
+
+    /** Ends the job in the same step when nobody asked, so no request falls between the check and the end. */
+    @Synchronized
+    private fun askedAgain(): Boolean {
+        if (!sendAgain) sendJob = null
+        return sendAgain.also { sendAgain = false }
     }
 
     /** Before the tokens go: sends what is there and drops the rest (E7). */

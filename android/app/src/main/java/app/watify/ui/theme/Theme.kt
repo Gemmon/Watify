@@ -12,29 +12,28 @@ import app.watify.core.settings.ThemeChoice
 import app.watify.core.settings.isDarkTheme
 
 /*
- * How the palette maps to Material (light / dark):
- * - page background: ink-50 / ink-950 → background;
- * - cards, lists, top bar: white / ink-900 → surface, surfaceContainer(Low/Lowest);
- * - raised backgrounds (theme chooser, fields): ink-100 / about Ink800
- *   → surfaceVariant, surfaceContainerHigh(est);
- * - text: ink-900 / ink-50 → onBackground, onSurface; secondary ink-500 / ink-400
- *   → onSurfaceVariant;
- * - filled accent (slider, play, buttons): accent-600 / accent-400 → primary, with ink-950 on it;
- * - accent as text (current track, links): accent-700 / accent-300 → tertiary;
- * - selected menu entry: ink-900 / white 10%, white text → secondaryContainer;
- * - frames: ink-200 70% / white 5% → outlineVariant; ink-200 / white 15% → outline;
- * - error: red-50 and 800 / red-950 and 200 → errorContainer; error text red-700 / red-300 → error.
+ * Which web token (web/src/index.css, docs/design/tokens.md) each Material role matches:
+ * - background → background; surface → surface and surfaceContainer(Low/Lowest);
+ * - foreground → onBackground, onSurface;
+ * - muted → surfaceVariant, surfaceContainerHigh(est); muted-foreground → onSurfaceVariant;
+ * - border → outlineVariant (cards, dividers); input → outline (fields: at least 3:1);
+ * - primary → primary, and tertiary for Material's own use: accent text, and what Material draws with
+ *   it by itself (text buttons, radios, sliders, progress);
+ * - action, action-foreground → ColorScheme.action and onAction below: filled buttons. Never text and
+ *   never a thin control: it has 1.85:1 on white;
+ * - danger → error.
+ * The selected menu entry is foreground on background in light, muted in dark → secondaryContainer.
  */
 private val LightColorScheme = lightColorScheme(
-    primary = Accent600,
-    onPrimary = Ink950,
+    primary = Accent700,
+    onPrimary = Color.White,
     primaryContainer = Accent100,
     onPrimaryContainer = Accent900,
-    inversePrimary = Accent400,
+    inversePrimary = Accent300,
     secondary = Ink700,
     onSecondary = Color.White,
     secondaryContainer = Ink900,
-    onSecondaryContainer = Color.White,
+    onSecondaryContainer = Ink50,
     tertiary = Accent700,
     onTertiary = Color.White,
     tertiaryContainer = Accent50,
@@ -44,7 +43,7 @@ private val LightColorScheme = lightColorScheme(
     surface = Color.White,
     onSurface = Ink900,
     surfaceVariant = Ink100,
-    onSurfaceVariant = Ink500,
+    onSurfaceVariant = Ink600,
     surfaceTint = Color.Transparent,
     inverseSurface = Ink900,
     inverseOnSurface = Ink50,
@@ -52,7 +51,7 @@ private val LightColorScheme = lightColorScheme(
     onError = Color.White,
     errorContainer = Red50,
     onErrorContainer = Red800,
-    outline = Ink200,
+    outline = Ink450,
     outlineVariant = Ink200,
     scrim = Ink950,
     surfaceBright = Color.White,
@@ -65,46 +64,52 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Accent400,
+    primary = Accent300,
     onPrimary = Ink950,
     primaryContainer = Accent950,
     onPrimaryContainer = Accent100,
-    inversePrimary = Accent600,
+    inversePrimary = Accent700,
     secondary = Ink300,
     onSecondary = Ink950,
     secondaryContainer = Ink800,
-    onSecondaryContainer = Color.White,
+    onSecondaryContainer = Ink100,
     tertiary = Accent300,
     onTertiary = Ink950,
     tertiaryContainer = Accent950,
     onTertiaryContainer = Accent100,
     background = Ink950,
-    onBackground = Ink50,
-    surface = Ink900,
-    onSurface = Ink50,
+    onBackground = Ink100,
+    surface = Ink925,
+    onSurface = Ink100,
     surfaceVariant = Ink800,
     onSurfaceVariant = Ink400,
     surfaceTint = Color.Transparent,
     inverseSurface = Ink100,
     inverseOnSurface = Ink900,
-    error = Red300,
+    error = Red400,
     onError = Red950,
     errorContainer = Red950,
     onErrorContainer = Red200,
-    outline = Ink700,
+    outline = Ink500,
     outlineVariant = Ink800,
     scrim = Color.Black,
     surfaceBright = Ink800,
     surfaceDim = Ink950,
     surfaceContainerLowest = Ink950,
-    surfaceContainerLow = Ink900,
-    surfaceContainer = Ink900,
+    surfaceContainerLow = Ink925,
+    surfaceContainer = Ink925,
     surfaceContainerHigh = Ink800,
     surfaceContainerHighest = Ink800,
 )
 
 /** The colours of a theme, also for previews. */
 fun watifyColorScheme(dark: Boolean): ColorScheme = if (dark) DarkColorScheme else LightColorScheme
+
+/** Web `action`: the fill of buttons, the same in both themes. Not for text or thin lines. */
+val ColorScheme.action: Color get() = Accent400
+
+/** Web `action-foreground`: text and icons on [action]. */
+val ColorScheme.onAction: Color get() = Ink950
 
 /** Whether the scheme is dark, for colours outside of it (for example the logo). */
 val ColorScheme.isDark: Boolean get() = background == Ink950

@@ -9,7 +9,7 @@ become a job that leaves the file in storage behind a presigned URL.
 The export leaves out other people's data, such as a comment on the user's track or a
 follower's profile. Followers appear as IDs only, and a track title appears only while
 the track is still visible to the user. The export omits audio files because the uploader
-has them and originals are temporary (D-088).
+has them and originals are temporary (D-090).
 """
 
 import asyncio

@@ -1,7 +1,7 @@
 package app.watify.ui.playlists
 
 import app.watify.core.ApiFailure
-import app.watify.data.tracks.Visibility
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.ui.testing.FakeAccountRepository
 import app.watify.ui.testing.FakeErrorTranslator
 import app.watify.ui.testing.FakePlaylistsRepository
@@ -36,7 +36,7 @@ class NewPlaylistViewModelTest {
         val vm = vm()
         val effects = collectAll(vm.effects)
         vm.onTitleChange("  Morning ")
-        vm.onVisibilityChange(Visibility.Private)
+        vm.onVisibilityChange(PlaylistVisibility.Private)
         vm.submit()
         assertEquals(listOf("create(Morning,Private)"), playlists.calls)
         assertEquals(listOf<NewPlaylistEffect>(NewPlaylistEffect.Created("p7")), effects)

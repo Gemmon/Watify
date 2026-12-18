@@ -12,6 +12,9 @@ import app.watify.ui.testing.MainDispatcherRule
 import app.watify.ui.testing.Responses
 import app.watify.ui.testing.collectAll
 import app.watify.ui.testing.succeed
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -27,10 +30,11 @@ class OwnListViewModelTest {
     private val cursors = mutableListOf<String?>()
     private val responses = Responses<ApiResult<Page<String>>>()
 
-    private fun TestScope.vm(account: FakeAccountRepository) = OwnListViewModel<String>(
+    private fun TestScope.vm(account: FakeAccountRepository, changes: Flow<Unit> = emptyFlow()) = OwnListViewModel<String>(
         account = account,
         translator = FakeErrorTranslator(),
         key = { it },
+        changes = changes,
         fetch = { cursor ->
             cursors += cursor
             responses.next()
@@ -110,5 +114,19 @@ class OwnListViewModelTest {
         vm.onResume()
         assertEquals(2, cursors.size)
         assertEquals(listOf("b"), vm.uiState.value.list.items)
+    }
+
+    @Test
+    fun `a change reads the list again, but not for a guest`() = runTest {
+        responses.succeed(Page(listOf("a")))
+        responses.succeed(Page(listOf("b", "a")))
+        val changes = MutableSharedFlow<Unit>()
+        val account = FakeAccountRepository(JAN_IN)
+        val vm = vm(account, changes)
+        changes.emit(Unit)
+        assertEquals(listOf("b", "a"), vm.uiState.value.list.items)
+        account.session.value = SessionState.Guest
+        changes.emit(Unit)
+        assertEquals(2, cursors.size)
     }
 }

@@ -11,7 +11,7 @@ Audio egress is the biggest cost driver of a streaming app. The MinIO community 
 
 ## Decision
 
-One private R2 bucket `watify-media` for stream files, peaks, covers and temporary originals; every read goes through presigned GET URLs. Local development and tests use SeaweedFS (Apache-2.0) as the S3 endpoint. Original retention and stream bitrate now follow [D-088](0088-temporary-originals-and-audio-compression.md).
+One private R2 bucket `watify-media` for stream files, peaks, covers and temporary originals; every read goes through presigned GET URLs. Local development and tests use SeaweedFS (Apache-2.0) as the S3 endpoint. Original retention and stream bitrate now follow [D-090](0090-temporary-originals-and-audio-compression.md).
 
 ## Reason
 
@@ -26,7 +26,7 @@ R2 has zero egress fees and 10 GB free; keeping only the stream copy (about 4-5 
 
 ## Consequences
 
-- Originals expire one hour after successful analysis or seven days after terminal failure. The worker sweeps them each time it starts, in the background once it serves wakes, with a daily backstop. The AAC stream is the kept copy for playback and re-analysis. [D-088](0088-temporary-originals-and-audio-compression.md)
+- Originals expire one hour after successful analysis or seven days after terminal failure. The worker sweeps them each time it starts, in the background once it serves wakes, with a daily backstop. The AAC stream is the kept copy for playback and re-analysis. [D-090](0090-temporary-originals-and-audio-compression.md)
 - R2 presigned URLs work only on the S3 endpoint, not on custom domains, and do not support POST policies: size limits are enforced after upload (D-017).
 - A public bucket with a custom domain for covers can come later for caching.
 

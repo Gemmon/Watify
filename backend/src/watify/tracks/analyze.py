@@ -13,7 +13,7 @@ periodic `tracks.requeue_unanalysed` job queues it again for a track whose job w
    (`watify.analysis`) on it, with no database transaction open.
 3. writes, in one transaction: the `track_analysis` row and the embedding row (upserted,
    so a retry overwrites), clears an earlier failure of this version, starts the
-   original's one-hour clock (D-088), then refreshes the search
+   original's one-hour clock (D-090), then refreshes the search
    document with the effective genre and style (D-020).
 
 An exception is retried by the queue with its own backoff (`ANALYZE_RETRIES`); on the last

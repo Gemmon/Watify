@@ -221,4 +221,20 @@ class PagerTest {
         pager.loadMore()
         assertEquals("c1", cursors.last())
     }
+
+    @Test
+    fun `reload drops an answer still on its way and keeps the old rows until the new ones come`() = runTest {
+        responses.succeed(page("a", next = "c1"))
+        val late = responses.enqueueGate()
+        val fresh = responses.enqueueGate()
+        val pager = pager()
+        pager.start()
+        pager.loadMore()
+        pager.reload()
+        assertEquals(listOf("a"), pager.ids)
+        late.complete(ApiResult.Success(page("old")))
+        assertEquals(listOf("a"), pager.ids)
+        fresh.complete(ApiResult.Success(page("new")))
+        assertEquals(listOf("new"), pager.ids)
+    }
 }

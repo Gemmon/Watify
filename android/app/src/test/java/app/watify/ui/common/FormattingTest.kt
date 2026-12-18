@@ -3,8 +3,18 @@ package app.watify.ui.common
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.ZoneOffset
+import app.watify.data.tracks.Track
 
 class FormattingTest {
+    private val track = Track("t1", title = "Song", authorName = "Ala", durationSeconds = 60.0, createdAtMillis = 0, ownerId = "u1")
+
+    @Test
+    fun `trackMeta joins what is known about the sound`() {
+        assertEquals("Electronic / House · 124 BPM", trackMeta(track.copy(genre = "Electronic", style = "House", bpm = 124.0)))
+        assertEquals("Jazz", trackMeta(track.copy(genre = "Jazz", style = null, bpm = null)))
+        assertEquals("92.5 BPM", trackMeta(track.copy(genre = null, style = null, bpm = 92.5)))
+        assertEquals(null, trackMeta(track.copy(genre = null, style = null, bpm = null)))
+    }
 
     @Test
     fun `formatDuration below an hour`() {

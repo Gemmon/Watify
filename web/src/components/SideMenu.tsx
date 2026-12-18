@@ -3,6 +3,7 @@ import { useState, type MouseEvent } from 'react'
 import { useMe } from '../lib/me'
 import { signOut, useSignedIn } from '../lib/session'
 import { cn } from '../lib/utils'
+import { SidebarPlaylists } from '../playlists/SidebarPlaylists'
 import { stopPlayback } from '../player/controller'
 import { currentTrack, usePlayer } from '../player/store'
 import { Avatar } from './Avatar'
@@ -137,6 +138,7 @@ export function SideMenu() {
             </div>
           )}
         </nav>
+        {signedIn && <SidebarPlaylists itemClass={ITEM} activeClass={ACTIVE} />}
         <nav aria-label="Account" className={GROUP}>
           {signedIn ? <AccountLinks /> : <GuestLinks />}
         </nav>

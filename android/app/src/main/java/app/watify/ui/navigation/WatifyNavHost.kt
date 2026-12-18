@@ -17,21 +17,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +75,7 @@ import app.watify.data.social.Comment
 import app.watify.data.tracks.Track
 import app.watify.data.tracks.TrackStatus
 import app.watify.data.users.FollowList
+import app.watify.player.PlayerUiState
 import app.watify.player.queue.ListenSource
 import app.watify.ui.account.AccountViewModel
 import app.watify.ui.account.ForgotPasswordScreen
@@ -83,6 +88,7 @@ import app.watify.ui.account.TermsDialog
 import app.watify.ui.account.TermsViewModel
 import app.watify.ui.browse.BrowseScreen
 import app.watify.ui.browse.BrowseViewModel
+import app.watify.ui.common.ConfirmDialog
 import app.watify.ui.common.OwnListViewModel
 import app.watify.ui.common.WatIcons
 import app.watify.ui.history.HistoryScreen
@@ -92,13 +98,15 @@ import app.watify.ui.legal.LegalScreen
 import app.watify.ui.legal.LegalViewModel
 import app.watify.ui.menu.AppMenu
 import app.watify.ui.menu.LocalOpenMenu
+import app.watify.ui.menu.MENU_PLAYLISTS_READ
 import app.watify.ui.menu.MenuDestination
-import app.watify.ui.menu.MenuEntry
+import app.watify.ui.menu.menuPlaylists
 import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.player.MiniPlayer
 import app.watify.ui.player.NotificationPermissionEffect
+import app.watify.ui.player.PlaybackSpeedViewModel
+import app.watify.ui.player.QueueSection
 import app.watify.ui.player.PlayerViewModel
-import app.watify.ui.player.QueueSheet
 import app.watify.ui.playlists.AddTracksViewModel
 import app.watify.ui.playlists.MyPlaylistsScreen
 import app.watify.ui.playlists.NewPlaylistScreen
@@ -125,10 +133,16 @@ import app.watify.ui.track.AddToPlaylistSheet
 import app.watify.ui.track.AddToPlaylistViewModel
 import app.watify.ui.track.FollowState
 import app.watify.ui.track.PlayerMenuAction
+import app.watify.ui.track.TrackEditEffect
+import app.watify.ui.track.TrackEditDialogs
+import app.watify.ui.track.TrackEditViewModel
 import app.watify.ui.track.TrackOwnerSection
 import app.watify.ui.track.TrackOwnerViewModel
 import app.watify.ui.track.TrackScreen
 import app.watify.ui.track.TrackViewModel
+import app.watify.ui.track.UploaderEffect
+import app.watify.ui.track.UploaderUiState
+import app.watify.ui.track.UploaderViewModel
 import app.watify.ui.track.followStart
 import app.watify.ui.track.followUpdate
 import app.watify.ui.tracks.LikesScreen
@@ -141,6 +155,7 @@ import app.watify.ui.upload.UploadViewModel
 import app.watify.ui.users.UserListScreen
 import app.watify.ui.users.UserListViewModel
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /** The whole app: the drawer, the screens, and the player under them. */
@@ -149,6 +164,8 @@ fun WatifyNavHost(
     container: AppContainer,
     themeViewModel: ThemeViewModel,
     navController: NavHostController = rememberNavController(),
+    /** A playlist to open from a shared link (D-087); set back to null once it is open. */
+    playlistLinks: MutableStateFlow<String?> = MutableStateFlow(null),
 ) {
     val scope = rememberCoroutineScope()
     val accountViewModel = vm { AccountViewModel(container.accountRepository, container::beforeLogout) }
@@ -157,10 +174,29 @@ fun WatifyNavHost(
     val theme by themeViewModel.theme.collectAsStateWithLifecycle()
     val blocked by container.safetyRepository.justBlocked.collectAsStateWithLifecycle()
     val user = (session as? SessionState.LoggedIn)?.user
+    // A shared playlist link, when the app starts or while it runs (D-087).
+    val linkedPlaylist by playlistLinks.collectAsStateWithLifecycle()
+    LaunchedEffect(linkedPlaylist) {
+        val id = linkedPlaylist ?: return@LaunchedEffect
+        playlistLinks.value = null
+        navController.navigate(PlaylistRoute(id)) { launchSingleTop = true }
+    }
 
     val playerVm = vm { PlayerViewModel(container.musicPlayer) }
-    val playerState by playerVm.state.collectAsStateWithLifecycle()
-    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    // The position in it changes twice a second, so only the player bar reads the whole state; this function
+    // reads the parts it needs, and runs again only when one of them changes.
+    val playerState = playerVm.state.collectAsStateWithLifecycle()
+    val hasQueue by remember { derivedStateOf { playerState.value.queue.items.isNotEmpty() } }
+    val playerNotice by remember { derivedStateOf { playerState.value.notice } }
+    // The mini player's heart follows the current track (D-086); a guest's tap leads to the login.
+    val miniTrackId by remember {
+        derivedStateOf { playerState.value.let { it.current?.id ?: it.queue.items.firstOrNull()?.id } }
+    }
+    val miniLikeVm = vm("like-mini") {
+        LikeViewModel(miniTrackId.orEmpty(), container.likesRepository, container.accountRepository, container.errorTranslator)
+    }
+    LaunchedEffect(miniTrackId) { miniTrackId?.let(miniLikeVm::setTrack) }
+    LaunchedEffect(miniLikeVm) { miniLikeVm.effects.collect { navController.navigate(LoginRoute()) } }
     var addToPlaylistFor by rememberSaveable { mutableStateOf<String?>(null) }
     var report by rememberSaveable(stateSaver = ReportSaver) { mutableStateOf<OpenReport?>(null) }
     var reportCount by rememberSaveable { mutableIntStateOf(0) }
@@ -181,8 +217,8 @@ fun WatifyNavHost(
             }
         }
     }
-    LaunchedEffect(playerState.notice) {
-        playerState.notice?.let { notice ->
+    LaunchedEffect(playerNotice) {
+        playerNotice?.let { notice ->
             playerVm.dismissNotice()
             showPlayerMessage(notice)
         }
@@ -192,6 +228,15 @@ fun WatifyNavHost(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val backStackEntry by navController.currentBackStackEntryAsState()
     val menuEnabled = backStackEntry?.destination?.let(::isMainScreen) ?: true
+    // The newest playlists in the drawer (M4). Read again after a change made here, and when the drawer
+    // opens, for changes made on the web.
+    val menuPlaylistsVm = vm("menu-playlists") {
+        OwnListViewModel(
+            container.accountRepository, container.errorTranslator, Playlist::id, container.playlistsRepository.changes,
+        ) { cursor -> container.playlistsRepository.mine(limit = MENU_PLAYLISTS_READ, cursor = cursor) }
+    }
+    val ownPlaylists by menuPlaylistsVm.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(drawerState.isOpen) { if (drawerState.isOpen) menuPlaylistsVm.refresh() }
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
 
     ModalNavigationDrawer(
@@ -212,19 +257,12 @@ fun WatifyNavHost(
                     accountViewModel.logout()
                 },
                 onSelectTheme = themeViewModel::select,
-                extraMainEntries = listOf(
-                    MenuEntry(
-                        "Queue",
-                        WatIcons.Queue,
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            queueOpen = true
-                        },
-                        badge = playerState.queue.items.size,
-                        badgeLabel = "in the queue",
-                    ),
-                ),
+                playlists = menuPlaylists(ownPlaylists.list),
+                onOpenPlaylist = { id ->
+                    scope.launch { drawerState.close() }
+                    navController.navigate(PlaylistRoute(id)) { launchSingleTop = true }
+                },
+                onRetryPlaylists = menuPlaylistsVm::retry,
             )
         },
     ) {
@@ -238,7 +276,7 @@ fun WatifyNavHost(
             // The player bar sits once under all screens. While it shows, the insets below it are consumed,
             // so the Scaffolds above do not add the same space again. The player screen hides it.
             val onPlayerScreen = backStackEntry?.destination?.hasRoute<TrackRoute>() == true
-            val showMiniPlayer = playerState.queue.items.isNotEmpty() && !onPlayerScreen
+            val showMiniPlayer = hasQueue && !onPlayerScreen
             val density = LocalDensity.current
             var miniPlayerHeight by remember { mutableStateOf(0.dp) }
             Column(Modifier.fillMaxSize()) {
@@ -259,7 +297,6 @@ fun WatifyNavHost(
                         onAddToPlaylist = onAddToPlaylist,
                         onReport = onReport,
                         onRequireTerms = { then -> afterTerms = then },
-                        onOpenQueue = { queueOpen = true },
                     )
                     SnackbarHost(
                         playerSnackbar,
@@ -267,13 +304,13 @@ fun WatifyNavHost(
                     )
                 }
                 if (showMiniPlayer) {
-                    MiniPlayer(
+                    PlayerBar(
                         state = playerState,
                         onPlayPause = playerVm::togglePlayPause,
                         onNext = playerVm::next,
-                        onOpenQueue = { queueOpen = true },
                         onOpenTrack = { id -> navController.navigate(TrackRoute(id)) { launchSingleTop = true } },
                         modifier = Modifier.onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
+                        like = { LikeButton(miniLikeVm) },
                     )
                 }
             }
@@ -305,7 +342,6 @@ fun WatifyNavHost(
             onDismiss = { afterTerms = null },
         )
     }
-    if (queueOpen) QueueSheet(player = playerVm, onDismiss = { queueOpen = false })
 }
 
 @Composable
@@ -317,7 +353,6 @@ private fun Screens(
     onAddToPlaylist: ((String) -> Unit)?,
     onReport: ((ReportTarget, String) -> Unit)?,
     onRequireTerms: (then: () -> Unit) -> Unit,
-    onOpenQueue: () -> Unit,
 ) {
     val translator = container.errorTranslator
     val openTrack: (String) -> Unit = { id -> navController.navigate(TrackRoute(id)) }
@@ -469,7 +504,7 @@ private fun Screens(
             enterTransition = { slideInVertically(tween(PLAYER_SLIDE_MS)) { it } },
             popExitTransition = { slideOutVertically(tween(PLAYER_SLIDE_MS)) { it } },
         ) { entry ->
-            TrackDestination(container, navController, entry, session, playerVm, onReport, onOpenQueue)
+            TrackDestination(container, navController, entry, session, playerVm, onReport)
         }
         composable<UploadRoute> {
             UploadScreen(
@@ -592,6 +627,19 @@ private fun PlaylistDestination(
     )
 }
 
+/** Reads the player state in a scope of its own, so a new position redraws the bar and not the screens above it. */
+@Composable
+private fun PlayerBar(
+    state: State<PlayerUiState>,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onOpenTrack: (String) -> Unit,
+    modifier: Modifier,
+    like: @Composable () -> Unit,
+) {
+    MiniPlayer(state.value, onPlayPause, onNext, onOpenTrack, modifier, like)
+}
+
 @Composable
 private fun TrackDestination(
     container: AppContainer,
@@ -600,12 +648,11 @@ private fun TrackDestination(
     session: SessionState,
     playerVm: PlayerViewModel,
     onReport: ((ReportTarget, String) -> Unit)?,
-    onOpenQueue: () -> Unit,
 ) {
     val translator = container.errorTranslator
     val routeId = entry.toRoute<TrackRoute>().id
-    val playerState by playerVm.state.collectAsStateWithLifecycle()
-    val currentId = playerState.current?.id
+    val playerState = playerVm.state.collectAsStateWithLifecycle()
+    val currentId by remember { derivedStateOf { playerState.value.current?.id } }
     var follow by rememberSaveable(stateSaver = FollowStateSaver) { mutableStateOf(followStart(routeId, currentId)) }
     LaunchedEffect(currentId) { follow = followUpdate(follow, currentId) }
     val shownId = follow.shownId
@@ -643,29 +690,93 @@ private fun TrackDestination(
             }
         }
     }
+    val editVm = vm("edit-$shownId") {
+        TrackEditViewModel(container.trackEditingRepository, container.tracksRepository, translator) { changed ->
+            trackVm.onTrackChanged(changed)
+        }
+    }
+    val editState by editVm.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(editVm) {
+        editVm.effects.collect { effect ->
+            if (effect == TrackEditEffect.Deleted) {
+                playerVm.removeTrack(shownId)
+                if (navController.currentBackStackEntry == entry) navController.popBackStack()
+            }
+        }
+    }
     LaunchedEffect(trackVm, session) { if (session !is SessionState.Loading) trackVm.onSessionChanged(userId) }
     LaunchedEffect(likeVm, commentsVm) {
         merge(likeVm.effects, commentsVm.effects).collect { navController.navigate(LoginRoute()) }
     }
     val track = trackVm.uiState.collectAsStateWithLifecycle().value.track
+    // Following and blocking the uploader, for someone else's track.
+    val uploaderId = track?.ownerId?.takeIf { userId != null && it.isNotEmpty() && it != userId }
+    val uploaderVm = uploaderId?.let { id ->
+        vm("uploader-$id") { UploaderViewModel(id, container.usersRepository, container.safetyRepository, translator) }
+    }
+    val uploader = uploaderVm?.uiState?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(uploaderVm) {
+        uploaderVm?.effects?.collect { effect ->
+            if (effect == UploaderEffect.Blocked && navController.currentBackStackEntry == entry) {
+                navController.popBackStack()
+            }
+        }
+    }
     LaunchedEffect(track, ownerVm, commentsVm) {
         if (track != null) {
             ownerVm.onTrack(track)
+            editVm.onTrack(track)
             commentsVm.onTrackOwner(track.ownerId)
         }
     }
 
+    val speedVm = vm("playback-speed") { PlaybackSpeedViewModel(container.playbackSpeedStore) }
+    val speed by speedVm.speed.collectAsStateWithLifecycle()
+
     val openProfile = { id: String -> navController.navigate(ProfileRoute(id)) }
     TrackScreen(
         viewModel = trackVm,
+        speed = speed,
+        onSpeedChange = speedVm::set,
         // A double tap, or the gesture with the button, must not close the screen below too.
         onMinimize = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
         onOpenProfile = openProfile,
-        onOpenQueue = onOpenQueue,
+        queue = { QueueSection(playerVm) },
         menuActions = listOfNotNull(
             PlayerMenuAction("Add to playlist", WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
+            editState.takeIf { track != null && track.ownerId == userId && it.canEdit }?.let { edit ->
+                PlayerMenuAction("Edit details", WatIcons.Edit, enabled = !edit.isBusy, onClick = editVm::open)
+            },
+            editState.takeIf { track != null && track.ownerId == userId && it.canDelete }?.let { edit ->
+                PlayerMenuAction(
+                    "Delete track",
+                    WatIcons.Remove,
+                    destructive = true,
+                    enabled = !edit.isBusy,
+                    onClick = editVm::requestDelete,
+                )
+            },
+            uploaderVm?.takeIf { track?.status == TrackStatus.Published }?.let { up ->
+                val following = uploader?.profile?.followedByMe == true
+                val name = uploader?.profile?.displayName ?: track?.authorName?.ifEmpty { null } ?: "the uploader"
+                PlayerMenuAction(
+                    if (following) "Unfollow $name" else "Follow $name",
+                    if (following) WatIcons.Following else WatIcons.Follow,
+                    enabled = uploader?.profile != null && uploader.isBusy.not(),
+                    onClick = up::toggleFollow,
+                )
+            },
             onReport?.takeIf { track != null && track.ownerId != userId }?.let { open ->
-                PlayerMenuAction("Report", Icons.Default.Warning) { open(ReportTarget.Track, shownId) }
+                PlayerMenuAction("Report", WatIcons.Report) { open(ReportTarget.Track, shownId) }
+            },
+            uploaderVm?.let { up ->
+                PlayerMenuAction(
+                    "Block the uploader",
+                    WatIcons.Block,
+                    destructive = true,
+                    enabled = uploader?.isBusy != true,
+                    onClick = up::requestBlock,
+                )
             },
         ),
         like = { LikeButton(likeVm) },
@@ -687,6 +798,30 @@ private fun TrackDestination(
             similar.getOrNull(index)?.let { follow = FollowState(it.id, following = true) }
         },
     )
+    if (uploaderVm != null && uploader != null) UploaderDialogs(uploaderVm, uploader)
+    if (track != null && track.ownerId == userId) TrackEditDialogs(editVm, container.files)
+}
+
+/** Asks before blocking the uploader, and says why following or blocking failed. */
+@Composable
+private fun UploaderDialogs(viewModel: UploaderViewModel, state: UploaderUiState) {
+    if (state.confirmBlock) {
+        ConfirmDialog(
+            title = "Block ${state.profile?.displayName ?: "the uploader"}?",
+            text = "You will not see each other’s tracks, playlists and comments, and any follows between you end. " +
+                "You can unblock later in Settings.",
+            confirmLabel = "Block",
+            onConfirm = viewModel::confirmBlock,
+            onDismiss = viewModel::cancelBlock,
+        )
+    }
+    state.error?.let { message ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissError,
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = viewModel::dismissError) { Text("OK") } },
+        )
+    }
 }
 
 /** "Add to playlist" from the menu of a row in a list. */

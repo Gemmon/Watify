@@ -8,7 +8,7 @@ runs one job at a time on its event loop. In a temporary directory it:
 3. decodes it once for two things (D-081): the loudness (ffmpeg `ebur128`, pass 1) and,
    through a pipe, one maximum per `PEAK_BLOCK` samples for the waveform (numpy, bounded
    memory);
-4. encodes AAC-LC at 128 or 160 kbps (D-088), 48 kHz stereo `.m4a` with faststart, to -14 LUFS by
+4. encodes AAC-LC at 128 or 160 kbps (D-090), 48 kHz stereo `.m4a` with faststart, to -14 LUFS by
    one gain for the whole track and a limiter that holds down only the loudest peaks
    (pass 2, D-072), and writes `PEAK_BINS` peaks scaled by the same gain;
 5. resizes an uploaded cover to WebP 512 and 256 (Pillow) and deletes `cover-original`;

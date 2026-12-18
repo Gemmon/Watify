@@ -181,7 +181,7 @@ change, a WAV upload held about 47 MB with its stream and derived files for seve
 | FLAC, ffmpeg level 5 | 9–13 MB on the Ogg-derived tracks. To be measured on real CD audio. | 4.86 MB on the test track |
 | MP3, 320 kbps | 9.6 MB | 4.86 MB |
 | MP3, 192 kbps | 5.8 MB | 4.86 MB |
-| MP3, 128 kbps | 3.8 MB | 4.86 MB before D-088, about 3.9 MB after |
+| MP3, 128 kbps | 3.8 MB | 4.86 MB before D-090, about 3.9 MB after |
 
 | Retained media | 1,000 tracks | 10,000 tracks |
 |---|---:|---:|
@@ -194,7 +194,7 @@ successful analysis or seven days after terminal failure. The worker sweeps each
 starts, in the background, with a daily backstop. Above the 10 GB free tier,
 R2 storage at $0.015 per GB-month puts 10,000 tracks at about $0.58/month for the 160 kbps
 example and $0.44/month for the 128 kbps example, for retained media alone.
-[D-016](../adr/0016-object-storage-r2.md) and [D-088](../adr/0088-temporary-originals-and-audio-compression.md)
+[D-016](../adr/0016-object-storage-r2.md) and [D-090](../adr/0090-temporary-originals-and-audio-compression.md)
 
 ## Observability
 

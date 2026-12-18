@@ -4,14 +4,18 @@ import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.core.network.Network
 import app.watify.core.session.SessionStore
-import app.watify.data.tracks.Visibility
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.fakes.FakeSessionStore
 import app.watify.fakes.Fixtures
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -49,10 +53,38 @@ class DefaultPlaylistsRepositoryTest {
         val at = Instant.parse(Fixtures.AT).toEpochMilli()
         assertEquals(
             ApiResult.Success(
-                Playlist(Fixtures.PLAYLIST_ID, "Mix", Visibility.Private, Fixtures.OWNER_ID, 9, isRemoved = true, at, at),
+                Playlist(Fixtures.PLAYLIST_ID, "Mix", PlaylistVisibility.Private, Fixtures.OWNER_ID, 9, isRemoved = true, at, at),
             ),
             playlists.get(Fixtures.PLAYLIST_ID),
         )
+    }
+
+    @Test
+    fun `an unlisted playlist keeps its level both ways`() = net {
+        server.answer = { Fixtures.json(200, playlist(visibility = "unlisted")) }
+        assertEquals(PlaylistVisibility.Unlisted, (playlists.get(Fixtures.PLAYLIST_ID) as ApiResult.Success).value.visibility)
+        playlists.update(Fixtures.PLAYLIST_ID, visibility = PlaylistVisibility.Unlisted)
+        assertEquals("unlisted", server.calls("PATCH", "/playlists/${Fixtures.PLAYLIST_ID}").single().json().str("visibility"))
+    }
+
+    @Test
+    fun `changes tells about every playlist made, changed or deleted, but not about a failure`() = net {
+        val seen = Channel<Unit>(Channel.UNLIMITED)
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { playlists.changes.collect { seen.send(it) } }
+        server.answer = { request ->
+            if (request.method == "DELETE") MockResponse(code = 204) else Fixtures.json(200, playlist())
+        }
+        playlists.create("Mix", PlaylistVisibility.Public)
+        seen.receive()
+        playlists.update(Fixtures.PLAYLIST_ID, title = "New")
+        seen.receive()
+        playlists.delete(Fixtures.PLAYLIST_ID)
+        seen.receive()
+        server.answer = { MockResponse(code = 500) }
+        assertTrue(playlists.delete(Fixtures.PLAYLIST_ID) is ApiResult.Failure)
+        yield()
+        assertTrue(seen.isEmpty)
+        job.cancel()
     }
 
     @Test
@@ -114,7 +146,7 @@ class DefaultPlaylistsRepositoryTest {
     fun `an update has no value for a field that stays`() = net {
         server.answer = { Fixtures.json(200, playlist("New")) }
         playlists.update(Fixtures.PLAYLIST_ID, title = "New")
-        playlists.update(Fixtures.PLAYLIST_ID, visibility = Visibility.Private)
+        playlists.update(Fixtures.PLAYLIST_ID, visibility = PlaylistVisibility.Private)
         val (first, second) = server.calls("PATCH", "/playlists/${Fixtures.PLAYLIST_ID}").map { it.json() }
         assertEquals("New", first.str("title"))
         assertNull(first.str("visibility"))

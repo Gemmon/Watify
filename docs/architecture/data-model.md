@@ -185,6 +185,8 @@ Every published version of the terms of use (D-029). The current version is the 
 | upload_expires_at | timestamptz | no | For a draft: when its upload links stop working. Default 15 minutes from now; set from `UPLOAD_URL_EXPIRES_SECONDS` (0011, D-074) |
 | cover_expected | boolean | no | Default false. A cover upload link was handed out, so the server waits up to 2 minutes for the cover before it finishes the upload (0011, D-074) |
 | details_pending | boolean | no | Default false. True for a draft made while its form was still open: neither the server nor `complete` finishes it until `PATCH /tracks/{id}` sets it to false (0012, D-075) |
+| deleted_at | timestamptz | yes | Set when the owner deleted a track that had an open report: it is `removed`, hidden from everyone, its owner included, and erased by `tracks.purge_deleted` once no report is open or 90 days later (0017, D-088) |
+| cover_pending_since | timestamptz | yes | Set while the worker resizes a cover the owner changed after upload; the track answers `cover_processing` (0017, D-088) |
 | search_document | tsvector | no | Default empty; see [Search](#search) |
 | created_at | timestamptz | no | |
 | updated_at | timestamptz | no | |
@@ -229,11 +231,11 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 | variant | text | yes | Cover size `512` or `256`; null for the other kinds |
 | storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4). Cleared when the object is deleted. The `original` row is created with the draft (#9). The worker turns the uploaded `cover-original` into two `cover` rows and deletes the upload (#10). |
 | size_bytes | bigint | yes | Set after the HEAD check at `complete` (D-017); not negative |
-| bit_rate | integer | yes | AAC encoder target in bits per second on new `stream` rows (128000 or 160000, D-088, migration 0017). Older rows and other file kinds have null. |
+| bit_rate | integer | yes | AAC encoder target in bits per second on new `stream` rows (128000 or 160000, D-090, migration 0019). Older rows and other file kinds have null. |
 | sha256 | text | yes | Lower-case hex SHA-256 of the file; no longer a duplicate key since D-062, and null on new `original` rows since D-081 |
 | fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis; never written since D-062 (no duplicate check) |
 | object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays with `sha256` |
-| delete_after | timestamptz | yes | Starts when analysis ends. Success sets one hour. Terminal failure sets seven days if unset. A later success takes the earlier of the existing deadline and one hour from success. The worker sweeps expired originals each time it starts, in the background once it serves wakes. `tracks.delete_expired_originals` is the daily backstop (D-088). |
+| delete_after | timestamptz | yes | Starts when analysis ends. Success sets one hour. Terminal failure sets seven days if unset. A later success takes the earlier of the existing deadline and one hour from success. The worker sweeps expired originals each time it starts, in the background once it serves wakes. `tracks.delete_expired_originals` is the daily backstop (D-090). |
 | created_at | timestamptz | no | |
 | loudness_lufs | real | yes | Only on the `original` row: integrated loudness of the whole original (pass 1, LUFS), stored when the track becomes ready; the analysis job records it in `track_analysis.loudness_lufs` (D-045, D-051, 0007) |
 
@@ -631,7 +633,7 @@ Running workers and their heartbeats (every 10 s).
 | Moderator removes a track, comment or playlist | Status `removed` or `removed_at` set; restorable; hidden by the visibility helper | plan.md § 10, #26 |
 | Moderator clears a profile | `bio` and `avatar_key` set to null, avatar object deleted, `profile_cleared_at` set, action in `audit_log` | plan.md § 10, #26 |
 | Listen events turn 180 days old | Rolled up into `listen_daily`, then deleted | plan.md § 7, #18 |
-| Track analysis succeeds or exhausts retries | `original` object expires after one hour on success or seven days on terminal failure. Its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set. | D-016, D-051, D-088 |
+| Track analysis succeeds or exhausts retries | `original` object expires after one hour on success or seven days on terminal failure. Its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set. | D-016, D-051, D-090 |
 | Draft whose file never arrived | Draft row and objects removed after 24 hours by the periodic job `tracks.delete_stale_drafts`, which first finishes drafts whose file did arrive | #9, D-037, D-074 |
 | Owner discards a draft | Draft row and objects deleted at once; a `discarded_uploads` row stays for a day, then the prefix is deleted once more | D-075 |
 | Upload rejected (at `complete` or by the worker) | Every object of the track deleted; status `rejected`; the `original` row stays with `storage_key` cleared and `object_deleted_at` set, other file rows deleted | #9, D-037 |
