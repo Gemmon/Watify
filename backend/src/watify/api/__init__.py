@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from watify import __version__
+from watify.accounts.google import make_google
 from watify.accounts.ratelimit import RateLimiter
 from watify.accounts.tokens import make_signer
 from watify.api.middleware import RequestContextMiddleware
@@ -21,6 +22,7 @@ from watify.api.routers import (
     comments,
     engagement,
     follows,
+    google_auth,
     health,
     internal,
     legal,
@@ -43,6 +45,7 @@ from watify.storage import Storage
 
 DOMAIN_ROUTERS = (
     auth,
+    google_auth,
     users,
     tracks,
     uploads,
@@ -93,6 +96,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.access_tokens = make_signer(settings)
     app.state.rate_limiter = RateLimiter()
+    # None when Google sign-in is not configured; tests swap in a client with a mock transport.
+    app.state.google = make_google(settings)
     app.state.genres_cache = None  # (expires at, model version, genres); see routers/browse.py
     app.state.android_release_cache = None  # (expires at, outcome); see routers/app_release.py
     app.state.mail_sender = make_mail_sender(settings)

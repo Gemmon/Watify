@@ -1,4 +1,4 @@
-"""Email and password accounts (#14); Google sign-in arrives with #15.
+"""Email and password accounts (#14); Google sign-in (#15) is in `google_auth`.
 
 Refresh tokens reach the two clients differently (D-022):
 
@@ -147,20 +147,25 @@ def refresh_token_of(request: Request, body: RefreshRequest | None) -> str | Non
     return request.cookies.get(REFRESH_COOKIE)
 
 
+def set_refresh_cookie(response: Response, refresh_token: str) -> None:
+    """The web's refresh cookie (D-022): HttpOnly, Secure, Strict, on the proxy's `/api/auth`."""
+    response.set_cookie(
+        REFRESH_COOKIE,
+        refresh_token,
+        max_age=int(REFRESH_TOKEN_TTL.total_seconds()),
+        path=REFRESH_COOKIE_PATH,
+        secure=True,
+        httponly=True,
+        samesite="strict",
+    )
+
+
 def token_answer(request: Request, response: Response, issued: service.IssuedTokens) -> Tokens:
     tokens = Tokens(access_token=issued.access_token, expires_in=issued.expires_in)
     if is_android(request):
         tokens.refresh_token = issued.refresh_token
     else:
-        response.set_cookie(
-            REFRESH_COOKIE,
-            issued.refresh_token,
-            max_age=int(REFRESH_TOKEN_TTL.total_seconds()),
-            path=REFRESH_COOKIE_PATH,
-            secure=True,
-            httponly=True,
-            samesite="strict",
-        )
+        set_refresh_cookie(response, issued.refresh_token)
     response.headers["Cache-Control"] = "no-store"
     return tokens
 
