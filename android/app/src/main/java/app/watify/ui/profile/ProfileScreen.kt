@@ -2,7 +2,6 @@ package app.watify.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +34,9 @@ import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ConfirmDialog
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
+import app.watify.ui.common.exceptBottom
 import app.watify.ui.common.LinkButton
+import app.watify.ui.common.listPadding
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.PlaylistListItem
 import app.watify.ui.common.RETRY
@@ -95,12 +96,12 @@ internal fun ProfileScreen(
             else -> PullToRefreshBox(
                 isRefreshing = state.tracks.isRefreshing || state.playlists.isRefreshing,
                 onRefresh = viewModel::refresh,
-                modifier = content,
+                modifier = Modifier.fillMaxSize().padding(padding.exceptBottom()),
             ) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    contentPadding = listPadding(padding),
                 ) {
                     item(key = "header") { ProfileHeader(state, profile, viewModel::toggleFollow, onOpenFollows) }
                     playlistsSection(state, viewModel, onOpenPlaylist)

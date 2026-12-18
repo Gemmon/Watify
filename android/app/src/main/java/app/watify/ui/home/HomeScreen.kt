@@ -56,7 +56,9 @@ import app.watify.player.queue.enqueue
 import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ChoiceChip
 import app.watify.ui.common.ErrorMessage
+import app.watify.ui.common.exceptBottom
 import app.watify.ui.common.LinkButton
+import app.watify.ui.common.listPadding
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.PlayingMarker
@@ -112,12 +114,12 @@ internal fun HomeScreen(
         PullToRefreshBox(
             isRefreshing = state.isRefreshing || newTracks.isRefreshing,
             onRefresh = viewModel::refresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(padding.exceptBottom()),
         ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(vertical = 8.dp),
+                contentPadding = listPadding(padding, horizontal = 0.dp),
             ) {
                 when (state.isGuest) {
                     null -> item(key = "start") { LoadingBox(Modifier.fillParentMaxSize()) }

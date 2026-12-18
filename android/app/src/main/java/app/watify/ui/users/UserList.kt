@@ -1,7 +1,6 @@
 package app.watify.ui.users
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +36,8 @@ import app.watify.data.users.ListedUser
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
+import app.watify.ui.common.exceptBottom
+import app.watify.ui.common.listPadding
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.Pager
@@ -110,9 +111,9 @@ fun UserListScreen(
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = viewModel::refresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(padding.exceptBottom()),
         ) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = listPadding(padding, top = 16.dp)) {
                 when {
                     state.items.isEmpty() && state.error != null -> item {
                         ErrorScreen(state.error.orEmpty(), onRetry = viewModel::retry, modifier = Modifier.fillParentMaxSize())

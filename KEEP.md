@@ -45,6 +45,8 @@ found: curl at /usr/bin/curl
 - Android text buttons take M3 `primary` (#D17600), 3.33:1 on a light surface, below WCAG AA; `#ffae1f` there would be 1.85:1 · source: android/app/src/main/java/app/watify/ui/theme/Theme.kt:29 · how: ran
 - `ListenRecorder.sendSoon` returns while the previous send job is still active, so an event stored just after that job's last look at the store waits for the next event; `ListenSendingTest` failed on it once (timeout) and passed 6 reruns · source: android/app/src/main/java/app/watify/data/listens/Listens.kt:211 · how: ran
 - Since D-089 Android text buttons take M3 `primary` = the web's `primary` (#9C5402, at least 5.26:1); `ContrastTest` checks the shared pairs, so the #D17600 finding above describes the app before #144 · source: android/app/src/test/java/app/watify/ui/theme/ContrastTest.kt:29 · how: ran
+- The lost send in `ListenRecorder.sendSoon` noted above is fixed since PR #148 (the job looks at the store again when it was asked to while running), and a test reproduces it · source: android/app/src/main/java/app/watify/data/listens/Listens.kt:213 · how: ran
+- With a track in the queue the mini player covers the navigation bar, so how lists scroll under the bar shows only with an empty queue; a second install with `applicationIdSuffix` in the `debug` build type (not committed) shows it without touching the signed-in app · source: android/app/src/main/java/app/watify/ui/navigation/WatifyNavHost.kt:288 · how: ran
 
 ## Receipts
 

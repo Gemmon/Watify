@@ -1,7 +1,6 @@
 package app.watify.ui.legal
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -27,6 +26,8 @@ import app.watify.core.error.ErrorTranslator
 import app.watify.data.legal.LegalDoc
 import app.watify.data.legal.LegalRepository
 import app.watify.ui.common.ErrorScreen
+import app.watify.ui.common.exceptBottom
+import app.watify.ui.common.listPadding
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.menu.BackButton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,8 +73,8 @@ fun LegalScreen(title: String, viewModel: LegalViewModel, onBack: () -> Unit) {
             error != null -> ErrorScreen(error, onRetry = viewModel::load, modifier = content)
             state.blocks.isEmpty() -> LoadingBox(content)
             else -> LazyColumn(
-                content,
-                contentPadding = PaddingValues(16.dp),
+                Modifier.fillMaxSize().padding(padding.exceptBottom()),
+                contentPadding = listPadding(padding, top = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) { items(state.blocks) { Block(it) } }
         }

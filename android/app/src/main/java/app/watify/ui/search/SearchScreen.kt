@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,7 +60,9 @@ import app.watify.ui.common.ActionButton
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ChoiceField
 import app.watify.ui.common.ErrorMessage
+import app.watify.ui.common.exceptBottom
 import app.watify.ui.common.LinkButton
+import app.watify.ui.common.listPadding
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatCard
 import app.watify.ui.common.WatIcons
@@ -134,12 +135,12 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
         PullToRefreshBox(
             isRefreshing = results.isRefreshing,
             onRefresh = viewModel::refresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(padding.exceptBottom()),
         ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = listPadding(padding),
             ) {
                 item(key = "filters") {
                     Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,6 +1,5 @@
 package app.watify.ui.tracks
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +19,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.data.tracks.Track
 import app.watify.player.queue.ListenSource
 import app.watify.ui.common.CenteredMessage
+import app.watify.ui.common.exceptBottom
+import app.watify.ui.common.listPadding
 import app.watify.ui.common.OwnListViewModel
 import app.watify.ui.common.WatIcons
 import app.watify.ui.menu.MenuButton
@@ -47,11 +48,15 @@ internal fun LikesScreen(
             CenteredMessage("Log in to see the tracks you like.", content, "Log in", onLogin, WatIcons.Heart)
             return@Scaffold
         }
-        PullToRefreshBox(isRefreshing = list.isRefreshing, onRefresh = viewModel::refresh, modifier = content) {
+        PullToRefreshBox(
+            isRefreshing = list.isRefreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding.exceptBottom()),
+        ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = listPadding(padding),
             ) {
                 trackItems(
                     list, current, actions,
