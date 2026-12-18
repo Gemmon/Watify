@@ -153,6 +153,18 @@ class UploaderTest {
     }
 
     @Test
+    fun `a published upload that runs again stays published`() = runTest {
+        api()
+        store.put(job().let { it.copy(form = it.form.copy(publishWhenReady = true)) })
+        val uploader = uploader(StatusReads(this, TrackStatus.Published))
+        uploader.run("job1")
+        steps.clear()
+        assertEquals(Uploader.Outcome.Finished, uploader.run("job1"))
+        assertTrue("$steps", steps.isEmpty())
+        assertEquals(UploadStage.Published, store.get("job1")?.stage)
+    }
+
+    @Test
     fun `without a cover only the audio is sent, with the headers of the answer`() = runTest {
         api()
         store.put(job())

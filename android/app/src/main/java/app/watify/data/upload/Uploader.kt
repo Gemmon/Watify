@@ -48,7 +48,7 @@ class Uploader(
 
     suspend fun run(id: String): Outcome {
         val job = store.get(id) ?: return Outcome.Finished
-        if (job.stage == UploadStage.Ready) return Outcome.Finished
+        if (job.stage == UploadStage.Ready || job.stage == UploadStage.Published) return Outcome.Finished
 
         var draft = job.draft?.takeIf { it.audioSent || !it.isExpired() }
         if (draft == null) {
