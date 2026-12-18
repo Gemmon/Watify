@@ -24,6 +24,7 @@
   --action-hover: #ffc24d;
   --action-foreground: #131224;
   --danger: #b91c1c;
+  --danger-foreground: #ffffff;
 }
 
 :root.dark {
@@ -36,6 +37,7 @@
   --input: #7d77a0;
   --primary: #ffc24d;
   --danger: #f87171;
+  --danger-foreground: #131224;
 }
 
 @theme inline {
@@ -51,6 +53,7 @@
   --color-action-hover: var(--action-hover);
   --color-action-foreground: var(--action-foreground);
   --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
   --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque Variable', 'Figtree Variable', ui-sans-serif, sans-serif;
 }

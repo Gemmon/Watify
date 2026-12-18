@@ -68,6 +68,7 @@ function History() {
                 tracks={day.entries.map((entry) => entry.track)}
                 label={t('history.playedDay', { value: day.label })}
                 source={SOURCE}
+                markCurrent={false}
                 actions={(_, index) => {
                   const playedAt = day.entries[index]?.played_at
                   return playedAt ? (
