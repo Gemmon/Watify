@@ -56,6 +56,10 @@ found: curl at /usr/bin/curl
 - The Android app has no Sentry SDK yet (no `sentry` in `android/` Gradle or Kotlin files), although D-028 plans Sentry for Android · source: android/app/build.gradle.kts:1 · how: ran
 - On Windows (Node 22.14) `keep-check.mjs` always stops with `"KEEP.md" changed. Run this again.`: `lstat` gives `dev` 0 and `fstat` the real volume number for the same file, so its `dev` comparison never matches; the findings were checked by eye · source: .agents/skills/keep/scripts/keep-check.mjs:248 · how: ran
 - With D-096 `accepted` in the log, `sh ./verify` passes all 8 checks on `plan/android-website-distribution`, so the 7-of-8 finding above holds only while D-096 is `proposed` · source: verify:90 · how: ran
+- On this Windows machine the guardrail hook refuses a Bash command that writes a `.p12` keystore, even a throwaway one in the scratchpad, so an agent cannot prove the signed release path here; the human runs the README's keytool lines, or the release workflow proves it · source: android/README.md:Release build · how: ran
+- `.github/scripts/test-decide.sh` stops in Git Bash on Windows at its case with a newline in a file name (`fatal: pathspec 'web/src/line`); under WSL (`wsl.exe bash .github/scripts/test-decide.sh`) all 198 checks pass · source: .github/scripts/test-decide.sh:230 · how: ran
+- A release APK built without the four `ANDROID_RELEASE_*` variables is `app/build/outputs/apk/release/app-release-unsigned.apk`, which `apksigner verify` rejects (`DOES NOT VERIFY`, missing `META-INF/MANIFEST.MF`) · source: android/app/build.gradle.kts:signingConfigs · how: ran
+- On 2026-12-18 in a worktree of this Windows machine the same 12 DataStore and Uploads tests as on aa02f9e failed in three runs out of three, also with the base branch's `build.gradle.kts` (`--tests '*DataStore*' --tests '*UploadsTest'`: 40 tests, 12 failed), so here they can fail every time, not only now and then · source: android/app/src/test/java/app/watify/player/queue/DataStorePlayerStateStoreTest.kt:91 · how: ran
 
 ## Receipts
 
@@ -201,4 +205,34 @@ command: sh ./verify (on plan/android-website-distribution with D-096 accepted, 
 PASS 3 decisions log rows have reasons, none pending, each links an ADR with Decision + Reason
 PASS 7 every relative Markdown link resolves
 verify: PASS (all 8 checks)
+```
+
+from: the Bash tool, keytool -genkeypair of a throwaway keystore into the scratchpad (the hook's answer)
+```
+PreToolUse:Bash hook error: [powershell -NoProfile -ExecutionPolicy Bypass -File "C:/Users/Gekko/.claude/hooks/guard.ps1"]: Blocked by guardrail (~/.claude/hooks/guard.ps1): secret file 'watify-test.p12'. This area is off-limits on this machine. Do not try another way around it. Tell the user what you needed and why.
+```
+
+command: bash .github/scripts/test-decide.sh (Git Bash on Windows, last lines) and wsl.exe bash -c '... bash .github/scripts/test-decide.sh 2>&1 | tail -3; ...'
+```
+fatal: pathspec 'web/src/line
+break.ts' did not match any files
+```
+```
+198 checks passed, 0 failed
+```
+
+command: apksigner verify app/build/outputs/apk/release/app-release-unsigned.apk (WARNING lines left out)
+```
+DOES NOT VERIFY
+ERROR: Missing META-INF/MANIFEST.MF
+```
+
+command: ./gradlew.bat :app:testDebugUnitTest --rerun --tests '*DataStore*' --tests '*UploadsTest' (with the A2 build file, then with the base branch's; grep of the summary lines)
+```
+40 tests completed, 12 failed
+BUILD FAILED in 7s
+```
+```
+40 tests completed, 12 failed
+BUILD FAILED in 7s
 ```

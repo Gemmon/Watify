@@ -27,6 +27,26 @@ JDK 21 or newer and the Android SDK (Android Studio installs both; set `ANDROID_
 ./gradlew :api:generateApiClient                                     # after a change of openapi.json, as a call of its own
 ```
 
+## Release build: version and signing
+
+A release is built from a tag `android-vX.Y.Z` (D-096). `scripts/version-from-tag.sh` turns the tag into `versionName` `X.Y.Z` and `versionCode` `X*10000 + Y*100 + Z`, and refuses anything else, `Y` or `Z` of 100 or more, and a code below 2 (`bash scripts/test-version-from-tag.sh` tests it). Gradle reads both from the properties `watify.versionCode` and `watify.versionName`, set together and matching each other; without them a build is `1` and `"1.0"`, older than every release.
+
+The `release` build type is signed only when all four environment variables are set: `ANDROID_RELEASE_KEYSTORE_FILE` (the keystore's path), `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS` and `ANDROID_RELEASE_KEY_PASSWORD`. With none of them `:app:assembleRelease` builds an unsigned APK, as CI does; with only some, the build stops and names the missing one. The real key never leaves the owner's and JJaneq's copies and the release workflow's secrets.
+
+To try the signed path, make a throwaway keystore outside the repository (never commit one) and set the variables for that one command:
+
+```sh
+keytool -genkeypair -keystore /tmp/watify-test.p12 -storetype PKCS12 -alias test -keyalg RSA \
+  -keysize 2048 -validity 1 -dname CN=watify-test -storepass test-only -keypass test-only
+eval "$(bash scripts/version-from-tag.sh android-v1.2.3)"
+ANDROID_RELEASE_KEYSTORE_FILE=/tmp/watify-test.p12 ANDROID_RELEASE_KEYSTORE_PASSWORD=test-only \
+ANDROID_RELEASE_KEY_ALIAS=test ANDROID_RELEASE_KEY_PASSWORD=test-only \
+  ./gradlew :app:assembleRelease -Pwatify.versionCode="$version_code" -Pwatify.versionName="$version_name"
+apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk     # build-tools
+aapt2 dump badging app/build/outputs/apk/release/app-release.apk | head -1      # versionCode='10203'
+rm /tmp/watify-test.p12
+```
+
 ## Interface strings
 
 Add new text to `app/src/main/res/values/strings.xml` and the four translated catalogs. Use plurals for counts that change the surrounding words. Polish uses `one`, `few`, `many` and `other`. Run `sh scripts/check-literals.sh` from this directory, then run Android lint.

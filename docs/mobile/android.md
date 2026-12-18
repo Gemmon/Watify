@@ -222,6 +222,7 @@ flowchart LR
 - Secrets (names only): `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON` (#39).
 - Play App Signing holds the app signing key; CI only has the upload key (#39).
 - Before a release: run the Maestro flows (#43).
+- Since D-096 the version comes from the tag (`versionCode` `X*10000 + Y*100 + Z`, not the run number) and the `release` build type is signed only when the four `ANDROID_RELEASE_*` variables are set: [android/README.md](../../android/README.md#release-build-version-and-signing). The rest of this section still shows the Play flow that D-096 replaces.
 
 ## Open questions
 
