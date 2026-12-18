@@ -31,7 +31,7 @@ declare -A PART=(
   # The 10,000-track benchmarks (pytest marker `benchmark`): the code they measure, the seed,
   # the migrations that shape their catalogue, and the tests and fixtures themselves.
   [benchmarks]="^backend/src/watify/search/|^backend/src/watify/search_index\.py$|^backend/src/watify/recs/|^backend/src/watify/seed\.py$|^backend/src/watify/migrations/|^backend/tests/integration/(test_search_benchmark|test_similar|test_recs_evaluate|conftest)\.py$|^backend/tests/(conftest|database)\.py$|$WORKFLOW"
-  [web]="^web/|^backend/openapi\.json$|^infra/contract/|$WORKFLOW"
+  [web]="^web/|^backend/openapi\.json$|^infra/contract/|^android/release-cert\.sha256$|$WORKFLOW"
   # The images and the optional compose stack (D-056): Dockerfiles, the locks they install
   # from and the compose files. A failed image build on deploy keeps the previous release.
   [images]="^backend/Dockerfile\.|^backend/\.dockerignore$|^backend/uv\.lock$|^compose[^/]*\.yaml$|^\.env\.compose$|^infra/compose/|^web/pnpm-lock\.yaml$|$WORKFLOW"
