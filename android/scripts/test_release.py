@@ -72,6 +72,24 @@ class Fingerprint(unittest.TestCase):
         for committed in [OURS + "\n", OURS.lower(), OURS_PLAIN + "\n", "\n" + OURS + "\n\n"]:
             self.assertEqual(release.signer_fingerprint(apksigner(OURS_PLAIN), committed), OURS)
 
+    def test_other_output_layouts_still_give_the_signer(self) -> None:
+        # android-v1.0.0 stopped here on the runner's build-tools 37: indented lines, CRLF,
+        # warnings first and a v3.1 line must not hide the signer.
+        layouts = [
+            "\n".join("    " + line for line in apksigner(OURS_PLAIN).splitlines()),
+            apksigner(OURS_PLAIN).replace("\n", "\r\n"),
+            "WARNING: META-INF/x.kotlin_module not protected by signature.\n" + apksigner(OURS_PLAIN),
+            apksigner(OURS_PLAIN).replace("v2 scheme (APK Signature Scheme v2): true", "v2 scheme (APK Signature Scheme v2): false")
+            + "Verified using v3.1 scheme (APK Signature Scheme v3.1): true\n",
+        ]
+        for text in layouts:
+            self.assertEqual(release.signer_fingerprint(text, OURS), OURS, msg=text[:60])
+
+    def test_a_public_key_digest_is_not_the_certificate(self) -> None:
+        text = apksigner(OURS_PLAIN).replace("certificate SHA-256 digest", "public key SHA-256 digest")
+        with self.assertRaises(release.ReleaseError):
+            release.signer_fingerprint(text, OURS)
+
     def test_the_committed_file_is_read_as_is(self) -> None:
         committed = (HERE.parent / "release-cert.sha256").read_text(encoding="utf-8")
         self.assertEqual(release.normalise_fingerprint(committed), OURS)

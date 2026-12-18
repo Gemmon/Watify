@@ -34,8 +34,11 @@ NOTES_MAX = 500
 PACKAGE = "app.watify"
 # The tag message as GitHub gives it may end with the tag's signature; it is not a note.
 _SIGNATURE = re.compile(r"^-----BEGIN (PGP|SSH) SIGNATURE-----$", re.MULTILINE)
-_SIGNER_DIGEST = re.compile(r"^Signer.* certificate SHA-256 digest: *([0-9A-Fa-f:]+) *$", re.MULTILINE)
-_VERIFIED_V2_V3 = re.compile(r"^Verified using v(2|3) scheme .*: true *$", re.MULTILINE)
+# Not anchored and case-insensitive: build-tools 37 on the runner printed no line the old
+# `^Signer...$` pattern matched (android-v1.0.0, run 50389526373), while 36 locally did.
+# "certificate SHA-256" leaves out the "public key SHA-256" lines.
+_SIGNER_DIGEST = re.compile(r"certificate SHA-256 digest:\s*([0-9A-Fa-f:]{64,95})\b", re.IGNORECASE)
+_VERIFIED_V2_V3 = re.compile(r"Verified using v(2|3)(?:\.\d)? scheme[^\n]*:\s*true", re.IGNORECASE)
 
 
 class ReleaseError(Exception):

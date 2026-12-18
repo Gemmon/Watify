@@ -234,11 +234,14 @@ jobs:
           done
           [ -n "$tools" ] || { echo "::error::No build-tools with apksigner and aapt2 in $ANDROID_HOME."; exit 1; }
           echo "build-tools: $tools"
-          if ! "$tools/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apksigner.txt"; then
+          # Both streams, and always shown: the certificate lines are public, and android-v1.0.0
+          # failed here with nothing in the log to say what apksigner printed.
+          if ! "$tools/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apksigner.txt" 2>&1; then
             cat "$RUNNER_TEMP/apksigner.txt"
             echo "::error title=Signature::apksigner does not verify the APK."
             exit 1
           fi
+          grep -v -i "^WARNING" "$RUNNER_TEMP/apksigner.txt" || true
           if ! fingerprint=$(python3 android/scripts/release.py fingerprint \
             --apksigner "$RUNNER_TEMP/apksigner.txt" --expected android/release-cert.sha256); then
             echo "::error title=Wrong signing key::See the line above; nothing was uploaded."
