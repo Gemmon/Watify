@@ -34,6 +34,8 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
 | [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, Play checklist, testing, release flow. |
 | [Android behaviour contract](mobile/android-contract.md) | What the Android app does against the API, as numbered rules; the source for its code and tests (D-068). |
+| [Shared design tokens](design/tokens.md) | Colours with contrast, type, corners, spacing and icons that the web and Android share (#144). |
+| [Android and web compared](design/android-web-audit.md) | Every difference between the two clients, screen by screen: kept with the reason, to fix, or for later (#144). |
 
 Documents that later issues create (not there yet): `docs/operations/backups.md` (#51), `docs/operations/ci-minutes.md` (#45).
 

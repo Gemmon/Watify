@@ -40,6 +40,9 @@ found: curl at /usr/bin/curl
 - The test phone LG-M250 (USB `1004:633e`) has its ADB interface only in USB configuration 2; Linux picks configuration 1 (MTP only) on every plug-in, so `adb devices` is empty until `echo 2 | sudo tee /sys/bus/usb/devices/<port>/bConfigurationValue` (lost on replug) and an adb server restart; a udev rule setting `ATTR{bConfigurationValue}="2"` for `1004:633e` makes it stick · source: /sys/bus/usb/devices/1-1/bConfigurationValue:1 · how: ran
 - oasdiff 1.43 in CI `prepare` fails with ERR on a new enum value in a response and on a request `$ref` renamed inside `anyOf` (`Visibility` to `PlaylistVisibility`), even when the new schema admits more; adding `x-extensible-enum` only on the branch does not clear it, and `ci-gate` requires `prepare` to pass, so such a change cannot go green without the owner's decision · source: .github/workflows/ci.yml:206 · how: ran
 - Browser tests in CI verify every account from 127.0.0.1 and the verification limit is 20 per IP per hour (`VERIFY_PER_IP`), so the 21st sign-up in a run fails with `Error: email verification` · source: backend/src/watify/accounts/ratelimit.py:44 · how: ran
+- Whole-screen previews in `src/screenshotTest` stay at "loading" unless `Dispatchers.setMain(Dispatchers.Unconfined)` runs before the view model is created: the renderer has no running main thread · source: android/app/src/screenshotTest/kotlin/app/watify/ui/DesignScreenshots.kt:ready · how: ran
+- The web's delete button is white on `#f87171` in the dark theme, 2.77:1, below WCAG AA · source: web/src/upload/TrackManage.tsx:142 · how: ran
+- Android text buttons take M3 `primary` (#D17600), 3.33:1 on a light surface, below WCAG AA; `#ffae1f` there would be 1.85:1 · source: android/app/src/main/java/app/watify/ui/theme/Theme.kt:29 · how: ran
 
 ## Receipts
 
