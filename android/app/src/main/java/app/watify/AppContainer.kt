@@ -1,6 +1,7 @@
 package app.watify
 
 import android.content.Context
+import android.os.Build
 import androidx.core.content.ContextCompat
 import app.watify.core.ApiResult
 import app.watify.core.Clock
@@ -51,6 +52,9 @@ import app.watify.data.tracks.DefaultPeaksRepository
 import app.watify.data.tracks.DefaultTracksRepository
 import app.watify.data.tracks.PeaksRepository
 import app.watify.data.tracks.TracksRepository
+import app.watify.data.update.ApiReleaseSource
+import app.watify.data.update.DataStoreUpdateStore
+import app.watify.data.update.UpdateChecker
 import app.watify.data.upload.ContentResolverFiles
 import app.watify.data.upload.DataStoreUploadJobStore
 import app.watify.data.upload.DefaultUploadsRepository
@@ -156,6 +160,16 @@ class AppContainer(context: Context) {
 
     /** The playback speed (D-085); the playback service applies it, the player screen sets it. */
     val playbackSpeedStore: PlaybackSpeedStore = DataStorePlaybackSpeedStore(appContext.settingsDataStore)
+
+    /** The check for a newer release (V1 to V6); a debug build never checks by itself. */
+    val updateChecker = UpdateChecker(
+        source = ApiReleaseSource(api.app),
+        store = DataStoreUpdateStore(appContext.settingsDataStore),
+        clock = clock,
+        installedCode = BuildConfig.VERSION_CODE,
+        sdkInt = Build.VERSION.SDK_INT,
+        autoEnabled = !BuildConfig.DEBUG,
+    )
 
     // --- Uploads ---
 

@@ -57,7 +57,7 @@ flowchart TB
 | Layer | Responsibility | Source |
 |---|---|---|
 | UI | Compose Material 3 screens, ViewModels exposing state; mini and full player talk to the service through a `MediaController` | D-025, #36 |
-| Data | Repositories wrap the generated client; one OkHttp client adds the Bearer token and `X-Client: android` and refreshes on 401 | D-022, #35 |
+| Data | Repositories wrap the generated client; one OkHttp client adds the Bearer token, `X-Client: android` and `X-Client-Version` and refreshes on 401 | D-022, #35 |
 | Playback | `PlaybackService` owns ExoPlayer, the media session, the notification and the cache | D-025, #36 |
 | Background | WorkManager runs uploads (foreground, `dataSync`) and listen events (ordinary work with a network constraint) with retry and backoff | D-025, #36, #37 |
 
@@ -223,6 +223,7 @@ flowchart LR
 - Play App Signing holds the app signing key; CI only has the upload key (#39).
 - Before a release: run the Maestro flows (#43).
 - Since D-096 the version comes from the tag (`versionCode` `X*10000 + Y*100 + Z`, not the run number) and the `release` build type is signed only when the four `ANDROID_RELEASE_*` variables are set: [android/README.md](../../android/README.md#release-build-version-and-signing). The rest of this section still shows the Play flow that D-096 replaces.
+- Updates (D-096, V1 to V6 in the contract): at most every 24 hours at start and on foreground the app reads `GET /app/android`, shows "Update available" for a newer `version_code`, and "Download" opens `/api/app/android/apk` in the browser, so the app has no install permission; Settings shows the version and "Check for updates". Every API request carries `X-Client-Version` (S1), so the API logs answer open question 1 with data. Code: `data/update/`, `ui/update/`.
 
 ## Open questions
 

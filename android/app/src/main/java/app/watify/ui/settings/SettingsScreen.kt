@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.BuildConfig
 import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
@@ -68,6 +69,8 @@ import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatCard
 import app.watify.ui.common.codePointLength
 import app.watify.ui.menu.BackButton
+import app.watify.ui.update.CheckStatus
+import app.watify.ui.update.UpdateUiState
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -125,6 +128,9 @@ fun SettingsScreen(
     onOpenMyReports: () -> Unit,
     onOpenLegal: (LegalDoc) -> Unit,
     onForgotPassword: () -> Unit,
+    update: UpdateUiState,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
     onBack: () -> Unit,
 ) {
     val state = viewModel?.let { it.uiState.collectAsStateWithLifecycle().value }
@@ -155,6 +161,7 @@ fun SettingsScreen(
                 }
             }
             Section(stringResource(R.string.settings_about)) {
+                UpdateRow(update, onCheckUpdates, onDownloadUpdate)
                 LegalDoc.entries.forEach { doc -> LinkButton(onClick = { onOpenLegal(doc) }) { Text(stringResource(doc.titleRes)) } }
             }
         }
@@ -167,6 +174,27 @@ fun SettingsScreen(
             onConfirm = viewModel::confirmDelete,
             onDismiss = viewModel::cancelDelete,
         )
+    }
+}
+
+/** The app's version and "Check for updates" (V6 in docs/mobile/android-contract.md). */
+@Composable
+private fun UpdateRow(update: UpdateUiState, onCheck: () -> Unit, onDownload: () -> Unit) {
+    Text(stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
+    val available = update.available
+    val message = when {
+        update.status == CheckStatus.Checking -> stringResource(R.string.settings_checking_for_updates)
+        update.status == CheckStatus.Failed -> stringResource(R.string.settings_update_check_failed)
+        available != null -> stringResource(R.string.settings_update_available, available.versionName)
+        update.status == CheckStatus.UpToDate -> stringResource(R.string.settings_up_to_date)
+        else -> null
+    }
+    message?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+    if (available != null && update.status != CheckStatus.Checking) {
+        ActionButton(onClick = onDownload) { Text(stringResource(R.string.update_download)) }
+    }
+    SecondaryButton(onClick = onCheck, enabled = update.status != CheckStatus.Checking) {
+        Text(stringResource(R.string.settings_check_for_updates))
     }
 }
 

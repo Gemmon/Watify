@@ -113,6 +113,12 @@
     <string name="likes_like">Polub</string>
     <string name="likes_log_in_to_see_the">Zaloguj się, by zobaczyć polubione utwory.</string>
     <string name="likes_unlike">Cofnij polubienie</string>
+    <string name="settings_app_version">Wersja %1$s (%2$d)</string>
+    <string name="settings_check_for_updates">Sprawdź aktualizacje</string>
+    <string name="settings_checking_for_updates">Sprawdzanie aktualizacji…</string>
+    <string name="settings_up_to_date">Watify jest aktualne</string>
+    <string name="settings_update_available">Dostępna jest wersja %1$s</string>
+    <string name="settings_update_check_failed">Nie udało się sprawdzić aktualizacji. Spróbuj ponownie później.</string>
     <string name="track_counts_once_a_day">Liczone raz dziennie</string>
     <string name="track_counts_summary">%1$s · %2$s</string>
     <string name="track_counts_description">%1$s, %2$s</string>
@@ -351,6 +357,11 @@
     <string name="track_undo_corrections">Cofnij poprawki</string>
     <string name="track_working_out_the_genre_and">Wykrywanie gatunku i tempa…</string>
     <string name="track_your_track">Twój utwór</string>
+    <string name="update_available_message">Dostępna jest wersja %1$s aplikacji Watify. Masz wersję %2$s.</string>
+    <string name="update_available_title">Dostępna aktualizacja</string>
+    <string name="update_download">Pobierz</string>
+    <string name="update_later">Później</string>
+    <string name="update_whats_new">Co nowego</string>
     <string name="upload_audio_file">Plik audio</string>
     <string name="upload_cancel_upload">Anuluj przesyłanie</string>
     <string name="upload_choose_audio">Wybierz plik audio</string>

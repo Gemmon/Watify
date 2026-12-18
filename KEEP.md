@@ -67,6 +67,7 @@ found: curl at /usr/bin/curl
 - Playwright's browsers are not installed on this Windows machine (no `%LOCALAPPDATA%\ms-playwright`), so `pnpm test:e2e` cannot run here; the new `web/e2e/android-download.spec.ts` was only type-checked and linted, and CI's web-e2e job is its first run · source: web/playwright.config.ts:1 · how: ran
 - A new file route in `web/src/routes` makes `pnpm lint` fail with `no-unsafe-assignment` on `createFileRoute('/new')` until `vite build` regenerates `src/routeTree.gen.ts`; run `pnpm exec vite build` once after adding a route · source: web/src/routeTree.gen.ts:1 · how: ran
 - Writing a repo file with Python's default text mode on Windows gives it CRLF line ends although `.gitattributes` keeps LF (`git diff` warns "CRLF will be replaced by LF"); open with `newline=''` or run `sed -i 's/\r$//'` on the file · source: .gitattributes:3 · how: ran
+- On Windows a test that writes twice to one DataStore file (`saveAnswer`, then `saveLater`) reads back only the first write after a reopen, without a thrown error, because the store swallows the `IOException` ("File rename failed") as its siblings do; `DataStoreUpdateStoreTest` writes once per file so it passes here and on Linux · source: android/app/src/test/java/app/watify/data/update/DataStoreUpdateStoreTest.kt:42 · how: ran
 
 ## Receipts
 

@@ -1,5 +1,7 @@
 package app.watify.core.network
 
+import app.watify.BuildConfig
+import app.watify.api.apis.AppApi
 import app.watify.api.apis.AuthApi
 import app.watify.api.apis.BrowseApi
 import app.watify.api.apis.CommentsApi
@@ -27,6 +29,7 @@ import okhttp3.OkHttpClient
 
 /** The generated API interfaces (module `:api`). */
 class WatifyApi(apiClient: ApiClient) {
+    val app: AppApi = apiClient.createService(AppApi::class.java)
     val auth: AuthApi = apiClient.createService(AuthApi::class.java)
     val browse: BrowseApi = apiClient.createService(BrowseApi::class.java)
     val comments: CommentsApi = apiClient.createService(CommentsApi::class.java)
@@ -44,7 +47,15 @@ class WatifyApi(apiClient: ApiClient) {
 }
 
 /** Everything that talks over the network. Nothing here logs bodies (tokens, passwords). */
-class Network(baseUrl: String, store: SessionStore, dns: Dns = Dns.SYSTEM) {
+class Network(
+    baseUrl: String,
+    store: SessionStore,
+    dns: Dns = Dns.SYSTEM,
+    /** Sent as `X-Client-Version` (S1). */
+    clientVersion: Int = BuildConfig.VERSION_CODE,
+) {
+    private val clientHeader = ClientHeaderInterceptor(clientVersion)
+
     /** For presigned URLs: no token and no client header, which would break or leak into them. */
     val storageClient: OkHttpClient = OkHttpClient.Builder()
         .dns(dns)
@@ -57,7 +68,7 @@ class Network(baseUrl: String, store: SessionStore, dns: Dns = Dns.SYSTEM) {
         .dns(dns)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
-        .addInterceptor(ClientHeaderInterceptor)
+        .addInterceptor(clientHeader)
         .build()
 
     /** Own dispatcher: a refresh must not wait for the requests that are waiting for it. */
@@ -66,7 +77,7 @@ class Network(baseUrl: String, store: SessionStore, dns: Dns = Dns.SYSTEM) {
             .dns(dns)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
-            .addInterceptor(ClientHeaderInterceptor))
+            .addInterceptor(clientHeader))
             .createService(AuthApi::class.java)
 
     val refresher: TokenRefresher = TokenRefresher(store) { refresh ->

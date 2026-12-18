@@ -1,5 +1,6 @@
 package app.watify.core.network
 
+import app.watify.BuildConfig
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.core.session.SessionStore
@@ -32,7 +33,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Headers and the repeat after a 401: S1, S3 to S8 (and the storage client of P1). */
+/** Headers and the repeat after a 401: S1 (with its `X-Client-Version`), S3 to S8 (and the storage client of P1). */
 class SessionRequestsTest {
     private val server = SessionServer()
     private val store = FakeSessionStore(StoredSession(Tokens("old", "r-old"), USER))
@@ -60,11 +61,24 @@ class SessionRequestsTest {
     }
 
     @Test
-    fun `an auth request never carries the token even with a session`() = net {
+    fun `every request carries the version code of the app next to the client header`() = net {
+        server.answer = { Fixtures.json(200, Fixtures.page(emptyList())) }
+        val versioned = Network(server.web.url("/").toString(), store, clientVersion = 10203)
+        apiCall { versioned.api.browse.listTracks() }
+        apiCall { Network(server.web.url("/").toString(), FakeSessionStore(), clientVersion = 7).api.browse.listTracks() }
+        val (signedIn, guest) = server.seen
+        assertEquals("10203", signedIn.headers["X-Client-Version"])
+        assertEquals("android", signedIn.headers["X-Client"])
+        assertEquals("7", guest.headers["X-Client-Version"])
+    }
+
+    @Test
+    fun `an auth request carries the version code and never the token even with a session`() = net {
         server.answer = { Fixtures.json(200, TERMS) }
         apiCall { network.api.auth.currentTerms() }
         val request = server.seen.single()
         assertEquals("android", request.headers["X-Client"])
+        assertTrue(request.headers["X-Client-Version"]!!.toInt() >= 0)
         assertNull(request.headers["Authorization"])
     }
 
@@ -75,6 +89,7 @@ class SessionRequestsTest {
         val refresh = server.calls("POST", "/auth/refresh").single()
         assertEquals("r-old", refresh.json().str("refresh_token"))
         assertEquals("android", refresh.headers["X-Client"])
+        assertEquals(BuildConfig.VERSION_CODE.toString(), refresh.headers["X-Client-Version"])
         assertNull(refresh.headers["Authorization"])
     }
 
