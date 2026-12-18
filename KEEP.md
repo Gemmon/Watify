@@ -50,6 +50,8 @@ found: curl at /usr/bin/curl
 - The test phone can be switched to USB configuration 2 without sudo when its node in `/dev/bus/usb` is writable for the user: ioctl `USBDEVFS_SETCONFIGURATION` (0x80045505) with the value 2, then an adb server restart · source: /sys/bus/usb/devices/1-1/bConfigurationValue:1 · how: ran
 - `MediaMetadataRetriever.getEmbeddedPicture()` on Android 8.1 (LG-M250) gives the cover of MP3, FLAC and M4A files and none for a WAV with an `id3 ` chunk · source: android/app/src/main/java/app/watify/data/upload/EmbeddedCovers.kt:68 · how: ran
 - On Windows 11 (native, JDK 24) `gradlew.bat :app:testDebugUnitTest` on clean main aa02f9e ran 732 tests and 12 failed, all with DataStore's `IOException: File rename failed` (DataStorePlaybackSpeedStoreTest 1, DataStoreSettingsStoreTest 1, DataStoreTempoTickStoreTest 1, UploadsTest 6, DataStorePlayerStateStoreTest 3); the same tests pass on Linux CI, and a later full run on this machine (757 tests, branch `hotfix/Android-functionality`) had none of them, so on Windows they fail now and then, not always, and are not regressions · source: android/app/src/test/java/app/watify/player/queue/DataStorePlayerStateStoreTest.kt:91 · how: ran
+- On this Windows machine `corepack pnpm` fails with `Cannot find module ...\corepack\v1\pnpm\12.26.0\bin\pnpm.cjs`; `npx -y pnpm@12.26.0` (the version pinned in `packageManager`) runs install, lint, typecheck and build · source: web/package.json:67 · how: ran
+- Vitest cannot start its workers on the local Node v22.14.0 (`Failed to start forks worker`, `TypeError: Cannot read properties of undefined (reading 'bind')`); `npx -y -p node@22.22.0 node node_modules/vitest/vitest.mjs run` runs all 272 web tests, without installing Node globally · source: web/package.json:67 · how: ran
 
 ## Receipts
 
@@ -155,4 +157,22 @@ command: grep -h -o "Caused by: java.io.IOException[^&]*\|FileMoves[^)]*)" andro
 ```
       8 Caused by: java.io.IOException: File rename failed.
       8 FileMoves_androidKt.atomicMoveTo(FileMoves.android.kt:33)
+```
+
+command: node --version; corepack pnpm --version (excerpt, lines copied as printed)
+```
+v22.14.0
+Error: Cannot find module 'C:\Users\Gekko\AppData\Local\node\corepack\v1\pnpm\12.26.0\bin\pnpm.cjs'
+```
+
+command: node node_modules/vitest/vitest.mjs run src/upload/upload-signal.test.ts (in web/, excerpt)
+```
+Error: [vitest-pool]: Failed to start forks worker for test files C:/Users/Gekko/Documents/GitHub/Watify/web/src/upload/upload-signal.test.ts.
+Caused by: TypeError: Cannot read properties of undefined (reading 'bind')
+```
+
+command: npx -y -p node@22.22.0 node node_modules/vitest/vitest.mjs run (in web/, excerpt)
+```
+ Test Files  50 passed (50)
+      Tests  272 passed (272)
 ```
