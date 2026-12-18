@@ -9,6 +9,7 @@ import {
   discardDraft,
   monitorUploads,
   pickAudio,
+  removeFoundCover,
   retryUpload,
   setUploadTitle,
   submitUploads,
@@ -45,6 +46,8 @@ const saved = vi.hoisted(() => ({
   removeSavedUpload: vi.fn(),
 }))
 vi.mock('./saved-uploads', () => saved)
+const findEmbeddedCover = vi.hoisted(() => vi.fn())
+vi.mock('./embedded-cover', () => ({ findEmbeddedCover }))
 
 const ownerToken = (owner = 'owner') =>
   'header.' + btoa(JSON.stringify({ sub: owner })) + '.signature'
@@ -102,6 +105,7 @@ describe('web upload manager', () => {
     api.updateTrack.mockResolvedValue({})
     api.completeTrackUpload.mockResolvedValue({})
     send.mockResolvedValue(undefined)
+    findEmbeddedCover.mockResolvedValue(null)
     saved.removeSavedUpload.mockResolvedValue(undefined)
     saved.removeOwnerUploads.mockResolvedValue(undefined)
   })
@@ -158,6 +162,70 @@ describe('web upload manager', () => {
       expect.any(Function),
       undefined,
     )
+  })
+
+  describe('the cover in the file (#154)', () => {
+    const found = new File(['found'], 'cover.jpeg', { type: 'image/jpeg' })
+    const picked = new File(['picked'], 'mine.png', { type: 'image/png' })
+    const sentCovers = () => put.mock.calls.map(([, cover]) => cover as File)
+    const pick = async (...names: string[]) => {
+      pickAudio(names.map((name) => new File(['audio'], name, { type: 'audio/mpeg' })))
+      await vi.waitFor(() => {
+        expect(rows().some((item) => item.findingCover)).toBe(false)
+      })
+    }
+    const allSent = () =>
+      vi.waitFor(() => {
+        expect(rows().every((item) => item.resultId)).toBe(true)
+      })
+    beforeEach(() => {
+      transferApi.renew.mockResolvedValue({ cover_upload: { url: 'https://storage/cover' } })
+      put.mockResolvedValue(undefined)
+    })
+
+    it('is shown and sent, each file with its own', async () => {
+      const other = new File(['other'], 'cover.png', { type: 'image/png' })
+      findEmbeddedCover.mockImplementation((file: File) =>
+        Promise.resolve({ 'a.mp3': found, 'b.mp3': other }[file.name] ?? null),
+      )
+      await pick('a.mp3', 'b.mp3', 'c.mp3')
+      expect(rows().map((item) => item.cover?.file)).toEqual([found, other, undefined])
+      submitUploads(submission)
+      await allSent()
+      expect(sentCovers()).toHaveLength(2)
+      expect(sentCovers()).toEqual(expect.arrayContaining([found, other]))
+    })
+
+    it('gives way to a cover picked in the form', async () => {
+      findEmbeddedCover.mockResolvedValue(found)
+      await pick('a.mp3')
+      submitUploads({ ...submission, cover: picked })
+      await allSent()
+      expect(sentCovers()).toEqual([picked])
+      expect(row(0).cover).toEqual({ file: picked, picked: true })
+    })
+
+    it('is not sent once removed', async () => {
+      findEmbeddedCover.mockResolvedValue(found)
+      await pick('a.mp3')
+      removeFoundCover(row(0).id)
+      expect(row(0).cover).toBeUndefined()
+      submitUploads(submission)
+      await allSent()
+      expect(put).not.toHaveBeenCalled()
+    })
+
+    it('is dropped when it turns up after the submit: the form did not show it', async () => {
+      let answer!: (cover: File) => void
+      findEmbeddedCover.mockReturnValue(new Promise<File>((resolve) => (answer = resolve)))
+      pickAudio(file())
+      expect(row(0).findingCover).toBe(true)
+      submitSingle()
+      answer(found)
+      await allSent()
+      expect(row(0).cover).toBeUndefined()
+      expect(put).not.toHaveBeenCalled()
+    })
   })
 
   it('terminates preparation on cancel without creating a draft', async () => {
