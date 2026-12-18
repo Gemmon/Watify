@@ -60,7 +60,7 @@ Terms used across the Watify documentation, the [plan](../plan.md), the [decisio
 | pg_trgm | The Postgres trigram extension; it matches strings with typos (`tehcno` finds `techno`). | D-020 |
 | pgvector | The Postgres extension for vectors and nearest-neighbour search (HNSW). | D-014 |
 | PKCE | Proof Key for Code Exchange: an OAuth extension that binds the authorization code to the client that asked for it. Used in the web Google flow. | D-010, #15 |
-| Play internal testing | The Google Play testing track that delivers builds to a list of the team's testers; Watify's MVP distribution channel. | D-025, #39 |
+| Play internal testing | The Google Play testing track that delivers builds to a list of the team's testers; Watify's planned MVP distribution channel until D-096 dropped Play; historical. | D-025, D-096 |
 | Presigned URL | A time-limited URL signed with storage credentials that lets a client PUT or GET one object directly: uploads expire after 15 minutes, streams after 1 hour. | D-016, D-017, D-018 |
 | problem+json | `application/problem+json` (RFC 9457), the error body format of every API error. | plan.md § 2 |
 | Procrastinate | A Python task queue that stores jobs in Postgres; Watify's job queue since the spike confirmed it (`watify.queue`, tables `procrastinate_*`). | D-015, D-035 |
@@ -78,7 +78,7 @@ Terms used across the Watify documentation, the [plan](../plan.md), the [decisio
 | Taste vector | A per-user embedding: the recency-weighted mean of liked (weight 3), completed (1) and skipped (-0.5) tracks' embeddings, refreshed by a job. | D-021 |
 | Track status | One of `draft`, `uploaded`, `processing`, `ready`, `published`, `rejected`, `failed`, `held_for_review`, `removed`, changed only by the state machine. | plan.md § 4, #9 |
 | tsvector | Postgres' full-text search document type; tracks get one over title, artist, tags and genre labels with the `simple` config and unaccent. | D-020 |
-| UGC | User-generated content. Because users upload and comment, Google Play requires terms before posting, reporting, blocking and moderation. | D-009, D-029 |
+| UGC | User-generated content. Because users upload and comment, Google Play requires (and Watify keeps as its own rule) terms before posting, reporting, blocking and moderation. | D-009, D-029 |
 | unaccent and citext | Postgres extensions: `unaccent` strips accents for search, `citext` makes email comparison case-insensitive. | D-014 |
 | Upload quota | The per-user daily limit on new tracks (configurable, default 20). | plan.md § 4, #9 |
 | Visibility helper | The one API function every read path uses so that blocks, removals, privacy and publication rules apply everywhere. | #26 |

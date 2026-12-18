@@ -84,7 +84,7 @@ The inputs do not set product targets such as user counts or retention. The metr
 
 ### 2. Sign in with Google on Android
 
-1. Lena installs the app from the internal testing track.
+1. Lena installs the app from the website's `/download` page (D-096).
 2. She taps "Sign in with Google"; Credential Manager shows her Google account (FR-011).
 3. Her verified Google email matches her web account, so the identity links to it (FR-012).
 4. Tokens are stored encrypted on the device (FR-095).

@@ -16,7 +16,7 @@ flowchart LR
   W -- "SMTP: verification and reset mail" --> E["Transactional email provider"]
   W -- "errors with release SHA" --> S["Sentry"]
   GH["GitHub Actions"] -- "deploy, cron, backups, budget check" --> W
-  W -- "Android builds" --> P["Google Play internal testing"]
+  W -- "Android builds on tags" --> P["APK in R2, offered on /download"]
 ```
 
 | External system | Used for | Decision |
@@ -25,7 +25,7 @@ flowchart LR
 | Transactional email provider over SMTP (provider not chosen yet) | Verification, password reset, email change | D-010 |
 | Sentry (Developer free plan) | Errors from all four components | D-028 |
 | GitHub Actions | CI, deploy, scheduled cron call, nightly backup, weekly budget check | D-007, D-015, D-027, D-028 |
-| Google Play Console | Android distribution through internal testing | D-025 |
+| APK in R2, offered on `/download` | Android distribution: a signed APK and a version manifest under `app/android/` in R2, downloaded from the website (Google Play is dropped for now) | D-096 |
 
 ## Containers
 
