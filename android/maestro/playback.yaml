@@ -18,8 +18,11 @@ appId: app.watify
 # The current track: its row and the mini player both open the player.
 - tapOn: "Punk short ${RUN}"
 - scrollUntilVisible:
-    element: "Remove from the queue: Acid house ${RUN}"
+    element: "More: Acid house ${RUN}"
     direction: DOWN
+- tapOn: "More: Acid house ${RUN}"
+- assertVisible: "Remove from queue"
+- pressKey: Back
 - tapOn: "Minimise the player"
 # In the background for longer than the track: the next one must have started by itself.
 - pressKey: Home

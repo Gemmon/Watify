@@ -150,6 +150,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-087](adr/0087-playlist-expansion.md) | Link-only playlists, reordering, sharing a link and the playlist's colour (amends D-052) |
 | [D-088](adr/0088-owners-delete-tracks-and-change-covers.md) | Owners delete tracks and change covers after upload |
 | [D-089](adr/0089-shared-visual-language.md) | One visual language for the web and Android (amends D-065, D-068, D-087) |
+| [D-090](adr/0090-android-queue-order-like-playlists.md) | The Android queue is reordered like a playlist (amends D-086) |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 
