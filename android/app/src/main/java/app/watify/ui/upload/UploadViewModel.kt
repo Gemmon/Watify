@@ -9,10 +9,13 @@ import app.watify.data.account.AccountRepository
 import app.watify.data.account.SessionState
 import app.watify.data.tracks.TracksRepository
 import app.watify.data.tracks.Visibility
+import app.watify.data.upload.CoverFinder
 import app.watify.data.upload.PickedFile
 import app.watify.data.upload.UploadForm
 import app.watify.data.upload.UploadJob
 import app.watify.data.upload.UploadsRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,11 +24,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class UploadUiState(
     val title: String = "",
     val audio: PickedFile? = null,
+    /** The cover picked by hand; it wins over [foundCover]. */
     val cover: PickedFile? = null,
+    /** The cover inside the audio file (D-093). */
+    val foundCover: PickedFile? = null,
+    /** The audio file is still being looked through for a cover. */
+    val isFindingCover: Boolean = false,
     val description: String = "",
     val tags: String = "",
     val visibility: Visibility = Visibility.Public,
@@ -40,6 +49,9 @@ data class UploadUiState(
     /** Why publishing an upload failed, by its id. */
     val publishErrors: Map<String, String> = emptyMap(),
 ) {
+    /** What the form shows and what is sent. */
+    val shownCover: PickedFile? get() = cover ?: foundCover
+
     internal val hasErrors: Boolean
         get() = listOf(titleError, audioError, coverError, descriptionError, tagsError).any { it != null }
 }
@@ -58,7 +70,10 @@ class UploadViewModel(
     private val tracks: TracksRepository,
     private val account: AccountRepository,
     private val translator: ErrorTranslator,
+    private val covers: CoverFinder,
 ) : ViewModel() {
+    private var coverSearch: Job? = null
+
     private val _uiState = MutableStateFlow(UploadUiState())
     val uiState: StateFlow<UploadUiState> = _uiState.asStateFlow()
 
@@ -80,14 +95,35 @@ class UploadViewModel(
     fun onVisibilityChange(v: Visibility) = _uiState.update { it.copy(visibility = v) }
 
     /** null: the picked file cannot be read. The title is suggested only while it is empty. */
-    fun onAudioPicked(file: PickedFile?) = _uiState.update {
-        if (file == null) return@update it.copy(audioError = translator.string(R.string.upload_file_unreadable))
-        it.copy(
-            audio = file,
-            audioError = UploadValidation.validateAudio(file)?.resolve(translator),
-            title = it.title.ifBlank { UploadValidation.titleFromFileName(file.name) },
-            titleError = null,
-        )
+    fun onAudioPicked(file: PickedFile?) {
+        if (file == null) {
+            _uiState.update { it.copy(audioError = translator.string(R.string.upload_file_unreadable)) }
+            return
+        }
+        val error = UploadValidation.validateAudio(file)?.resolve(translator)
+        _uiState.update {
+            it.copy(
+                audio = file,
+                audioError = error,
+                title = it.title.ifBlank { UploadValidation.titleFromFileName(file.name) },
+                titleError = null,
+                foundCover = null,
+                isFindingCover = error == null,
+            )
+        }
+        coverSearch?.cancel()
+        if (error == null) coverSearch = viewModelScope.launch { findCover(file) }
+    }
+
+    /** A file from a cloud can take long to read: after a while the form goes on without its cover. */
+    private suspend fun findCover(audio: PickedFile) {
+        val search = viewModelScope.async { covers.find(audio) }
+        try {
+            val found = withTimeoutOrNull(COVER_SEARCH_MS) { search.await() }
+            _uiState.update { it.copy(foundCover = found, isFindingCover = false) }
+        } finally {
+            search.cancel()
+        }
     }
 
     fun onCoverPicked(file: PickedFile?) = _uiState.update {
@@ -95,11 +131,16 @@ class UploadViewModel(
         else it.copy(cover = file, coverError = UploadValidation.validateCover(file)?.resolve(translator))
     }
 
-    fun onCoverRemoved() = _uiState.update { it.copy(cover = null, coverError = null) }
+    /** Without the picked cover the one found in the file is back; removing that leaves none. */
+    fun onCoverRemoved() = _uiState.update {
+        if (it.cover != null) it.copy(cover = null, coverError = null) else it.copy(foundCover = null)
+    }
 
     fun submit() {
         val user = (account.session.value as? SessionState.LoggedIn)?.user ?: return
         val s = _uiState.value
+        // What the form shows is what is sent, so it waits until the cover is there or is not.
+        if (s.isFindingCover) return
         val checked = s.copy(
             titleError = UploadValidation.validateTitle(s.title)?.resolve(translator),
             audioError = UploadValidation.validateAudio(s.audio)?.resolve(translator),
@@ -117,7 +158,7 @@ class UploadViewModel(
         val form = UploadForm(
             title = s.title.trim(),
             audio = audio,
-            cover = s.cover,
+            cover = s.shownCover,
             description = s.description.trim().ifEmpty { null },
             tags = UploadValidation.parseTags(s.tags),
             visibility = s.visibility,
@@ -159,5 +200,6 @@ class UploadViewModel(
     }
 
     companion object {
+        const val COVER_SEARCH_MS = 10_000L
     }
 }

@@ -1,12 +1,11 @@
 package app.watify.ui.upload
 
-import androidx.compose.foundation.layout.size
 import app.watify.R
 import app.watify.core.error.TextResource
+import app.watify.data.upload.EmbeddedCovers
 import app.watify.data.upload.PickedFile
 import app.watify.ui.common.codePointLength
 import app.watify.ui.common.formatSize
-import kotlinx.coroutines.flow.filter
 
 /** U1 and U2: what the app checks before it sends anything. */
 object UploadValidation {
@@ -15,8 +14,8 @@ object UploadValidation {
     const val TAGS_MAX = 10
     const val TAG_MAX = 40
     const val MAX_AUDIO_BYTES = 200L * 1024 * 1024
-    const val MAX_COVER_BYTES = 10L * 1024 * 1024
-    val COVER_TYPES = listOf("image/jpeg", "image/png", "image/webp")
+    const val MAX_COVER_BYTES = EmbeddedCovers.MAX_COVER_BYTES
+    val COVER_TYPES = EmbeddedCovers.COVER_TYPES
     val OTHER_AUDIO_TYPES = listOf("application/ogg", "video/mp4", "video/webm")
 
     fun validateAudio(file: PickedFile?): TextResource? = when {

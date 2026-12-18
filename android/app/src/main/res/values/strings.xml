@@ -346,7 +346,9 @@
     <string name="upload_cancel_upload">Cancel upload</string>
     <string name="upload_choose_audio">Choose audio</string>
     <string name="upload_choose_cover">Choose cover</string>
+    <string name="upload_cover_found">Cover found in the file</string>
     <string name="upload_cover_optional">Cover (optional)</string>
+    <string name="upload_cover_preview">Cover preview</string>
     <string name="upload_description_optional">Description (optional)</string>
     <string name="upload_file_lost">The file cannot be read any more. Pick it again.</string>
     <string name="upload_file_unreadable">The file cannot be read. Pick another one.</string>

@@ -5,6 +5,7 @@ import app.watify.core.ApiResult
 import app.watify.data.account.SessionState
 import app.watify.data.tracks.TrackStatus
 import app.watify.data.tracks.Visibility
+import app.watify.data.upload.CoverFinder
 import app.watify.data.upload.Draft
 import app.watify.data.upload.PickedFile
 import app.watify.data.upload.PresignedPut
@@ -22,7 +23,10 @@ import app.watify.ui.testing.collectAll
 import app.watify.ui.testing.fail
 import app.watify.ui.testing.rec
 import app.watify.ui.testing.t
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,8 +44,11 @@ class UploadViewModelTest {
     private val audio = PickedFile("content://audio", "My song.mp3", 1000, "audio/mpeg")
     private val cover = PickedFile("content://cover", "cover.png", 1000, "image/png")
 
+    private val found = PickedFile("file:///covers/a.jpeg", "a.jpeg", 1000, "image/jpeg")
+    private var covers = CoverFinder { null }
+
     private fun TestScope.vm(account: FakeAccountRepository = FakeAccountRepository(JAN_IN)) =
-        UploadViewModel(uploads, tracks, account, FakeErrorTranslator()).also { collectAll(it.uiState) }
+        UploadViewModel(uploads, tracks, account, FakeErrorTranslator(), covers).also { collectAll(it.uiState) }
 
     private fun job(stage: UploadStage) = UploadJob(
         id = "job1",
@@ -92,6 +99,57 @@ class UploadViewModelTest {
         vm.onAudioPicked(audio)
         vm.onCoverPicked(cover)
         vm.onCoverRemoved()
+        vm.submit()
+        assertNull(uploads.started.single().cover)
+    }
+
+    @Test
+    fun `the cover in the file is shown and sent`() = runTest {
+        covers = CoverFinder { found }
+        val vm = vm()
+        vm.onAudioPicked(audio)
+        assertEquals(found, vm.uiState.value.shownCover)
+        vm.submit()
+        assertEquals(found, uploads.started.single().cover)
+        assertNull(vm.uiState.value.shownCover)
+    }
+
+    @Test
+    fun `a picked cover wins over the found one, which is back without it`() = runTest {
+        covers = CoverFinder { found }
+        val vm = vm()
+        vm.onCoverPicked(cover)
+        vm.onAudioPicked(audio)
+        assertEquals(cover, vm.uiState.value.shownCover)
+        vm.onCoverRemoved()
+        assertEquals(found, vm.uiState.value.shownCover)
+        vm.onCoverRemoved()
+        assertNull(vm.uiState.value.shownCover)
+        vm.submit()
+        assertNull(uploads.started.single().cover)
+    }
+
+    @Test
+    fun `another file does not keep the cover of the first`() = runTest {
+        val first = CompletableDeferred<PickedFile?>()
+        covers = CoverFinder { if (it == audio) first.await() else null }
+        val vm = vm()
+        vm.onAudioPicked(audio)
+        vm.onAudioPicked(audio.copy(uri = "content://other"))
+        first.complete(found)
+        assertNull(vm.uiState.value.shownCover)
+        assertFalse(vm.uiState.value.isFindingCover)
+    }
+
+    @Test
+    fun `the form waits for the search, but not for ever`() = runTest {
+        covers = CoverFinder { awaitCancellation() }
+        val vm = vm()
+        vm.onAudioPicked(audio)
+        vm.submit()
+        assertTrue(uploads.started.isEmpty())
+        advanceTimeBy(UploadViewModel.COVER_SEARCH_MS + 1)
+        assertFalse(vm.uiState.value.isFindingCover)
         vm.submit()
         assertNull(uploads.started.single().cover)
     }

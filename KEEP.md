@@ -47,6 +47,8 @@ found: curl at /usr/bin/curl
 - Since D-089 Android text buttons take M3 `primary` = the web's `primary` (#9C5402, at least 5.26:1); `ContrastTest` checks the shared pairs, so the #D17600 finding above describes the app before #144 · source: android/app/src/test/java/app/watify/ui/theme/ContrastTest.kt:29 · how: ran
 - The lost send in `ListenRecorder.sendSoon` noted above is fixed since PR #148 (the job looks at the store again when it was asked to while running), and a test reproduces it · source: android/app/src/main/java/app/watify/data/listens/Listens.kt:213 · how: ran
 - With a track in the queue the mini player covers the navigation bar, so how lists scroll under the bar shows only with an empty queue; a second install with `applicationIdSuffix` in the `debug` build type (not committed) shows it without touching the signed-in app · source: android/app/src/main/java/app/watify/ui/navigation/WatifyNavHost.kt:288 · how: ran
+- The test phone can be switched to USB configuration 2 without sudo when its node in `/dev/bus/usb` is writable for the user: ioctl `USBDEVFS_SETCONFIGURATION` (0x80045505) with the value 2, then an adb server restart · source: /sys/bus/usb/devices/1-1/bConfigurationValue:1 · how: ran
+- `MediaMetadataRetriever.getEmbeddedPicture()` on Android 8.1 (LG-M250) gives the cover of MP3, FLAC and M4A files and none for a WAV with an `id3 ` chunk · source: android/app/src/main/java/app/watify/data/upload/EmbeddedCovers.kt:68 · how: ran
 
 ## Receipts
 

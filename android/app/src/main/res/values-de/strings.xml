@@ -340,7 +340,9 @@
     <string name="upload_cancel_upload">Upload abbrechen</string>
     <string name="upload_choose_audio">Audiodatei wählen</string>
     <string name="upload_choose_cover">Cover auswählen</string>
+    <string name="upload_cover_found">Cover in der Datei gefunden</string>
     <string name="upload_cover_optional">Cover (optional)</string>
+    <string name="upload_cover_preview">Cover-Vorschau</string>
     <string name="upload_description_optional">Beschreibung (optional)</string>
     <string name="upload_file_lost">Die Datei ist nicht mehr lesbar. Wähle sie erneut aus.</string>
     <string name="upload_file_unreadable">Die Datei ist nicht lesbar. Wähle eine andere.</string>
