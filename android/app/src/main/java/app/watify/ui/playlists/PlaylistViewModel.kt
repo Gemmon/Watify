@@ -11,7 +11,7 @@ import app.watify.data.playlists.Playlist
 import app.watify.data.playlists.PlaylistEntry
 import app.watify.data.playlists.PlaylistsRepository
 import app.watify.data.tracks.Track
-import app.watify.data.tracks.Visibility
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.data.users.UserNames
 import app.watify.player.queue.removeAt
 import app.watify.ui.common.FieldCheck
@@ -42,7 +42,7 @@ data class PlaylistUiState(
     val entriesError: String? = null,
     val isEditing: Boolean = false,
     val titleDraft: String = "",
-    val visibilityDraft: Visibility = Visibility.Public,
+    val visibilityDraft: PlaylistVisibility = PlaylistVisibility.Public,
     val titleError: String? = null,
     val saveError: String? = null,
     val isSaving: Boolean = false,
@@ -54,6 +54,9 @@ data class PlaylistUiState(
 ) {
     /** The owner, unless a moderator took the playlist down (Y5). */
     val canEdit: Boolean get() = isOwner && playlist?.isRemoved == false
+
+    /** No other change to the entries is under way (Y2). */
+    val canChangeEntries: Boolean get() = canEdit && !isBusy && !isLoading && !isRefreshing
 }
 
 sealed interface PlaylistEffect {
@@ -162,6 +165,20 @@ class PlaylistViewModel(
         changeEntries { playlists.move(playlistId, from = position, to = neighbour.position) }
     }
 
+    /**
+     * A dragged row (D-087): the entry at API position [from] takes the place of the one at [to],
+     * and those between shift by one. The new order shows at once; the list is read again after.
+     */
+    fun moveTo(from: Int, to: Int) {
+        val s = _uiState.value
+        val fromIndex = s.entries.indexOfFirst { it.position == from }
+        val toIndex = s.entries.indexOfFirst { it.position == to }
+        if (from == to || fromIndex < 0 || toIndex < 0 || !s.canChangeEntries) return
+        val moved = s.entries.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+        _uiState.update { it.copy(entries = moved) }
+        changeEntries { playlists.move(playlistId, from = from, to = to) }
+    }
+
     fun remove(position: Int) {
         if (_uiState.value.entries.none { it.position == position }) return
         changeEntries { playlists.removeAt(playlistId, position) }
@@ -169,8 +186,7 @@ class PlaylistViewModel(
 
     /** Runs one change and reads the list again, also after a failure: the positions may have moved. */
     private fun changeEntries(change: suspend () -> ApiResult<Unit>) {
-        val s = _uiState.value
-        if (!s.canEdit || s.isBusy || s.isLoading || s.isRefreshing) return
+        if (!_uiState.value.canChangeEntries) return
         _uiState.update { it.copy(isBusy = true, entriesError = null) }
         viewModelScope.launch {
             val failure = (change() as? ApiResult.Failure)?.failure ?: read().takeUnless { it.isNotFound() }
@@ -214,7 +230,7 @@ class PlaylistViewModel(
 
     fun onTitleChange(text: String) = _uiState.update { it.copy(titleDraft = text, titleError = null, saveError = null) }
 
-    fun onVisibilityChange(v: Visibility) = _uiState.update { it.copy(visibilityDraft = v, saveError = null) }
+    fun onVisibilityChange(v: PlaylistVisibility) = _uiState.update { it.copy(visibilityDraft = v, saveError = null) }
 
     fun save() {
         val s = _uiState.value

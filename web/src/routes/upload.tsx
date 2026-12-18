@@ -216,7 +216,7 @@ function UploadForm({ owner }: { owner: string | null }) {
                   <input
                     type="file"
                     multiple
-                    accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.opus"
+                    accept="audio/*,.mp3,.wav,.aif,.aiff,.aifc,.flac,.ogg,.m4a,.aac,.opus"
                     className="sr-only"
                     onChange={(event) => {
                       chooseFiles(event.currentTarget.files)
@@ -348,11 +348,13 @@ function UploadRow({
           ? t('upload.needsAttention')
           : row.queued
             ? t('upload.queued')
-            : row.sending
-              ? t('upload.sendingAudio')
-              : row.saving
-                ? t('upload.savingUpload')
-                : t('upload.audioSent')
+            : row.preparing !== undefined
+              ? t('upload.preparing', { value: formatNumber(row.preparing) })
+              : row.sending
+                ? t('upload.sendingAudio')
+                : row.saving
+                  ? t('upload.savingUpload')
+                  : t('upload.audioSent')
   return (
     <li
       className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"

@@ -5,7 +5,7 @@ import app.watify.core.ApiResult
 import app.watify.data.account.SessionState
 import app.watify.data.playlists.Playlist
 import app.watify.data.playlists.PlaylistEntry
-import app.watify.data.tracks.Visibility
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.data.users.UserNames
 import app.watify.ui.testing.BOB
 import app.watify.ui.testing.FakeAccountRepository
@@ -118,6 +118,31 @@ class PlaylistViewModelTest {
     }
 
     @Test
+    fun `a dragged entry shows in its new place at once and is sent by positions`() = runTest {
+        prepare()
+        val sent = playlists.moveResponses.enqueueGate()
+        val vm = vm()
+        vm.moveTo(from = 7, to = 0)
+        assertEquals(listOf("move(p1,7,0)"), changes)
+        assertEquals(listOf(7, 0, 3), vm.uiState.value.entries.map { it.position })
+        assertTrue(vm.uiState.value.isBusy)
+        // A second drag waits for the list to be read again.
+        vm.moveTo(from = 0, to = 3)
+        assertEquals(1, changes.size)
+        sent.complete(ApiResult.Success(Unit))
+    }
+
+    @Test
+    fun `a drag onto itself or to an unknown position changes nothing`() = runTest {
+        prepare()
+        val vm = vm()
+        vm.moveTo(from = 3, to = 3)
+        vm.moveTo(from = 3, to = 42)
+        assertEquals(emptyList<String>(), changes)
+        assertFalse(vm.uiState.value.isBusy)
+    }
+
+    @Test
     fun `an entry is removed by its position`() = runTest {
         prepare()
         vm().remove(7)
@@ -216,18 +241,18 @@ class PlaylistViewModelTest {
     @Test
     fun `saving sends the new title and visibility`() = runTest {
         prepare()
-        playlists.updateResponses.succeed(playlist("p1", title = "New", visibility = Visibility.Private))
+        playlists.updateResponses.succeed(playlist("p1", title = "New", visibility = PlaylistVisibility.Private))
         val vm = vm()
         vm.startEdit()
         assertTrue(vm.uiState.value.isEditing)
         assertEquals("Playlist p1", vm.uiState.value.titleDraft)
         vm.onTitleChange(" New ")
-        vm.onVisibilityChange(Visibility.Private)
+        vm.onVisibilityChange(PlaylistVisibility.Private)
         vm.save()
         assertEquals(listOf("update(p1,New,Private)"), changes)
         assertFalse(vm.uiState.value.isEditing)
         assertEquals("New", vm.uiState.value.playlist?.title)
-        assertEquals(Visibility.Private, vm.uiState.value.playlist?.visibility)
+        assertEquals(PlaylistVisibility.Private, vm.uiState.value.playlist?.visibility)
         assertEquals(entries, vm.uiState.value.entries)
     }
 

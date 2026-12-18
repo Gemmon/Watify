@@ -11,7 +11,7 @@ import app.watify.data.playlists.Playlist
 import app.watify.data.playlists.PlaylistsRepository
 import app.watify.data.tracks.Track
 import app.watify.data.tracks.TracksRepository
-import app.watify.data.tracks.Visibility
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.ui.common.FieldCheck
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.Pager
@@ -106,7 +106,7 @@ class AddToPlaylistViewModel(
         }
         _uiState.update { it.copy(isCreating = true, newTitleError = null, createError = null) }
         viewModelScope.launch {
-            when (val created = playlists.create(title, Visibility.Public)) {
+            when (val created = playlists.create(title, PlaylistVisibility.Public)) {
                 is ApiResult.Failure -> _uiState.update {
                     it.copy(isCreating = false, createError = translator.translate(created.failure))
                 }

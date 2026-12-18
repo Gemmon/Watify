@@ -1,19 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type SyntheticEvent } from 'react'
-import {
-  addPlaylistTrack,
-  createPlaylist,
-  followUser,
-  likeTrack,
-  listMyPlaylists,
-  unfollowUser,
-  unlikeTrack,
-} from '../api/generated'
+import { addPlaylistTrack, createPlaylist, likeTrack, unlikeTrack } from '../api/generated'
+import { useFollowToggle } from '../lib/follow'
 import { problemMessage } from '../lib/problem'
-import { useLikedIds, useProfile } from '../lib/queries'
+import { useLikedIds, useMyPlaylists } from '../lib/queries'
 import { isTermsProblem } from '../lib/terms'
-import { likeRefetchKeys, setTrackLikes, trackQueries } from '../lib/track-likes'
+import { cachedTrackLikes, likeRefetchKeys, setTrackLikes, trackQueries } from '../lib/track-likes'
 import { TermsPrompt } from './TermsPrompt'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
@@ -24,7 +17,23 @@ import { Select } from './ui/select'
 
 const likedIdsKey = ['me', 'liked-ids'] as const
 
-export function LikeButton({ trackId, likes }: { trackId: string; likes: number }) {
+/**
+ * The heart of a track. In the player (D-086) `title` names the track, so its button is not
+ * mistaken for the one on the track page, and `variant` matches the other player controls.
+ * The player has no count of its own: without `likes` the count comes from a cached copy of
+ * the track, and with none cached there is no count to change.
+ */
+export function LikeButton({
+  trackId,
+  likes,
+  title,
+  variant,
+}: {
+  trackId: string
+  likes?: number
+  title?: string
+  variant?: 'outline' | 'ghost'
+}) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const liked = useLikedIds()
@@ -45,7 +54,7 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
 
   const toggle = useMutation({
     mutationKey: filter.mutationKey,
-    mutationFn: async ({ next }: { next: boolean; previousCount: number }) => {
+    mutationFn: async ({ next }: { next: boolean; previousCount: number | null }) => {
       if (next) await likeTrack({ path: { track_id: trackId }, throwOnError: true })
       else await unlikeTrack({ path: { track_id: trackId }, throwOnError: true })
     },
@@ -55,11 +64,12 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
         queryClient.cancelQueries({ queryKey: likedIdsKey }),
       ])
       setLiked(next)
-      setTrackLikes(queryClient, trackId, Math.max(0, previousCount + (next ? 1 : -1)))
+      if (previousCount !== null)
+        setTrackLikes(queryClient, trackId, Math.max(0, previousCount + (next ? 1 : -1)))
     },
     onError: (_error, { next, previousCount }) => {
       setLiked(!next)
-      setTrackLikes(queryClient, trackId, previousCount)
+      if (previousCount !== null) setTrackLikes(queryClient, trackId, previousCount)
     },
     onSettled: async () => {
       await Promise.all(
@@ -73,12 +83,20 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
     <div>
       <IconButton
         icon="heart"
-        label={isLiked ? t('trackActions.liked') : t('trackActions.like')}
+        label={
+          title
+            ? t(isLiked ? 'trackActions.likedTitle' : 'trackActions.likeTitle', { title })
+            : t(isLiked ? 'trackActions.liked' : 'trackActions.like')
+        }
+        variant={variant}
         aria-pressed={isLiked}
         disabled={liked.isPending || pending}
         onClick={() => {
           if (queryClient.isMutating(filter) === 0)
-            toggle.mutate({ next: !isLiked, previousCount: likes })
+            toggle.mutate({
+              next: !isLiked,
+              previousCount: likes ?? cachedTrackLikes(queryClient, trackId),
+            })
         }}
       />
       {toggle.isError && (
@@ -92,22 +110,7 @@ export function LikeButton({ trackId, likes }: { trackId: string; likes: number 
 
 export function FollowButton({ userId }: { userId: string }) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const profile = useProfile(userId)
-  const following = profile.data?.followed_by_me ?? false
-  const toggle = useMutation({
-    mutationFn: async () => {
-      if (following) await unfollowUser({ path: { user_id: userId }, throwOnError: true })
-      else await followUser({ path: { user_id: userId }, throwOnError: true })
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['user', userId] }),
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-        queryClient.invalidateQueries({ queryKey: ['recs'] }),
-      ])
-    },
-  })
+  const { profile, following, toggle } = useFollowToggle(userId)
   return (
     <div>
       <IconButton
@@ -163,11 +166,7 @@ function AddToPlaylist({ trackId, onClose }: { trackId: string; onClose: () => v
   const queryClient = useQueryClient()
   const selectId = useId()
   const nameId = useId()
-  const playlists = useQuery({
-    queryKey: ['me', 'playlists'],
-    queryFn: async () =>
-      (await listMyPlaylists({ query: { limit: 100 }, throwOnError: true })).data.items,
-  })
+  const playlists = useMyPlaylists()
   const [chosen, setChosen] = useState<string | null>(null)
   const [name, setName] = useState('')
   const own = (playlists.data ?? []).filter((playlist) => !playlist.removed)

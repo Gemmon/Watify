@@ -22,7 +22,7 @@ Each user may create UPLOAD_DAILY_QUOTA tracks per rolling 24 hours.
 """
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Final, Literal, Self
 from uuid import UUID
 
@@ -42,7 +42,7 @@ from watify.domain.tracks import (
 )
 from watify.settings import Settings
 from watify.storage import Storage, cover_upload_key, original_key
-from watify.tracks import editing, parts, service
+from watify.tracks import covers, deletion, editing, parts, service
 
 router = APIRouter(tags=["uploads"])
 
@@ -311,6 +311,77 @@ def _cover_target(
     return _target(storage, settings, track, cover_upload_key(str(track.id)), media_type)
 
 
+class CoverRequest(BaseModel):
+    content_type: CoverContentType = Field(description="The image's type (at most 10 MB)")
+
+
+@router.post(
+    "/tracks/{track_id}/cover",
+    summary="Get an upload URL for a new cover",
+    description="Owner only (404 for anyone else). For a `ready`, `published` or "
+    "`held_for_review` track (409 otherwise; a draft uses `renew-upload`). PUT the image "
+    "to the URL, then call `POST /tracks/{id}/cover/complete`. The audio never changes.",
+    operation_id="createTrackCoverUpload",
+    responses=problem_responses(401, 403, 404, 409, 422),
+)
+async def create_cover_upload(
+    track_id: UUID,
+    body: CoverRequest,
+    user: Poster,
+    session: Session,
+    storage: AppStorage,
+    settings: AppSettings,
+) -> UploadTarget:
+    track = await covers.cover_track(session, track_id, user.id)
+    await session.rollback()
+    expires = settings.upload_url_expires_seconds
+    key = cover_upload_key(str(track.id))
+    return UploadTarget(
+        url=storage.presign_put(key, body.content_type, expires=expires),
+        headers={"Content-Type": body.content_type},
+        expires_at=datetime.now(UTC) + timedelta(seconds=expires),
+    )
+
+
+@router.post(
+    "/tracks/{track_id}/cover/complete",
+    summary="Use the uploaded cover",
+    description="Owner only (404 for anyone else). Checks the image (JPEG, PNG or WebP, at "
+    "most 10 MB; 422 and deleted otherwise) and resizes it in the background: the track "
+    "answers `cover_processing: true` until the new cover is in `media`. 409 while the "
+    "image has not arrived.",
+    operation_id="completeTrackCover",
+    responses=problem_responses(401, 403, 404, 409, 422),
+)
+async def complete_cover(
+    track_id: UUID,
+    user: Poster,
+    session: Session,
+    storage: AppStorage,
+    settings: AppSettings,
+) -> Track:
+    track = await covers.finish_cover(session, storage, track_id, user.id)
+    return await track_answer(session, storage, settings, track, user.id)
+
+
+@router.delete(
+    "/tracks/{track_id}/cover",
+    status_code=204,
+    summary="Remove the cover",
+    description="Owner only (404 for anyone else). The track shows the generated cover "
+    "instead. Same states as `POST /tracks/{id}/cover`.",
+    operation_id="deleteTrackCover",
+    responses=problem_responses(401, 404, 409),
+)
+async def delete_cover(
+    track_id: UUID,
+    user: Annotated[CurrentUser, Depends(current_user)],
+    session: Session,
+    storage: AppStorage,
+) -> None:
+    await covers.remove_cover(session, storage, track_id, user.id)
+
+
 @router.post(
     "/tracks/{track_id}/renew-upload",
     summary="Get new upload URLs for the same draft",
@@ -430,21 +501,28 @@ async def update_track(
 @router.delete(
     "/tracks/{track_id}",
     status_code=204,
-    summary="Discard an upload that has not ended",
-    description="Owner only (404 for anyone else, and when repeated). Deletes a `draft` and "
-    "what was sent for it, for a user who picked another file or none; stop the PUT first. "
-    "Five discarded uploads in 24 hours do not count towards the daily quota, further ones "
-    "do. Any other state answers 409.",
+    summary="Delete a track, or discard an upload that has not ended",
+    description="Owner only (404 for anyone else, and when repeated). A `draft` is "
+    "discarded with what was sent for it, for a user who picked another file or none; stop "
+    "the PUT first. A track whose upload has ended is deleted for good: it leaves search, "
+    "likes and every playlist, and its files are deleted. With an open report it is hidden "
+    "at once and kept for moderators until the report is closed or for 90 days (#122). "
+    "Deleted and discarded tracks from the last 24 hours count towards the daily quota, "
+    "except five discarded drafts. 409 while the track is `uploaded` or `processing`, and "
+    "for a `removed` one.",
     operation_id="discardTrackUpload",
     responses=problem_responses(401, 404, 409),
 )
 async def discard_upload(
     track_id: UUID,
+    request: Request,
     user: Annotated[CurrentUser, Depends(current_user)],
     session: Session,
     storage: AppStorage,
 ) -> None:
-    await editing.discard_draft(session, storage, track_id, user.id)
+    await deletion.delete_track(session, storage, track_id, user.id)
+    # GET /genres counts public tracks.
+    request.app.state.genres_cache = None
 
 
 @router.post(

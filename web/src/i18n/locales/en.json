@@ -119,6 +119,8 @@
     "block": "Block {{value}}?",
     "block2": "Block",
     "block3": "Block {{value}}",
+    "theOwner": "the owner",
+    "theUploader": "the uploader",
     "youWillNotSeeEachOtherApos": "You will not see each other's tracks, playlists and comments, and any follows between you end. You can unblock later."
   },
   "bpmRange": {
@@ -492,14 +494,30 @@
     "trackCount_one": "{{number}} track",
     "trackCount_other": "{{number}} tracks"
   },
+  "playlistSettings": {
+    "editPlaylist": "Edit playlist",
+    "name": "Name",
+    "save": "Save",
+    "whoCanOpenIt": "Who can open it"
+  },
   "playlists": {
     "aModeratorRemovedThisPlaylist": "A moderator removed this playlist.",
     "browseMusic": "Browse music",
+    "copyLink": "Copy link",
     "empty": "This playlist is empty.",
     "factsTracks": "Tracks",
     "factsVisibility": "Visibility",
+    "linkCopied": "Link copied.",
+    "linkOnly": "Link only",
+    "moveDown": "Move {{value}} down",
+    "moveUp": "Move {{value}} up",
+    "playlistLink": "Playlist link",
     "playlistTracks": "Playlist tracks",
-    "removeFromThePlaylist": "Remove {{value}} from the playlist"
+    "removeFromThePlaylist": "Remove {{value}} from the playlist",
+    "showWholeToReorder": "Show the whole playlist to change its order.",
+    "visibilityPrivateHint": "Only you can open it.",
+    "visibilityPublicHint": "On your profile; anyone can open it.",
+    "visibilityUnlistedHint": "Not on your profile; anyone with the link can open it."
   },
   "put": {
     "storageRefusal": "The storage service refused the file (HTTP {{value}}).",
@@ -634,6 +652,7 @@
   },
   "sideMenu": {
     "account": "Account",
+    "allPlaylists": "All playlists ({{value}})",
     "browse": "Browse",
     "closeMenu": "Close menu",
     "history": "History",
@@ -644,7 +663,17 @@
     "moderation": "Moderation",
     "myProfile": "My profile",
     "myUploads": "My uploads",
-    "openMenu": "Open menu"
+    "openMenu": "Open menu",
+    "playlists": "Playlists"
+  },
+  "speed": {
+    "backToNormal": "Back to 1×",
+    "bpmAsRecorded": "{{bpm}} BPM, as recorded",
+    "bpmPlaysAt": "{{bpm}} BPM plays at {{heard}} BPM",
+    "noTempo": "This track has no tempo yet.",
+    "playbackSpeed": "Playback speed",
+    "playbackSpeedValue": "Playback speed: {{value}}",
+    "speed": "Speed"
   },
   "termsPrompt": {
     "acceptTheCurrentTermsOfUseBefore": "Accept the current terms of use before posting.",
@@ -663,7 +692,9 @@
     "follow": "Follow",
     "following": "Following",
     "like": "Like",
+    "likeTitle": "Like: {{title}}",
     "liked": "Liked",
+    "likedTitle": "Liked: {{title}}",
     "newPlaylist": "New playlist…",
     "newPlaylistName": "New playlist name",
     "playlist": "Playlist",
@@ -684,12 +715,40 @@
     "tag": "Tag {{value}}",
     "tags": "Tags"
   },
+  "trackManage": {
+    "addCover": "Add cover",
+    "changeCover": "Change cover",
+    "cover": "Cover",
+    "coverGoesOnSave": "The cover goes when you save.",
+    "deleteForGood": "Delete for good",
+    "deleteTitle": "Delete “{{title}}”?",
+    "deleteWarning": "Its likes, comments and places in playlists go too. This cannot be undone.",
+    "deleting": "Deleting…",
+    "imageNotSent": "The image could not be sent. Try again.",
+    "imageTooLarge": "The image is larger than 10 MB.",
+    "keepCurrentCover": "Keep the current cover",
+    "keepIt": "Keep it",
+    "newCoverOnSave": "The new cover is used when you save.",
+    "pickAnImage": "Pick a JPEG, PNG or WebP image.",
+    "preparingNewCover": "Preparing the new cover…",
+    "removeCover": "Remove cover"
+  },
   "tracks": {
     "actions": "Actions",
+    "blockTheUploader": "Block the uploader",
     "bpm": "{{value}} BPM",
+    "bpmAtSpeed": "{{bpm}} at {{speed}}",
+    "deleteTrack": "Delete track",
+    "editDetails": "Edit details",
+    "followName": "Follow {{name}}",
+    "followUploader": "Follow the uploader",
     "moreLikeThis": "More like this",
     "noSimilarTracksYet": "No similar tracks yet.",
-    "toLikeFollowAndAddToPlaylists": "to like, follow and add to playlists."
+    "reportTrack": "Report track",
+    "toLikeFollowAndAddToPlaylists": "to like, follow and add to playlists.",
+    "trackOptions": "Track options",
+    "unfollowName": "Unfollow {{name}}",
+    "unfollowUploader": "Unfollow the uploader"
   },
   "transfer": {
     "watifyDidNotReturnAnAudioUpload": "Watify did not return an audio upload link."
@@ -708,7 +767,7 @@
     "correctedDetected": "(corrected, detected",
     "coverImageOptional": "Cover image (optional)",
     "descriptionOptional": "Description (optional)",
-    "dropAudioFilesHereOrUseThe": "Drop audio files here, or use the button. Up to 200 MB each.",
+    "dropAudioFilesHereOrUseThe": "Drop audio files here, or use the button. Up to 200 MB per upload after preparation.",
     "genreAndStyle": "Genre and style",
     "goToTheTrackPage": "Go to the track page",
     "heldForReview": "Held for review.",
@@ -719,6 +778,7 @@
     "myUploads": "My uploads",
     "needsAttention": "Needs attention",
     "notDetected": "Not detected",
+    "preparing": "Preparing… {{value}} %",
     "preparingYourTrackForPlayback": "Preparing your track for playback…",
     "processingFailed": "Processing failed.",
     "processingIsTakingLongerThanUsualYou": "Processing is taking longer than usual. You can leave this page; the track stays in your uploads.",
@@ -790,10 +850,12 @@
     "uploads": "Uploads"
   },
   "validate": {
+    "audioTooLong": "The audio is longer than 20 minutes.",
     "chooseAnAudioFileMp3WavFlac": "Choose an audio file (MP3, WAV, FLAC, AAC, OGG and so on).",
     "fileTooLarge": "That file is {{value}}; the limit is 200 MB.",
     "kilobytes": "{{value}} KB",
     "megabytes": "{{value}} MB",
+    "preparedAudioTooLarge": "The prepared audio exceeds the 200 MB limit.",
     "thatFileIsEmpty": "That file is empty.",
     "theCoverMustBe10MbOr": "The cover must be 10 MB or smaller.",
     "theCoverMustBeAJpegPng": "The cover must be a JPEG, PNG or WebP image."

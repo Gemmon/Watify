@@ -41,7 +41,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - T2. Liked state comes from reading all pages of `GET /me/likes` once per session (100 per page, at most 20 pages). Guests have no liked state.
 - T3. Like and unlike change the heart at once and put it back if the request fails.
 - T4. A cover uses `cover_256_url` in lists and `cover_512_url` on the track screen. Its cache key is the track id and the variant, never the URL. Without one, the cover generated from the id is shown.
-- T5. The app has no ratings, no like or comment counts, and no editing or deleting of a track: the API has none of them.
+- T5. The app has no ratings and shows no play or like counts (the API returns `stats` since #121; the app does not read them yet). The owner edits a track's details, changes its cover and deletes it (D-075, D-088).
 - T6. A track can be played before its analysis ends. While `analysis_status` is `pending` on a `ready` or `published` track, the track screen says so and reads the track again until it is `done` or `failed`.
 
 ## P. Playback
@@ -56,7 +56,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 
 - E1. A listen opens at the first moment a track really plays, with one `start`. Pausing and resuming do not open another one.
 - E2. A listen closes with one `end`: `complete` at the natural end, `skip` when another track takes its place, `stop` when the queue is emptied or the user logs out, `close` when the service ends.
-- E3. `listened_ms` is the time really played: seeking adds nothing.
+- E3. `listened_ms` is the time really played, in track time: seeking adds nothing, and at another speed the clock time counts times the speed (D-085).
 - E4. `source` is one of `search`, `playlist`, `feed`, `track`, `recs:for_you`, `recs:because_you_listened`, `recs:popular_in_genres`, `recs:more_like_this`. Browse, library and profile lists use `search`, `playlist` and `track`.
 - E5. Each event has its own `client_event_id`, is stored on disk before sending, and keeps its id when sent again.
 - E6. Batches hold at most 100 events. 2xx removes the batch. 4xx other than 401, 408 and 429 removes it too. Anything else keeps it for later.
@@ -81,8 +81,9 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - Y1. An entry is addressed by the `position` the API returned, never by its index in the list: positions skip tracks the viewer may not see.
 - Y2. After adding, removing or moving an entry the list is read again before the next change is possible.
 - Y3. Moving up or down swaps with the neighbouring visible entry: `from` is its position, `to` is the neighbour's position.
-- Y4. A playlist has a title (1 to 100 characters) and a visibility, public or private. There is no description.
+- Y4. A playlist has a title (1 to 100 characters) and a visibility: public, link only (`unlisted`) or private (D-087). Link only shows a link icon and private a lock, both named for TalkBack; public shows nothing. There is no description.
 - Y5. `removed = true` (by a moderator) shows a notice to the owner and turns every change off.
+- Y6. The round button of a playlist plays it from the start. While that playlist is what the player plays, the button pauses and resumes it.
 
 ## C. Comments, safety and profile
 
@@ -95,6 +96,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 
 ## M. Navigation
 
-- M1. The menu and its swipe gesture exist only on main screens: Home, Search, Browse, Library, Likes and History. A main screen has the menu button only, no back arrow: back from it always leads Home, which the system back and the menu already do. Detail and form screens, profiles among them (the user's own too), have a back arrow only.
+- M1. The menu and its swipe gesture exist only on main screens: Home, Search, Browse, Library, Liked tracks and History. A main screen has the menu button only, no back arrow: back from it always leads Home, which the system back and the menu already do. Detail and form screens, profiles among them (the user's own too), have a back arrow only.
 - M2. A guest who starts something that needs an account goes to the login screen and returns to the same place.
 - M3. Interface text is English.
+- M4. For a signed-in user the menu lists their 8 newest playlists from `GET /me/playlists`, in the order of the API, without those a moderator removed, and "All playlists (N)" when there are more; N counts at most the first 100. They are read after signing in, after a playlist is created, changed or deleted in the app, and when the menu opens. The first load shows nothing, a refresh keeps the old list, an error with no older list shows "Try again", and without playlists the section is not there (D-089).

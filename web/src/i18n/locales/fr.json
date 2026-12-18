@@ -119,6 +119,8 @@
     "block": "Bloquer {{value}} ?",
     "block2": "Bloquer",
     "block3": "Bloquer {{value}}",
+    "theOwner": "le propriétaire",
+    "theUploader": "l’auteur",
     "youWillNotSeeEachOtherApos": "Vous ne verrez plus vos titres, playlists ni commentaires respectifs, et vos abonnements mutuels prendront fin. Tu pourras débloquer ce compte plus tard."
   },
   "bpmRange": {
@@ -493,14 +495,30 @@
     "trackCount_one": "{{number}} titre",
     "trackCount_other": "{{number}} titres"
   },
+  "playlistSettings": {
+    "editPlaylist": "Modifier la playlist",
+    "name": "Nom",
+    "save": "Enregistrer",
+    "whoCanOpenIt": "Qui peut l’ouvrir"
+  },
   "playlists": {
     "aModeratorRemovedThisPlaylist": "Un modérateur a retiré cette playlist.",
     "browseMusic": "Explorer la musique",
+    "copyLink": "Copier le lien",
     "empty": "Cette playlist est vide.",
     "factsTracks": "Titres",
     "factsVisibility": "Visibilité",
+    "linkCopied": "Lien copié.",
+    "linkOnly": "Lien uniquement",
+    "moveDown": "Descendre {{value}}",
+    "moveUp": "Monter {{value}}",
+    "playlistLink": "Lien de la playlist",
     "playlistTracks": "Titres de la playlist",
-    "removeFromThePlaylist": "Retirer {{value}} de la playlist"
+    "removeFromThePlaylist": "Retirer {{value}} de la playlist",
+    "showWholeToReorder": "Affiche toute la playlist pour changer l’ordre.",
+    "visibilityPrivateHint": "Toi seul peux l’ouvrir.",
+    "visibilityPublicHint": "Sur ton profil ; tout le monde peut l’ouvrir.",
+    "visibilityUnlistedHint": "Pas sur ton profil ; toute personne ayant le lien peut l’ouvrir."
   },
   "put": {
     "storageRefusal": "Le stockage a refusé le fichier (HTTP {{value}}).",
@@ -636,6 +654,7 @@
   },
   "sideMenu": {
     "account": "Compte",
+    "allPlaylists": "Toutes les playlists ({{value}})",
     "browse": "Explorer",
     "closeMenu": "Fermer le menu",
     "history": "Historique",
@@ -646,7 +665,17 @@
     "moderation": "Modération",
     "myProfile": "Mon profil",
     "myUploads": "Mes envois",
-    "openMenu": "Ouvrir le menu"
+    "openMenu": "Ouvrir le menu",
+    "playlists": "Playlists"
+  },
+  "speed": {
+    "backToNormal": "Revenir à 1×",
+    "bpmAsRecorded": "{{bpm}} BPM, comme enregistré",
+    "bpmPlaysAt": "{{bpm}} BPM joue à {{heard}} BPM",
+    "noTempo": "Ce titre n’a pas encore de tempo.",
+    "playbackSpeed": "Vitesse de lecture",
+    "playbackSpeedValue": "Vitesse de lecture : {{value}}",
+    "speed": "Vitesse"
   },
   "termsPrompt": {
     "acceptTheCurrentTermsOfUseBefore": "Accepte les conditions d’utilisation pour publier.",
@@ -665,7 +694,9 @@
     "follow": "Suivre",
     "following": "Abonné",
     "like": "J’aime",
+    "likeTitle": "J’aime : {{title}}",
     "liked": "Aimé",
+    "likedTitle": "Aimé : {{title}}",
     "newPlaylist": "Nouvelle playlist…",
     "newPlaylistName": "Nom de la nouvelle playlist",
     "playlist": "Playlist",
@@ -688,12 +719,40 @@
     "tag": "Tag {{value}}",
     "tags": "Tags"
   },
+  "trackManage": {
+    "addCover": "Ajouter une pochette",
+    "changeCover": "Changer la pochette",
+    "cover": "Pochette",
+    "coverGoesOnSave": "La pochette sera retirée à l’enregistrement.",
+    "deleteForGood": "Supprimer définitivement",
+    "deleteTitle": "Supprimer « {{title}} » ?",
+    "deleteWarning": "Ses j’aime, commentaires et places dans les playlists disparaissent aussi. C’est irréversible.",
+    "deleting": "Suppression…",
+    "imageNotSent": "L’image n’a pas pu être envoyée. Réessaie.",
+    "imageTooLarge": "L’image dépasse 10 Mo.",
+    "keepCurrentCover": "Garder la pochette actuelle",
+    "keepIt": "Garder",
+    "newCoverOnSave": "La nouvelle pochette sera utilisée à l’enregistrement.",
+    "pickAnImage": "Choisis une image JPEG, PNG ou WebP.",
+    "preparingNewCover": "Préparation de la nouvelle pochette…",
+    "removeCover": "Retirer la pochette"
+  },
   "tracks": {
     "actions": "Actions",
+    "blockTheUploader": "Bloquer l’auteur",
     "bpm": "{{value}} BPM",
+    "bpmAtSpeed": "{{bpm}} à {{speed}}",
+    "deleteTrack": "Supprimer le titre",
+    "editDetails": "Modifier les infos",
+    "followName": "Suivre {{name}}",
+    "followUploader": "Suivre l’auteur",
     "moreLikeThis": "Dans le même style",
     "noSimilarTracksYet": "Aucun titre similaire pour l’instant.",
-    "toLikeFollowAndAddToPlaylists": "pour aimer, suivre et ajouter des titres à tes playlists."
+    "reportTrack": "Signaler le titre",
+    "toLikeFollowAndAddToPlaylists": "pour aimer, suivre et ajouter des titres à tes playlists.",
+    "trackOptions": "Options du titre",
+    "unfollowName": "Ne plus suivre {{name}}",
+    "unfollowUploader": "Ne plus suivre l’auteur"
   },
   "transfer": {
     "watifyDidNotReturnAnAudioUpload": "Watify n’a pas fourni de lien d’envoi audio."
@@ -712,7 +771,7 @@
     "correctedDetected": "(corrigé, détecté",
     "coverImageOptional": "Pochette (facultatif)",
     "descriptionOptional": "Description (facultatif)",
-    "dropAudioFilesHereOrUseThe": "Dépose les fichiers audio ici ou utilise le bouton. 200 Mo max. chacun.",
+    "dropAudioFilesHereOrUseThe": "Dépose les fichiers audio ici ou utilise le bouton. 200 Mo max. par envoi après préparation.",
     "genreAndStyle": "Genre et style",
     "goToTheTrackPage": "Aller au titre",
     "heldForReview": "Retenu pour examen.",
@@ -723,6 +782,7 @@
     "myUploads": "Mes envois",
     "needsAttention": "À vérifier",
     "notDetected": "Non détecté",
+    "preparing": "Préparation… {{value}} %",
     "preparingYourTrackForPlayback": "Préparation du titre pour la lecture…",
     "processingFailed": "Le traitement a échoué.",
     "processingIsTakingLongerThanUsualYou": "Le traitement prend plus de temps que d’habitude. Tu peux quitter cette page, le titre reste dans tes envois.",
@@ -797,10 +857,12 @@
     "uploads": "Envois"
   },
   "validate": {
+    "audioTooLong": "L’audio dure plus de 20 minutes.",
     "chooseAnAudioFileMp3WavFlac": "Choisis un fichier audio (MP3, WAV, FLAC, AAC, OGG, etc.).",
     "fileTooLarge": "Ce fichier fait {{value}}. La limite est de 200 Mo.",
     "kilobytes": "{{value}} Ko",
     "megabytes": "{{value}} Mo",
+    "preparedAudioTooLarge": "L’audio préparé dépasse la limite de 200 Mo.",
     "thatFileIsEmpty": "Ce fichier est vide.",
     "theCoverMustBe10MbOr": "La pochette ne doit pas dépasser 10 Mo.",
     "theCoverMustBeAJpegPng": "La pochette doit être au format JPEG, PNG ou WebP."

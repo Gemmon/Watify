@@ -65,9 +65,13 @@ async function readHue(url: string): Promise<number> {
 }
 
 /** The hue of a track's cover, or null while an uploaded one is still being read. */
-export function useCoverHue(trackId: string, coverUrl: string | null | undefined): number | null {
+export function useCoverHue(
+  trackId: string,
+  coverUrl: string | null | undefined,
+  coverVersion?: string | null,
+): number | null {
   const uploaded = useQuery({
-    queryKey: ['cover-hue', trackId],
+    queryKey: ['cover-hue', trackId, coverVersion ?? null],
     enabled: Boolean(coverUrl),
     queryFn: () => readHue(coverUrl ?? ''),
     staleTime: Infinity,

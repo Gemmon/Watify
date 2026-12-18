@@ -247,7 +247,7 @@ async def verify(
     limiter: Limiter,
     settings: AppSettings,
 ) -> None:
-    limiter.check(ratelimit.VERIFY_PER_IP, client_ip(request, settings))
+    limiter.check(ratelimit.verify_per_ip(settings), client_ip(request, settings))
     await service.verify_email(session, body.token)
 
 
@@ -390,6 +390,6 @@ async def confirm_email_change(
     mailer: Mailer,
     request_locale: RequestLocale,
 ) -> None:
-    limiter.check(ratelimit.VERIFY_PER_IP, client_ip(request, settings))
+    limiter.check(ratelimit.verify_per_ip(settings), client_ip(request, settings))
     notice = await profile.confirm_email_change(session, body.token, request_locale=request_locale)
     send_later(tasks, mailer, notice)

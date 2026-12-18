@@ -18,9 +18,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,6 +58,7 @@ import app.watify.R
 import app.watify.data.tracks.FoundUser
 import app.watify.data.tracks.SearchSort
 import app.watify.player.queue.ListenSource
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ChoiceField
 import app.watify.ui.common.ErrorMessage
@@ -67,8 +66,9 @@ import app.watify.ui.common.LinkButton
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatCard
 import app.watify.ui.common.describe
+import app.watify.ui.common.WatIcons
 import app.watify.ui.menu.MenuButton
-import app.watify.ui.player.currentTrackId
+import app.watify.ui.player.currentTrack
 import app.watify.ui.tracks.LoadMoreEffect
 import app.watify.ui.tracks.LocalBlockedUsers
 import app.watify.ui.tracks.RowActions
@@ -83,8 +83,9 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val results = withoutBlocked(state.results)
     val blocked = LocalBlockedUsers.current
-    val currentId = currentTrackId(actions.player)
+    val current = currentTrack(actions.player)
     val listState = rememberLazyListState()
+    val emptyTracksText = stringResource(R.string.search_no_tracks_match)
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var showFilters by rememberSaveable { mutableStateOf(false) }
@@ -128,7 +129,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                     )
                 },
                 actions = {
-                    IconButton(onClick = submit) { Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search_title)) }
+                    IconButton(onClick = submit) { Icon(WatIcons.Search, contentDescription = stringResource(R.string.search_title)) }
                 },
             )
         },
@@ -158,7 +159,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                 }
                 if (state.submitted == null) {
                     item(key = "hint") {
-                        CenteredMessage(stringResource(R.string.search_type_a_title_a_tag), Modifier.fillParentMaxWidth())
+                        CenteredMessage(stringResource(R.string.search_type_a_title_a_tag), Modifier.fillParentMaxWidth(), icon = WatIcons.Search)
                     }
                     return@LazyColumn
                 }
@@ -168,8 +169,8 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                 }
                 item(key = "tracks") { Heading(stringResource(R.string.common_tracks)) }
                 trackItems(
-                    results, currentId, actions,
-                    emptyText = stringResource(R.string.search_no_tracks_match),
+                    results, current, actions,
+                    emptyText = emptyTracksText,
                     listenSource = ListenSource.SEARCH,
                     onRetry = viewModel::retry,
                     onLoadMore = viewModel::loadMore,
@@ -245,7 +246,7 @@ private fun Filters(
                 emptyLabel = sortLabels.getValue(SearchSort.Relevance),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onSubmit) { Text(stringResource(R.string.search_title)) }
+                ActionButton(onClick = onSubmit) { Text(stringResource(R.string.search_title)) }
                 LinkButton(onClick = viewModel::clearFilters) { Text(stringResource(R.string.search_clear_filters)) }
             }
         }

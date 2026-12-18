@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.watify.R
 import app.watify.data.tracks.Track
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.PLAYLIST_MAX_TRACKS
 import app.watify.ui.common.SecondaryButton
@@ -55,7 +55,7 @@ internal fun LazyListScope.addTracksPanel(
         }
         state.error != null -> item(key = "add-error") {
             Column(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -71,7 +71,7 @@ internal fun LazyListScope.addTracksPanel(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             )
         }
-        else -> items(state.results, key = { "add-${it.id}" }) { track ->
+        else -> items(state.results, key = { "add-${it.id}" }, contentType = { "result" }) { track ->
             ResultRow(track, state, onAdd = { viewModel.add(track) }, onOpenProfile = onOpenProfile)
         }
     }
@@ -80,7 +80,7 @@ internal fun LazyListScope.addTracksPanel(
 
 @Composable
 private fun PanelHeader(state: AddTracksUiState, viewModel: AddTracksViewModel, onClose: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider(Modifier.padding(bottom = 4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -103,7 +103,7 @@ private fun PanelHeader(state: AddTracksUiState, viewModel: AddTracksViewModel, 
                 keyboardActions = KeyboardActions(onSearch = { viewModel.submit() }),
                 modifier = Modifier.weight(1f),
             )
-            Button(onClick = viewModel::submit) { Text(stringResource(R.string.search_title)) }
+            ActionButton(onClick = viewModel::submit) { Text(stringResource(R.string.search_title)) }
         }
         state.queryError?.let { ErrorMessage(it) }
         if (state.isFull) ErrorMessage(stringResource(R.string.playlist_the_playlist_is_full_it, PLAYLIST_MAX_TRACKS))
@@ -126,11 +126,16 @@ private fun ResultRow(
     val present = track.id in state.presentIds
     val adding = state.addingId == track.id
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TrackCover(track.id, track.coverSmallUrl, Modifier.size(40.dp).clip(MaterialTheme.shapes.small))
+        TrackCover(
+            track.id,
+            track.coverSmallUrl,
+            Modifier.size(40.dp).clip(MaterialTheme.shapes.small),
+            version = track.coverVersion,
+        )
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,

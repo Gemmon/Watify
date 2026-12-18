@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -44,7 +43,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
@@ -61,17 +59,16 @@ import app.watify.core.settings.THEME_OPTIONS
 import app.watify.core.settings.ThemeChoice
 import app.watify.core.settings.themeLabel
 import app.watify.data.account.SessionState
+import app.watify.ui.common.InitialAvatar
 import app.watify.ui.common.WatIcons
-import app.watify.ui.theme.Accent400
 import app.watify.ui.theme.BricolageGrotesque
-import app.watify.ui.theme.Ink300
-import app.watify.ui.theme.Ink400
-import app.watify.ui.theme.Ink500
-import app.watify.ui.theme.Ink600
+import app.watify.ui.theme.Ink700
 import app.watify.ui.theme.Ink900
 import app.watify.ui.theme.Ink950
 import app.watify.ui.theme.WatifyTheme
+import app.watify.ui.theme.action
 import app.watify.ui.theme.isDark
+import app.watify.ui.theme.onAction
 
 /** Entries of the drawer; WatifyNavHost does the navigation. */
 enum class MenuDestination {
@@ -103,6 +100,9 @@ fun AppMenu(
     onLogout: () -> Unit,
     onSelectTheme: (ThemeChoice) -> Unit,
     modifier: Modifier = Modifier,
+    playlists: MenuPlaylists = MenuPlaylists.Hidden,
+    onOpenPlaylist: (String) -> Unit = {},
+    onRetryPlaylists: () -> Unit = {},
     /** More entries at the end of the first section. */
     extraMainEntries: List<MenuEntry> = emptyList(),
 ) {
@@ -120,9 +120,9 @@ fun AppMenu(
                 .padding(horizontal = 12.dp, vertical = 16.dp),
         ) {
             MenuHeader(session)
-            MenuItem(entry(stringResource(R.string.menu_home), Icons.Default.Home, MenuDestination.Home))
-            MenuItem(entry(stringResource(R.string.search_title), Icons.Default.Search, MenuDestination.Search))
-            MenuItem(entry(stringResource(R.string.browse_title), WatIcons.Top, MenuDestination.Browse))
+            MenuItem(entry(stringResource(R.string.menu_home), WatIcons.Home, MenuDestination.Home))
+            MenuItem(entry(stringResource(R.string.search_title), WatIcons.Search, MenuDestination.Search))
+            MenuItem(entry(stringResource(R.string.browse_title), WatIcons.Browse, MenuDestination.Browse))
             MenuItem(entry(stringResource(R.string.upload_title), WatIcons.Upload, MenuDestination.Upload))
             extraMainEntries.forEach { MenuItem(it) }
 
@@ -131,12 +131,18 @@ fun AppMenu(
                     MenuDivider()
                     MenuItem(entry(stringResource(R.string.menu_library), WatIcons.Playlists, MenuDestination.Library))
                     MenuItem(entry(stringResource(R.string.menu_likes), WatIcons.Heart, MenuDestination.Likes))
-                    MenuItem(entry(stringResource(R.string.history_title), WatIcons.Latest, MenuDestination.History))
+                    MenuItem(entry(stringResource(R.string.history_title), WatIcons.History, MenuDestination.History))
                     MenuItem(entry(stringResource(R.string.menu_new_playlist), WatIcons.NewPlaylist, MenuDestination.NewPlaylist))
+                    MenuPlaylistsSection(
+                        playlists,
+                        onOpen = onOpenPlaylist,
+                        onOpenAll = { onNavigate(MenuDestination.Library) },
+                        onRetry = onRetryPlaylists,
+                    )
                     MenuDivider()
                     MenuItem(
                         entry(stringResource(R.string.menu_my_profile), WatIcons.Register, MenuDestination.MyProfile),
-                        icon = { Avatar(session.user.displayName) },
+                        icon = { InitialAvatar(session.user.displayName, 24.dp) },
                     )
                     // NavigationDrawerItem cannot be disabled, so the tap does nothing and TalkBack is told.
                     MenuItem(
@@ -157,7 +163,7 @@ fun AppMenu(
                 SessionState.Loading -> Unit
             }
 
-            MenuItem(entry(stringResource(R.string.settings_title), Icons.Default.Settings, MenuDestination.Settings))
+            MenuItem(entry(stringResource(R.string.settings_title), WatIcons.Settings, MenuDestination.Settings))
             MenuDivider()
             ThemeChooser(theme, onSelectTheme)
         }
@@ -174,7 +180,7 @@ private fun MenuItem(
         Icon(entry.icon, contentDescription = null, modifier = Modifier.size(20.dp))
     },
 ) {
-    val dark = MaterialTheme.colorScheme.isDark
+    val colors = MaterialTheme.colorScheme
     NavigationDrawerItem(
         label = { Text(entry.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         selected = entry.selected,
@@ -183,12 +189,12 @@ private fun MenuItem(
         badge = entry.badge?.takeIf { it > 0 }?.let { count -> { MenuBadge(count, entry.badgeLabel) } },
         shape = MaterialTheme.shapes.medium,
         colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedContainerColor = colors.secondaryContainer,
             unselectedContainerColor = Color.Transparent,
-            selectedIconColor = Accent400,
-            unselectedIconColor = if (dark) Ink500 else Ink400,
-            selectedTextColor = Color.White,
-            unselectedTextColor = if (dark) Ink300 else Ink600,
+            selectedIconColor = colors.action,
+            unselectedIconColor = colors.onSurfaceVariant,
+            selectedTextColor = colors.onSecondaryContainer,
+            unselectedTextColor = colors.onSurfaceVariant,
         ),
         modifier = modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
     )
@@ -196,7 +202,7 @@ private fun MenuItem(
 
 @Composable
 private fun MenuBadge(count: Int, label: String?) {
-    Surface(color = Accent400, contentColor = Ink950, shape = CircleShape) {
+    Surface(color = MaterialTheme.colorScheme.action, contentColor = MaterialTheme.colorScheme.onAction, shape = CircleShape) {
         Text(
             java.text.NumberFormat.getIntegerInstance().format(count),
             style = MaterialTheme.typography.labelMedium,
@@ -204,23 +210,6 @@ private fun MenuBadge(count: Int, label: String?) {
             modifier = Modifier
                 .padding(horizontal = 6.dp)
                 .semantics { if (label != null) contentDescription = label },
-        )
-    }
-}
-
-/** The first letter of the name in a circle; decoration. */
-@Composable
-private fun Avatar(name: String) {
-    Box(
-        Modifier.size(24.dp).clip(CircleShape).background(Accent400).clearAndSetSemantics {},
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            name.trim().firstOrNull()?.uppercase() ?: "?",
-            color = Ink950,
-            fontFamily = BricolageGrotesque,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
         )
     }
 }
@@ -253,8 +242,8 @@ private fun MenuHeader(session: SessionState) {
 fun WatifyLogo(modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.isDark
     // As on the web: an ink tile with amber lines in light mode, the other way round in dark mode.
-    val tile = if (dark) Accent400 else Ink900
-    val ink = if (dark) Ink950 else Accent400
+    val tile = if (dark) MaterialTheme.colorScheme.action else Ink900
+    val ink = if (dark) Ink950 else MaterialTheme.colorScheme.action
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         // Clipped: the outer wave reaches past the corner.
         Canvas(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))) {
@@ -276,13 +265,13 @@ fun WatifyLogo(modifier: Modifier = Modifier) {
             fontWeight = FontWeight.Bold,
             fontSize = 20.sp,
             letterSpacing = (-0.4).sp,
-            color = if (dark) Color.White else Ink950,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
 
 @Composable
-private fun MenuDivider() {
+internal fun MenuDivider() {
     HorizontalDivider(
         Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         color = MaterialTheme.colorScheme.outlineVariant,
@@ -316,7 +305,7 @@ private fun ThemeChooser(theme: ThemeChoice?, onSelect: (ThemeChoice) -> Unit) {
                     .weight(1f)
                     .heightIn(min = 48.dp)
                     .clip(CircleShape)
-                    .background(if (selected) (if (dark) Color.White.copy(alpha = 0.15f) else Color.White) else Color.Transparent)
+                    .background(if (selected) (if (dark) Ink700 else Color.White) else Color.Transparent)
                     .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(option) }),
                 contentAlignment = Alignment.Center,
             ) {
@@ -346,7 +335,7 @@ private fun logoW(u: Float) = Path().apply {
 // --- Previews ---
 
 @Composable
-internal fun AppMenuPreviewContent() {
+internal fun AppMenuPreviewContent(playlists: MenuPlaylists = MenuPlaylists.Hidden) {
     AppMenu(
         session = SessionState.LoggedIn(User(id = "u1", email = "ala@example.com", displayName = "Ala Kowalska")),
         isLoggingOut = false,
@@ -355,6 +344,7 @@ internal fun AppMenuPreviewContent() {
         onNavigate = {},
         onLogout = {},
         onSelectTheme = {},
+        playlists = playlists,
     )
 }
 

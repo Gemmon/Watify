@@ -53,11 +53,10 @@ import app.watify.ui.common.QueueCover
 import app.watify.ui.common.WatIcons
 import app.watify.ui.common.describePane
 import app.watify.ui.common.formatDuration
-import app.watify.ui.theme.Accent400
-import app.watify.ui.theme.Ink200
-import app.watify.ui.theme.Ink950
+import app.watify.ui.social.LikeToggle
 import app.watify.ui.theme.WatifyTheme
-import app.watify.ui.theme.isDark
+import app.watify.ui.theme.action
+import app.watify.ui.theme.onAction
 
 /**
  * The bar with the current track under every screen except the player, while the queue has tracks. Its
@@ -68,9 +67,10 @@ fun MiniPlayer(
     state: PlayerUiState,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    onOpenQueue: () -> Unit,
     onOpenTrack: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** The heart of the current track (D-086); the queue is on the player screen. */
+    like: @Composable () -> Unit = {},
 ) {
     // Without a current track it shows the one that Play would start with.
     val track = state.current ?: state.queue.items.firstOrNull() ?: return
@@ -124,9 +124,7 @@ fun MiniPlayer(
                         )
                     }
                 }
-                IconButton(onClick = onOpenQueue) {
-                    Icon(WatIcons.Queue, contentDescription = stringResource(R.string.queue_title), tint = colors.onSurfaceVariant)
-                }
+                like()
                 SmallPlayPauseButton(state, onPlayPause)
                 IconButton(onClick = onNext, enabled = state.hasNext) {
                     Icon(WatIcons.Next, contentDescription = stringResource(R.string.player_next), modifier = Modifier.size(20.dp))
@@ -139,13 +137,14 @@ fun MiniPlayer(
 /** Play or pause: 40 dp to see, 48 dp to touch. */
 @Composable
 internal fun SmallPlayPauseButton(state: PlayerUiState, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     val loading = state.isPreparing || state.status == PlaybackStatus.Buffering
     val action = stringResource(if (state.isActive) R.string.player_pause else R.string.player_play)
     val loadingDescription = stringResource(R.string.player_loading)
     Box(contentAlignment = Alignment.Center) {
         FilledIconButton(
             onClick = onClick,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent400, contentColor = Ink950),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = colors.action, contentColor = colors.onAction),
             shape = CircleShape,
             modifier = Modifier.semantics {
                 contentDescription = action
@@ -157,7 +156,7 @@ internal fun SmallPlayPauseButton(state: PlayerUiState, onClick: () -> Unit) {
         if (loading) {
             CircularProgressIndicator(
                 Modifier.size(40.dp),
-                color = Ink950.copy(alpha = 0.6f),
+                color = colors.onAction.copy(alpha = 0.6f),
                 strokeWidth = 2.dp,
                 trackColor = Color.Transparent,
             )
@@ -172,12 +171,11 @@ private fun Progress(state: PlayerUiState, track: QueueTrack) {
     val total = state.durationMs ?: track.durationSeconds?.let { (it * 1000).toLong() } ?: 0L
     val fraction = if (total > 0) (state.positionMs.toFloat() / total).coerceIn(0f, 1f) else 0f
     val description = stringResource(R.string.player_position, formatDuration(state.positionMs / 1000.0), formatDuration(total / 1000.0))
-    val trackColor = if (scheme.isDark) Color.White.copy(alpha = 0.10f) else Ink200
     Box(
         Modifier
             .fillMaxWidth()
             .height(2.dp)
-            .background(trackColor)
+            .background(scheme.outlineVariant)
             .clearAndSetSemantics {
                 stateDescription = description
             },
@@ -208,7 +206,13 @@ internal fun MiniPlayerPreviewContent(state: PlayerUiState = previewPlayerState)
     Surface(color = MaterialTheme.colorScheme.background) {
         Column {
             Box(Modifier.fillMaxWidth().height(48.dp))
-            MiniPlayer(state, onPlayPause = {}, onNext = {}, onOpenQueue = {}, onOpenTrack = {})
+            MiniPlayer(
+                state,
+                onPlayPause = {},
+                onNext = {},
+                onOpenTrack = {},
+                like = { LikeToggle(liked = true, enabled = true, onToggle = {}) },
+            )
         }
     }
 }

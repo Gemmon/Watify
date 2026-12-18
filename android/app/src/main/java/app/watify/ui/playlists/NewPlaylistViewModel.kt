@@ -8,7 +8,7 @@ import app.watify.core.error.problemType
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.SessionState
 import app.watify.data.playlists.PlaylistsRepository
-import app.watify.data.tracks.Visibility
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.ui.common.FieldCheck
 import app.watify.ui.common.checkPlaylistTitle
 import kotlinx.coroutines.channels.Channel
@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 
 data class NewPlaylistUiState(
     val title: String = "",
-    val visibility: Visibility = Visibility.Public,
+    val visibility: PlaylistVisibility = PlaylistVisibility.Public,
     val titleError: String? = null,
     val error: String? = null,
     val isSaving: Boolean = false,
@@ -58,7 +58,7 @@ class NewPlaylistViewModel(
         _uiState.update { it.copy(title = text, titleError = null, error = null) }
     }
 
-    fun onVisibilityChange(v: Visibility) {
+    fun onVisibilityChange(v: PlaylistVisibility) {
         if (_uiState.value.isSaving) return
         _uiState.update { it.copy(visibility = v, error = null) }
     }

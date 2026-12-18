@@ -32,8 +32,8 @@ import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.OwnListViewModel
+import app.watify.ui.common.WatIcons
 import app.watify.ui.menu.MenuButton
-import app.watify.ui.player.currentTrackId
 import app.watify.ui.tracks.ListFooter
 import app.watify.ui.tracks.LoadMoreEffect
 import app.watify.ui.tracks.LocalBlockedUsers
@@ -54,7 +54,6 @@ internal fun HistoryScreen(
         if (blocked.isEmpty()) l else l.copy(items = l.items.filter { it.track.ownerId !in blocked })
     }
     val days = remember(list.items) { groupByDay(list.items) }
-    val currentId = currentTrackId(actions.player)
     val listState = rememberLazyListState()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     LoadMoreEffect(listState, list, onLoadMore = viewModel::loadMore)
@@ -63,7 +62,7 @@ internal fun HistoryScreen(
     ) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
         if (state.isGuest) {
-            CenteredMessage(stringResource(R.string.history_log_in_to_see_what), content, stringResource(R.string.login_title), onLogin)
+            CenteredMessage(stringResource(R.string.history_log_in_to_see_what), content, stringResource(R.string.login_title), onLogin, WatIcons.History)
             return@Scaffold
         }
         PullToRefreshBox(isRefreshing = list.isRefreshing, onRefresh = viewModel::refresh, modifier = content) {
@@ -83,6 +82,7 @@ internal fun HistoryScreen(
                         CenteredMessage(
                             stringResource(R.string.history_nothing_here_yet_tracks_you),
                             Modifier.fillParentMaxWidth(),
+                            icon = WatIcons.History,
                         )
                     }
                     else -> {
@@ -111,7 +111,8 @@ internal fun HistoryScreen(
                                     tracks,
                                     index,
                                     player = actions.player,
-                                    currentId = currentId,
+                                    // A track comes back many times here: no row is marked as the one playing.
+                                    current = null,
                                     onOpenTrack = actions.onOpenTrack,
                                     onOpenProfile = actions.onOpenProfile,
                                     onAddToPlaylist = actions.onAddToPlaylist,

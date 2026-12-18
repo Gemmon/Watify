@@ -104,25 +104,25 @@ import app.watify.data.tracks.Track
 import app.watify.data.tracks.Visibility
 import app.watify.data.tracks.barHeights
 import app.watify.player.PlaybackStatus
-import app.watify.ui.common.Cover
 import app.watify.ui.common.ErrorScreen
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
 import app.watify.ui.common.WatCard
 import app.watify.ui.common.WatIcons
-import app.watify.ui.common.formatBpm
 import app.watify.ui.common.formatDate
 import app.watify.ui.common.formatDuration
 import app.watify.ui.common.visibilityLabel
 import app.watify.ui.player.LocalPlayerMessages
+import app.watify.ui.player.SpeedButton
+import app.watify.ui.player.tempoDetail
 import app.watify.ui.social.LikeToggle
-import app.watify.ui.theme.Accent400
-import app.watify.ui.theme.Ink200
 import app.watify.ui.theme.Ink950
 import app.watify.ui.theme.TABULAR_NUMS
 import app.watify.ui.theme.WatifyTheme
+import app.watify.ui.theme.action
 import app.watify.ui.theme.isDark
+import app.watify.ui.theme.onAction
 import app.watify.ui.tracks.TrackListItem
 import app.watify.ui.tracks.rowTapLabel
 import kotlinx.coroutines.CoroutineScope
@@ -150,7 +150,6 @@ fun TrackScreen(
     /** Leaves the screen; the music plays on. */
     onMinimize: () -> Unit,
     onOpenProfile: (String) -> Unit = {},
-    onOpenQueue: (() -> Unit)? = null,
     /** After "Add to queue" in the menu. */
     menuActions: List<PlayerMenuAction> = emptyList(),
     like: @Composable (Track) -> Unit = {},
@@ -159,6 +158,12 @@ fun TrackScreen(
     /** Comments. */
     social: @Composable (Track) -> Unit = {},
     onPlaySimilar: (tracks: List<Track>, index: Int) -> Unit = { _, _ -> },
+    /** The playback speed (D-085), for every track. */
+    speed: Float = 1f,
+    /** Null hides the speed button. */
+    onSpeedChange: ((Float) -> Unit)? = null,
+    /** The queue, first under the player (D-086). */
+    queue: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val enqueuedMessage = stringResource(R.string.queue_enqueued)
@@ -177,7 +182,6 @@ fun TrackScreen(
             onNext = viewModel::onNext,
             onMinimize = onMinimize,
             onOpenProfile = onOpenProfile,
-            onOpenQueue = onOpenQueue,
             menuActions = listOf(
                 PlayerMenuAction(stringResource(R.string.track_add_to_queue), WatIcons.QueueAdd) {
                     viewModel.onEnqueue()
@@ -190,6 +194,9 @@ fun TrackScreen(
             peaks = state.peaks,
             similar = state.similar,
             onPlaySimilar = onPlaySimilar,
+            speed = speed,
+            onSpeedChange = onSpeedChange,
+            queue = queue,
         )
     }
 }
@@ -245,7 +252,6 @@ private fun PlayerContent(
     onNext: () -> Unit,
     onMinimize: () -> Unit,
     onOpenProfile: (String) -> Unit,
-    onOpenQueue: (() -> Unit)?,
     menuActions: List<PlayerMenuAction>,
     like: @Composable (Track) -> Unit,
     manage: @Composable (Track) -> Unit,
@@ -253,6 +259,9 @@ private fun PlayerContent(
     peaks: List<Float>? = null,
     similar: List<Track> = emptyList(),
     onPlaySimilar: (List<Track>, Int) -> Unit = { _, _ -> },
+    speed: Float = 1f,
+    onSpeedChange: ((Float) -> Unit)? = null,
+    queue: @Composable () -> Unit = {},
 ) {
     val scroll = rememberScrollState()
     val dismiss = rememberDragToDismiss(scroll, onMinimize)
@@ -265,9 +274,9 @@ private fun PlayerContent(
             .background(MaterialTheme.colorScheme.background)
             .clipToBounds(),
     ) {
-        PlayerBackdrop(track.id)
+        PlayerBackdrop(track)
         Column(Modifier.fillMaxSize().windowInsetsPadding(playerInsets)) {
-            PlayerTopBar(onMinimize, menuActions, Modifier.dragToDismiss(dismiss), onOpenQueue = onOpenQueue)
+            PlayerTopBar(onMinimize, menuActions, Modifier.dragToDismiss(dismiss))
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val viewport = maxHeight
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
@@ -290,6 +299,7 @@ private fun PlayerContent(
                                 track.id,
                                 track.coverLargeUrl,
                                 isLarge = true,
+                                version = track.coverVersion,
                                 modifier = Modifier
                                     .widthIn(max = 420.dp)
                                     .aspectRatio(1f, matchHeightConstraintsFirst = true)
@@ -299,7 +309,10 @@ private fun PlayerContent(
                         }
                         Spacer(Modifier.height(12.dp))
                         TitleBlock(track, onOpenProfile)
-                        ActionRow { like(track) }
+                        ActionRow(
+                            speed = { onSpeedChange?.let { SpeedButton(speed, track.bpm, it) } },
+                            like = { like(track) },
+                        )
                         NowPlayingControls(playback, onPlayPause, onSeek, onPrevious, onNext, peaks = peaks)
                         Spacer(Modifier.height(12.dp))
                     }
@@ -311,9 +324,10 @@ private fun PlayerContent(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         manage(track)
-                        DetailsCard(track)
+                        queue()
                         if (similar.isNotEmpty()) SimilarTracks(similar, onPlaySimilar)
                         social(track)
+                        DetailsCard(track, speed)
                     }
                 }
             }
@@ -324,14 +338,17 @@ private fun PlayerContent(
 
 /** The blurred cover (from Android 12, faded before that), running into the background colour. */
 @Composable
-private fun PlayerBackdrop(seed: String) {
+private fun PlayerBackdrop(track: Track) {
     val colors = MaterialTheme.colorScheme
     val dark = colors.isDark
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     Box(Modifier.fillMaxWidth().fillMaxHeight(0.75f).clipToBounds()) {
-        Cover(
-            seed,
-            Modifier
+        TrackCover(
+            track.id,
+            // Without the blur a photo would be too busy behind the text: the drawn cover stays.
+            track.coverSmallUrl.takeIf { canBlur },
+            version = track.coverVersion,
+            modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer { scaleX = 1.3f; scaleY = 1.3f }
                 .then(if (canBlur) Modifier.blur(64.dp) else Modifier)
@@ -358,13 +375,12 @@ private fun PlayerBackdrop(seed: String) {
     }
 }
 
-/** Minimise, queue and menu. Pulling it down minimises too. */
+/** Minimise and menu. Pulling it down minimises too. */
 @Composable
 private fun PlayerTopBar(
     onMinimize: () -> Unit,
     menuActions: List<PlayerMenuAction>,
     modifier: Modifier = Modifier,
-    onOpenQueue: (() -> Unit)? = null,
 ) {
     Row(
         modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
@@ -380,11 +396,6 @@ private fun PlayerTopBar(
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        if (onOpenQueue != null) {
-            IconButton(onClick = onOpenQueue) {
-                Icon(WatIcons.Queue, contentDescription = stringResource(R.string.queue_title))
-            }
-        }
         if (menuActions.isNotEmpty()) {
             MoreMenu(menuActions)
         } else {
@@ -454,13 +465,13 @@ private fun TitleBlock(track: Track, onOpenProfile: (String) -> Unit) {
 
 /** The heart on the right; the left side is kept for shuffle and repeat. */
 @Composable
-private fun ActionRow(like: @Composable () -> Unit) {
+private fun ActionRow(speed: @Composable () -> Unit, like: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.size(width = 96.dp, height = 48.dp))
+        Box(Modifier.size(width = 96.dp, height = 48.dp), contentAlignment = Alignment.CenterStart) { speed() }
         like()
     }
 }
@@ -551,8 +562,8 @@ private fun PlayPauseButton(active: Boolean, loading: Boolean, enabled: Boolean,
             onClick = onClick,
             enabled = enabled,
             shape = CircleShape,
-            color = Accent400,
-            contentColor = Ink950,
+            color = MaterialTheme.colorScheme.action,
+            contentColor = MaterialTheme.colorScheme.onAction,
             shadowElevation = 6.dp,
             modifier = Modifier
                 .size(68.dp)
@@ -573,7 +584,7 @@ private fun PlayPauseButton(active: Boolean, loading: Boolean, enabled: Boolean,
         if (loading) {
             CircularProgressIndicator(
                 Modifier.size(68.dp),
-                color = Ink950.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onAction.copy(alpha = 0.6f),
                 strokeWidth = 2.dp,
                 trackColor = Color.Transparent,
             )
@@ -595,7 +606,7 @@ private fun SeekSlider(
 ) {
     val scheme = MaterialTheme.colorScheme
     val fill = scheme.primary
-    val track = if (scheme.isDark) Color.White.copy(alpha = 0.15f) else Ink200
+    val track = scheme.outlineVariant
     val sliderColors = SliderDefaults.colors(
         thumbColor = fill,
         activeTrackColor = fill,
@@ -680,7 +691,7 @@ private fun SimilarTracks(tracks: List<Track>, onPlay: (List<Track>, Int) -> Uni
 /** What is known about the track: the description, what the analysis found, tags and dates. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailsCard(track: Track) {
+private fun DetailsCard(track: Track, speed: Float = 1f) {
     WatCard {
         Text(stringResource(R.string.track_details), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(12.dp))
@@ -691,7 +702,10 @@ private fun DetailsCard(track: Track) {
             }
             track.genre?.let { DetailRow(stringResource(R.string.browse_genre), it) }
             track.style?.let { DetailRow(stringResource(R.string.browse_style), it) }
-            track.bpm?.let { DetailRow(stringResource(R.string.browse_tempo), formatBpm(it)) }
+            track.bpm?.let { bpm ->
+                val tempo = tempoDetail(bpm, speed)
+                DetailRow(stringResource(R.string.browse_tempo), stringResource(tempo.id, *tempo.arguments.toTypedArray()))
+            }
             track.key?.let { DetailRow(stringResource(R.string.search_key), it) }
             if (track.tags.isNotEmpty()) DetailRow(stringResource(R.string.track_tags), track.tags.joinToString(", "))
             track.publishedAtMillis?.let { DetailRow(stringResource(R.string.track_published), formatDate(it)) }
@@ -814,7 +828,6 @@ internal fun TrackPreviewContent(playback: PlaybackUi, liked: Boolean = true) {
         onNext = {},
         onMinimize = {},
         onOpenProfile = {},
-        onOpenQueue = {},
         menuActions = listOf(PlayerMenuAction(stringResource(R.string.track_add_to_queue), WatIcons.QueueAdd) {}),
         like = { LikeToggle(liked = liked, enabled = true, onToggle = {}) },
         manage = {},

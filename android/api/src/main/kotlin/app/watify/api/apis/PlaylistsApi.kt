@@ -41,7 +41,7 @@ interface PlaylistsApi {
     /**
      * POST playlists
      * Create a playlist
-     * Public unless &#x60;visibility&#x60; says &#x60;private&#x60;. Needs accepted terms.
+     * Public unless &#x60;visibility&#x60; says &#x60;unlisted&#x60; or &#x60;private&#x60;. Needs accepted terms.
      * Responses:
      *  - 201: Successful Response
      *  - 401: Unauthorized
@@ -74,7 +74,7 @@ interface PlaylistsApi {
     /**
      * GET playlists/{playlist_id}
      * Read a playlist
-     * 404 for a private playlist of someone else, a removed one, and when either side blocked the other.
+     * An unlisted playlist opens for anyone with its id. 404 for a private playlist of someone else, a removed one, and when either side blocked the other.
      * Responses:
      *  - 200: Successful Response
      *  - 404: Not Found
@@ -124,7 +124,7 @@ interface PlaylistsApi {
     /**
      * GET users/{user_id}/playlists
      * A user&#39;s public playlists, newest first
-     * Empty for a user the caller cannot see (blocked either way, banned).
+     * Unlisted and private ones only for the user themself. Empty for a user the caller cannot see (blocked either way, banned).
      * Responses:
      *  - 200: Successful Response
      *  - 400: Bad Request

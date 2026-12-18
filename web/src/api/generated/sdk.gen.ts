@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, AddPlaylistTrackData, AddPlaylistTrackErrors, AddPlaylistTrackResponses, ApplyModerationActionData, ApplyModerationActionErrors, ApplyModerationActionResponses, BlockUserData, BlockUserErrors, BlockUserResponses, ChangeEmailData, ChangeEmailErrors, ChangeEmailResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, ConfirmEmailChangeData, ConfirmEmailChangeErrors, ConfirmEmailChangeResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreateMultipartTrackData, CreateMultipartTrackErrors, CreateMultipartTrackResponses, CreatePlaylistData, CreatePlaylistErrors, CreatePlaylistResponses, CreateReportData, CreateReportErrors, CreateReportResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, DeleteCommentData, DeleteCommentErrors, DeleteCommentResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeletePlaylistData, DeletePlaylistErrors, DeletePlaylistResponses, DeleteTrackOverridesData, DeleteTrackOverridesErrors, DeleteTrackOverridesResponses, DiscardTrackUploadData, DiscardTrackUploadErrors, DiscardTrackUploadResponses, EditCommentData, EditCommentErrors, EditCommentResponses, ExportMeData, ExportMeErrors, ExportMeResponses, FollowUserData, FollowUserErrors, FollowUserResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetAccountDeletionInfoData, GetAccountDeletionInfoResponses, GetAdminUserData, GetAdminUserErrors, GetAdminUserResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetMeData, GetMeErrors, GetMeResponses, GetMyFeedData, GetMyFeedErrors, GetMyFeedResponses, GetOnboardingGenresData, GetOnboardingGenresErrors, GetOnboardingGenresResponses, GetPlaylistData, GetPlaylistErrors, GetPlaylistResponses, GetRecommendationsData, GetRecommendationsErrors, GetRecommendationsResponses, GetTrackData, GetTrackErrors, GetTrackResponses, GetTrackStreamData, GetTrackStreamErrors, GetTrackStreamResponses, GetUploadQuotaData, GetUploadQuotaErrors, GetUploadQuotaResponses, GetUserData, GetUserErrors, GetUserResponses, HealthzData, HealthzResponses, LikeTrackData, LikeTrackErrors, LikeTrackResponses, ListAdminUsersData, ListAdminUsersErrors, ListAdminUsersResponses, ListBlockedUsersData, ListBlockedUsersErrors, ListBlockedUsersResponses, ListBpmBucketsData, ListBpmBucketsErrors, ListBpmBucketsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowersData, ListFollowersErrors, ListFollowersResponses, ListFollowingData, ListFollowingErrors, ListFollowingResponses, ListGenresData, ListGenresResponses, ListModerationQueueData, ListModerationQueueErrors, ListModerationQueueResponses, ListMyHistoryData, ListMyHistoryErrors, ListMyHistoryResponses, ListMyLikesData, ListMyLikesErrors, ListMyLikesResponses, ListMyPlaylistsData, ListMyPlaylistsErrors, ListMyPlaylistsResponses, ListMyReportsData, ListMyReportsErrors, ListMyReportsResponses, ListMyTracksData, ListMyTracksErrors, ListMyTracksResponses, ListPlaylistTracksData, ListPlaylistTracksErrors, ListPlaylistTracksResponses, ListSimilarTracksData, ListSimilarTracksErrors, ListSimilarTracksResponses, ListTracksData, ListTracksErrors, ListTracksResponses, ListUserPlaylistsData, ListUserPlaylistsErrors, ListUserPlaylistsResponses, ListUserTracksData, ListUserTracksErrors, ListUserTracksResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, PutTrackOverridesData, PutTrackOverridesErrors, PutTrackOverridesResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RecordListensData, RecordListensErrors, RecordListensResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, RemovePlaylistTrackData, RemovePlaylistTrackErrors, RemovePlaylistTrackResponses, RenewTrackUploadData, RenewTrackUploadErrors, RenewTrackUploadResponses, ReorderPlaylistData, ReorderPlaylistErrors, ReorderPlaylistResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, SearchData, SearchErrors, SearchResponses, SetAdminUserRoleData, SetAdminUserRoleErrors, SetAdminUserRoleResponses, SetOnboardingGenresData, SetOnboardingGenresErrors, SetOnboardingGenresResponses, SignTrackUploadPartsData, SignTrackUploadPartsErrors, SignTrackUploadPartsResponses, StartAnalysisBackfillData, StartAnalysisBackfillErrors, StartAnalysisBackfillResponses, StartAvatarUploadData, StartAvatarUploadErrors, StartAvatarUploadResponses, UnblockUserData, UnblockUserErrors, UnblockUserResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeTrackData, UnlikeTrackErrors, UnlikeTrackResponses, UpdateMeData, UpdateMeErrors, UpdateMeResponses, UpdatePlaylistData, UpdatePlaylistErrors, UpdatePlaylistResponses, UpdateTrackData, UpdateTrackErrors, UpdateTrackResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
+import type { AcceptTermsData, AcceptTermsErrors, AcceptTermsResponses, AddPlaylistTrackData, AddPlaylistTrackErrors, AddPlaylistTrackResponses, ApplyModerationActionData, ApplyModerationActionErrors, ApplyModerationActionResponses, BlockUserData, BlockUserErrors, BlockUserResponses, ChangeEmailData, ChangeEmailErrors, ChangeEmailResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteTrackCoverData, CompleteTrackCoverErrors, CompleteTrackCoverResponses, CompleteTrackUploadData, CompleteTrackUploadErrors, CompleteTrackUploadResponses, ConfirmEmailChangeData, ConfirmEmailChangeErrors, ConfirmEmailChangeResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreateMultipartTrackData, CreateMultipartTrackErrors, CreateMultipartTrackResponses, CreatePlaylistData, CreatePlaylistErrors, CreatePlaylistResponses, CreateReportData, CreateReportErrors, CreateReportResponses, CreateTrackCoverUploadData, CreateTrackCoverUploadErrors, CreateTrackCoverUploadResponses, CreateTrackData, CreateTrackErrors, CreateTrackResponses, CurrentTermsData, CurrentTermsErrors, CurrentTermsResponses, DeleteCommentData, DeleteCommentErrors, DeleteCommentResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeletePlaylistData, DeletePlaylistErrors, DeletePlaylistResponses, DeleteTrackCoverData, DeleteTrackCoverErrors, DeleteTrackCoverResponses, DeleteTrackOverridesData, DeleteTrackOverridesErrors, DeleteTrackOverridesResponses, DiscardTrackUploadData, DiscardTrackUploadErrors, DiscardTrackUploadResponses, EditCommentData, EditCommentErrors, EditCommentResponses, ExportMeData, ExportMeErrors, ExportMeResponses, FollowUserData, FollowUserErrors, FollowUserResponses, ForgotPasswordData, ForgotPasswordErrors, ForgotPasswordResponses, GetAccountDeletionInfoData, GetAccountDeletionInfoResponses, GetAdminUserData, GetAdminUserErrors, GetAdminUserResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetMeData, GetMeErrors, GetMeResponses, GetMyFeedData, GetMyFeedErrors, GetMyFeedResponses, GetOnboardingGenresData, GetOnboardingGenresErrors, GetOnboardingGenresResponses, GetPlaylistData, GetPlaylistErrors, GetPlaylistResponses, GetRecommendationsData, GetRecommendationsErrors, GetRecommendationsResponses, GetTrackData, GetTrackErrors, GetTrackResponses, GetTrackStreamData, GetTrackStreamErrors, GetTrackStreamResponses, GetUploadQuotaData, GetUploadQuotaErrors, GetUploadQuotaResponses, GetUserData, GetUserErrors, GetUserResponses, HealthzData, HealthzResponses, LikeTrackData, LikeTrackErrors, LikeTrackResponses, ListAdminUsersData, ListAdminUsersErrors, ListAdminUsersResponses, ListBlockedUsersData, ListBlockedUsersErrors, ListBlockedUsersResponses, ListBpmBucketsData, ListBpmBucketsErrors, ListBpmBucketsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowersData, ListFollowersErrors, ListFollowersResponses, ListFollowingData, ListFollowingErrors, ListFollowingResponses, ListGenresData, ListGenresResponses, ListModerationQueueData, ListModerationQueueErrors, ListModerationQueueResponses, ListMyHistoryData, ListMyHistoryErrors, ListMyHistoryResponses, ListMyLikesData, ListMyLikesErrors, ListMyLikesResponses, ListMyPlaylistsData, ListMyPlaylistsErrors, ListMyPlaylistsResponses, ListMyReportsData, ListMyReportsErrors, ListMyReportsResponses, ListMyTracksData, ListMyTracksErrors, ListMyTracksResponses, ListPlaylistTracksData, ListPlaylistTracksErrors, ListPlaylistTracksResponses, ListSimilarTracksData, ListSimilarTracksErrors, ListSimilarTracksResponses, ListTracksData, ListTracksErrors, ListTracksResponses, ListUserPlaylistsData, ListUserPlaylistsErrors, ListUserPlaylistsResponses, ListUserTracksData, ListUserTracksErrors, ListUserTracksResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PublishTrackData, PublishTrackErrors, PublishTrackResponses, PutTrackOverridesData, PutTrackOverridesErrors, PutTrackOverridesResponses, ReadyzData, ReadyzErrors, ReadyzResponses, RecordListensData, RecordListensErrors, RecordListensResponses, RefreshTokensData, RefreshTokensErrors, RefreshTokensResponses, RegisterData, RegisterErrors, RegisterResponses, RemovePlaylistTrackData, RemovePlaylistTrackErrors, RemovePlaylistTrackResponses, RenewTrackUploadData, RenewTrackUploadErrors, RenewTrackUploadResponses, ReorderPlaylistData, ReorderPlaylistErrors, ReorderPlaylistResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RunCronData, RunCronErrors, RunCronResponses, SearchData, SearchErrors, SearchResponses, SetAdminUserRoleData, SetAdminUserRoleErrors, SetAdminUserRoleResponses, SetOnboardingGenresData, SetOnboardingGenresErrors, SetOnboardingGenresResponses, SignTrackUploadPartsData, SignTrackUploadPartsErrors, SignTrackUploadPartsResponses, StartAnalysisBackfillData, StartAnalysisBackfillErrors, StartAnalysisBackfillResponses, StartAvatarUploadData, StartAvatarUploadErrors, StartAvatarUploadResponses, UnblockUserData, UnblockUserErrors, UnblockUserResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeTrackData, UnlikeTrackErrors, UnlikeTrackResponses, UpdateMeData, UpdateMeErrors, UpdateMeResponses, UpdatePlaylistData, UpdatePlaylistErrors, UpdatePlaylistResponses, UpdateTrackData, UpdateTrackErrors, UpdateTrackResponses, VerifyEmailData, VerifyEmailErrors, VerifyEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -508,7 +508,7 @@ export const getUploadQuota = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Create a playlist
  *
- * Public unless `visibility` says `private`. Needs accepted terms.
+ * Public unless `visibility` says `unlisted` or `private`. Needs accepted terms.
  */
 export const createPlaylist = <ThrowOnError extends boolean = false>(options: Options<CreatePlaylistData, ThrowOnError>): RequestResult<CreatePlaylistResponses, CreatePlaylistErrors, ThrowOnError> => (options.client ?? client).post<CreatePlaylistResponses, CreatePlaylistErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -534,7 +534,7 @@ export const deletePlaylist = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Read a playlist
  *
- * 404 for a private playlist of someone else, a removed one, and when either side blocked the other.
+ * An unlisted playlist opens for anyone with its id. 404 for a private playlist of someone else, a removed one, and when either side blocked the other.
  */
 export const getPlaylist = <ThrowOnError extends boolean = false>(options: Options<GetPlaylistData, ThrowOnError>): RequestResult<GetPlaylistResponses, GetPlaylistErrors, ThrowOnError> => (options.client ?? client).get<GetPlaylistResponses, GetPlaylistErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -680,9 +680,9 @@ export const createMultipartTrack = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * Discard an upload that has not ended
+ * Delete a track, or discard an upload that has not ended
  *
- * Owner only (404 for anyone else, and when repeated). Deletes a `draft` and what was sent for it, for a user who picked another file or none; stop the PUT first. Five discarded uploads in 24 hours do not count towards the daily quota, further ones do. Any other state answers 409.
+ * Owner only (404 for anyone else, and when repeated). A `draft` is discarded with what was sent for it, for a user who picked another file or none; stop the PUT first. A track whose upload has ended is deleted for good: it leaves search, likes and every playlist, and its files are deleted. With an open report it is hidden at once and kept for moderators until the report is closed or for 90 days (#122). Deleted and discarded tracks from the last 24 hours count towards the daily quota, except five discarded drafts. 409 while the track is `uploaded` or `processing`, and for a `removed` one.
  */
 export const discardTrackUpload = <ThrowOnError extends boolean = false>(options: Options<DiscardTrackUploadData, ThrowOnError>): RequestResult<DiscardTrackUploadResponses, DiscardTrackUploadErrors, ThrowOnError> => (options.client ?? client).delete<DiscardTrackUploadResponses, DiscardTrackUploadErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -750,6 +750,43 @@ export const createComment = <ThrowOnError extends boolean = false>(options: Opt
 export const completeTrackUpload = <ThrowOnError extends boolean = false>(options: Options<CompleteTrackUploadData, ThrowOnError>): RequestResult<CompleteTrackUploadResponses, CompleteTrackUploadErrors, ThrowOnError> => (options.client ?? client).post<CompleteTrackUploadResponses, CompleteTrackUploadErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/tracks/{track_id}/complete',
+    ...options
+});
+
+/**
+ * Remove the cover
+ *
+ * Owner only (404 for anyone else). The track shows the generated cover instead. Same states as `POST /tracks/{id}/cover`.
+ */
+export const deleteTrackCover = <ThrowOnError extends boolean = false>(options: Options<DeleteTrackCoverData, ThrowOnError>): RequestResult<DeleteTrackCoverResponses, DeleteTrackCoverErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTrackCoverResponses, DeleteTrackCoverErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/cover',
+    ...options
+});
+
+/**
+ * Get an upload URL for a new cover
+ *
+ * Owner only (404 for anyone else). For a `ready`, `published` or `held_for_review` track (409 otherwise; a draft uses `renew-upload`). PUT the image to the URL, then call `POST /tracks/{id}/cover/complete`. The audio never changes.
+ */
+export const createTrackCoverUpload = <ThrowOnError extends boolean = false>(options: Options<CreateTrackCoverUploadData, ThrowOnError>): RequestResult<CreateTrackCoverUploadResponses, CreateTrackCoverUploadErrors, ThrowOnError> => (options.client ?? client).post<CreateTrackCoverUploadResponses, CreateTrackCoverUploadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/cover',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Use the uploaded cover
+ *
+ * Owner only (404 for anyone else). Checks the image (JPEG, PNG or WebP, at most 10 MB; 422 and deleted otherwise) and resizes it in the background: the track answers `cover_processing: true` until the new cover is in `media`. 409 while the image has not arrived.
+ */
+export const completeTrackCover = <ThrowOnError extends boolean = false>(options: Options<CompleteTrackCoverData, ThrowOnError>): RequestResult<CompleteTrackCoverResponses, CompleteTrackCoverErrors, ThrowOnError> => (options.client ?? client).post<CompleteTrackCoverResponses, CompleteTrackCoverErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tracks/{track_id}/cover/complete',
     ...options
 });
 
@@ -940,7 +977,7 @@ export const listFollowing = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * A user's public playlists, newest first
  *
- * Empty for a user the caller cannot see (blocked either way, banned).
+ * Unlisted and private ones only for the user themself. Empty for a user the caller cannot see (blocked either way, banned).
  */
 export const listUserPlaylists = <ThrowOnError extends boolean = false>(options: Options<ListUserPlaylistsData, ThrowOnError>): RequestResult<ListUserPlaylistsResponses, ListUserPlaylistsErrors, ThrowOnError> => (options.client ?? client).get<ListUserPlaylistsResponses, ListUserPlaylistsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

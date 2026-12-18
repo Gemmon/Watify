@@ -13,7 +13,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.R
 import app.watify.data.legal.LegalDoc
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.SecondaryButton
@@ -72,7 +72,7 @@ fun LoginScreen(
             onDone = viewModel::submit,
         )
         state.error?.let { ErrorMessage(it) }
-        Button(onClick = viewModel::submit, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        ActionButton(onClick = viewModel::submit, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
             Text(if (state.isSubmitting) stringResource(R.string.login_submitting) else stringResource(R.string.login_title))
         }
         LinkButton(onClick = onForgotPassword, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -106,7 +106,7 @@ fun RegisterScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.login_title)) }
+            ActionButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.login_title)) }
         }
         return
     }
@@ -160,7 +160,7 @@ fun RegisterScreen(
             SecondaryButton(onClick = viewModel::loadTerms) { Text(stringResource(R.string.common_retry)) }
         }
         state.error?.let { ErrorMessage(it) }
-        Button(onClick = viewModel::submit, enabled = state.canSubmit, modifier = Modifier.fillMaxWidth()) {
+        ActionButton(onClick = viewModel::submit, enabled = state.canSubmit, modifier = Modifier.fillMaxWidth()) {
             Text(if (state.isSubmitting) stringResource(R.string.register_submitting) else stringResource(R.string.register_title))
         }
         LinkButton(onClick = onLogin, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -177,12 +177,12 @@ fun ForgotPasswordScreen(viewModel: ForgotPasswordViewModel, onBack: () -> Unit)
     AuthScaffold(title = if (sentTo == null) stringResource(R.string.forgot_password_title) else stringResource(R.string.account_check_email), onBack = onBack) {
         if (sentTo != null) {
             Text(stringResource(R.string.forgot_password_sent, sentTo))
-            Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.forgot_password_back)) }
+            ActionButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.forgot_password_back)) }
         } else {
             Text(stringResource(R.string.forgot_password_instructions))
             EmailField(state.email, viewModel::onEmailChange, state.emailError, !state.isSubmitting)
             state.error?.let { ErrorMessage(it) }
-            Button(onClick = viewModel::submit, enabled = !state.isSubmitting, modifier = Modifier.fillMaxWidth()) {
+            ActionButton(onClick = viewModel::submit, enabled = !state.isSubmitting, modifier = Modifier.fillMaxWidth()) {
                 Text(if (state.isSubmitting) stringResource(R.string.common_sending) else stringResource(R.string.forgot_password_send))
             }
         }
@@ -200,7 +200,7 @@ internal fun PasswordRules(password: String) {
             Text(
                 (if (rule.isMet) "✓ " else "• ") + label,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (rule.isMet) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (rule.isMet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics {
                     contentDescription = description
                 },

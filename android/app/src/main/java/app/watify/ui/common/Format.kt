@@ -8,6 +8,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.floor
+import app.watify.data.tracks.Track
 
 /** `m:ss` or `h:mm:ss`, rounded to whole seconds. */
 fun formatDuration(seconds: Double): String {
@@ -28,6 +29,12 @@ fun formatSize(bytes: Long): String = when {
 /** `128 BPM`, `92.5 BPM`. */
 fun formatBpm(bpm: Double): String =
     BigDecimal.valueOf(bpm).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().localizedDecimal() + " BPM"
+
+/** "Electronic / House · 124 BPM", as `trackMeta` in web/src/lib/tracks.ts; null when neither is known. */
+fun trackMeta(track: Track): String? {
+    val genre = track.genre?.let { genre -> track.style?.let { "$genre / $it" } ?: genre }
+    return listOfNotNull(genre, track.bpm?.let(::formatBpm)).joinToString(" · ").ifEmpty { null }
+}
 
 /** `14 Dec 2026` in [zone]. */
 fun formatDate(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String =

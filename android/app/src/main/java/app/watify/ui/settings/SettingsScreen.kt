@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -57,10 +56,12 @@ import app.watify.data.upload.ContentResolverFiles
 import app.watify.ui.account.EmailField
 import app.watify.ui.account.PasswordField
 import app.watify.ui.account.PasswordRules
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ChoiceField
 import app.watify.ui.common.ConfirmDialog
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
+import app.watify.ui.common.InitialAvatar
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.SecondaryButton
@@ -208,6 +209,8 @@ private fun ProfileSection(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(64.dp).clip(CircleShape),
                 )
+            } else {
+                InitialAvatar(profile.displayName, 64.dp)
             }
             Column {
                 SecondaryButton(
@@ -245,7 +248,7 @@ private fun ProfileSection(
             modifier = Modifier.fillMaxWidth(),
         )
         StatusText(state.profileStatus)
-        Button(onClick = viewModel::saveProfile, enabled = enabled) { Text(if (enabled) stringResource(R.string.settings_save_profile) else stringResource(R.string.common_saving)) }
+        ActionButton(onClick = viewModel::saveProfile, enabled = enabled) { Text(if (enabled) stringResource(R.string.settings_save_profile) else stringResource(R.string.common_saving)) }
     }
 }
 
@@ -279,7 +282,7 @@ private fun EmailSection(
         label = stringResource(R.string.settings_password_to_confirm_the_change),
     )
     StatusText(state.emailStatus)
-    Button(onClick = viewModel::changeEmail, enabled = enabled) { Text(if (enabled) stringResource(R.string.settings_change_email) else stringResource(R.string.common_sending)) }
+    ActionButton(onClick = viewModel::changeEmail, enabled = enabled) { Text(if (enabled) stringResource(R.string.settings_change_email) else stringResource(R.string.common_sending)) }
 }
 
 @Composable
@@ -312,7 +315,7 @@ private fun PasswordSection(
     )
     PasswordRules(state.newPassword)
     StatusText(state.passwordStatus)
-    Button(onClick = viewModel::changePassword, enabled = enabled) { Text(if (enabled) stringResource(R.string.settings_change_password) else stringResource(R.string.common_saving)) }
+    ActionButton(onClick = viewModel::changePassword, enabled = enabled) { Text(if (enabled) stringResource(R.string.settings_change_password) else stringResource(R.string.common_saving)) }
 }
 
 @Composable

@@ -2,9 +2,12 @@ import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Cover } from '../components/Cover'
+import { LikeButton } from '../components/TrackActions'
 import { Icon } from '../components/icons'
 import { useLights } from '../lib/lights'
+import { useSignedIn } from '../lib/session'
 import { cn } from '../lib/utils'
+import { formatNumber } from '../lib/format'
 import {
   attachAudio,
   cycleRepeat,
@@ -17,6 +20,8 @@ import {
   toggleShuffle,
 } from './controller'
 import { formatTime } from './format'
+import { useBpmHeard } from './speed'
+import { SpeedControl } from './SpeedControl'
 import { currentTrack, nextPosition, shownMs, usePlayer } from './store'
 import { Waveform } from './Waveform'
 
@@ -82,6 +87,8 @@ export function Player() {
   const track = currentTrack(state)
   // StageLights draws the upper edge when it waves (a setting).
   const wave = useLights((choice) => choice.wave)
+  const bpmHeard = useBpmHeard(track?.bpm)
+  const signedIn = useSignedIn()
 
   useEffect(() => {
     const element = audioRef.current
@@ -129,6 +136,14 @@ export function Player() {
               </p>
               <p className="shrink-0 tabular-nums text-muted-foreground" aria-hidden="true">
                 {formatTime(shownMs(state))} / {formatTime(state.durationMs)}
+                {bpmHeard !== null && (
+                  <span data-testid="player-bpm">
+                    {' · '}
+                    {t('tracks.bpm', {
+                      value: formatNumber(bpmHeard, { maximumFractionDigits: 1 }),
+                    })}
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -189,6 +204,8 @@ export function Player() {
                 </span>
               )}
             </button>
+            {signedIn && <LikeButton trackId={track.id} title={track.title} variant="ghost" />}
+            <SpeedControl bpm={track.bpm} />
             <button
               type="button"
               aria-label={state.muted ? t('player.unmute') : t('player.mute')}

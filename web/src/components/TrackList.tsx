@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
-import type { KeyboardEvent, ReactNode } from 'react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Track } from '../api/generated'
 import { playQueue, togglePlay } from '../player/controller'
 import { formatTime } from '../player/format'
@@ -39,6 +39,9 @@ interface Props {
   canPlay?: (track: Track) => boolean
   /** Extra controls at the end of a row. */
   actions?: (track: Track, index: number) => ReactNode
+  /** Rows can be dragged to another place (a playlist's owner, D-087); indexes in `tracks`.
+   * Dragging needs a pointer, so the list should offer buttons for the same move. */
+  onMove?: (from: number, to: number) => void
 }
 
 /**
@@ -46,8 +49,19 @@ interface Props {
  * from that row. On the row that is playing from this same list the button pauses and resumes.
  * Keyboard: Tab through the controls, or the arrow keys between the title links.
  */
-export function TrackList({ tracks, label, source, rowKey, details, canPlay, actions }: Props) {
+export function TrackList({
+  tracks,
+  label,
+  source,
+  rowKey,
+  details,
+  canPlay,
+  actions,
+  onMove,
+}: Props) {
   const { t } = useTranslation()
+  const [dragged, setDragged] = useState<number | null>(null)
+  const [over, setOver] = useState<number | null>(null)
   const positions = new Map<number, number>()
   const queue = tracks.flatMap((track, index) => {
     if (canPlay && !canPlay(track)) return []
@@ -72,7 +86,39 @@ export function TrackList({ tracks, label, source, rowKey, details, canPlay, act
         return (
           <li
             key={rowKey?.(track, index) ?? `${track.id}-${String(index)}`}
-            className="group relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/60 sm:gap-4 sm:px-4"
+            className={cn(
+              'group relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/60 sm:gap-4 sm:px-4',
+              dragged === index && 'opacity-50',
+              over === index &&
+                dragged !== null &&
+                dragged !== index &&
+                (dragged < index
+                  ? 'shadow-[inset_0_-3px_0_var(--primary)]'
+                  : 'shadow-[inset_0_3px_0_var(--primary)]'),
+            )}
+            {...(onMove && {
+              draggable: true,
+              onDragStart: (event) => {
+                event.dataTransfer.effectAllowed = 'move'
+                setDragged(index)
+              },
+              onDragOver: (event) => {
+                if (dragged === null) return
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'move'
+                setOver(index)
+              },
+              onDrop: (event) => {
+                event.preventDefault()
+                if (dragged !== null && dragged !== index) onMove(dragged, index)
+                setDragged(null)
+                setOver(null)
+              },
+              onDragEnd: () => {
+                setDragged(null)
+                setOver(null)
+              },
+            })}
           >
             <Cover
               trackId={track.id}

@@ -67,7 +67,7 @@ export async function sendMultipart(
       plan = await listUploadParts(id, signal)
       if (!expiresSoon(plan)) continue
     }
-    const slice = file.slice(part.offset, part.offset + part.size_bytes)
+    const slice = file.slice(part.offset, part.offset + part.size_bytes, file.type)
     try {
       await putFile(
         { url: part.url, headers: {} },

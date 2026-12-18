@@ -1,6 +1,7 @@
 """Playlists (#19, D-052).
 
-Anyone may read a public playlist; a private one is the owner's alone. Creating and changing
+Anyone may read a public playlist; an unlisted one opens for anyone with its link but is
+listed nowhere (D-087); a private one is the owner's alone. Creating and changing
 playlists needs accepted terms (D-009). Reports and blocks apply as for other content
 (`watify.visibility`, D-029).
 """
@@ -16,7 +17,7 @@ from watify.accounts.deps import CurrentUser, current_user, optional_user, requi
 from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
 from watify.api.problems import problem_responses
 from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answers
-from watify.domain.tracks import Visibility
+from watify.domain.playlists import PlaylistVisibility
 from watify.playlists import service
 
 router = APIRouter(tags=["playlists"])
@@ -34,7 +35,7 @@ class Playlist(BaseModel):
     id: UUID
     owner_id: UUID
     title: str
-    visibility: Visibility
+    visibility: PlaylistVisibility
     removed: bool = Field(
         description="A moderator removed it; only the owner still sees it, and cannot change it"
     )
@@ -51,12 +52,12 @@ class PlaylistEntry(BaseModel):
 
 class PlaylistCreate(BaseModel):
     title: Title
-    visibility: Visibility = Visibility.PUBLIC
+    visibility: PlaylistVisibility = PlaylistVisibility.PUBLIC
 
 
 class PlaylistUpdate(BaseModel):
     title: Title | None = None
-    visibility: Visibility | None = None
+    visibility: PlaylistVisibility | None = None
 
 
 class AddTrack(BaseModel):
@@ -91,7 +92,7 @@ def _answer(playlist: service.Playlist) -> Playlist:
     "/playlists",
     status_code=201,
     summary="Create a playlist",
-    description="Public unless `visibility` says `private`. Needs accepted terms.",
+    description="Public unless `visibility` says `unlisted` or `private`. Needs accepted terms.",
     operation_id="createPlaylist",
     responses=problem_responses(401, 403, 422),
 )
@@ -132,7 +133,8 @@ async def list_my_playlists(
 @router.get(
     "/users/{user_id}/playlists",
     summary="A user's public playlists, newest first",
-    description="Empty for a user the caller cannot see (blocked either way, banned).",
+    description="Unlisted and private ones only for the user themself. Empty for a user "
+    "the caller cannot see (blocked either way, banned).",
     operation_id="listUserPlaylists",
     responses=problem_responses(400),
 )
@@ -148,8 +150,8 @@ async def list_user_playlists(
 @router.get(
     "/playlists/{playlist_id}",
     summary="Read a playlist",
-    description="404 for a private playlist of someone else, a removed one, and when either "
-    "side blocked the other.",
+    description="An unlisted playlist opens for anyone with its id. 404 for a private playlist "
+    "of someone else, a removed one, and when either side blocked the other.",
     operation_id="getPlaylist",
     responses=problem_responses(404),
 )

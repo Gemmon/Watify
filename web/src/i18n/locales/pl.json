@@ -119,6 +119,8 @@
     "block": "Zablokować {{value}}?",
     "block2": "Zablokuj",
     "block3": "Zablokuj {{value}}",
+    "theOwner": "właściciela",
+    "theUploader": "autora",
     "youWillNotSeeEachOtherApos": "Nie zobaczycie swoich utworów, playlist ani komentarzy. Zakończycie też wzajemne obserwowanie. Blokadę możesz później cofnąć."
   },
   "bpmRange": {
@@ -494,14 +496,30 @@
     "trackCount_one": "{{number}} utwór",
     "trackCount_other": "{{number}} utworu"
   },
+  "playlistSettings": {
+    "editPlaylist": "Edytuj playlistę",
+    "name": "Nazwa",
+    "save": "Zapisz",
+    "whoCanOpenIt": "Kto może ją otworzyć"
+  },
   "playlists": {
     "aModeratorRemovedThisPlaylist": "Moderator usunął tę playlistę.",
     "browseMusic": "Przeglądaj muzykę",
+    "copyLink": "Kopiuj link",
     "empty": "Ta playlista jest pusta.",
     "factsTracks": "Utwory",
     "factsVisibility": "Widoczność",
+    "linkCopied": "Skopiowano link.",
+    "linkOnly": "Tylko z linkiem",
+    "moveDown": "Przesuń {{value}} w dół",
+    "moveUp": "Przesuń {{value}} w górę",
+    "playlistLink": "Link do playlisty",
     "playlistTracks": "Utwory na playliście",
-    "removeFromThePlaylist": "Usuń {{value}} z playlisty"
+    "removeFromThePlaylist": "Usuń {{value}} z playlisty",
+    "showWholeToReorder": "Wyświetl całą playlistę, aby zmienić kolejność.",
+    "visibilityPrivateHint": "Tylko ty możesz ją otworzyć.",
+    "visibilityPublicHint": "Na twoim profilu; każdy może ją otworzyć.",
+    "visibilityUnlistedHint": "Nie ma jej na twoim profilu; otworzy ją każdy, kto ma link."
   },
   "put": {
     "storageRefusal": "Magazyn odrzucił plik (HTTP {{value}}).",
@@ -638,6 +656,7 @@
   },
   "sideMenu": {
     "account": "Konto",
+    "allPlaylists": "Wszystkie playlisty ({{value}})",
     "browse": "Przeglądaj",
     "closeMenu": "Zamknij menu",
     "history": "Historia",
@@ -648,7 +667,17 @@
     "moderation": "Moderacja",
     "myProfile": "Mój profil",
     "myUploads": "Moje przesłane utwory",
-    "openMenu": "Otwórz menu"
+    "openMenu": "Otwórz menu",
+    "playlists": "Playlisty"
+  },
+  "speed": {
+    "backToNormal": "Wróć do 1×",
+    "bpmAsRecorded": "{{bpm}} BPM, jak w nagraniu",
+    "bpmPlaysAt": "{{bpm}} BPM gra jako {{heard}} BPM",
+    "noTempo": "Ten utwór nie ma jeszcze tempa.",
+    "playbackSpeed": "Prędkość odtwarzania",
+    "playbackSpeedValue": "Prędkość odtwarzania: {{value}}",
+    "speed": "Prędkość"
   },
   "termsPrompt": {
     "acceptTheCurrentTermsOfUseBefore": "Zaakceptuj aktualny regulamin przed publikacją.",
@@ -667,7 +696,9 @@
     "follow": "Obserwuj",
     "following": "Obserwujesz",
     "like": "Polub",
+    "likeTitle": "Polub: {{title}}",
     "liked": "Polubiono",
+    "likedTitle": "Polubiono: {{title}}",
     "newPlaylist": "Nowa playlista…",
     "newPlaylistName": "Nazwa nowej playlisty",
     "playlist": "Playlista",
@@ -692,12 +723,40 @@
     "tag": "Tag {{value}}",
     "tags": "Tagi"
   },
+  "trackManage": {
+    "addCover": "Dodaj okładkę",
+    "changeCover": "Zmień okładkę",
+    "cover": "Okładka",
+    "coverGoesOnSave": "Okładka zniknie po zapisaniu.",
+    "deleteForGood": "Usuń na zawsze",
+    "deleteTitle": "Usunąć „{{title}}”?",
+    "deleteWarning": "Znikną też jego polubienia, komentarze i miejsca na playlistach. Tego nie da się cofnąć.",
+    "deleting": "Usuwanie…",
+    "imageNotSent": "Nie udało się wysłać obrazu. Spróbuj ponownie.",
+    "imageTooLarge": "Obraz ma więcej niż 10 MB.",
+    "keepCurrentCover": "Zostaw obecną okładkę",
+    "keepIt": "Zostaw",
+    "newCoverOnSave": "Nowa okładka pojawi się po zapisaniu.",
+    "pickAnImage": "Wybierz obraz JPEG, PNG lub WebP.",
+    "preparingNewCover": "Przygotowywanie nowej okładki…",
+    "removeCover": "Usuń okładkę"
+  },
   "tracks": {
     "actions": "Działania",
+    "blockTheUploader": "Zablokuj autora",
     "bpm": "{{value}} BPM",
+    "bpmAtSpeed": "{{bpm}} przy {{speed}}",
+    "deleteTrack": "Usuń utwór",
+    "editDetails": "Edytuj szczegóły",
+    "followName": "Obserwuj: {{name}}",
+    "followUploader": "Obserwuj autora",
     "moreLikeThis": "Podobne utwory",
     "noSimilarTracksYet": "Brak podobnych utworów.",
-    "toLikeFollowAndAddToPlaylists": "aby polubić, obserwować i dodawać utwory do playlist."
+    "reportTrack": "Zgłoś utwór",
+    "toLikeFollowAndAddToPlaylists": "aby polubić, obserwować i dodawać utwory do playlist.",
+    "trackOptions": "Opcje utworu",
+    "unfollowName": "Przestań obserwować: {{name}}",
+    "unfollowUploader": "Przestań obserwować autora"
   },
   "transfer": {
     "watifyDidNotReturnAnAudioUpload": "Watify nie zwróciło linku do przesłania audio."
@@ -716,7 +775,7 @@
     "correctedDetected": "(skorygowano, wykryto",
     "coverImageOptional": "Okładka (opcjonalnie)",
     "descriptionOptional": "Opis (opcjonalnie)",
-    "dropAudioFilesHereOrUseThe": "Upuść pliki audio tutaj lub użyj przycisku. Do 200 MB każdy.",
+    "dropAudioFilesHereOrUseThe": "Upuść pliki audio tutaj lub użyj przycisku. Do 200 MB na plik po przygotowaniu.",
     "genreAndStyle": "Gatunek i styl",
     "goToTheTrackPage": "Przejdź do utworu",
     "heldForReview": "Wstrzymano do sprawdzenia.",
@@ -727,6 +786,7 @@
     "myUploads": "Moje przesłane utwory",
     "needsAttention": "Wymaga uwagi",
     "notDetected": "Nie wykryto",
+    "preparing": "Przygotowywanie… {{value}} %",
     "preparingYourTrackForPlayback": "Przygotowywanie utworu do odtworzenia…",
     "processingFailed": "Przetwarzanie nie powiodło się.",
     "processingIsTakingLongerThanUsualYou": "Przetwarzanie trwa dłużej niż zwykle. Możesz opuścić stronę, utwór zostanie na liście przesłanych.",
@@ -804,10 +864,12 @@
     "uploads": "Przesłane utwory"
   },
   "validate": {
+    "audioTooLong": "Nagranie trwa dłużej niż 20 minut.",
     "chooseAnAudioFileMp3WavFlac": "Wybierz plik audio (MP3, WAV, FLAC, AAC, OGG itp.).",
     "fileTooLarge": "Plik ma {{value}}, a limit to 200 MB.",
     "kilobytes": "{{value}} KB",
     "megabytes": "{{value}} MB",
+    "preparedAudioTooLarge": "Przygotowane nagranie przekracza limit 200 MB.",
     "thatFileIsEmpty": "Ten plik jest pusty.",
     "theCoverMustBe10MbOr": "Okładka nie może przekraczać 10 MB.",
     "theCoverMustBeAJpegPng": "Okładka musi być w formacie JPEG, PNG lub WebP."

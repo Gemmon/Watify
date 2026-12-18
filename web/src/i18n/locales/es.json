@@ -119,6 +119,8 @@
     "block": "¿Bloquear a {{value}}?",
     "block2": "Bloquear",
     "block3": "Bloquear a {{value}}",
+    "theOwner": "quien la creó",
+    "theUploader": "quien la subió",
     "youWillNotSeeEachOtherApos": "Dejaréis de ver vuestras pistas, listas y comentarios y de seguiros. Puedes desbloquear a esta persona más adelante."
   },
   "bpmRange": {
@@ -493,14 +495,30 @@
     "trackCount_one": "{{number}} pista",
     "trackCount_other": "{{number}} pistas"
   },
+  "playlistSettings": {
+    "editPlaylist": "Editar lista",
+    "name": "Nombre",
+    "save": "Guardar",
+    "whoCanOpenIt": "Quién puede abrirla"
+  },
   "playlists": {
     "aModeratorRemovedThisPlaylist": "Un moderador retiró esta lista.",
     "browseMusic": "Explorar música",
+    "copyLink": "Copiar enlace",
     "empty": "Esta lista está vacía.",
     "factsTracks": "Pistas",
     "factsVisibility": "Visibilidad",
+    "linkCopied": "Enlace copiado.",
+    "linkOnly": "Solo con enlace",
+    "moveDown": "Bajar {{value}}",
+    "moveUp": "Subir {{value}}",
+    "playlistLink": "Enlace de la lista",
     "playlistTracks": "Pistas de la lista",
-    "removeFromThePlaylist": "Quitar {{value}} de la lista"
+    "removeFromThePlaylist": "Quitar {{value}} de la lista",
+    "showWholeToReorder": "Muestra la lista entera para cambiar el orden.",
+    "visibilityPrivateHint": "Solo tú puedes abrirla.",
+    "visibilityPublicHint": "En tu perfil; cualquiera puede abrirla.",
+    "visibilityUnlistedHint": "No aparece en tu perfil; cualquiera con el enlace puede abrirla."
   },
   "put": {
     "storageRefusal": "El almacenamiento rechazó el archivo (HTTP {{value}}).",
@@ -636,6 +654,7 @@
   },
   "sideMenu": {
     "account": "Cuenta",
+    "allPlaylists": "Todas las listas ({{value}})",
     "browse": "Explorar",
     "closeMenu": "Cerrar menú",
     "history": "Historial",
@@ -646,7 +665,17 @@
     "moderation": "Moderación",
     "myProfile": "Mi perfil",
     "myUploads": "Mis subidas",
-    "openMenu": "Abrir menú"
+    "openMenu": "Abrir menú",
+    "playlists": "Listas"
+  },
+  "speed": {
+    "backToNormal": "Volver a 1×",
+    "bpmAsRecorded": "{{bpm}} BPM, como se grabó",
+    "bpmPlaysAt": "{{bpm}} BPM suena a {{heard}} BPM",
+    "noTempo": "Esta pista aún no tiene tempo.",
+    "playbackSpeed": "Velocidad de reproducción",
+    "playbackSpeedValue": "Velocidad de reproducción: {{value}}",
+    "speed": "Velocidad"
   },
   "termsPrompt": {
     "acceptTheCurrentTermsOfUseBefore": "Acepta las condiciones vigentes para publicar.",
@@ -665,7 +694,9 @@
     "follow": "Seguir",
     "following": "Siguiendo",
     "like": "Me gusta",
+    "likeTitle": "Me gusta: {{title}}",
     "liked": "Te gusta",
+    "likedTitle": "Te gusta: {{title}}",
     "newPlaylist": "Nueva lista…",
     "newPlaylistName": "Nombre de la nueva lista",
     "playlist": "Lista",
@@ -688,12 +719,40 @@
     "tag": "Etiqueta {{value}}",
     "tags": "Etiquetas"
   },
+  "trackManage": {
+    "addCover": "Añadir portada",
+    "changeCover": "Cambiar portada",
+    "cover": "Portada",
+    "coverGoesOnSave": "La portada se quitará al guardar.",
+    "deleteForGood": "Eliminar para siempre",
+    "deleteTitle": "¿Eliminar «{{title}}»?",
+    "deleteWarning": "También se borran sus me gusta, comentarios y lugares en listas. No se puede deshacer.",
+    "deleting": "Eliminando…",
+    "imageNotSent": "No se pudo enviar la imagen. Inténtalo de nuevo.",
+    "imageTooLarge": "La imagen ocupa más de 10 MB.",
+    "keepCurrentCover": "Mantener la portada actual",
+    "keepIt": "Conservar",
+    "newCoverOnSave": "La nueva portada se usará al guardar.",
+    "pickAnImage": "Elige una imagen JPEG, PNG o WebP.",
+    "preparingNewCover": "Preparando la nueva portada…",
+    "removeCover": "Quitar portada"
+  },
   "tracks": {
     "actions": "Acciones",
+    "blockTheUploader": "Bloquear a quien la subió",
     "bpm": "{{value}} BPM",
+    "bpmAtSpeed": "{{bpm}} a {{speed}}",
+    "deleteTrack": "Eliminar pista",
+    "editDetails": "Editar detalles",
+    "followName": "Seguir a {{name}}",
+    "followUploader": "Seguir a quien la subió",
     "moreLikeThis": "Pistas similares",
     "noSimilarTracksYet": "Aún no hay pistas similares.",
-    "toLikeFollowAndAddToPlaylists": "para dar Me gusta, seguir cuentas y añadir pistas a listas."
+    "reportTrack": "Denunciar pista",
+    "toLikeFollowAndAddToPlaylists": "para dar Me gusta, seguir cuentas y añadir pistas a listas.",
+    "trackOptions": "Opciones de la pista",
+    "unfollowName": "Dejar de seguir a {{name}}",
+    "unfollowUploader": "Dejar de seguir a quien la subió"
   },
   "transfer": {
     "watifyDidNotReturnAnAudioUpload": "Watify no devolvió un enlace para subir el audio."
@@ -712,7 +771,7 @@
     "correctedDetected": "(corregido, detectado",
     "coverImageOptional": "Portada (opcional)",
     "descriptionOptional": "Descripción (opcional)",
-    "dropAudioFilesHereOrUseThe": "Arrastra aquí los archivos de audio o usa el botón. Hasta 200 MB por archivo.",
+    "dropAudioFilesHereOrUseThe": "Arrastra aquí los archivos de audio o usa el botón. Hasta 200 MB por subida tras la preparación.",
     "genreAndStyle": "Género y estilo",
     "goToTheTrackPage": "Ir a la pista",
     "heldForReview": "Retenida para revisión.",
@@ -723,6 +782,7 @@
     "myUploads": "Mis subidas",
     "needsAttention": "Requiere atención",
     "notDetected": "Sin detectar",
+    "preparing": "Preparando… {{value}} %",
     "preparingYourTrackForPlayback": "Preparando tu pista para reproducirla…",
     "processingFailed": "Falló el procesamiento.",
     "processingIsTakingLongerThanUsualYou": "El procesamiento tarda más de lo habitual. Puedes salir de la página, la pista seguirá en tus subidas.",
@@ -797,10 +857,12 @@
     "uploads": "Subidas"
   },
   "validate": {
+    "audioTooLong": "El audio dura más de 20 minutos.",
     "chooseAnAudioFileMp3WavFlac": "Elige un archivo de audio (MP3, WAV, FLAC, AAC, OGG, etc.).",
     "fileTooLarge": "El archivo ocupa {{value}} y el límite es de 200 MB.",
     "kilobytes": "{{value}} KB",
     "megabytes": "{{value}} MB",
+    "preparedAudioTooLarge": "El audio preparado supera el límite de 200 MB.",
     "thatFileIsEmpty": "Ese archivo está vacío.",
     "theCoverMustBe10MbOr": "La portada debe pesar 10 MB o menos.",
     "theCoverMustBeAJpegPng": "La portada debe ser JPEG, PNG o WebP."

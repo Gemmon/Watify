@@ -5,6 +5,16 @@ What happens to a file between "upload complete" and "ready to publish": validat
 - Status: initial design, 2026-11-22. Facts the research marked "unconfirmed" are marked unconfirmed here; the spike (#3) and #10 to #12 measure them.
 - Where it runs: the worker (`Dockerfile.worker`, x86_64, ffmpeg and model files baked in) woken on demand by the API (D-015). See [architecture overview](overview.md).
 
+## Web upload preparation
+
+The web upload pages load a Web Worker on demand to encode supported 16- and 24-bit mono or
+stereo PCM WAV and AIFF to FLAC without changing their samples or sample rate. The worker
+reads the file in slices. The page shows preparation progress and lets the user cancel.
+The multipart upload and its resume copy use the resulting `audio/flac` blob. The 200 MB
+and 20-minute limits apply to the file sent. Compressed files and unsupported WAV or AIFF
+variants go through as selected. The selected file is also used when encoding fails or
+Web Workers are unavailable. [D-090](../adr/0090-temporary-originals-and-audio-compression.md)
+
 ## The `process_track` and `analyze_track` tasks
 
 Since D-051 (#86) the analysis is a job of its own: `process_track` ends when the track is playable (`ready`) and queues `tracks.analyze_track` in the same transaction; the uploader can publish while the analysis runs, and a failed analysis never changes the track's status. The track API reports `analysis_status` (`pending`, `done`, `failed`).
@@ -16,7 +26,7 @@ flowchart TD
   C --> D{"2 ffprobe: audio stream and at most 20 min?"}
   D -- no --> R["status rejected with reason, original deleted"]
   D -- yes --> E["3 One decode: loudness (ebur128) and waveform maxima"]
-  E --> F["4 gain and limiter to -14 LUFS, and AAC-LC 160 kbps 48 kHz stereo .m4a, faststart"]
+  E --> F["4 gain and limiter to -14 LUFS, and AAC-LC 128 or 160 kbps 48 kHz stereo .m4a, faststart"]
   F --> G["5 Peaks: 1,000 bins from the maxima, scaled by the gain"]
   G --> H["6 Covers: WebP 512 and 256 with Pillow"]
   H --> I["Upload outputs to R2, record track_files"]
@@ -26,8 +36,10 @@ flowchart TD
   HR --> J
   J -- "done" --> JD["track_analysis and embedding rows, search document refreshed"]
   J -- "out of retries" --> JF["track_analysis_failures row; track status unchanged"]
-  JD --> X["Original deleted 7 days after the analysis ended"]
-  JF --> X
+  JD --> X["Original expires after 1 hour"]
+  JF --> Y["Original expires after 7 days"]
+  X --> Z["Worker sweeps expired originals each time it starts, with a daily backstop"]
+  Y --> Z
 ```
 
 | # | Stage | What happens | Output | On failure | Source |
@@ -35,13 +47,17 @@ flowchart TD
 | 1 | Fetch | Download the original from `tracks/{track_id}/original` to a temp dir | Local file | Retry with backoff; `failed` after max attempts (admin retry) | D-015, #5, #10 |
 | 2 | Validation | ffprobe checks for an audio stream and a duration of at most 20 minutes; the 200 MB size limit was already checked by the API with HEAD | Duration, codec info | `rejected` with a reason; object deleted | D-017, #9, #10 |
 | 3 | Loudness normalisation | Pass 1 measures with ffmpeg `ebur128` and reads the waveform in the same decode (D-081); pass 2 is one gain to -14 LUFS integrated and a limiter at about -1.5 dBFS (D-072) | Normalised audio stream | Retry, then `failed` | D-018, #10 |
-| 4 | Transcoding | AAC-LC 160 kbps, 48 kHz stereo `.m4a` with `-movflags +faststart` | `tracks/{track_id}/stream.m4a` | Retry, then `failed` | D-018, #10 |
+| 4 | Transcoding | AAC-LC at 128 or 160 kbps, 48 kHz stereo `.m4a` with `-movflags +faststart` | `tracks/{track_id}/stream.m4a` and target bitrate on its file row | Retry, then `failed` | D-018, D-090, #10 |
 | 5 | Peaks | 1,000 max-abs bins of the original, scaled by pass 2's gain, computed with numpy (not the GPL `audiowaveform` binary) | `tracks/{track_id}/peaks.json` | Retry, then `failed` | D-018, #10 |
 | 6 | Covers | Uploaded cover resized to WebP 512 and 256 with Pillow | `cover-512.webp`, `cover-256.webp` | Retry, then `failed` | plan.md § 4, #10 |
 | 7 | Analysis (own job `tracks.analyze_track`, after `ready`) | `Analyzer.analyze()` on the original; bounded windows on long tracks; loudness is stage 3's pass 1, kept on the original's row | `track_analysis` row and an embedding row, search document refreshed | Its own retries (30, 60, 120 s), then a `track_analysis_failures` row; the track's status never changes; `tracks.requeue_unanalysed` re-queues a lost job | D-005, #11, D-051 |
 | 8 | Duplicate detection | None: dropped by D-062 (supersedes D-019); copies are not checked | n/a | n/a | D-062 |
 | 9 | Publication | Track moves to `ready`. With `publish_when_ready` the worker publishes it in the same transaction, if the owner may still upload; otherwise the uploader calls `POST /tracks/{id}/publish`. A held, rejected or failed track is never published automatically, and one a moderator cleared waits for its owner | `published`, `published_at` | Illegal transitions are refused by the state machine | plan.md § 4, D-019, D-082, #9 |
-| after | Clean-up | Original deleted 7 days after its analysis ended (done or failed); the stream file is the kept master for re-analysis | Storage freed | Cleanup job retries | D-016, #10, D-051 |
+| after | Clean-up | Original expires one hour after successful analysis or seven days after terminal failure. A successful retry shortens a later deadline. The worker sweeps expired originals each time it starts, in the background once it serves wakes. The stream is kept for re-analysis. | Storage freed | Failed sweeps are logged. The daily cleanup is the backstop. | D-016, D-051, D-090 |
+
+Lossless and PCM inputs, unknown input bitrates, and lossy sources at or above 160 kbps use
+the 160 kbps target. Lossy sources below 160 kbps use 128 kbps, including those below
+128 kbps because some source codecs are more efficient than AAC.
 
 The ffmpeg calls of stages 3 and 4, shortened (`watify.tracks.transcode` has the exact ones):
 
@@ -49,10 +65,10 @@ The ffmpeg calls of stages 3 and 4, shortened (`watify.tracks.transcode` has the
 # pass 1: measure, and the waveform as 8 kHz mono on stdout
 ffmpeg -i original -filter_complex "[0:a:0]asplit=2[loud][wave];[loud]ebur128=peak=true[m]" \
   -map "[m]" -f null - -map "[wave]" -ac 1 -ar 8000 -f f32le pipe:1
-# pass 2: one gain, then the limiter, and encode
+# pass 2: one gain, then the limiter, and encode (bitrate is 128k or 160k)
 ffmpeg -i original \
   -af volume=<-14 minus measured LUFS>dB,aresample=48000,alimiter=limit=0.84:level=disabled:latency=1 \
-  -c:a aac -b:a 160k -ar 48000 -ac 2 -movflags +faststart stream.m4a
+  -c:a aac -b:a "$bitrate" -ar 48000 -ac 2 -movflags +faststart stream.m4a
 ```
 
 ## Analyzer interface
@@ -114,7 +130,7 @@ The catalogue is grouped by the 15 top-level Discogs genres (D-005, research § 
 ## Re-analysis and model versioning
 
 1. Add the new analyzer to the registry with a new `model_version`; if its embedding has a new dimension, add a new `track_embeddings_<model>` table with its own HNSW index (D-014, #13).
-2. An admin starts `backfill_analysis(version, batch_size)`: it re-analyses tracks in batches from their stored stream files (originals are gone after 7 days, D-016), resumable and idempotent, writing rows beside the old ones (plan.md § 5, #13).
+2. An admin starts `backfill_analysis(version, batch_size)` to re-analyse recent and older tracks from their stored stream files, including tracks whose direct analysis recorded `original_deleted`. It writes analysis rows beside the old ones in resumable batches and reads the original loudness from the retained file row (D-060, D-090).
 3. Compare: the offline evaluation (hit-rate@10, #25) and spot checks on fixtures.
 4. Switch `ACTIVE_ANALYZER_VERSION`; reads move at once (#13).
 5. Drop the old rows and index in a later contract migration. The research suggests dropping only after comparing recommendation metrics ([audio-ML research, pipeline sketch](../../results/audio-ml-researcher.md)).
@@ -125,7 +141,7 @@ Recommendations depend on the active embedding, so a model swap always needs a f
 
 | Bound | Value | Source |
 |---|---|---|
-| Upload size | at most 200 MB (checked with HEAD) | D-017 |
+| Upload size | at most 200 MB for the object sent, after web FLAC preparation when used (checked with HEAD) | D-017, D-090 |
 | Duration | at most 20 minutes (ffprobe) | D-017 |
 | Decoding for analysis | once, to 16 kHz mono | plan.md § 5 |
 | Long tracks | analysed on bounded windows, for example 3 × 30 s spread over the track | plan.md § 5, #11 |

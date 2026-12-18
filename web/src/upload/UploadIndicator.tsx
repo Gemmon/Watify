@@ -10,6 +10,7 @@ export function UploadIndicator() {
   const relevant = tasks.filter((row) => !row.refusal)
   if (!relevant.length) return null
   const single = relevant.length === 1 ? relevant[0] : undefined
+  const preparing = relevant.find((row) => row.preparing !== undefined)?.preparing
   const label = single?.resultId
     ? t('uploadIndicator.uploadSentViewTrackStatus')
     : relevant.some((row) => row.error) && !uploading
@@ -20,11 +21,13 @@ export function UploadIndicator() {
             value2: formatNumber(total),
             value3: formatNumber(percent),
           })
-        : relevant.some((row) => row.saving)
-          ? t('uploadIndicator.savingUploadDetails')
-          : left
-            ? t('uploadIndicator.filesLeft', { count: left, number: formatNumber(left) })
-            : t('uploadIndicator.viewUploadStatus')
+        : preparing !== undefined
+          ? t('upload.preparing', { value: formatNumber(preparing) })
+          : relevant.some((row) => row.saving)
+            ? t('uploadIndicator.savingUploadDetails')
+            : left
+              ? t('uploadIndicator.filesLeft', { count: left, number: formatNumber(left) })
+              : t('uploadIndicator.viewUploadStatus')
   return (
     <aside
       aria-label={t('uploadIndicator.trackUpload')}

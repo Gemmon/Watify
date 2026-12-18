@@ -10,11 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -35,12 +33,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.R
 import app.watify.data.social.Comment
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.COMMENT_MAX
 import app.watify.ui.common.ConfirmDialog
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatCard
+import app.watify.ui.common.WatIcons
 import app.watify.ui.common.codePointLength
 import app.watify.ui.common.formatDate
 import app.watify.ui.tracks.RowMenuItem
@@ -143,11 +143,11 @@ private fun CommentItem(
 ) {
     val draftTarget = state.draft.target
     val menu = buildList {
-        if (state.canEdit(comment)) add(RowMenuItem(stringResource(R.string.playlist_edit), Icons.Default.Edit) { viewModel.startEdit(comment) })
+        if (state.canEdit(comment)) add(RowMenuItem(stringResource(R.string.playlist_edit), WatIcons.Edit) { viewModel.startEdit(comment) })
         if (state.canDelete(comment)) {
-            add(RowMenuItem(stringResource(R.string.playlist_delete), Icons.Default.Delete, enabled = state.deletingId == null) { viewModel.requestDelete(comment) })
+            add(RowMenuItem(stringResource(R.string.playlist_delete), WatIcons.Remove, enabled = state.deletingId == null, destructive = true) { viewModel.requestDelete(comment) })
         }
-        if (state.canReport(comment)) add(RowMenuItem(stringResource(R.string.navigation_report), Icons.Default.Warning) { onReport(comment) })
+        if (state.canReport(comment)) add(RowMenuItem(stringResource(R.string.navigation_report), WatIcons.Report) { onReport(comment) })
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -156,7 +156,7 @@ private fun CommentItem(
                     comment.authorName,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.tertiary,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clickable(onClickLabel = stringResource(R.string.track_profile, comment.authorName), role = Role.Button) {
                             onOpenProfile(comment.authorId)
@@ -200,7 +200,7 @@ private fun DraftForm(draft: CommentDraft, label: String, action: String, viewMo
         )
         draft.error?.let { ErrorMessage(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = viewModel::submit, enabled = !draft.isSending) {
+            ActionButton(onClick = viewModel::submit, enabled = !draft.isSending) {
                 Text(if (draft.isSending) stringResource(R.string.common_sending) else action)
             }
             if (draft.target != CommentTarget.NewThread) {

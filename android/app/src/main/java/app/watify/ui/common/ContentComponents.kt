@@ -23,9 +23,9 @@ import androidx.compose.ui.unit.dp
 import app.watify.R
 import app.watify.data.tracks.Visibility
 
-/** Marks a private track or playlist. */
+/** A short status in a pill, such as "Removed". */
 @Composable
-fun VisibilityBadge(modifier: Modifier = Modifier, text: String = stringResource(R.string.common_private)) {
+fun StatusBadge(text: String, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.secondary,
@@ -67,7 +67,7 @@ fun VisibilityChooser(
             ) {
                 // The whole row handles the tap: a bigger target and one node for TalkBack.
                 RadioButton(selected = option == selected, onClick = null, enabled = enabled)
-                Text(stringResource(if (option == Visibility.Public) R.string.common_public else R.string.common_private), modifier = Modifier.padding(start = 8.dp))
+                Text(visibilityLabel(option), modifier = Modifier.padding(start = 8.dp))
             }
         }
         if (selected == Visibility.Private) {
@@ -82,3 +82,8 @@ fun VisibilityChooser(
 
 @Composable
 fun tracksLabel(count: Int): String = pluralStringResource(R.plurals.common_track_count, count, count)
+
+/** Public or private, in the words of the visibility chooser. */
+@Composable
+fun visibilityLabel(visibility: Visibility): String =
+    stringResource(if (visibility == Visibility.Public) R.string.common_public else R.string.common_private)

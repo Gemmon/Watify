@@ -119,6 +119,8 @@
     "block": "{{value}} blockieren?",
     "block2": "Blockieren",
     "block3": "{{value}} blockieren",
+    "theOwner": "den Eigentümer",
+    "theUploader": "den Uploader",
     "youWillNotSeeEachOtherApos": "Ihr seht gegenseitig keine Tracks, Playlists oder Kommentare mehr und folgt einander nicht mehr. Du kannst die Blockierung später aufheben."
   },
   "bpmRange": {
@@ -492,14 +494,30 @@
     "trackCount_one": "{{number}} Track",
     "trackCount_other": "{{number}} Tracks"
   },
+  "playlistSettings": {
+    "editPlaylist": "Playlist bearbeiten",
+    "name": "Name",
+    "save": "Speichern",
+    "whoCanOpenIt": "Wer sie öffnen kann"
+  },
   "playlists": {
     "aModeratorRemovedThisPlaylist": "Die Moderation hat diese Playlist entfernt.",
     "browseMusic": "Musik entdecken",
+    "copyLink": "Link kopieren",
     "empty": "Diese Playlist ist leer.",
     "factsTracks": "Tracks",
     "factsVisibility": "Sichtbarkeit",
+    "linkCopied": "Link kopiert.",
+    "linkOnly": "Nur per Link",
+    "moveDown": "{{value}} nach unten",
+    "moveUp": "{{value}} nach oben",
+    "playlistLink": "Link zur Playlist",
     "playlistTracks": "Tracks der Playlist",
-    "removeFromThePlaylist": "{{value}} aus der Playlist entfernen"
+    "removeFromThePlaylist": "{{value}} aus der Playlist entfernen",
+    "showWholeToReorder": "Zeig die ganze Playlist an, um die Reihenfolge zu ändern.",
+    "visibilityPrivateHint": "Nur du kannst sie öffnen.",
+    "visibilityPublicHint": "Auf deinem Profil; alle können sie öffnen.",
+    "visibilityUnlistedHint": "Nicht auf deinem Profil; alle mit dem Link können sie öffnen."
   },
   "put": {
     "storageRefusal": "Der Speicherdienst hat die Datei abgelehnt (HTTP {{value}}).",
@@ -634,6 +652,7 @@
   },
   "sideMenu": {
     "account": "Konto",
+    "allPlaylists": "Alle Playlists ({{value}})",
     "browse": "Entdecken",
     "closeMenu": "Menü schließen",
     "history": "Verlauf",
@@ -644,7 +663,17 @@
     "moderation": "Moderation",
     "myProfile": "Mein Profil",
     "myUploads": "Meine Uploads",
-    "openMenu": "Menü öffnen"
+    "openMenu": "Menü öffnen",
+    "playlists": "Playlists"
+  },
+  "speed": {
+    "backToNormal": "Zurück auf 1×",
+    "bpmAsRecorded": "{{bpm}} BPM, wie aufgenommen",
+    "bpmPlaysAt": "{{bpm}} BPM läuft mit {{heard}} BPM",
+    "noTempo": "Dieser Track hat noch kein Tempo.",
+    "playbackSpeed": "Wiedergabegeschwindigkeit",
+    "playbackSpeedValue": "Wiedergabegeschwindigkeit: {{value}}",
+    "speed": "Tempo"
   },
   "termsPrompt": {
     "acceptTheCurrentTermsOfUseBefore": "Akzeptiere vor der Veröffentlichung die aktuellen Nutzungsbedingungen.",
@@ -663,7 +692,9 @@
     "follow": "Folgen",
     "following": "Gefolgt",
     "like": "Gefällt mir",
+    "likeTitle": "Gefällt mir: {{title}}",
     "liked": "Gefällt mir",
+    "likedTitle": "Gefällt mir: {{title}}",
     "newPlaylist": "Neue Playlist…",
     "newPlaylistName": "Name der neuen Playlist",
     "playlist": "Playlist",
@@ -684,12 +715,40 @@
     "tag": "Tag {{value}}",
     "tags": "Tags"
   },
+  "trackManage": {
+    "addCover": "Cover hinzufügen",
+    "changeCover": "Cover ändern",
+    "cover": "Cover",
+    "coverGoesOnSave": "Das Cover wird beim Speichern entfernt.",
+    "deleteForGood": "Endgültig löschen",
+    "deleteTitle": "„{{title}}“ löschen?",
+    "deleteWarning": "Auch seine Likes, Kommentare und Plätze in Playlists verschwinden. Das lässt sich nicht rückgängig machen.",
+    "deleting": "Wird gelöscht…",
+    "imageNotSent": "Das Bild konnte nicht gesendet werden. Versuch es noch einmal.",
+    "imageTooLarge": "Das Bild ist größer als 10 MB.",
+    "keepCurrentCover": "Aktuelles Cover behalten",
+    "keepIt": "Behalten",
+    "newCoverOnSave": "Das neue Cover wird beim Speichern übernommen.",
+    "pickAnImage": "Wähle ein JPEG-, PNG- oder WebP-Bild.",
+    "preparingNewCover": "Neues Cover wird vorbereitet…",
+    "removeCover": "Cover entfernen"
+  },
   "tracks": {
     "actions": "Aktionen",
+    "blockTheUploader": "Uploader blockieren",
     "bpm": "{{value}} BPM",
+    "bpmAtSpeed": "{{bpm}} bei {{speed}}",
+    "deleteTrack": "Track löschen",
+    "editDetails": "Details bearbeiten",
+    "followName": "{{name}} folgen",
+    "followUploader": "Dem Uploader folgen",
     "moreLikeThis": "Ähnliche Tracks",
     "noSimilarTracksYet": "Noch keine ähnlichen Tracks.",
-    "toLikeFollowAndAddToPlaylists": "um Tracks zu liken, Leuten zu folgen und Tracks zu Playlists hinzuzufügen."
+    "reportTrack": "Track melden",
+    "toLikeFollowAndAddToPlaylists": "um Tracks zu liken, Leuten zu folgen und Tracks zu Playlists hinzuzufügen.",
+    "trackOptions": "Track-Optionen",
+    "unfollowName": "{{name}} nicht mehr folgen",
+    "unfollowUploader": "Dem Uploader nicht mehr folgen"
   },
   "transfer": {
     "watifyDidNotReturnAnAudioUpload": "Watify hat keinen Upload-Link für die Audiodatei geliefert."
@@ -708,7 +767,7 @@
     "correctedDetected": "(korrigiert, erkannt",
     "coverImageOptional": "Cover (optional)",
     "descriptionOptional": "Beschreibung (optional)",
-    "dropAudioFilesHereOrUseThe": "Ziehe Audiodateien hierher oder nutze die Schaltfläche. Maximal 200 MB je Datei.",
+    "dropAudioFilesHereOrUseThe": "Ziehe Audiodateien hierher oder nutze die Schaltfläche. Maximal 200 MB je Upload nach der Vorbereitung.",
     "genreAndStyle": "Genre und Stil",
     "goToTheTrackPage": "Zur Trackseite",
     "heldForReview": "Zur Prüfung angehalten.",
@@ -719,6 +778,7 @@
     "myUploads": "Meine Uploads",
     "needsAttention": "Prüfung nötig",
     "notDetected": "Nicht erkannt",
+    "preparing": "Wird vorbereitet… {{value}} %",
     "preparingYourTrackForPlayback": "Track wird zur Wiedergabe vorbereitet…",
     "processingFailed": "Verarbeitung fehlgeschlagen.",
     "processingIsTakingLongerThanUsualYou": "Die Verarbeitung dauert länger als üblich. Du kannst die Seite verlassen. Der Track bleibt in deinen Uploads.",
@@ -790,10 +850,12 @@
     "uploads": "Uploads"
   },
   "validate": {
+    "audioTooLong": "Das Audio ist länger als 20 Minuten.",
     "chooseAnAudioFileMp3WavFlac": "Wähle eine Audiodatei (MP3, WAV, FLAC, AAC, OGG usw.).",
     "fileTooLarge": "Die Datei ist {{value}} groß. Das Limit liegt bei 200 MB.",
     "kilobytes": "{{value}} kB",
     "megabytes": "{{value}} MB",
+    "preparedAudioTooLarge": "Das vorbereitete Audio überschreitet das Limit von 200 MB.",
     "thatFileIsEmpty": "Diese Datei ist leer.",
     "theCoverMustBe10MbOr": "Das Cover darf höchstens 10 MB groß sein.",
     "theCoverMustBeAJpegPng": "Das Cover muss ein JPEG-, PNG- oder WebP-Bild sein."

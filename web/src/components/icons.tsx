@@ -31,6 +31,9 @@ const LINES = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   chevron: 'm6 9.5 6 6 6-6',
   close: 'm6 6 12 12M18 6 6 18',
+  arrowUp: 'M12 19V5m0 0-5.5 5.5M12 5l5.5 5.5',
+  arrowDown: 'M12 5v14m0 0-5.5-5.5M12 19l5.5-5.5',
+  link: 'M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1',
   shuffle:
     'M4 7h3.5c4 0 5 10 9 10H20m0 0-2.5-2.5M20 17l-2.5 2.5M4 17h3.5c1.4 0 2.4-1.2 3.2-2.8M13.3 9.8C14.1 8.2 15.1 7 16.5 7H20m0 0-2.5-2.5M20 7l-2.5 2.5',
   repeat:
@@ -39,8 +42,9 @@ const LINES = {
   muted: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5m0-5-5 5',
 } as const
 
-/** Filled icons: the transport controls. */
+/** Filled icons: the transport controls, and the dots of a menu. */
 const SHAPES = {
+  more: 'M12 3.75a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 16.25a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
   play: 'M8 5.1v13.8a1 1 0 0 0 1.5.86l11.2-6.9a1 1 0 0 0 0-1.72L9.5 4.24A1 1 0 0 0 8 5.1z',
   pause:
     'M7 5h2.5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM14.5 5H17a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',

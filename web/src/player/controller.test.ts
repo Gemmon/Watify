@@ -1,7 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { client } from '../api/generated/client.gen'
-import { attachAudio, next, playQueue, previous, scrub, seek, stopPlayback } from './controller'
+import {
+  attachAudio,
+  next,
+  playQueue,
+  previous,
+  refreshCover,
+  removeFromQueue,
+  scrub,
+  seek,
+  stopPlayback,
+} from './controller'
 import { queueEnd, queueStart } from './listens'
+import { setPlaybackSpeed } from './speed'
 import { currentTrack, shownMs, usePlayer } from './store'
 
 vi.mock('./listens', () => ({
@@ -22,6 +33,8 @@ class FakeAudio extends EventTarget {
   muted = false
   preload = ''
   playbackRate = 1
+  defaultPlaybackRate = 1
+  preservesPitch = false
   play() {
     this.paused = false
     this.dispatchEvent(new Event('playing'))
@@ -79,6 +92,51 @@ describe('player controller', () => {
     detach()
   })
 
+  it('gives queued copies of a track its changed cover, and leaves the rest alone', () => {
+    playQueue(
+      [
+        { id: 'a', title: 'A', coverUrl: 'https://s/a?sig=1', coverVersion: 'v1' },
+        { id: 'b', title: 'B', coverUrl: 'https://s/b', coverVersion: 'b1' },
+      ],
+      0,
+      'playlist',
+    )
+    const before = usePlayer.getState().tracks
+    refreshCover({ id: 'a', title: 'A', coverUrl: 'https://s/a?sig=2', coverVersion: 'v1' })
+    expect(usePlayer.getState().tracks).toBe(before)
+    refreshCover({ id: 'a', title: 'A', coverUrl: 'https://s/a?sig=3', coverVersion: 'v2' })
+    expect(usePlayer.getState().tracks).toEqual([
+      { id: 'a', title: 'A', coverUrl: 'https://s/a?sig=3', coverVersion: 'v2' },
+      { id: 'b', title: 'B', coverUrl: 'https://s/b', coverVersion: 'b1' },
+    ])
+    refreshCover({ id: 'a', title: 'A', coverUrl: null, coverVersion: null })
+    expect(currentTrack(usePlayer.getState())?.coverUrl).toBeNull()
+  })
+
+  it('takes a deleted track out of the queue and plays the next one in its place', async () => {
+    playQueue(
+      [
+        { id: 'a', title: 'A' },
+        { id: 'gone', title: 'Gone' },
+        { id: 'b', title: 'B' },
+        { id: 'gone', title: 'Gone' },
+      ],
+      1,
+      'playlist',
+    )
+    removeFromQueue('b')
+    expect(currentTrack(usePlayer.getState())?.id).toBe('gone')
+    removeFromQueue('gone')
+    const state = usePlayer.getState()
+    expect(state.tracks.map((track) => track.id)).toEqual(['a'])
+    expect(currentTrack(state)?.id).toBe('a')
+    await vi.waitFor(() => {
+      expect(audio.src).toBe('https://media.test/a')
+    })
+    removeFromQueue('a')
+    expect(usePlayer.getState().tracks).toEqual([])
+  })
+
   it('shows a drag without moving the audio, and the new place at once after the seek', async () => {
     playQueue(tracks, 0, 'playlist')
     await vi.waitFor(() => {
@@ -126,6 +184,27 @@ describe('player controller', () => {
     await vi.waitFor(() => {
       expect(queueStart).toHaveBeenLastCalledWith(expect.objectContaining({ trackId: 'a' }))
     })
+  })
+
+  it('plays at the chosen speed in pitch, and counts track time listened, not minutes spent', async () => {
+    setPlaybackSpeed(1.5)
+    expect(audio).toMatchObject({
+      playbackRate: 1.5,
+      defaultPlaybackRate: 1.5,
+      preservesPitch: true,
+    })
+    playQueue(tracks, 0, 'playlist')
+    await vi.waitFor(() => {
+      expect(queueStart).toHaveBeenCalledWith(expect.objectContaining({ trackId: 'a' }))
+    })
+    audio.tick(1.5)
+    audio.tick(3) // two seconds of a clock at 1.5×
+    next()
+    expect(queueEnd).toHaveBeenCalledWith(
+      expect.objectContaining({ trackId: 'a', reason: 'skip', listenedMs: 3000 }),
+    )
+    setPlaybackSpeed(1)
+    expect(audio.playbackRate).toBe(1)
   })
 
   it('ends with complete at the end of the queue and stops', async () => {

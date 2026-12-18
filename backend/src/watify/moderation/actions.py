@@ -147,6 +147,14 @@ async def _restore(
 ) -> None:
     if target_type is TargetType.TRACK:
         current = TrackStatus(target.state)
+        owner_deleted = (
+            await session.execute(
+                text("SELECT deleted_at IS NOT NULL FROM tracks WHERE id = :id"), {"id": target_id}
+            )
+        ).scalar()
+        if owner_deleted:
+            # Kept only as evidence (#122): its owner deleted it.
+            raise _conflict("The owner deleted this track; it cannot be restored.")
         # A removed track that was published goes back to published; a held one, or one
         # removed before it was ever published, goes to ready and its owner publishes, also
         # when it was uploaded with `publish_when_ready` (D-082).

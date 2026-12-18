@@ -10,3 +10,4 @@ services:
     environment:
       # One machine registers every test account.
       REGISTER_PER_IP_PER_HOUR: "1000"
+      VERIFY_PER_IP_PER_HOUR: "1000"

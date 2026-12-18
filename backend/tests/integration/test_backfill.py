@@ -27,8 +27,9 @@ from watify.analysis.backlog import remaining
 from watify.analysis.base import StyleScore
 from watify.analysis.reads import active_version, analysis_for_tracks
 from watify.analysis.registry import ANALYZERS
+from watify.domain.tracks import ORIGINAL_DELETED
 from watify.recs import similar
-from watify.tracks.analyze import AnalysisRecord, analysis_record, record_analysis
+from watify.tracks.analyze import AnalysisRecord, analysis_record, record_analysis, record_failure
 from watify.tracks.backfill import BatchResult, backfill_batch
 
 pytestmark = needs_database
@@ -107,6 +108,13 @@ def test_backfill_runs_in_batches_and_leaves_v1_beside_v2(world: World) -> None:
     analyser = FakeStreamAnalyser(broken={broken_track(world)})
     assert rows_per_version(world, "track_analysis") == {"1": TRACKS}
 
+    # A direct analysis tried the missing original. The stream can still supply version 2.
+    async def record_missing_original() -> None:
+        async with sessions_for(world.url) as sessions, sessions() as session:
+            await record_failure(session, min(world.tracks), "2", 0, ORIGINAL_DELETED)
+            await session.commit()
+
+    run(record_missing_original())
     first = backfill(world, analyser, batch_size=2)
     assert first == BatchResult(analysed=2, failed=0, remaining=2)
     # Resumed: the next run continues with the tracks that have nothing of version 2.

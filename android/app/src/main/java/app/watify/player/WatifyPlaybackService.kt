@@ -106,6 +106,14 @@ class WatifyPlaybackService : MediaSessionService() {
             }
         }
         scope.launch { engine.restore() }
+        // The speed from the settings (D-085), now and whenever the player screen changes it.
+        scope.launch {
+            container.playbackSpeedStore.load()
+            container.playbackSpeedStore.speed.collect {
+                engine.setSpeed(it)
+                sessionPlayer.refresh()
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -271,6 +279,8 @@ private class EnginePlayer(
             .setPlayWhenReady(ui.isActive, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(playbackState)
             .setContentPositionMs { livePositionMs() }
+            // So the notification's progress moves at the speed the music plays.
+            .setPlaybackParameters(exo.playbackParameters)
             .build()
     }
 

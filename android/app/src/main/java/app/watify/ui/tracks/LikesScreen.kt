@@ -23,8 +23,9 @@ import app.watify.data.tracks.Track
 import app.watify.player.queue.ListenSource
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.OwnListViewModel
+import app.watify.ui.common.WatIcons
 import app.watify.ui.menu.MenuButton
-import app.watify.ui.player.currentTrackId
+import app.watify.ui.player.currentTrack
 
 /** The tracks the signed-in user likes. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,8 +37,9 @@ internal fun LikesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val list = withoutBlocked(state.list)
-    val currentId = currentTrackId(actions.player)
+    val current = currentTrack(actions.player)
     val listState = rememberLazyListState()
+    val emptyTracksText = stringResource(R.string.likes_you_have_not_liked_any)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     LoadMoreEffect(listState, list, onLoadMore = viewModel::loadMore)
     Scaffold(
@@ -45,7 +47,7 @@ internal fun LikesScreen(
     ) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
         if (state.isGuest) {
-            CenteredMessage(stringResource(R.string.likes_log_in_to_see_the), content, stringResource(R.string.login_title), onLogin)
+            CenteredMessage(stringResource(R.string.likes_log_in_to_see_the), content, stringResource(R.string.login_title), onLogin, WatIcons.Heart)
             return@Scaffold
         }
         PullToRefreshBox(isRefreshing = list.isRefreshing, onRefresh = viewModel::refresh, modifier = content) {
@@ -55,11 +57,12 @@ internal fun LikesScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 trackItems(
-                    list, currentId, actions,
-                    emptyText = stringResource(R.string.likes_you_have_not_liked_any),
+                    list, current, actions,
+                    emptyText = emptyTracksText,
                     listenSource = ListenSource.TRACK,
                     onRetry = viewModel::retry,
                     onLoadMore = viewModel::loadMore,
+                    emptyIcon = WatIcons.Heart,
                 )
             }
         }

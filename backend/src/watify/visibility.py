@@ -14,8 +14,9 @@ clause and passes `visibility_params(viewer_id)` (the viewer is None when signed
 | `profile_visible` | `users` | active and no block with the user |
 
 The owner (track, playlist), the author (comment) or the user themself (profile) always sees
-their own row, removed or not, so they can read the status; a comment is the exception when
-its track is hidden from the author too, and when its author or the track's owner deleted it
+their own row, removed or not, so they can read the status. A track its owner deleted
+(`deleted_at`, #122) is the exception: it is `removed` and kept only for moderators. So is a
+comment whose track is hidden from the author too, and one its author or the track's owner deleted
 (`deleted_at`, D-054), which hides it, and the replies under it, from everyone.
 "No block" means neither the viewer blocked the owner nor the owner blocked the viewer:
 blocks hide content both ways (D-029). Moderator removals are the `removed` track status and
@@ -95,13 +96,18 @@ def comment_visible(alias: str = "comments") -> str:
     )
 
 
-def playlist_visible(alias: str = "playlists") -> str:
-    """SQL condition: the playlist row `alias` is visible to the viewer."""
+def playlist_visible(alias: str = "playlists", *, by_link: bool = False) -> str:
+    """SQL condition: the playlist row `alias` is visible to the viewer.
+
+    `by_link` is for opening one playlist by its id, as its link does: an `unlisted` playlist
+    opens then (D-087), but no listing shows it.
+    """
     _check_alias(alias)
     owner = f"{alias}.owner_id"
+    shown = "('public', 'unlisted')" if by_link else "('public')"
     return (
         f"({owner} = :{VIEWER_PARAM}"
-        f" OR ({alias}.visibility = 'public' AND {alias}.removed_at IS NULL"
+        f" OR ({alias}.visibility IN {shown} AND {alias}.removed_at IS NULL"
         f" AND {_active(owner)} AND {not_blocked_with(owner)}))"
     )
 
@@ -118,7 +124,7 @@ def profile_visible(alias: str = "users") -> str:
 def _track_visible(alias: str) -> str:
     owner = f"{alias}.owner_id"
     return (
-        f"({owner} = :{VIEWER_PARAM}"
+        f"(({owner} = :{VIEWER_PARAM} AND {alias}.deleted_at IS NULL)"
         f" OR ({alias}.status = 'published' AND {alias}.visibility = 'public'"
         f" AND {_active(owner)} AND {not_blocked_with(owner)}))"
     )

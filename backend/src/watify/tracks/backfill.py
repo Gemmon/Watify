@@ -1,9 +1,8 @@
 """Backfill: analyse existing tracks with another analyzer version (#13, D-060).
 
 `analysis.backfill` (payload `{"version": "2", "batch_size": 50}`) is started by an admin
-(`POST /admin/analysis/backfill`). Each run takes the next `batch_size` tracks that have a
-stream and neither an analysis nor a recorded failure of `version`, analyses them from their
-**stream file** (`stream.m4a`; originals are deleted 7 days after the first analysis, D-016),
+(`POST /admin/analysis/backfill`). Each run takes the next `batch_size` eligible tracks,
+analyses them from their **stream file** (`stream.m4a`; originals are temporary, D-090),
 stores the `track_analysis` and embedding rows of `version` beside the active version's,
 and, while tracks remain, queues itself again (one waiting job per version).
 
@@ -47,6 +46,7 @@ from watify.tracks.analyze import (
     analysis_record,
     record_analysis,
     record_failure,
+    start_successful_original_clock,
     still_there,
 )
 
@@ -118,6 +118,9 @@ async def backfill_batch(
             await record_analysis(session, track_id, record)
             await session.execute(CLEAR_FAILURE, {"id": track_id, "version": version})
             if version == active_version:
+                # This can fill in a lost initial analysis. It completes the original's
+                # lifecycle as well, even though the backfill analysed the stream.
+                await start_successful_original_clock(session, track_id)
                 await refresh_search_documents(session, [track_id], version)
             await session.commit()
         analysed += 1

@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useId, useState, type SyntheticEvent } from 'react'
-import { createPlaylist, listMyPlaylists } from '../api/generated'
+import { createPlaylist } from '../api/generated'
 import { EmptyState } from '../components/EmptyState'
 import { PlaylistGrid } from '../components/PlaylistGrid'
 import { TermsPrompt } from '../components/TermsPrompt'
@@ -11,6 +11,7 @@ import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
 import { isTermsProblem } from '../lib/terms'
 import { problemMessage } from '../lib/problem'
+import { useMyPlaylists } from '../lib/queries'
 import { isSignedIn } from '../lib/session'
 
 export const Route = createFileRoute('/library')({
@@ -26,11 +27,7 @@ function Library() {
   const queryClient = useQueryClient()
   const nameId = useId()
   const [name, setName] = useState('')
-  const playlists = useQuery({
-    queryKey: ['me', 'playlists'],
-    queryFn: async () =>
-      (await listMyPlaylists({ query: { limit: 100 }, throwOnError: true })).data.items,
-  })
+  const playlists = useMyPlaylists()
   const create = useMutation({
     mutationFn: async () =>
       (await createPlaylist({ body: { title: name.trim() }, throwOnError: true })).data,

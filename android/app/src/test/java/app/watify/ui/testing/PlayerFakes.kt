@@ -57,6 +57,10 @@ class FakeLowLevelPlayer : LowLevelPlayer {
         position = positionMs
     }
 
+    override fun setSpeed(speed: Float) {
+        calls += "speed($speed)"
+    }
+
     override fun unload() {
         calls += "unload"
         isPlaying = false

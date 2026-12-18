@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,10 +36,11 @@ import app.watify.data.tracks.TrackFilters
 import app.watify.data.tracks.TrackSort
 import app.watify.data.tracks.TracksRepository
 import app.watify.player.queue.ListenSource
+import app.watify.ui.common.ChoiceChip
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.Pager
 import app.watify.ui.menu.MenuButton
-import app.watify.ui.player.currentTrackId
+import app.watify.ui.player.currentTrack
 import app.watify.ui.tracks.LoadMoreEffect
 import app.watify.ui.tracks.RowActions
 import app.watify.ui.tracks.trackItems
@@ -148,8 +148,9 @@ class BrowseViewModel(
 internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val list = withoutBlocked(state.tracks)
-    val currentId = currentTrackId(actions.player)
+    val current = currentTrack(actions.player)
     val listState = rememberLazyListState()
+    val emptyTracksText = stringResource(R.string.browse_no_tracks_here_yet)
     LoadMoreEffect(listState, list, onLoadMore = viewModel::loadMore)
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.browse_title)) }, navigationIcon = { MenuButton() }) },
@@ -165,20 +166,20 @@ internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions) {
                         val filters = state.filters
                         ChipRow(stringResource(R.string.browse_genre), stringResource(R.string.browse_all_genres), filters.genre == null, { viewModel.selectGenre(null) }) {
                             items(state.genres, key = { it.name }) { genre ->
-                                FilterChip(
+                                ChoiceChip(
+                                    stringResource(R.string.browse_label_with_count, genre.name, genre.trackCount),
                                     selected = genre.name == filters.genre,
                                     onClick = { viewModel.selectGenre(genre.name) },
-                                    label = { Text(stringResource(R.string.browse_label_with_count, genre.name, genre.trackCount)) },
                                 )
                             }
                         }
                         if (state.styles.isNotEmpty()) {
                             ChipRow(stringResource(R.string.browse_style), stringResource(R.string.browse_all_styles), filters.style == null, { viewModel.selectStyle(null) }) {
                                 items(state.styles, key = { it }) { style ->
-                                    FilterChip(
+                                    ChoiceChip(
+                                        style,
                                         selected = style == filters.style,
                                         onClick = { viewModel.selectStyle(style) },
-                                        label = { Text(style) },
                                     )
                                 }
                             }
@@ -186,27 +187,27 @@ internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions) {
                         val anyTempo = filters.bpmMin == null && filters.bpmMax == null
                         ChipRow(stringResource(R.string.browse_tempo), stringResource(R.string.browse_any_tempo), anyTempo, { viewModel.selectRange(null) }) {
                             items(state.ranges, key = { it.label }) { range ->
-                                FilterChip(
+                                ChoiceChip(
+                                    stringResource(R.string.browse_label_with_count, range.label, range.trackCount),
                                     selected = !anyTempo && range.min == filters.bpmMin && range.max == filters.bpmMax,
                                     onClick = { viewModel.selectRange(range) },
-                                    label = { Text(stringResource(R.string.browse_label_with_count, range.label, range.trackCount)) },
                                 )
                             }
                         }
                         ChipRow(stringResource(R.string.browse_order), stringResource(R.string.browse_newest), state.sort == TrackSort.New, { viewModel.selectSort(TrackSort.New) }) {
                             item {
-                                FilterChip(
+                                ChoiceChip(
+                                    stringResource(R.string.browse_most_played),
                                     selected = state.sort == TrackSort.Popular,
                                     onClick = { viewModel.selectSort(TrackSort.Popular) },
-                                    label = { Text(stringResource(R.string.browse_most_played)) },
                                 )
                             }
                         }
                     }
                 }
                 trackItems(
-                    list, currentId, actions,
-                    emptyText = stringResource(R.string.browse_no_tracks_here_yet),
+                    list, current, actions,
+                    emptyText = emptyTracksText,
                     listenSource = ListenSource.SEARCH,
                     onRetry = viewModel::retry,
                     onLoadMore = viewModel::loadMore,
@@ -232,7 +233,7 @@ private fun ChipRow(
         modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
     )
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { FilterChip(selected = isAny, onClick = onAny, label = { Text(anyLabel) }) }
+        item { ChoiceChip(anyLabel, selected = isAny, onClick = onAny) }
         chips()
     }
 }

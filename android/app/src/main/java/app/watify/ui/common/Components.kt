@@ -1,6 +1,7 @@
 package app.watify.ui.common
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,11 +12,15 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -25,13 +30,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.watify.R
+import app.watify.ui.theme.BricolageGrotesque
+import app.watify.ui.theme.action
+import app.watify.ui.theme.onAction
 
 /** A loading indicator in the middle of the given space. */
 @Composable
@@ -85,7 +99,27 @@ fun WatCard(
     }
 }
 
-/** Outlined, with text in the content colour: the accent on white has too little contrast. */
+/** The main thing to do: filled with the web's `action` colour. */
+@Composable
+fun ActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.action,
+            contentColor = MaterialTheme.colorScheme.onAction,
+        ),
+        content = content,
+    )
+}
+
+/** Outlined, with text in the content colour. */
 @Composable
 fun SecondaryButton(
     onClick: () -> Unit,
@@ -94,7 +128,7 @@ fun SecondaryButton(
     colors: ButtonColors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
     border: BorderStroke = BorderStroke(
         1.dp,
-        if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
+        MaterialTheme.colorScheme.outlineVariant,
     ),
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -114,7 +148,7 @@ fun LinkButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colors: ButtonColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.tertiary),
+    colors: ButtonColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
     content: @Composable RowScope.() -> Unit,
 ) {
     TextButton(onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, content = content)
@@ -143,26 +177,60 @@ fun ConfirmDialog(
     )
 }
 
-/** A sentence in the middle with at most one thing to do (an empty list, a guest). */
+/** A sentence in the middle with at most one thing to do (an empty list, a guest), under an [icon]. */
 @Composable
 fun CenteredMessage(
     text: String,
     modifier: Modifier = Modifier,
     buttonLabel: String? = null,
     onClick: () -> Unit = {},
+    icon: ImageVector? = null,
 ) {
     Column(
         modifier.padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (icon != null) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(32.dp),
+            )
+        }
         Text(
             text,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        if (buttonLabel != null) Button(onClick = onClick) { Text(buttonLabel) }
+        if (buttonLabel != null) ActionButton(onClick = onClick) { Text(buttonLabel) }
+    }
+}
+
+/** A choice as a pill, as on the web. */
+@Composable
+fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
+    FilterChip(selected = selected, onClick = onClick, label = { Text(label) }, enabled = enabled, shape = CircleShape)
+}
+
+/** The first letter of the name in a circle, where there is no picture; decoration. */
+@Composable
+fun InitialAvatar(name: String, size: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.action).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            name.trim().firstOrNull()?.uppercase() ?: "?",
+            color = MaterialTheme.colorScheme.onAction,
+            fontFamily = BricolageGrotesque,
+            fontWeight = FontWeight.Bold,
+            // Follows the circle, not the system's font size: a bigger letter would not fit.
+            fontSize = with(LocalDensity.current) { (size * 0.54f).toSp() },
+            lineHeight = with(LocalDensity.current) { size.toSp() },
+        )
     }
 }
 

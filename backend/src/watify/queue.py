@@ -320,7 +320,7 @@ PERIODIC_JOBS: Final = (
     # Uploads that arrived while nobody was looking are finished (D-074); then drafts older
     # than 24 hours go, with their objects (#9).
     PeriodicJob("tracks.delete_stale_drafts"),
-    # Tracks left `uploaded` without a job, and originals 7 days after processing (#10).
+    # Tracks left `uploaded` without a job, and a backstop for expired originals (D-090).
     PeriodicJob("tracks.requeue_uploaded"),
     PeriodicJob("tracks.delete_expired_originals"),
     # Ready tracks whose analysis job was lost (D-051).
@@ -332,6 +332,9 @@ PERIODIC_JOBS: Final = (
     PeriodicJob("accounts.lift_suspensions", daily=True),
     # Evidence of deleted accounts, once its reports are resolved or after 90 days (#16).
     PeriodicJob("accounts.purge_evidence"),
+    # Tracks their owners deleted while a report was open, once it is closed or after 90 days
+    # (#122).
+    PeriodicJob("tracks.purge_deleted"),
     # Recompute every taste vector, delete impressions older than 180 days (#25).
     PeriodicJob("recs.nightly"),
 )

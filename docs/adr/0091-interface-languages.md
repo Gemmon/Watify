@@ -1,4 +1,4 @@
-# D-086. Interface languages
+# D-091. Interface languages
 
 - Status: accepted
 - Date: 2026-12-17
@@ -36,7 +36,7 @@ translations in the format its UI already reads.
 
 ## Consequences
 
-Migration 0018 adds the nullable locale without backfilling existing accounts. The
+Migration 0020 adds the nullable locale without backfilling existing accounts. The
 language picker lets users switch to English if translated wording is unclear.
 
 ## Sources

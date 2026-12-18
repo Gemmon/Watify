@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,6 +31,7 @@ import app.watify.data.tracks.GenreInfo
 import app.watify.data.tracks.Track
 import app.watify.data.tracks.TrackStatus
 import app.watify.data.tracks.TracksRepository
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ChoiceField
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
@@ -161,7 +161,7 @@ fun TrackOwnerSection(viewModel: TrackOwnerViewModel, modifier: Modifier = Modif
             Text(stringResource(R.string.track_your_track), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (track.status == TrackStatus.Ready) {
                 Text(stringResource(R.string.track_it_is_ready_nobody_else))
-                Button(onClick = viewModel::publish, enabled = enabled) { Text(stringResource(R.string.track_publish)) }
+                ActionButton(onClick = viewModel::publish, enabled = enabled) { Text(stringResource(R.string.track_publish)) }
             }
             if (state.isEditing) {
                 CorrectionsForm(state, viewModel)
@@ -203,7 +203,7 @@ private fun CorrectionsForm(state: OwnerUiState, viewModel: TrackOwnerViewModel)
         modifier = Modifier.fillMaxWidth(),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = viewModel::save, enabled = enabled) { Text(if (state.isBusy) stringResource(R.string.common_saving) else stringResource(R.string.playlist_save)) }
+        ActionButton(onClick = viewModel::save, enabled = enabled) { Text(if (state.isBusy) stringResource(R.string.common_saving) else stringResource(R.string.playlist_save)) }
         LinkButton(onClick = viewModel::cancelEdit, enabled = enabled) { Text(stringResource(R.string.common_cancel)) }
     }
 }

@@ -157,6 +157,11 @@ test('the player keeps playing across pages, moves through the queue and sends l
   await page.getByRole('button', { name: `Play ${alpha}` }).click()
   const player = page.getByRole('region', { name: 'Player' })
   await expect(player.getByTestId('now-playing')).toHaveText(alpha)
+  // The heart sits with the other controls (D-086): both tracks were liked above.
+  await expect(player.getByRole('button', { name: `Liked: ${alpha}` })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   let time = await expectPlayingPast(audio, 0.5)
 
   // Three pages; the same <audio> element plays on through each.
@@ -200,4 +205,20 @@ test('the player keeps playing across pages, moves through the queue and sends l
     .toEqual(['start:alpha', 'end:alpha:skip', 'start:beta', 'end:beta:skip', 'start:alpha'])
   const firstEnd = sent.find((e) => e.event === 'end')
   expect(firstEnd?.listened_ms ?? 0).toBeGreaterThan(1_000)
+
+  // The speed (D-085): set from the player, kept in pitch, and kept for the next track,
+  // whose new source would otherwise start again at 1×.
+  const rate = () =>
+    audio.evaluate((element: { playbackRate: number; preservesPitch: boolean }) => ({
+      rate: element.playbackRate,
+      pitch: element.preservesPitch,
+    }))
+  await player.getByRole('button', { name: 'Playback speed: 1.00×' }).click()
+  await player.getByRole('slider', { name: 'Speed' }).fill('1.5')
+  await expect(player.getByRole('button', { name: 'Playback speed: 1.50×' })).toBeVisible()
+  await expect.poll(rate).toEqual({ rate: 1.5, pitch: true })
+  await player.getByRole('button', { name: 'Next track' }).click()
+  await expect(player.getByTestId('now-playing')).toHaveText(beta)
+  await expectPlayingPast(audio, 0.2)
+  expect(await rate()).toEqual({ rate: 1.5, pitch: true })
 })
