@@ -47,6 +47,7 @@ found: curl at /usr/bin/curl
 - Since D-089 Android text buttons take M3 `primary` = the web's `primary` (#9C5402, at least 5.26:1); `ContrastTest` checks the shared pairs, so the #D17600 finding above describes the app before #144 · source: android/app/src/test/java/app/watify/ui/theme/ContrastTest.kt:29 · how: ran
 - The lost send in `ListenRecorder.sendSoon` noted above is fixed since PR #148 (the job looks at the store again when it was asked to while running), and a test reproduces it · source: android/app/src/main/java/app/watify/data/listens/Listens.kt:213 · how: ran
 - With a track in the queue the mini player covers the navigation bar, so how lists scroll under the bar shows only with an empty queue; a second install with `applicationIdSuffix` in the `debug` build type (not committed) shows it without touching the signed-in app · source: android/app/src/main/java/app/watify/ui/navigation/WatifyNavHost.kt:288 · how: ran
+- On Windows 11 (native, JDK 24) `gradlew.bat :app:testDebugUnitTest` on clean main aa02f9e ran 732 tests and 12 failed, all with DataStore's `IOException: File rename failed` (DataStorePlaybackSpeedStoreTest 1, DataStoreSettingsStoreTest 1, DataStoreTempoTickStoreTest 1, UploadsTest 6, DataStorePlayerStateStoreTest 3); the same tests pass on Linux CI, and a later full run on this machine (757 tests, branch `hotfix/Android-functionality`) had none of them, so on Windows they fail now and then, not always, and are not regressions · source: android/app/src/test/java/app/watify/player/queue/DataStorePlayerStateStoreTest.kt:91 · how: ran
 
 ## Receipts
 
@@ -146,4 +147,10 @@ from: gh api repos/Gemmon/Watify/actions/jobs/154691121087/logs (PR #145 web-e2e
 ```
   ✘  22 [chromium] › e2e/upload.spec.ts:314:1 › signing out stops transfer and clears the local copy (301ms)
     Error: email verification
+```
+
+command: grep -h -o "Caused by: java.io.IOException[^&]*\|FileMoves[^)]*)" android/app/build/test-results/testDebugUnitTest/*.xml | sort | uniq -c (excerpt, lines copied as printed)
+```
+      8 Caused by: java.io.IOException: File rename failed.
+      8 FileMoves_androidKt.atomicMoveTo(FileMoves.android.kt:33)
 ```

@@ -8,7 +8,7 @@ The audit for [#144](https://github.com/Gemmon/Watify/issues/144), made on 2026-
 
 How to read it:
 
-- **Decision**: `kept` is a difference that stays, with the reason. `fixed` was a difference that this issue removed on Android, in [#147](https://github.com/Gemmon/Watify/pull/147). `web, later` needs a change in the web client (point 3 of #144) or a separate issue.
+- **Decision**: `kept` is a difference that stays, with the reason. `fixed` was a difference that this issue removed on Android, in [#147](https://github.com/Gemmon/Watify/pull/147), unless the row names a later change. `web, later` needs a change in the web client (point 3 of #144) or a separate issue.
 - **Priority**: P1 is named in "Done when" of #144 or fails WCAG AA; P2 is a visible difference on the main screens; P3 is a detail.
 - **Disputed** rows (marked ⚖) could reasonably go the other way; the owner decided.
 - Paths: web is under `web/src/`, Android under `android/app/src/main/java/app/watify/ui/`.
@@ -77,7 +77,7 @@ How to read it:
 | PL12 | "Add to playlist" | select in a dialog, `components/TrackActions.tsx:131-156` | bottom sheet, text rows, `track/AddToPlaylistSheet.kt:94-133` | fixed (#147) | The sheet stays (platform convention); its rows get the cover and icon of S3 and S4. | P2 |
 | TR1 | Track: header | panel with the cover, `components/Hero.tsx:29-76` | full-screen player, `track/TrackScreen.kt:245` | kept | D-068 and D-086: on a phone the track page is the player. | – |
 | TR2 | Track: backdrop | uploaded cover, blurred | always the generated one, `track/TrackScreen.kt:340-372` | fixed (#147) | With an uploaded cover the colours behind it do not match it. Needs API 31 for blur; older phones keep today's. | P3 |
-| TR3 | Track: play and like counts | `components/TrackCounts.tsx` | none | web, later | The API returns `stats` since #121, Android does not read it: a feature with its own issue. Rule T5 of the contract is out of date. | – |
+| TR3 | Track: play and like counts | `components/TrackCounts.tsx` | `common/TrackCounts.kt`, in list rows and on the track screen | fixed (T5) | Added on `hotfix/Android-functionality`, after this audit: rule T5 of the contract. Android shortens with `k` and `M` in every language; the web uses the language's own short form. | – |
 | TR4 | Track: details | pills under the title | rows in a card, `track/TrackScreen.kt:686-704` | kept | Rows read better at phone width and large font. | – |
 | TR5 | Queue: text buttons | – | "Show played" at 3.33:1, `player/QueueSection.kt:163-169` | fixed (#147) | Solved by S2. | P1 |
 | MP1 | Mini player | bar with waveform, `player/Player.tsx:94-225` | bar with a progress line, `player/MiniPlayer.kt:66-182` | kept | The whole player is one tap away. Cover size and radius match already. | – |
