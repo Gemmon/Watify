@@ -48,7 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -610,8 +610,9 @@ private fun PlaylistDestination(
     LaunchedEffect(state.entries, state.playlist?.trackCount) {
         addVm.onPlaylist(state.entries.mapTo(HashSet()) { it.track.id }, state.playlist?.trackCount ?: 0)
     }
-    val context = LocalContext.current
-    LaunchedEffect(playlistVm, addVm, context) {
+    // LocalResources, not LocalContext: it follows a language change (lint LocalContextGetResourceValueCall).
+    val resources = LocalResources.current
+    LaunchedEffect(playlistVm, addVm, resources) {
         launch {
             addVm.added.collect { track ->
                 playlistVm.onTrackAdded()
@@ -620,7 +621,7 @@ private fun PlaylistDestination(
         }
         playlistVm.effects.collect { effect ->
             when (effect) {
-                is PlaylistEffect.Deleted -> navController.afterPlaylistDeleted(context.getString(R.string.playlist_deleted, effect.title))
+                is PlaylistEffect.Deleted -> navController.afterPlaylistDeleted(resources.getString(R.string.playlist_deleted, effect.title))
             }
         }
     }
