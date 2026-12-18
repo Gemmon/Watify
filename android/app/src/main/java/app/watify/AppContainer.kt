@@ -54,6 +54,7 @@ import app.watify.data.tracks.TracksRepository
 import app.watify.data.upload.ContentResolverFiles
 import app.watify.data.upload.DataStoreUploadJobStore
 import app.watify.data.upload.DefaultUploadsRepository
+import app.watify.data.upload.EmbeddedCovers
 import app.watify.data.tracks.DefaultTrackEditingRepository
 import app.watify.data.tracks.TrackEditingRepository
 import app.watify.data.upload.OkHttpStoragePut
@@ -163,6 +164,7 @@ class AppContainer(context: Context) {
     val trackEditingRepository: TrackEditingRepository =
         DefaultTrackEditingRepository(api, api.nullable, userNames, storagePut)
     val uploadJobStore: UploadJobStore = DataStoreUploadJobStore(appContext.uploadsDataStore)
+    val embeddedCovers = EmbeddedCovers.create(appContext, uploadJobStore)
     val uploader = Uploader(api, tracksRepository, uploadJobStore, storagePut, files, errorTranslator, clock)
     val uploadsRepository: UploadsRepository =
         DefaultUploadsRepository(uploadJobStore, WorkManagerUploadQueue(appContext), userId, uploader.progress)

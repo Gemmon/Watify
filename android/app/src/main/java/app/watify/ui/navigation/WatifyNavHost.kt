@@ -512,7 +512,13 @@ private fun Screens(
         composable<UploadRoute> {
             UploadScreen(
                 viewModel = vm {
-                    UploadViewModel(container.uploadsRepository, container.tracksRepository, container.accountRepository, translator)
+                    UploadViewModel(
+                        container.uploadsRepository,
+                        container.tracksRepository,
+                        container.accountRepository,
+                        translator,
+                        container.embeddedCovers,
+                    )
                 },
                 files = container.files,
                 onRequireLogin = {

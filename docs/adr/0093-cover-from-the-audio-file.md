@@ -18,7 +18,7 @@ The client reads the cover when a file is picked, shows it in the upload form, a
 - A found cover can be removed; the track then gets the generated one.
 - The limits are those of a picked cover: JPEG, PNG or WebP, at most 10 MB. A picture outside them, or one that cannot be drawn, is ignored without an error.
 
-The web has its own reader (`web/src/upload/embedded-cover.ts`) for ID3v2.2 to 2.4, FLAC, MP4, WAV and AIFF. It reads the tags only, and before WAV and AIFF become FLAC (D-090), which drops them. Android, the next step of #154, uses the platform's `MediaMetadataRetriever`.
+The web has its own reader (`web/src/upload/embedded-cover.ts`) for ID3v2.2 to 2.4, FLAC, MP4, WAV and AIFF. It reads the tags only, and before WAV and AIFF become FLAC (D-090), which drops them. Android uses the platform's `MediaMetadataRetriever` and keeps the cover as a file of the app, so an upload that waits can send it after a restart. A file that takes over 10 seconds to read goes without its cover.
 
 ## Reason
 
@@ -32,4 +32,5 @@ The uploader sees the cover before anything is published, and can refuse it. The
 ## Consequences
 
 - Ogg and Opus files do not show their cover on the web.
+- WAV files do not show theirs on Android: the platform does not read it (tried on Android 8.1). They upload without one.
 - Tracks uploaded earlier keep what they have; their owner can add a cover in the editor (D-088).
