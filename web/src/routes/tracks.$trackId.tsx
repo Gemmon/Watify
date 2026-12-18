@@ -1,3 +1,5 @@
+import { formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
@@ -23,7 +25,6 @@ import { currentTrack, shownMs, usePlayer } from '../player/store'
 import { Waveform } from '../player/Waveform'
 import { BlockDialog } from '../safety/BlockDialog'
 import { ReportDialog } from '../safety/ReportDialog'
-import { formatBpm } from '../upload/bpm'
 import { isAnalysing, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
 import { useCanEditTrack } from '../upload/can-edit'
 import { TrackEditDialog } from '../upload/TrackEditButton'
@@ -33,6 +34,7 @@ import { DeleteTrackDialog } from '../upload/TrackManage'
 export const Route = createFileRoute('/tracks/$trackId')({ component: TrackPage })
 
 function TrackPage() {
+  const { t } = useTranslation()
   const { trackId } = Route.useParams()
   const [startedAt] = useState(() => Date.now())
   const track = useQuery({
@@ -55,7 +57,7 @@ function TrackPage() {
     if (shown) refreshCover(toQueueTrack(shown))
   }, [shown])
 
-  if (track.isPending) return <p role="status">Loading…</p>
+  if (track.isPending) return <p role="status">{t('common.loading')}</p>
   if (track.isError) {
     return (
       <p role="alert" className="text-danger">
@@ -82,18 +84,20 @@ function TrackPage() {
         facts={
           <>
             {data.effective.genre && (
-              <Fact name="Genre" testId="track-genre">
+              <Fact name={t('track.factsGenre')} testId="track-genre">
                 {data.effective.genre}
                 {data.effective.style ? ` / ${data.effective.style}` : ''}
               </Fact>
             )}
             {data.effective.bpm != null && (
-              <Fact name="BPM" testId="track-bpm">
-                {formatBpm(data.effective.bpm)}
+              <Fact name={t('track.factsBpm')} testId="track-bpm">
+                {formatNumber(data.effective.bpm, { maximumFractionDigits: 1 })}
                 <BpmAtSpeed bpm={data.effective.bpm} />
               </Fact>
             )}
-            {data.duration_ms !== null && <Fact name="Length">{formatTime(data.duration_ms)}</Fact>}
+            {data.duration_ms !== null && (
+              <Fact name={t('track.factsLength')}>{formatTime(data.duration_ms)}</Fact>
+            )}
           </>
         }
       >
@@ -121,16 +125,22 @@ function TrackPage() {
 /** Play or pause next to the waveform, which seeks only while this track is in the player. */
 /** At another speed than 1× (D-085), the tempo it plays at, after the recorded one. */
 function BpmAtSpeed({ bpm }: { bpm: number }) {
+  const { t } = useTranslation()
   const speed = usePlaybackSpeed((state) => state.speed)
   if (speed === 1) return null
   return (
     <span className="text-muted-foreground" data-testid="track-bpm-at-speed">
-      {` · ${formatBpm(bpmAtSpeed(bpm, speed))} at ${formatSpeed(speed)}`}
+      {' · '}
+      {t('tracks.bpmAtSpeed', {
+        bpm: formatNumber(bpmAtSpeed(bpm, speed), { maximumFractionDigits: 1 }),
+        speed: formatSpeed(speed),
+      })}
     </span>
   )
 }
 
 function Playback({ track }: { track: Track }) {
+  const { t } = useTranslation()
   const state = usePlayer()
   const current = currentTrack(state)?.id === track.id
   const playing = current && state.playing
@@ -139,7 +149,7 @@ function Playback({ track }: { track: Track }) {
       <IconButton
         variant="primary"
         icon={playing ? 'pause' : 'play'}
-        label={playing ? 'Pause' : 'Play'}
+        label={playing ? t('common.pause') : t('common.play')}
         className="size-14"
         iconClassName="size-7"
         onClick={() => {
@@ -172,10 +182,11 @@ function QuickActions({
   likes: number
   published: boolean
 }) {
+  const { t } = useTranslation()
   const signedIn = useSignedIn()
   if (!signedIn || !published) return null
   return (
-    <section aria-label="Actions" className="flex items-start gap-2">
+    <section aria-label={t('tracks.actions')} className="flex items-start gap-2">
       <LikeButton trackId={trackId} likes={likes} />
       <AddToPlaylistButton trackId={trackId} />
     </section>
@@ -183,14 +194,15 @@ function QuickActions({
 }
 
 function SignInPrompt({ published }: { published: boolean }) {
+  const { t } = useTranslation()
   const signedIn = useSignedIn()
   if (signedIn || !published) return null
   return (
     <p className="text-sm">
       <Link to="/login" className="text-primary underline underline-offset-4">
-        Sign in
+        {t('common.signIn')}
       </Link>{' '}
-      to like, follow and add to playlists.
+      {t('tracks.toLikeFollowAndAddToPlaylists')}
     </p>
   )
 }
@@ -202,6 +214,7 @@ type TrackDialog = 'edit' | 'delete' | 'report' | 'block'
  * following, reporting and blocking the uploader for everyone else who is signed in.
  */
 function TrackMenu({ track }: { track: Track }) {
+  const { t } = useTranslation()
   const signedIn = useSignedIn()
   const me = useCurrentUserId()
   const canEdit = useCanEditTrack(track)
@@ -213,7 +226,7 @@ function TrackMenu({ track }: { track: Track }) {
   const ownerItems: MenuItem[] = []
   if (canEdit) {
     ownerItems.push({
-      label: 'Edit details',
+      label: t('tracks.editDetails'),
       icon: 'edit',
       onSelect: () => {
         setDialog('edit')
@@ -222,7 +235,7 @@ function TrackMenu({ track }: { track: Track }) {
   }
   if (me === track.owner_id && canDelete(track.status)) {
     ownerItems.push({
-      label: 'Delete track',
+      label: t('tracks.deleteTrack'),
       icon: 'remove',
       destructive: true,
       onSelect: () => {
@@ -239,7 +252,7 @@ function TrackMenu({ track }: { track: Track }) {
           onOpen={setDialog}
         />
       ) : (
-        ownerItems.length > 0 && <Menu label="Track options" items={ownerItems} />
+        ownerItems.length > 0 && <Menu label={t('tracks.trackOptions')} items={ownerItems} />
       )}
       {dialog === 'edit' && <TrackEditDialog track={track} onClose={close} />}
       {dialog === 'delete' && <DeleteTrackDialog track={track} onClose={close} />}
@@ -247,7 +260,11 @@ function TrackMenu({ track }: { track: Track }) {
         <ReportDialog targetType="track" targetId={track.id} onClose={close} />
       )}
       {dialog === 'block' && (
-        <BlockDialog userId={track.owner_id} displayName="the uploader" onClose={close} />
+        <BlockDialog
+          userId={track.owner_id}
+          displayName={t('blockDialog.theUploader')}
+          onClose={close}
+        />
       )}
     </>
   )
@@ -262,13 +279,17 @@ function OthersMenu({
   published: boolean
   onOpen: (dialog: TrackDialog) => void
 }) {
+  const { t } = useTranslation()
   const { profile, following, toggle } = useFollowToggle(ownerId)
-  const name = profile.data?.display_name ?? 'the uploader'
+  const name = profile.data?.display_name
+  const followLabel = name
+    ? t(following ? 'tracks.unfollowName' : 'tracks.followName', { name })
+    : t(following ? 'tracks.unfollowUploader' : 'tracks.followUploader')
   const items: MenuItem[] = [
     ...(published
       ? [
           {
-            label: following ? `Unfollow ${name}` : `Follow ${name}`,
+            label: followLabel,
             icon: following ? ('following' as const) : ('follow' as const),
             disabled: profile.isPending || toggle.isPending,
             onSelect: () => {
@@ -278,14 +299,14 @@ function OthersMenu({
         ]
       : []),
     {
-      label: 'Report track',
+      label: t('tracks.reportTrack'),
       icon: 'report',
       onSelect: () => {
         onOpen('report')
       },
     },
     {
-      label: 'Block the uploader',
+      label: t('tracks.blockTheUploader'),
       icon: 'block',
       destructive: true,
       onSelect: () => {
@@ -295,7 +316,7 @@ function OthersMenu({
   ]
   return (
     <div className="flex flex-col items-end gap-1">
-      <Menu label="Track options" items={items} />
+      <Menu label={t('tracks.trackOptions')} items={items} />
       {toggle.isError && (
         <p role="alert" className="max-w-64 text-right text-sm text-danger">
           {problemMessage(toggle.error)}
@@ -306,6 +327,7 @@ function OthersMenu({
 }
 
 function MoreLikeThis({ trackId }: { trackId: string }) {
+  const { t } = useTranslation()
   const similar = useQuery({
     queryKey: ['similar', trackId],
     queryFn: async () =>
@@ -318,21 +340,25 @@ function MoreLikeThis({ trackId }: { trackId: string }) {
   return (
     <section aria-labelledby="similar-heading" className="mt-10">
       <h2 id="similar-heading" className="text-xl font-semibold">
-        More like this
+        {t('tracks.moreLikeThis')}
       </h2>
       {similar.isPending ? (
         <p className="mt-2" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : similar.isError ? (
         <p className="mt-2 text-danger" role="alert">
           {problemMessage(similar.error)}
         </p>
       ) : tracks.length === 0 ? (
-        <p className="mt-2 text-muted-foreground">No similar tracks yet.</p>
+        <p className="mt-2 text-muted-foreground">{t('tracks.noSimilarTracksYet')}</p>
       ) : (
         <div className="mt-2">
-          <TrackList tracks={tracks} label="More like this" source="recs:more_like_this" />
+          <TrackList
+            tracks={tracks}
+            label={t('tracks.moreLikeThis')}
+            source="recs:more_like_this"
+          />
         </div>
       )}
     </section>

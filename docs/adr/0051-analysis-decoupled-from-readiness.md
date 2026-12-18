@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-05
 - Decided by: user at review (2026-12-05), on the worker's proposal
+- Amended by: [D-090](0090-temporary-originals-and-audio-compression.md) for original retention and re-analysis after a version change
 - Log: [decisions log](../decisions-log.md)
 
 ## Context

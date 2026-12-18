@@ -1,3 +1,5 @@
+import { formatDate } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { listBlockedUsers, listMyReports, unblockUser } from '../api/generated'
 import { Avatar } from '../components/Avatar'
@@ -7,6 +9,7 @@ import { problemMessage } from '../lib/problem'
 import { Section } from './sections'
 
 export function BlockedUsersSection({ userId }: { userId: string }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const blocks = useInfiniteQuery({
     queryKey: ['my-blocks', userId],
@@ -29,37 +32,35 @@ export function BlockedUsersSection({ userId }: { userId: string }) {
   const users = blocks.data?.pages.flatMap((page) => page.items) ?? []
 
   return (
-    <Section title="Blocked users">
+    <Section title={t('safetySections.blockedUsers')}>
       {blocks.isPending ? (
-        <p role="status">Loading blocked users…</p>
+        <p role="status">{t('safetySections.loadingBlockedUsers')}</p>
       ) : blocks.isError ? (
         <FormError message={problemMessage(blocks.error)} />
       ) : users.length === 0 ? (
-        <p>You haven’t blocked anyone.</p>
+        <p>{t('safetySections.youHavenTBlockedAnyone')}</p>
       ) : (
-        <ul className="divide-y divide-border" aria-label="Blocked users">
+        <ul className="divide-y divide-border" aria-label={t('safetySections.blockedUsers')}>
           {users.map((user) => (
             <li className="flex flex-wrap items-center gap-3 py-3" key={user.user_id}>
               <Avatar className="size-9" name={user.display_name} url={user.avatar_url} />
               <div className="min-w-0 flex-1">
                 <p className="font-medium wrap-anywhere">{user.display_name}</p>
                 <p className="text-sm text-muted-foreground">
-                  Since{' '}
-                  <time dateTime={user.blocked_at}>
-                    {new Date(user.blocked_at).toLocaleDateString()}
-                  </time>
+                  {t('safetySections.since')}{' '}
+                  <time dateTime={user.blocked_at}>{formatDate(user.blocked_at)}</time>
                 </p>
               </div>
               <Button
                 type="button"
                 variant="outline"
                 disabled={unblock.isPending}
-                aria-label={`Unblock ${user.display_name}`}
+                aria-label={t('safetySections.unblockUser', { value: user.display_name })}
                 onClick={() => {
                   unblock.mutate(user.user_id)
                 }}
               >
-                Unblock
+                {t('safetySections.unblock')}
               </Button>
             </li>
           ))}
@@ -74,7 +75,7 @@ export function BlockedUsersSection({ userId }: { userId: string }) {
             void blocks.fetchNextPage()
           }}
         >
-          Show more blocked users
+          {t('safetySections.showMoreBlockedUsers')}
         </Button>
       )}
     </Section>
@@ -82,6 +83,7 @@ export function BlockedUsersSection({ userId }: { userId: string }) {
 }
 
 export function MyReportsSection({ userId }: { userId: string }) {
+  const { t } = useTranslation()
   const reports = useInfiniteQuery({
     queryKey: ['my-reports', userId],
     initialPageParam: null as string | null,
@@ -97,33 +99,41 @@ export function MyReportsSection({ userId }: { userId: string }) {
   const items = reports.data?.pages.flatMap((page) => page.items) ?? []
 
   return (
-    <Section title="My reports">
+    <Section title={t('safetySections.myReports')}>
       {reports.isPending ? (
-        <p role="status">Loading reports…</p>
+        <p role="status">{t('safetySections.loadingReports')}</p>
       ) : reports.isError ? (
         <FormError message={problemMessage(reports.error)} />
       ) : items.length === 0 ? (
-        <p>You haven’t filed any reports.</p>
+        <p>{t('safetySections.youHavenTFiledAnyReports')}</p>
       ) : (
-        <ul className="divide-y divide-border" aria-label="My reports">
+        <ul className="divide-y divide-border" aria-label={t('safetySections.myReports')}>
           {items.map((report) => (
             <li className="flex flex-wrap justify-between gap-2 py-3 text-sm" key={report.id}>
               <div>
                 <p className="font-medium wrap-anywhere">
                   <span className="capitalize">
-                    {report.target_type === 'user' ? 'profile' : report.target_type}
+                    {t(
+                      'moderation.' +
+                        (report.target_type === 'user' ? 'profile' : report.target_type),
+                    )}
                   </span>
                   {' · '}
-                  {report.target_label ?? 'Content unavailable'}
+                  {report.target_label ?? t('safetySections.contentUnavailable')}
                 </p>
                 <time className="text-muted-foreground" dateTime={report.submitted_at}>
-                  {new Date(report.submitted_at).toLocaleDateString()}
+                  {formatDate(report.submitted_at)}
                 </time>
               </div>
               <p>
                 {report.state === 'open'
-                  ? 'Open'
-                  : `Resolved · ${report.outcome === 'action_taken' ? 'Action taken' : 'No action'}`}
+                  ? t('safetySections.open')
+                  : t('safetySections.resolved', {
+                      value:
+                        report.outcome === 'action_taken'
+                          ? t('safetySections.actionTaken')
+                          : t('safetySections.noAction'),
+                    })}
               </p>
             </li>
           ))}
@@ -137,7 +147,7 @@ export function MyReportsSection({ userId }: { userId: string }) {
             void reports.fetchNextPage()
           }}
         >
-          Show more reports
+          {t('safetySections.showMoreReports')}
         </Button>
       )}
     </Section>

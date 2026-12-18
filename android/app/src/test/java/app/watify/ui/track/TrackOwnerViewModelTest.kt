@@ -120,7 +120,7 @@ class TrackOwnerViewModelTest {
         for (text in listOf("0", "0.9", "400.5", "401", "-5", "fast", "NaN")) {
             vm.onBpmChange(text)
             vm.save()
-            assertEquals(text, TrackOwnerViewModel.BPM_ERROR, vm.uiState.value.bpmError)
+            assertEquals(text, "Enter a tempo from 1 to 400 BPM.", vm.uiState.value.bpmError)
         }
         assertTrue(tracks.correctCalls.isEmpty())
         assertTrue(vm.uiState.value.isEditing)

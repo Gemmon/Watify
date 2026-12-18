@@ -2108,6 +2108,25 @@
             "title": "Id",
             "type": "string"
           },
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "pl",
+                  "fr",
+                  "de",
+                  "es"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Saved account language, null when unset",
+            "title": "Locale"
+          },
           "role": {
             "enum": [
               "user",
@@ -2131,6 +2150,7 @@
           "email",
           "email_verified",
           "display_name",
+          "locale",
           "bio",
           "avatar_url",
           "avatar_url_expires_at",
@@ -3210,7 +3230,7 @@
         "type": "object"
       },
       "ProfileChanges": {
-        "description": "Fields you send change; fields you leave out stay. `null` clears `bio` and\n`avatar_id`; the display name cannot be cleared.",
+        "description": "Fields you send change; fields you leave out stay. `null` clears `bio` and\n`avatar_id` as well as `locale`; the display name cannot be cleared.",
         "properties": {
           "avatar_id": {
             "anyOf": [
@@ -3248,6 +3268,25 @@
               }
             ],
             "title": "Display Name"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "pl",
+                  "fr",
+                  "de",
+                  "es"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send null to clear the language",
+            "title": "Locale"
           }
         },
         "title": "ProfileChanges",
@@ -3495,6 +3534,25 @@
             "format": "email",
             "title": "Email",
             "type": "string"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "pl",
+                  "fr",
+                  "de",
+                  "es"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Preferred account language",
+            "title": "Locale"
           },
           "password": {
             "description": "A new password: at least 8 characters, with a lowercase letter, an uppercase letter, a digit and a symbol.",
@@ -6787,7 +6845,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Change your display name, bio or avatar",
+        "summary": "Change your display name, bio, avatar or account language",
         "tags": [
           "users"
         ]

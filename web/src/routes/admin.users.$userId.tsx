@@ -1,3 +1,5 @@
+import { dateTimeOptions, formatDate, formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -8,6 +10,7 @@ import type { ActionSpec } from '../admin/actions'
 import { getAdminUser, type AdminUserDetail } from '../api/generated'
 import { Avatar } from '../components/Avatar'
 import { Button } from '../components/ui/button'
+import { trackStatusLabel } from '../upload/my-uploads'
 import { problemMessage } from '../lib/problem'
 
 export const Route = createFileRoute('/admin/users/$userId')({
@@ -25,6 +28,7 @@ function UserPage() {
 }
 
 function UserDetail({ adminId, userId }: { adminId: string; userId: string }) {
+  const { t } = useTranslation()
   const [reportsCursor, setReportsCursor] = useState<string>()
   const [historyCursor, setHistoryCursor] = useState<string>()
   const detail = useQuery({
@@ -48,11 +52,11 @@ function UserDetail({ adminId, userId }: { adminId: string; userId: string }) {
   return (
     <>
       <Link to="/admin/users" className="text-primary underline">
-        User directory
+        {t('adminUsers.userDirectory')}
       </Link>
       {detail.isPending ? (
         <p className="mt-4" role="status">
-          Loading user…
+          {t('adminUsers.loadingUser')}
         </p>
       ) : detail.isError ? (
         <p className="mt-4 text-danger" role="alert">
@@ -67,50 +71,51 @@ function UserDetail({ adminId, userId }: { adminId: string; userId: string }) {
             </div>
             {user.bio && <p className="mt-3 whitespace-pre-wrap wrap-anywhere">{user.bio}</p>}
             <dl className="mt-4 grid max-w-2xl grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt>Email</dt>
+              <dt>{t('common.email')}</dt>
               <dd className="wrap-anywhere">
-                {user.email ?? 'Unavailable'}
-                {user.email && !user.email_verified && ' (unverified)'}
+                {user.email ?? t('adminUsers.unavailable')}
+                {user.email && !user.email_verified && t('adminUsers.unverified')}
               </dd>
-              <dt>Role</dt>
-              <dd>{user.role}</dd>
-              <dt>Status</dt>
+              <dt>{t('adminUsers.role')}</dt>
+              <dd>{t('moderation.' + user.role)}</dd>
+              <dt>{t('common.status')}</dt>
               <dd>
                 {user.banned_until ? (
                   <>
-                    Suspended until <Timestamp value={user.banned_until} />
+                    {t('adminUsers.suspendedUntil')} <Timestamp value={user.banned_until} />
                   </>
                 ) : (
-                  user.status
+                  t('moderation.' + user.status)
                 )}
               </dd>
-              <dt>Uploads</dt>
-              <dd>{user.upload_banned ? 'Banned' : 'Allowed'}</dd>
-              <dt>Upheld strikes</dt>
-              <dd>{user.upheld_strikes}</dd>
-              <dt>Tracks by state</dt>
+              <dt>{t('adminUsers.uploads')}</dt>
+              <dd>{user.upload_banned ? t('adminUsers.banned') : t('adminUsers.allowed')}</dd>
+              <dt>{t('adminUsers.upheldStrikes')}</dt>
+              <dd>{formatNumber(user.upheld_strikes)}</dd>
+              <dt>{t('adminUsers.tracksByState')}</dt>
               <dd>
                 {Object.entries(user.track_counts).map(([state, count]) => (
                   <div key={state}>
-                    {state.replaceAll('_', ' ')} · {count}
+                    {trackStatusLabel(state)} · {formatNumber(count)}
                   </div>
                 ))}
-                {Object.keys(user.track_counts).length === 0 && 'No tracks'}
+                {Object.keys(user.track_counts).length === 0 && t('adminUsers.noTracks')}
               </dd>
             </dl>
             <UserActions user={user} adminId={adminId} />
             <section className="mt-8" aria-labelledby="admin-reports">
               <h2 className="text-xl font-semibold" id="admin-reports">
-                Reports
+                {t('adminUsers.reports')}
               </h2>
               {user.reports.items.length === 0 ? (
-                <p className="mt-2">No reports.</p>
+                <p className="mt-2">{t('adminUsers.noReports')}</p>
               ) : (
                 <ul className="mt-2 divide-y divide-border">
                   {user.reports.items.map((report) => (
                     <li key={report.id} className="py-2 text-sm">
                       <p className="font-medium">
-                        {report.target_type} · {report.reason} · {report.status}
+                        {t('moderation.' + report.target_type)} · {t('moderation.' + report.reason)}{' '}
+                        · {t('moderation.' + report.status)}
                       </p>
                       <p className="text-muted-foreground">
                         <Timestamp value={report.created_at} /> · {report.target_id}
@@ -123,7 +128,7 @@ function UserDetail({ adminId, userId }: { adminId: string; userId: string }) {
                 </ul>
               )}
               <PageButtons
-                label="reports"
+                label={t('adminUsers.reports2')}
                 cursor={reportsCursor}
                 next={user.reports.next_cursor}
                 setCursor={setReportsCursor}
@@ -131,29 +136,34 @@ function UserDetail({ adminId, userId }: { adminId: string; userId: string }) {
             </section>
             <section className="mt-8" aria-labelledby="admin-history">
               <h2 className="text-xl font-semibold" id="admin-history">
-                Moderation history
+                {t('adminUsers.moderationHistory')}
               </h2>
               {user.history.items.length === 0 ? (
-                <p className="mt-2">No moderation actions.</p>
+                <p className="mt-2">{t('adminUsers.noModerationActions')}</p>
               ) : (
                 <ul className="mt-2 divide-y divide-border">
                   {user.history.items.map((action) => (
                     <li key={action.id} className="py-2 text-sm">
                       <p className="font-medium">
-                        {action.action.replaceAll('_', ' ')} · {action.target_type}
+                        {t('moderation.' + action.action, { defaultValue: action.action })} ·{' '}
+                        {t('moderation.' + action.target_type)}
                       </p>
                       <p className="text-muted-foreground">
                         <Timestamp value={action.created_at} /> · {action.target_id}
                       </p>
-                      {action.moderator_id && <p>Moderator {action.moderator_id}</p>}
+                      {action.moderator_id && (
+                        <p>
+                          {t('adminUsers.moderator')} {action.moderator_id}
+                        </p>
+                      )}
                       {action.note && (
                         <p className="whitespace-pre-wrap wrap-anywhere">
-                          Internal note: {action.note}
+                          {t('adminUsers.internalNote')} {action.note}
                         </p>
                       )}
                       {action.reason_for_user && (
                         <p className="whitespace-pre-wrap wrap-anywhere">
-                          Reason shown at log in: {action.reason_for_user}
+                          {t('adminUsers.reasonShownAtLogIn')} {action.reason_for_user}
                         </p>
                       )}
                     </li>
@@ -161,7 +171,7 @@ function UserDetail({ adminId, userId }: { adminId: string; userId: string }) {
                 </ul>
               )}
               <PageButtons
-                label="actions"
+                label={t('adminUsers.actions')}
                 cursor={historyCursor}
                 next={user.history.next_cursor}
                 setCursor={setHistoryCursor}
@@ -175,7 +185,8 @@ function UserDetail({ adminId, userId }: { adminId: string; userId: string }) {
 }
 
 function Timestamp({ value }: { value: string }) {
-  return <time dateTime={value}>{new Date(value).toLocaleString()}</time>
+  useTranslation()
+  return <time dateTime={value}>{formatDate(value, dateTimeOptions)}</time>
 }
 
 function PageButtons({
@@ -189,6 +200,7 @@ function PageButtons({
   next: string | null | undefined
   setCursor: (cursor: string | undefined) => void
 }) {
+  const { t } = useTranslation()
   return (
     <div className="mt-2 flex flex-wrap gap-2">
       {cursor && (
@@ -198,7 +210,7 @@ function PageButtons({
             setCursor(undefined)
           }}
         >
-          Newest {label}
+          {t('adminUsers.newest')} {label}
         </Button>
       )}
       {next && (
@@ -208,7 +220,7 @@ function PageButtons({
             setCursor(next)
           }}
         >
-          Older {label}
+          {t('adminUsers.older')} {label}
         </Button>
       )}
     </div>
@@ -216,6 +228,7 @@ function PageButtons({
 }
 
 function UserActions({ user, adminId }: { user: AdminUserDetail; adminId: string }) {
+  const { t } = useTranslation()
   const [pending, setPending] = useState<Parameters<typeof ConfirmAction>[0]['spec'] | null>(null)
   if (user.status === 'deleted') return null
 
@@ -239,21 +252,41 @@ function UserActions({ user, adminId }: { user: AdminUserDetail; adminId: string
   )
 
   const promoting = user.role === 'user'
-  const roleLabel = promoting ? 'Promote to admin' : 'Demote to user'
+  const roleLabel = promoting ? t('adminUsers.promoteToAdmin') : t('adminUsers.demoteToUser')
   const canRestrict = user.role === 'user' && (user.status === 'active' || user.banned_until)
   return (
-    <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="User actions">
-      {action('warn', 'Warn user', `Record a warning against ${user.display_name}?`)}
+    <div
+      className="mt-5 flex flex-wrap gap-2"
+      role="group"
+      aria-label={t('adminUsers.userActions')}
+    >
+      {action(
+        'warn',
+        t('adminUsers.warnUser'),
+        t('adminUsers.recordAWarningAgainst', { value: user.display_name }),
+      )}
       {canRestrict &&
-        action('suspend', 'Suspend user', `Suspend ${user.display_name} and end their sessions?`)}
+        action(
+          'suspend',
+          t('adminUsers.suspendUser'),
+          t('adminUsers.suspendAndEndTheirSessions', { value: user.display_name }),
+        )}
       {canRestrict &&
-        action('ban', 'Ban user', `Permanently ban ${user.display_name} and end their sessions?`)}
+        action(
+          'ban',
+          t('adminUsers.banUser'),
+          t('adminUsers.permanentlyBanAndEndTheirSessions', { value: user.display_name }),
+        )}
       {user.status === 'banned' &&
-        action('restore', 'Restore account', `Restore access for ${user.display_name}?`)}
+        action(
+          'restore',
+          t('adminUsers.restoreAccount'),
+          t('adminUsers.restoreAccessFor', { value: user.display_name }),
+        )}
       {action(
         'clear_profile',
-        'Clear profile',
-        `Clear the bio and avatar for ${user.display_name}?`,
+        t('adminUsers.clearProfile'),
+        t('adminUsers.clearTheBioAndAvatarFor', { value: user.display_name }),
       )}
       {user.id !== adminId && (!promoting || user.status === 'active') && (
         <Button
@@ -264,7 +297,10 @@ function UserActions({ user, adminId }: { user: AdminUserDetail; adminId: string
               role: promoting ? 'admin' : 'user',
               targetId: user.id,
               label: roleLabel,
-              question: `Change ${user.display_name}’s role to ${promoting ? 'administrator' : 'user'}?`,
+              question: t('adminUsers.changeRoleQuestion', {
+                value: user.display_name,
+                value2: t(promoting ? 'moderation.admin' : 'moderation.user'),
+              }),
             })
           }}
         >

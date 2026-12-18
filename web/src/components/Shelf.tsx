@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useId, type ReactNode } from 'react'
 import type { Track } from '../api/generated'
 import { problemMessage } from '../lib/problem'
@@ -21,6 +22,7 @@ interface Props {
  * when it serves a recommendation shelf (D-058); the client only sends the listen `source`.
  */
 export function Shelf({ title, tracks, loading, error, source, empty }: Props) {
+  const { t } = useTranslation()
   const headingId = useId()
   return (
     <section aria-labelledby={headingId} className="mt-8">
@@ -29,7 +31,7 @@ export function Shelf({ title, tracks, loading, error, source, empty }: Props) {
       </h2>
       {loading ? (
         <p className="mt-2" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : error ? (
         <p className="mt-2 text-danger" role="alert">

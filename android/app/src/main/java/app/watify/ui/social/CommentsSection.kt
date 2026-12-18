@@ -24,19 +24,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.data.social.Comment
 import app.watify.ui.common.ActionButton
 import app.watify.ui.common.COMMENT_MAX
 import app.watify.ui.common.ConfirmDialog
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
-import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatCard
 import app.watify.ui.common.WatIcons
@@ -58,23 +59,23 @@ fun CommentsSection(
     WatCard(modifier) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                "Comments",
+                stringResource(R.string.comments_comments),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() },
             )
             if (state.viewer == null) {
-                SecondaryButton(onClick = viewModel::submit) { Text("Log in to comment") }
+                SecondaryButton(onClick = viewModel::submit) { Text(stringResource(R.string.comments_log_in_to_comment)) }
             } else if (state.draft.target == CommentTarget.NewThread) {
-                DraftForm(state.draft, "Your comment", "Add comment", viewModel)
+                DraftForm(state.draft, stringResource(R.string.comments_your_comment), stringResource(R.string.comments_add_comment), viewModel)
             }
             when {
                 threads.items.isEmpty() && threads.isLoading -> CircularProgressIndicator(Modifier.size(24.dp))
                 threads.items.isEmpty() && threads.error != null -> {
                     ErrorMessage(threads.error)
-                    SecondaryButton(onClick = viewModel::retry) { Text(RETRY) }
+                    SecondaryButton(onClick = viewModel::retry) { Text(stringResource(R.string.common_retry)) }
                 }
                 threads.items.isEmpty() -> Text(
-                    "No comments yet. Be the first.",
+                    stringResource(R.string.comments_no_comments_yet_be_the),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -85,7 +86,7 @@ fun CommentsSection(
             if (threads.items.isNotEmpty() && !threads.endReached) {
                 threads.loadMoreError?.let { ErrorMessage(it) }
                 SecondaryButton(onClick = viewModel::loadMore, enabled = !threads.isLoadingMore) {
-                    Text(if (threads.isLoadingMore) "Loading…" else "Show older comments")
+                    Text(if (threads.isLoadingMore) stringResource(R.string.comments_loading) else stringResource(R.string.comments_show_older_comments))
                 }
             }
         }
@@ -93,9 +94,9 @@ fun CommentsSection(
     if (state.confirmDeleteId != null) {
         val hasReplies = threads.items.any { it.id == state.confirmDeleteId && it.replies.isNotEmpty() }
         ConfirmDialog(
-            title = "Delete this comment?",
-            text = if (hasReplies) "Its replies go with it." else null,
-            confirmLabel = "Delete",
+            title = stringResource(R.string.comments_delete_this_comment),
+            text = if (hasReplies) stringResource(R.string.comments_its_replies_go_with_it) else null,
+            confirmLabel = stringResource(R.string.playlist_delete),
             onConfirm = viewModel::confirmDelete,
             onDismiss = viewModel::cancelDelete,
         )
@@ -126,7 +127,7 @@ private fun Thread(
             }
             val target = state.draft.target
             if (target is CommentTarget.Reply && target.threadId == thread.id) {
-                DraftForm(state.draft, "Reply to ${target.toName}", "Reply", viewModel)
+                DraftForm(state.draft, stringResource(R.string.comments_reply_to, target.toName), stringResource(R.string.comments_reply), viewModel)
             }
         }
     }
@@ -142,11 +143,11 @@ private fun CommentItem(
 ) {
     val draftTarget = state.draft.target
     val menu = buildList {
-        if (state.canEdit(comment)) add(RowMenuItem("Edit", WatIcons.Edit) { viewModel.startEdit(comment) })
+        if (state.canEdit(comment)) add(RowMenuItem(stringResource(R.string.playlist_edit), WatIcons.Edit) { viewModel.startEdit(comment) })
         if (state.canDelete(comment)) {
-            add(RowMenuItem("Delete", WatIcons.Remove, enabled = state.deletingId == null, destructive = true) { viewModel.requestDelete(comment) })
+            add(RowMenuItem(stringResource(R.string.playlist_delete), WatIcons.Remove, enabled = state.deletingId == null, destructive = true) { viewModel.requestDelete(comment) })
         }
-        if (state.canReport(comment)) add(RowMenuItem("Report", WatIcons.Report) { onReport(comment) })
+        if (state.canReport(comment)) add(RowMenuItem(stringResource(R.string.navigation_report), WatIcons.Report) { onReport(comment) })
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -157,25 +158,26 @@ private fun CommentItem(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .clickable(onClickLabel = "Profile: ${comment.authorName}", role = Role.Button) {
+                        .clickable(onClickLabel = stringResource(R.string.track_profile, comment.authorName), role = Role.Button) {
                             onOpenProfile(comment.authorId)
                         }
                         .padding(vertical = 8.dp),
                 )
                 Text(
-                    formatDate(comment.createdAtMillis) + if (comment.isEdited) " · edited" else "",
+                    if (comment.isEdited) stringResource(R.string.comments_edited_date, formatDate(comment.createdAtMillis))
+                    else formatDate(comment.createdAtMillis),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            RowMoreMenu("comment by ${comment.authorName}", menu)
+            RowMoreMenu(stringResource(R.string.comments_comment_by, comment.authorName), menu)
         }
         if (draftTarget is CommentTarget.Edit && draftTarget.commentId == comment.id) {
-            DraftForm(state.draft, "Edit your comment", "Save", viewModel)
+            DraftForm(state.draft, stringResource(R.string.comments_edit_your_comment), stringResource(R.string.playlist_save), viewModel)
         } else {
             Text(comment.content, style = MaterialTheme.typography.bodyMedium)
             if (state.viewer != null) {
-                LinkButton(onClick = { viewModel.startReply(comment) }) { Text("Reply") }
+                LinkButton(onClick = { viewModel.startReply(comment) }) { Text(stringResource(R.string.comments_reply)) }
             }
         }
         state.deleteError?.let { (id, message) -> if (id == comment.id) ErrorMessage(message) }
@@ -193,16 +195,16 @@ private fun DraftForm(draft: CommentDraft, label: String, action: String, viewMo
             enabled = !draft.isSending,
             isError = draft.error != null || length > COMMENT_MAX,
             minLines = 2,
-            supportingText = { Text("$length/$COMMENT_MAX") },
+            supportingText = { Text(stringResource(R.string.common_character_count, length, COMMENT_MAX)) },
             modifier = Modifier.fillMaxWidth(),
         )
         draft.error?.let { ErrorMessage(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionButton(onClick = viewModel::submit, enabled = !draft.isSending) {
-                Text(if (draft.isSending) "Sending…" else action)
+                Text(if (draft.isSending) stringResource(R.string.common_sending) else action)
             }
             if (draft.target != CommentTarget.NewThread) {
-                LinkButton(onClick = viewModel::cancelDraft, enabled = !draft.isSending) { Text("Cancel") }
+                LinkButton(onClick = viewModel::cancelDraft, enabled = !draft.isSending) { Text(stringResource(R.string.common_cancel)) }
             }
         }
     }

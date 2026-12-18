@@ -15,9 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.watify.R
 import app.watify.data.tracks.Visibility
 
 /** A short status in a pill, such as "Removed". */
@@ -48,7 +51,7 @@ fun VisibilityChooser(
     enabled: Boolean = true,
 ) {
     Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Visibility", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.common_visibility), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
         Visibility.entries.forEach { option ->
             Row(
                 Modifier
@@ -76,3 +79,11 @@ fun VisibilityChooser(
         }
     }
 }
+
+@Composable
+fun tracksLabel(count: Int): String = pluralStringResource(R.plurals.common_track_count, count, count)
+
+/** Public or private, in the words of the visibility chooser. */
+@Composable
+fun visibilityLabel(visibility: Visibility): String =
+    stringResource(if (visibility == Visibility.Public) R.string.common_public else R.string.common_private)

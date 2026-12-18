@@ -42,6 +42,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param emailVerified
  * @param hasPassword False for an account that signed up through Google and has not set a password; password-confirmed actions then need 'forgot password' first
  * @param id
+ * @param locale Saved account language, null when unset
  * @param role
  * @param termsAccepted Whether the current terms version is accepted
  * @param uploadBanned
@@ -79,6 +80,10 @@ data class Me (
     @Contextual @SerialName(value = "id")
     val id: java.util.UUID,
 
+    /* Saved account language, null when unset */
+    @SerialName(value = "locale")
+    val locale: Me.Locale?,
+
     @SerialName(value = "role")
     val role: Me.Role,
 
@@ -91,6 +96,19 @@ data class Me (
 
 ) {
 
+    /**
+     * Saved account language, null when unset
+     *
+     * Values: EN,PL,FR,DE,ES
+     */
+    @Serializable
+    enum class Locale(val value: kotlin.String) {
+        @SerialName(value = "en") EN("en"),
+        @SerialName(value = "pl") PL("pl"),
+        @SerialName(value = "fr") FR("fr"),
+        @SerialName(value = "de") DE("de"),
+        @SerialName(value = "es") ES("es");
+    }
     /**
      * Values: USER,ADMIN
      */

@@ -18,6 +18,7 @@ data class User(
     val displayName: String,
     val isAdmin: Boolean = false,
     val termsAccepted: Boolean = true,
+    val locale: String? = null,
 )
 
 /** [user] is null between storing a new pair and the first `GET /me` (S10). */

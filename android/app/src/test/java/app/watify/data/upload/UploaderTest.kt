@@ -1,5 +1,6 @@
 package app.watify.data.upload
 
+import app.watify.ui.testing.testString
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.core.Clock
@@ -45,7 +46,7 @@ class UploaderTest {
     private val server = UploadServer()
     private val store = MemoryJobStore()
     private val storage = ScriptedStorage()
-    private val translator = ProblemTranslator()
+    private val translator = ProblemTranslator { id, args -> testString(id, *args) }
 
     /** Steps in the order they were made, from the server, the storage and the status reads. */
     private val steps = CopyOnWriteArrayList<String>()
@@ -209,7 +210,7 @@ class UploaderTest {
         store.put(job())
         assertEquals(Uploader.Outcome.Finished, uploader().run("job1"))
         assertEquals(UploadStage.Failed, store.get("job1")?.stage)
-        assertEquals(ProblemTranslator.BY_TYPE["upload-quota-exceeded"], store.get("job1")?.message)
+        assertEquals(testString(ProblemTranslator.BY_TYPE.getValue("upload-quota-exceeded")), store.get("job1")?.message)
     }
 
     @Test
@@ -218,7 +219,7 @@ class UploaderTest {
         store.put(job())
         assertEquals(Uploader.Outcome.Finished, uploader().run("job1"))
         assertEquals(UploadStage.Failed, store.get("job1")?.stage)
-        assertEquals(ProblemTranslator.BY_TYPE["upload-not-audio"], store.get("job1")?.message)
+        assertEquals(testString(ProblemTranslator.BY_TYPE.getValue("upload-not-audio")), store.get("job1")?.message)
     }
 
     @Test
@@ -303,7 +304,7 @@ class UploaderTest {
         store.put(job())
         assertEquals(Uploader.Outcome.Finished, uploader(files = UploadFiles { null }).run("job1"))
         assertEquals(UploadStage.Failed, store.get("job1")?.stage)
-        assertEquals(Uploader.UNREADABLE, store.get("job1")?.message)
+        assertEquals("The file cannot be read any more. Pick it again.", store.get("job1")?.message)
     }
 
     @Test

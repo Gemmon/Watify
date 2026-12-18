@@ -15,24 +15,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.watify.R
 import app.watify.data.playlists.PlaylistVisibility
 
 // Who may open a playlist (D-087), in the words the web uses too.
 
-fun playlistVisibilityLabel(visibility: PlaylistVisibility): String = when (visibility) {
-    PlaylistVisibility.Public -> "Public"
-    PlaylistVisibility.Unlisted -> "Link only"
-    PlaylistVisibility.Private -> PRIVATE_BADGE
-}
+@Composable
+fun playlistVisibilityLabel(visibility: PlaylistVisibility): String = stringResource(
+    when (visibility) {
+        PlaylistVisibility.Public -> R.string.common_public
+        PlaylistVisibility.Unlisted -> R.string.playlist_visibility_unlisted
+        PlaylistVisibility.Private -> R.string.common_private
+    },
+)
 
-fun playlistVisibilityHint(visibility: PlaylistVisibility): String = when (visibility) {
-    PlaylistVisibility.Public -> "On your profile; anyone can open it."
-    PlaylistVisibility.Unlisted -> "Not on your profile; anyone with the link can open it."
-    PlaylistVisibility.Private -> "Only you can open it."
-}
+@Composable
+fun playlistVisibilityHint(visibility: PlaylistVisibility): String = stringResource(
+    when (visibility) {
+        PlaylistVisibility.Public -> R.string.playlist_visibility_public_hint
+        PlaylistVisibility.Unlisted -> R.string.playlist_visibility_unlisted_hint
+        PlaylistVisibility.Private -> R.string.playlist_visibility_private_hint
+    },
+)
 
 /** The three levels, each with what it means. */
 @Composable
@@ -43,7 +51,7 @@ fun PlaylistVisibilityChooser(
     enabled: Boolean = true,
 ) {
     Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Who can open it", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.playlist_visibility_who_can_open), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
         PlaylistVisibility.entries.forEach { option ->
             val isSelected = option == selected
             Row(

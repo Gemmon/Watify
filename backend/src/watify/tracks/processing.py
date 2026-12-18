@@ -30,7 +30,6 @@ tracks again.
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import timedelta
 from typing import Final, Literal, Protocol
 from uuid import UUID
 
@@ -53,9 +52,6 @@ from watify.tracks.service import (
 
 logger = structlog.stdlib.get_logger("watify.tracks")
 
-# Originals are deleted this long after their analysis ends (D-016; D-051: the analysis
-# job reads the original), by the periodic `tracks.delete_expired_originals` job.
-KEEP_ORIGINAL_FOR: Final = timedelta(days=7)
 FAILED_REASON: Final = "processing_error"
 
 
@@ -77,6 +73,7 @@ class StoredFile:
     variant: str | None = None  # cover size, "512" or "256"
     size_bytes: int | None = None
     sha256: str | None = None
+    bit_rate: int | None = None  # target encoder rate in bits/s, for streams
 
 
 @dataclass(frozen=True)
@@ -217,11 +214,11 @@ _ORIGINAL_DONE = text(
 ).bindparams(bindparam("fingerprint", type_=ARRAY(Integer)))
 
 _UPSERT_FILE = text(
-    "INSERT INTO track_files (track_id, kind, variant, storage_key, size_bytes, sha256) "
-    "VALUES (:id, :kind, :variant, :key, :size, :sha256) "
+    "INSERT INTO track_files (track_id, kind, variant, storage_key, size_bytes, sha256, bit_rate) "
+    "VALUES (:id, :kind, :variant, :key, :size, :sha256, :bit_rate) "
     "ON CONFLICT ON CONSTRAINT track_files_track_id_kind_variant_key DO UPDATE SET "
     "storage_key = excluded.storage_key, size_bytes = excluded.size_bytes, "
-    "sha256 = excluded.sha256, object_deleted_at = NULL"
+    "sha256 = excluded.sha256, bit_rate = excluded.bit_rate, object_deleted_at = NULL"
 )
 
 
@@ -245,6 +242,7 @@ async def _record_ready(session: AsyncSession, track_id: UUID, ready: Ready) -> 
                 "key": stored.storage_key,
                 "size": stored.size_bytes,
                 "sha256": stored.sha256,
+                "bit_rate": stored.bit_rate,
             },
         )
     await session.execute(

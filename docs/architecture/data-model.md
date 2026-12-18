@@ -84,6 +84,7 @@ erDiagram
 | email_verified_at | timestamptz | yes | Set by `/auth/verify` |
 | password_hash | text | yes | argon2id (D-022); null for Google-only accounts |
 | display_name | text | no | Shown as artist name; trigram-indexed; part of the search document |
+| locale | text | yes | Account language. Allowed values are `en`, `pl`, `fr`, `de` and `es` (0020, D-091). |
 | bio | text | yes | Profile field (plan.md § 6) |
 | avatar_key | text | yes | Storage key of the avatar |
 | role | text | no | `user` (default) or `admin`; admin gates `/admin/*` (#26) and is set by the admin role endpoint or `python -m watify.admin promote <email>`, both audit-logged (D-083) |
@@ -229,12 +230,13 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 | track_id | uuid | no | FK `tracks`, ON DELETE CASCADE |
 | kind | text | no | `original`, `stream`, `cover` or `peaks` |
 | variant | text | yes | Cover size `512` or `256`; null for the other kinds |
-| storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4); cleared when the object is deleted (originals after 7 days). The `original` row is created with the draft (#9); the uploaded cover `cover-original` gets no row: the worker turns it into the two `cover` rows and deletes it (#10) |
+| storage_key | text | yes | `tracks/{track_id}/original`, `stream.m4a`, `peaks.json`, `cover-{size}.webp` (plan.md § 4). Cleared when the object is deleted. The `original` row is created with the draft (#9). The worker turns the uploaded `cover-original` into two `cover` rows and deletes the upload (#10). |
 | size_bytes | bigint | yes | Set after the HEAD check at `complete` (D-017); not negative |
+| bit_rate | integer | yes | AAC encoder target in bits per second on new `stream` rows (128000 or 160000, D-090, migration 0019). Older rows and other file kinds have null. |
 | sha256 | text | yes | Lower-case hex SHA-256 of the file; no longer a duplicate key since D-062, and null on new `original` rows since D-081 |
 | fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis; never written since D-062 (no duplicate check) |
 | object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays with `sha256` |
-| delete_after | timestamptz | yes | Originals: 7 days after the analysis job ends, done or failed (D-016, D-051), since it reads the original; the periodic `tracks.delete_expired_originals` job then deletes the object (#10) |
+| delete_after | timestamptz | yes | Starts when analysis ends. Success sets one hour. Terminal failure sets seven days if unset. A later success takes the earlier of the existing deadline and one hour from success. The worker sweeps expired originals each time it starts, in the background once it serves wakes. `tracks.delete_expired_originals` is the daily backstop (D-090). |
 | created_at | timestamptz | no | |
 | loudness_lufs | real | yes | Only on the `original` row: integrated loudness of the whole original (pass 1, LUFS), stored when the track becomes ready; the analysis job records it in `track_analysis.loudness_lufs` (D-045, D-051, 0007) |
 
@@ -632,7 +634,7 @@ Running workers and their heartbeats (every 10 s).
 | Moderator removes a track, comment or playlist | Status `removed` or `removed_at` set; restorable; hidden by the visibility helper | plan.md § 10, #26 |
 | Moderator clears a profile | `bio` and `avatar_key` set to null, avatar object deleted, `profile_cleared_at` set, action in `audit_log` | plan.md § 10, #26 |
 | Listen events turn 180 days old | Rolled up into `listen_daily`, then deleted | plan.md § 7, #18 |
-| Track processing succeeds | `original` object deleted after 7 days; its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set, without a duplicate check (D-062) | D-016, D-062, #10 |
+| Track analysis succeeds or exhausts retries | `original` object expires after one hour on success or seven days on terminal failure. Its `track_files` row stays with `storage_key` cleared and `object_deleted_at` set. | D-016, D-051, D-090 |
 | Draft whose file never arrived | Draft row and objects removed after 24 hours by the periodic job `tracks.delete_stale_drafts`, which first finishes drafts whose file did arrive | #9, D-037, D-074 |
 | Owner discards a draft | Draft row and objects deleted at once; a `discarded_uploads` row stays for a day, then the prefix is deleted once more | D-075 |
 | Upload rejected (at `complete` or by the worker) | Every object of the track deleted; status `rejected`; the `original` row stays with `storage_key` cleared and `object_deleted_at` set, other file rows deleted | #9, D-037 |

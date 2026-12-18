@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { AnalysisStatus } from '../api/generated'
 
 /**
@@ -13,10 +14,11 @@ export function AnalysisNote({
   analysing: boolean
   gaveUp?: boolean
 }) {
+  const { t } = useTranslation()
   if (status === 'failed') {
     return (
       <p className="text-sm text-muted-foreground" data-testid="analysis-failed">
-        BPM, key and genre could not be detected for this track.
+        {t('analysisNote.bpmKeyAndGenreCouldNotBe')}
       </p>
     )
   }
@@ -24,8 +26,8 @@ export function AnalysisNote({
   return (
     <p role="status" aria-live="polite" className="text-sm" data-testid="analysis-pending">
       {gaveUp
-        ? 'Analysis is taking longer than usual. BPM, key and genre appear on the track page when it is done.'
-        : 'Analysing… BPM, key and genre appear here when the analysis is done.'}
+        ? t('analysisNote.analysisIsTakingLongerThanUsualBpm')
+        : t('analysisNote.analysingBpmKeyAndGenreAppearHere')}
     </p>
   )
 }

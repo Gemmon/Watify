@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { updateTrack, type Track, type TrackChanges, type Visibility } from '../api/generated'
@@ -13,9 +14,11 @@ import { useCanEditTrack } from './can-edit'
 import { problemType } from './manager'
 import { myTracksKey, trackEditError } from './my-uploads'
 import { canChangeCover, CoverError, sendCoverChange, type CoverChange } from './track-manage'
+import { CorrectionForm } from './corrections'
 import { CoverEditor } from './TrackManage'
 
 export function TrackEditButton({ track }: { track: Track }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const canEdit = useCanEditTrack(track)
   if (!canEdit && !open) return null
@@ -31,7 +34,7 @@ export function TrackEditButton({ track }: { track: Track }) {
             setOpen(true)
           }}
         >
-          Edit
+          {t('common.edit')}
         </Button>
       )}
       {open && (
@@ -47,6 +50,7 @@ export function TrackEditButton({ track }: { track: Track }) {
 }
 
 export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () => void }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const id = useId()
   const [original] = useState(track)
@@ -85,7 +89,7 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
   })
 
   return (
-    <Dialog title="Edit track" onClose={cancel}>
+    <Dialog title={t('trackEditButton.editTrack')} onClose={cancel}>
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -117,7 +121,7 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
             />
           )}
           <Field
-            label="Title"
+            label={t('common.title')}
             value={title}
             required
             maxLength={200}
@@ -126,7 +130,7 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
             }}
           />
           <div>
-            <Label htmlFor={`${id}-description`}>Description</Label>
+            <Label htmlFor={`${id}-description`}>{t('trackEditButton.description')}</Label>
             <Textarea
               id={`${id}-description`}
               value={description}
@@ -138,11 +142,11 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
             />
           </div>
           <fieldset className="space-y-2">
-            <legend>Tags</legend>
+            <legend>{t('trackEditButton.tags')}</legend>
             {tags.map((tag, index) => (
               <Field
                 key={index}
-                label={`Tag ${String(index + 1)}`}
+                label={t('trackEditButton.tag', { value: String(index + 1) })}
                 value={tag}
                 maxLength={40}
                 onChange={(event) => {
@@ -158,12 +162,12 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
                   setTags([...tags, ''])
                 }}
               >
-                Add tag
+                {t('trackEditButton.addTag')}
               </Button>
             )}
           </fieldset>
           <div>
-            <Label htmlFor={`${id}-visibility`}>Visibility</Label>
+            <Label htmlFor={`${id}-visibility`}>{t('common.visibility')}</Label>
             <Select
               id={`${id}-visibility`}
               value={visibility}
@@ -171,8 +175,8 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
                 setVisibility(event.target.value as Visibility)
               }}
             >
-              <option value="public">Public</option>
-              <option value="private">Private</option>
+              <option value="public">{t('common.public')}</option>
+              <option value="private">{t('common.private')}</option>
             </Select>
           </div>
         </fieldset>
@@ -194,13 +198,24 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
             type="submit"
             disabled={!title.trim() || save.isPending || problemType(save.error, 'upload-banned')}
           >
-            {save.isPending ? 'Saving…' : 'Save changes'}
+            {save.isPending ? t('common.saving') : t('trackEditButton.saveChanges')}
           </Button>
           <Button type="button" variant="outline" onClick={cancel}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         </div>
       </form>
+      {/* Its own form (forms cannot nest), saved on its own: the genre, style and BPM the
+          analysis found, corrected by the owner (D-055). */}
+      {canChangeCover(track.status) && (
+        <CorrectionForm
+          track={track}
+          onChanged={(updated) => {
+            queryClient.setQueryData(['track', track.id], updated)
+            void queryClient.invalidateQueries({ queryKey: myTracksKey(track.owner_id) })
+          }}
+        />
+      )}
     </Dialog>
   )
 }

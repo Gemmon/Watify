@@ -1,5 +1,6 @@
 package app.watify.live
 
+import app.watify.ui.testing.testString
 import app.watify.core.ApiResult
 import app.watify.core.SystemClock
 import app.watify.core.error.ProblemTranslator
@@ -57,7 +58,7 @@ class LiveClient(files: UploadFiles = UploadFiles { null }) {
     private val put = OkHttpStoragePut(network.storageClient)
     val profile = DefaultProfileRepository(api, store, network.refresher, account, names, put)
     val jobs = MemoryJobStore()
-    val uploader = Uploader(api, tracks, jobs, put, files, ProblemTranslator(), SystemClock)
+    val uploader = Uploader(api, tracks, jobs, put, files, ProblemTranslator { id, args -> testString(id, *args) }, SystemClock)
     fun listenSender(store: app.watify.data.listens.ListenStore) = ListenSender(api.engagement, store)
 
     /** Does what the web page behind the link in the email does. */

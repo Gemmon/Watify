@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState, type SubmitEvent } from 'react'
@@ -9,6 +10,7 @@ import { problemMessage } from '../lib/problem'
 export const Route = createFileRoute('/forgot-password')({ component: ForgotPassword })
 
 function ForgotPassword() {
+  const { t } = useTranslation()
   const [email, setEmail] = useState('')
   const send = useMutation({
     mutationFn: async () => forgotPassword({ body: { email }, throwOnError: true }),
@@ -21,10 +23,11 @@ function ForgotPassword() {
 
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="text-3xl font-bold">Forgot your password?</h1>
+      <h1 className="text-3xl font-bold">{t('common.forgotYourPassword')}</h1>
       {send.isSuccess ? (
         <p className="mt-4" role="status">
-          If an account uses {email}, an email with a link to choose a new password is on its way.
+          {t('forgotPassword.ifAnAccountUses')} {email}
+          {t('forgotPassword.anEmailWithALinkToChoose')}
         </p>
       ) : (
         <form
@@ -32,7 +35,7 @@ function ForgotPassword() {
           className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-5"
         >
           <Field
-            label="Email"
+            label={t('common.email')}
             type="email"
             autoComplete="email"
             required
@@ -43,13 +46,13 @@ function ForgotPassword() {
           />
           <FormError message={send.isError ? problemMessage(send.error) : null} />
           <Button type="submit" className="w-full" disabled={send.isPending}>
-            {send.isPending ? 'Sending…' : 'Send reset link'}
+            {send.isPending ? t('common.sending') : t('forgotPassword.sendResetLink')}
           </Button>
         </form>
       )}
       <p className="mt-6 text-sm">
         <Link to="/login" className="text-primary underline">
-          Back to log in
+          {t('forgotPassword.backToLogIn')}
         </Link>
       </p>
     </div>

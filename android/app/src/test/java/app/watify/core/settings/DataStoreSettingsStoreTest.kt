@@ -1,5 +1,6 @@
 package app.watify.core.settings
 
+import app.watify.ui.testing.testString
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -62,9 +63,9 @@ class DataStoreSettingsStoreTest {
     @Test
     fun `TH1 opcje motywu i ich etykiety`() {
         assertEquals(listOf(ThemeChoice.Light, ThemeChoice.Dark, ThemeChoice.System), THEME_OPTIONS)
-        assertEquals("Light", themeLabel(ThemeChoice.Light))
-        assertEquals("Dark", themeLabel(ThemeChoice.Dark))
-        assertEquals("System", themeLabel(ThemeChoice.System))
+        assertEquals("Light", testString(themeLabel(ThemeChoice.Light)))
+        assertEquals("Dark", testString(themeLabel(ThemeChoice.Dark)))
+        assertEquals("System", testString(themeLabel(ThemeChoice.System)))
     }
 
     @Test

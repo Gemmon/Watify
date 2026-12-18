@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.BuildConfig
+import app.watify.R
 import app.watify.data.playlists.Playlist
 import app.watify.data.playlists.PlaylistEntry
 import app.watify.data.playlists.PlaylistVisibility
@@ -134,7 +136,7 @@ fun PlaylistScreen(
             TopAppBar(
                 title = {
                     Text(
-                        playlist?.title.takeUnless { state.notFound } ?: "Playlist",
+                        playlist?.title.takeUnless { state.notFound } ?: stringResource(R.string.playlist_playlist),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -142,7 +144,7 @@ fun PlaylistScreen(
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     if (onReport != null && playlist != null && !state.isOwner) {
-                        RowMoreMenu("this playlist", listOf(RowMenuItem("Report", WatIcons.Report, onClick = onReport)))
+                        RowMoreMenu(stringResource(R.string.playlist_this_playlist), listOf(RowMenuItem(stringResource(R.string.navigation_report), WatIcons.Report, onClick = onReport)))
                     }
                 },
             )
@@ -150,7 +152,7 @@ fun PlaylistScreen(
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
         when {
-            state.notFound -> CenteredMessage("This playlist does not exist.", modifier, "Go back", onBack)
+            state.notFound -> CenteredMessage(stringResource(R.string.playlist_this_playlist_does_not_exist), modifier, stringResource(R.string.playlist_go_back), onBack)
             playlist == null && state.error != null ->
                 ErrorScreen(state.error.orEmpty(), onRetry = viewModel::retry, modifier = modifier)
             playlist == null -> LoadingBox(modifier)
@@ -173,9 +175,9 @@ fun PlaylistScreen(
     }
     if (state.confirmDelete && playlist != null) {
         ConfirmDialog(
-            title = "Delete this playlist?",
-            text = "“${playlist.title}” will be gone for good. Its tracks stay.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.playlist_delete_this_playlist),
+            text = stringResource(R.string.playlist, playlist.title),
+            confirmLabel = stringResource(R.string.playlist_delete),
             onConfirm = viewModel::confirmDelete,
             onDismiss = viewModel::cancelDelete,
         )
@@ -234,7 +236,7 @@ private fun PlaylistContent(
             item(key = "manage") {
                 Box(Modifier.padding(bottom = 8.dp)) {
                     when {
-                        playlist.isRemoved -> ErrorMessage("A moderator removed this playlist. Others cannot see it and it cannot be changed.")
+                        playlist.isRemoved -> ErrorMessage(stringResource(R.string.playlist_a_moderator_removed_this_playlist))
                         state.isEditing -> EditForm(state, viewModel)
                         else -> ManageActions(state, panelOpen, viewModel)
                     }
@@ -248,7 +250,7 @@ private fun PlaylistContent(
         if (entries.isEmpty()) {
             item(key = "empty") {
                 CenteredMessage(
-                    if (playlist.trackCount > 0) "None of its tracks is available to you." else "This playlist is empty.",
+                    if (playlist.trackCount > 0) stringResource(R.string.playlist_none_of_its_tracks_is) else stringResource(R.string.playlist_this_playlist_is_empty),
                     Modifier.fillMaxWidth(),
                     icon = WatIcons.Music,
                 )
@@ -293,7 +295,7 @@ private fun PlaylistContent(
                                 },
                             ),
                         ) {
-                            Icon(WatIcons.Grip, contentDescription = "Drag ${entry.track.title} to another place")
+                            Icon(WatIcons.Grip, contentDescription = stringResource(R.string.playlist_drag_track, entry.track.title))
                         }
                     }
                 } else {
@@ -307,6 +309,7 @@ private fun PlaylistContent(
 
 private fun entryKey(entry: PlaylistEntry) = "entry-${entry.position}"
 
+@Composable
 private fun entryActions(
     entry: PlaylistEntry,
     index: Int,
@@ -314,13 +317,13 @@ private fun entryActions(
     isBusy: Boolean,
     viewModel: PlaylistViewModel,
 ): List<RowMenuItem> = listOf(
-    RowMenuItem("Move up", Icons.Filled.KeyboardArrowUp, enabled = !isBusy && index > 0, dividerBefore = true) {
+    RowMenuItem(stringResource(R.string.playlist_move_up), Icons.Filled.KeyboardArrowUp, enabled = !isBusy && index > 0, dividerBefore = true) {
         viewModel.moveUp(entry.position)
     },
-    RowMenuItem("Move down", Icons.Filled.KeyboardArrowDown, enabled = !isBusy && index < lastIndex) {
+    RowMenuItem(stringResource(R.string.playlist_move_down), Icons.Filled.KeyboardArrowDown, enabled = !isBusy && index < lastIndex) {
         viewModel.moveDown(entry.position)
     },
-    RowMenuItem("Remove from playlist", Icons.Filled.Close, enabled = !isBusy) { viewModel.remove(entry.position) },
+    RowMenuItem(stringResource(R.string.playlist_remove_from_playlist), Icons.Filled.Close, enabled = !isBusy) { viewModel.remove(entry.position) },
 )
 
 /**
@@ -353,6 +356,7 @@ private fun PlaylistHeader(
 ) {
     val color = leadColor(leadTrackId, playlist.id)
     val context = LocalContext.current
+    val shareTitle = stringResource(R.string.playlist_share)
     Column(
         Modifier
             .padding(bottom = 8.dp)
@@ -376,8 +380,8 @@ private fun PlaylistHeader(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.entries.isNotEmpty()) PlayAllButton(isPlaying = playback == true, onClick = onPlay)
             if (playlist.visibility != PlaylistVisibility.Private && !playlist.isRemoved) {
-                IconButton(onClick = { context.startActivity(shareIntent(playlist)) }) {
-                    Icon(Icons.Filled.Share, contentDescription = "Share playlist")
+                IconButton(onClick = { context.startActivity(shareIntent(playlist, shareTitle)) }) {
+                    Icon(Icons.Filled.Share, contentDescription = shareTitle)
                 }
             }
         }
@@ -400,7 +404,7 @@ private fun PlaylistFacts(
             modifier = Modifier.semantics { heading() },
         )
         if (state.ownerName.isNotEmpty()) {
-            AuthorLink("By ${state.ownerName}", state.ownerName, playlist.ownerId, onOpenProfile)
+            AuthorLink(stringResource(R.string.playlist_by, state.ownerName), state.ownerName, playlist.ownerId, onOpenProfile)
         }
         Text(tracksLabel(playlist.trackCount), style = MaterialTheme.typography.bodySmall, color = colors.secondary)
         if (playlist.visibility != PlaylistVisibility.Public) {
@@ -434,26 +438,26 @@ private fun PlayAllButton(isPlaying: Boolean, onClick: () -> Unit) {
     ) {
         Icon(
             if (isPlaying) WatIcons.Pause else WatIcons.Play,
-            contentDescription = if (isPlaying) "Pause" else "Play all",
+            contentDescription = stringResource(if (isPlaying) R.string.player_pause else R.string.playlist_play_all),
             modifier = Modifier.size(28.dp),
         )
     }
 }
 
 /** The system's share sheet with the playlist's web address, which opens the app where it is installed. */
-private fun shareIntent(playlist: Playlist): Intent = Intent.createChooser(
+private fun shareIntent(playlist: Playlist, chooserTitle: String): Intent = Intent.createChooser(
     Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, playlist.title)
         putExtra(Intent.EXTRA_TEXT, playlistLink(playlist.id, BuildConfig.WEB_BASE_URL))
     },
-    "Share playlist",
+    chooserTitle,
 )
 
 /** A name that leads to a profile. */
 @Composable
 internal fun AuthorLink(text: String, name: String, userId: String, onOpenProfile: (String) -> Unit) {
-    val label = "Profile: $name"
+    val label = stringResource(R.string.track_profile, name)
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
@@ -478,14 +482,14 @@ private fun ManageActions(state: PlaylistUiState, panelOpen: Boolean, viewModel:
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (!panelOpen) {
-                SecondaryButton(onClick = viewModel::openAddTracks, enabled = !state.isDeleting) { Text("Add tracks") }
+                SecondaryButton(onClick = viewModel::openAddTracks, enabled = !state.isDeleting) { Text(stringResource(R.string.playlist_add_tracks)) }
             }
-            SecondaryButton(onClick = viewModel::startEdit, enabled = !state.isDeleting) { Text("Edit") }
+            SecondaryButton(onClick = viewModel::startEdit, enabled = !state.isDeleting) { Text(stringResource(R.string.playlist_edit)) }
             SecondaryButton(
                 onClick = viewModel::requestDelete,
                 enabled = !state.isDeleting,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(if (state.isDeleting) "Deleting…" else "Delete") }
+            ) { Text(if (state.isDeleting) stringResource(R.string.playlist_deleting) else stringResource(R.string.playlist_delete)) }
         }
         state.deleteError?.let { ErrorMessage(it) }
     }
@@ -506,9 +510,9 @@ private fun EditForm(state: PlaylistUiState, viewModel: PlaylistViewModel) {
             state.saveError?.let { ErrorMessage(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ActionButton(onClick = viewModel::save, enabled = !state.isSaving) {
-                    Text(if (state.isSaving) "Saving…" else "Save")
+                    Text(if (state.isSaving) stringResource(R.string.common_saving) else stringResource(R.string.playlist_save))
                 }
-                SecondaryButton(onClick = viewModel::cancelEdit, enabled = !state.isSaving) { Text("Cancel") }
+                SecondaryButton(onClick = viewModel::cancelEdit, enabled = !state.isSaving) { Text(stringResource(R.string.common_cancel)) }
             }
         }
     }
@@ -545,7 +549,7 @@ private fun EntryRow(
         if (!isFirst && !isDragging) HorizontalDivider(color = colors.outlineVariant)
         Row(
             Modifier
-                .clickable(onClickLabel = rowTapLabel(isCurrent), onClick = onTap)
+                .clickable(onClickLabel = stringResource(rowTapLabel(isCurrent)), onClick = onTap)
                 .playingState(isCurrent, isPlaying)
                 .fillMaxWidth()
                 .rowCustomActions(menuItems)
@@ -554,7 +558,7 @@ private fun EntryRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                "$number.",
+                stringResource(R.string.playlist_position, number),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR_NUMS),
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.End,

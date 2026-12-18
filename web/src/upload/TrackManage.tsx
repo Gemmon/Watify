@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { discardTrackUpload, type Track } from '../api/generated'
 import { Cover } from '../components/Cover'
 import { FormError } from '../components/form'
@@ -26,6 +27,7 @@ export function CoverEditor({
   onChange: (change: CoverChange | null) => void
   disabled?: boolean
 }) {
+  const { t } = useTranslation()
   const inputId = useId()
   const [problem, setProblem] = useState<string | null>(null)
   const preview = change?.kind === 'replace' ? change.preview : null
@@ -35,7 +37,7 @@ export function CoverEditor({
   return (
     <section aria-labelledby={`${inputId}-heading`} className="space-y-2">
       <h3 id={`${inputId}-heading`} className="font-medium">
-        Cover
+        {t('trackManage.cover')}
       </h3>
       <div className="flex items-center gap-4">
         {preview ? (
@@ -52,7 +54,7 @@ export function CoverEditor({
             htmlFor={inputId}
             className="inline-flex cursor-pointer items-center rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
           >
-            {hasCover ? 'Change cover' : 'Add cover'}
+            {hasCover ? t('trackManage.changeCover') : t('trackManage.addCover')}
             <input
               id={inputId}
               type="file"
@@ -81,7 +83,7 @@ export function CoverEditor({
                 onChange({ kind: 'remove' })
               }}
             >
-              Remove cover
+              {t('trackManage.removeCover')}
             </Button>
           )}
           {change && (
@@ -94,7 +96,7 @@ export function CoverEditor({
                 onChange(null)
               }}
             >
-              Keep the current cover
+              {t('trackManage.keepCurrentCover')}
             </Button>
           )}
         </div>
@@ -102,13 +104,13 @@ export function CoverEditor({
       {change && (
         <p className="text-sm text-muted-foreground">
           {change.kind === 'remove'
-            ? 'The cover goes when you save.'
-            : 'The new cover is used when you save.'}
+            ? t('trackManage.coverGoesOnSave')
+            : t('trackManage.newCoverOnSave')}
         </p>
       )}
       {track.cover_processing && (
         <p role="status" className="text-sm text-muted-foreground">
-          Preparing the new cover…
+          {t('trackManage.preparingNewCover')}
         </p>
       )}
       <FormError message={problem} />
@@ -118,6 +120,7 @@ export function CoverEditor({
 
 /** "Delete track" from the track menu: asks first, then deletes and goes to My uploads (D-088). */
 export function DeleteTrackDialog({ track, onClose }: { track: Track; onClose: () => void }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const remove = useMutation({
@@ -133,8 +136,8 @@ export function DeleteTrackDialog({ track, onClose }: { track: Track; onClose: (
     },
   })
   return (
-    <Dialog title={`Delete “${track.title}”?`} onClose={onClose}>
-      <p>Its likes, comments and places in playlists go too. This cannot be undone.</p>
+    <Dialog title={t('trackManage.deleteTitle', { title: track.title })} onClose={onClose}>
+      <p>{t('trackManage.deleteWarning')}</p>
       <FormError message={remove.isError ? problemMessage(remove.error) : null} />
       <div className="flex gap-2">
         <Button
@@ -145,10 +148,10 @@ export function DeleteTrackDialog({ track, onClose }: { track: Track; onClose: (
             remove.mutate()
           }}
         >
-          {remove.isPending ? 'Deleting…' : 'Delete for good'}
+          {remove.isPending ? t('trackManage.deleting') : t('trackManage.deleteForGood')}
         </Button>
         <Button type="button" variant="outline" disabled={remove.isPending} onClick={onClose}>
-          Keep it
+          {t('trackManage.keepIt')}
         </Button>
       </div>
     </Dialog>

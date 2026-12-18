@@ -3,10 +3,10 @@ package app.watify
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -19,21 +19,27 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.watify.core.settings.applyLanguage
 import app.watify.core.settings.isDarkTheme
+import app.watify.data.account.SessionState
 import app.watify.ui.navigation.WatifyNavHost
 import app.watify.ui.navigation.playlistIdFromLink
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.watify.ui.theme.ThemeViewModel
 import app.watify.ui.theme.WatifyTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 // Under the three buttons of older navigation: the defaults of enableEdgeToEdge.
 private val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     /** A shared playlist link the app was opened with, until the navigation takes it (D-087). */
     private val openPlaylist = MutableStateFlow<String?>(null)
 
@@ -43,6 +49,17 @@ class MainActivity : ComponentActivity() {
         // After a rotation or a restore the link was already followed.
         if (savedInstanceState == null) takeLink(intent)
         val container = (application as WatifyApp).container
+        lifecycleScope.launch {
+            container.accountRepository.session
+                .map { (it as? SessionState.LoggedIn)?.user?.let { user -> user.id to user.locale } }
+                .distinctUntilChanged()
+                .collect { account ->
+                    if (account != appliedAccountLocale) {
+                        appliedAccountLocale = account
+                        account?.second?.let(::applyLanguage)
+                    }
+                }
+        }
         setContent {
             // In the scope of the activity: the drawer changes it.
             val themeViewModel: ThemeViewModel = viewModel(
@@ -76,6 +93,11 @@ class MainActivity : ComponentActivity() {
     private fun takeLink(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         playlistIdFromLink(intent.dataString, BuildConfig.WEB_BASE_URL)?.let { openPlaylist.value = it }
+    }
+
+    private companion object {
+        // AppCompat can recreate the activity while the same account is still signed in.
+        var appliedAccountLocale: Pair<String, String?>? = null
     }
 
     override fun onStart() {

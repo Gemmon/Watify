@@ -1,3 +1,5 @@
+import { currentLanguage } from '../i18n'
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
 import { useState, type SubmitEvent } from 'react'
@@ -16,6 +18,7 @@ export const Route = createFileRoute('/register')({
 })
 
 function Register() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -35,6 +38,7 @@ function Register() {
           password,
           display_name: displayName,
           terms_version: termsVersion,
+          locale: currentLanguage(),
         },
         throwOnError: true,
       }),
@@ -50,13 +54,13 @@ function Register() {
 
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="text-3xl font-bold">Create an account</h1>
+      <h1 className="text-3xl font-bold">{t('register.createAnAccount')}</h1>
       <form
         onSubmit={onSubmit}
         className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-5"
       >
         <Field
-          label="Email"
+          label={t('common.email')}
           type="email"
           autoComplete="email"
           required
@@ -66,7 +70,7 @@ function Register() {
           }}
         />
         <Field
-          label="Display name"
+          label={t('register.displayName')}
           type="text"
           autoComplete="nickname"
           required
@@ -77,7 +81,7 @@ function Register() {
           }}
         />
         <Field
-          label="Password"
+          label={t('register.password')}
           type="password"
           autoComplete="new-password"
           required
@@ -100,25 +104,25 @@ function Register() {
               }}
             />
             <span>
-              I accept the terms of use
-              {terms.data ? ` (version ${terms.data.version})` : ''}
+              {t('register.iAcceptTheTermsOfUse')}
+              {terms.data ? t('register.termsVersion', { value: terms.data.version }) : ''}
             </span>
           </label>
           {terms.isError ? (
             <p role="alert" className="mt-1 text-sm text-danger">
-              The terms could not be loaded, so sign-up is paused. Reload the page to try again.
+              {t('register.theTermsCouldNotBeLoadedSo')}
             </p>
           ) : null}
         </div>
         <FormError message={signUp.isError ? problemMessage(signUp.error) : null} />
         <Button type="submit" className="w-full" disabled={!canSubmit || signUp.isPending}>
-          {signUp.isPending ? 'Creating account…' : 'Create account'}
+          {signUp.isPending ? t('register.creatingAccount') : t('common.createAccount')}
         </Button>
       </form>
       <p className="mt-6 text-sm">
-        Already have an account?{' '}
+        {t('register.alreadyHaveAnAccount')}{' '}
         <Link to="/login" className="text-primary underline">
-          Log in
+          {t('common.logIn')}
         </Link>
       </p>
     </div>

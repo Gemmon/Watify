@@ -27,12 +27,17 @@ package app.watify.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param displayName
  * @param email
  * @param password A new password: at least 8 characters, with a lowercase letter, an uppercase letter, a digit and a symbol.
  * @param termsVersion The terms version the user accepted; must be the current one (`GET /auth/terms`). Stored with the account.
+ * @param locale Preferred account language
  */
 @Serializable
 
@@ -50,10 +55,27 @@ data class RegisterRequest (
 
     /* The terms version the user accepted; must be the current one (`GET /auth/terms`). Stored with the account. */
     @SerialName(value = "terms_version")
-    val termsVersion: kotlin.String
+    val termsVersion: kotlin.String,
+
+    /* Preferred account language */
+    @SerialName(value = "locale")
+    val locale: RegisterRequest.Locale? = null
 
 ) {
 
+    /**
+     * Preferred account language
+     *
+     * Values: EN,PL,FR,DE,ES
+     */
+    @Serializable
+    enum class Locale(val value: kotlin.String) {
+        @SerialName(value = "en") EN("en"),
+        @SerialName(value = "pl") PL("pl"),
+        @SerialName(value = "fr") FR("fr"),
+        @SerialName(value = "de") DE("de"),
+        @SerialName(value = "es") ES("es");
+    }
 
 }
 

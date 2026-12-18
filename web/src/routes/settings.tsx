@@ -1,3 +1,5 @@
+import { LanguagePicker } from '../i18n/LanguagePicker'
+import { useTranslation } from 'react-i18next'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { DeleteAccount } from '../account/DeleteAccount'
 import { BlockedUsersSection, MyReportsSection } from '../account/SafetySections'
@@ -19,19 +21,23 @@ export const Route = createFileRoute('/settings')({
 
 /** Personalisation is for everyone; the rest needs an account. */
 function Settings() {
+  const { t } = useTranslation()
   const signedIn = useSignedIn()
   return (
     <>
-      <h1 className="text-3xl font-bold">Settings</h1>
+      <h1 className="text-3xl font-bold">{t('common.settings')}</h1>
+      <div className="mt-4">
+        <LanguagePicker />
+      </div>
       <Personalisation />
       {signedIn ? (
         <AccountSettings />
       ) : (
         <p className="mt-6">
           <Link to="/login" className="text-primary underline">
-            Log in
+            {t('common.logIn')}
           </Link>{' '}
-          to change your profile, email or password.
+          {t('settings.toChangeYourProfileEmailOrPassword')}
         </p>
       )}
     </>
@@ -39,12 +45,13 @@ function Settings() {
 }
 
 function AccountSettings() {
+  const { t } = useTranslation()
   const me = useMe()
   return (
     <>
       {me.isPending ? (
         <p className="mt-4" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : me.isError ? (
         <p className="mt-4 text-danger" role="alert">
@@ -58,12 +65,11 @@ function AccountSettings() {
           <BlockedUsersSection key={`blocks:${me.data.id}`} userId={me.data.id} />
           <MyReportsSection userId={me.data.id} />
           <ExportSection />
-          <Section title="Delete account">
+          <Section title={t('settings.deleteAccount')}>
             <p className="text-sm">
-              Deleting your account removes your profile and everything you posted. Read what is
-              kept, and for how long, on the{' '}
+              {t('settings.deletingYourAccountRemovesYourProfileAnd')}{' '}
               <a href="/account-deletion" className="text-primary underline">
-                account deletion page
+                {t('settings.accountDeletionPage')}
               </a>
               .
             </p>

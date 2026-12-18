@@ -20,15 +20,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.data.Page
@@ -42,6 +42,7 @@ import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.Pager
 import app.watify.ui.common.SecondaryButton
+import app.watify.ui.common.describe
 import app.watify.ui.menu.BackButton
 import app.watify.ui.tracks.ListFooter
 import app.watify.ui.tracks.LoadMoreEffect
@@ -146,8 +147,8 @@ fun UserListScreen(
                                     SecondaryButton(
                                         onClick = { viewModel.unblock(user.id) },
                                         enabled = user.id !in unblocking,
-                                        modifier = Modifier.semantics { contentDescription = "Unblock ${user.displayName}" },
-                                    ) { Text("Unblock") }
+                                        modifier = Modifier.describe(stringResource(R.string.users_unblock, user.displayName)),
+                                    ) { Text(stringResource(R.string.users_unblock_named)) }
                                 }
                             }
                         }

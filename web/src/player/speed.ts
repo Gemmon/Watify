@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { formatNumber } from '../lib/format'
 
 /** The playback speed (D-085): one for every track, kept in this browser only. */
 const KEY = 'watify.playback-speed'
@@ -38,7 +39,7 @@ export function setPlaybackSpeed(speed: number) {
 
 /** "1.10×": always two decimals, so the label does not jump while the slider moves. */
 export function formatSpeed(speed: number): string {
-  return `${speed.toFixed(2)}×`
+  return `${formatNumber(speed, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`
 }
 
 /** The tempo heard at `speed`: the track's own BPM times the speed. */

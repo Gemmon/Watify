@@ -1,3 +1,4 @@
+import { translate } from '../i18n'
 import type { ModAction, QueueItem, TargetType } from '../api/generated'
 
 /** One button on a queue item: what it does, to which target, and the question it asks first. */
@@ -24,7 +25,7 @@ const NOUN: Record<TargetType, string> = {
  */
 export function actionsFor(item: QueueItem): ActionSpec[] {
   const { target_type: type, target_id: id, target_state: state } = item
-  const noun = NOUN[type]
+  const noun = translate('moderation.' + NOUN[type])
   const specs: ActionSpec[] = []
   const add = (
     action: ModAction,
@@ -44,40 +45,57 @@ export function actionsFor(item: QueueItem): ActionSpec[] {
 
   if (type === 'track' || type === 'comment' || type === 'playlist') {
     if (state === 'removed') {
-      add('restore', `Restore ${noun}`, `Restore this ${noun} so it is visible again?`)
+      add(
+        'restore',
+        translate('actions.restore', { value: noun }),
+        translate('actions.restoreThisSoItIsVisibleAgain', { value: noun }),
+      )
     } else {
       add(
         'remove',
-        `Remove ${noun}`,
-        `Remove this ${noun}? Everyone but its owner stops seeing it.`,
+        translate('actions.remove', { value: noun }),
+        translate('actions.removeThisEveryoneButItsOwnerStops', { value: noun }),
       )
     }
   }
   if (type === 'track') {
     if (state === 'held_for_review') {
-      add('restore', 'Approve held track', 'Clear the hold and let the track go on?')
+      add(
+        'restore',
+        translate('actions.approveHeldTrack'),
+        translate('actions.clearTheHoldAndLetTheTrack'),
+      )
     }
     add(
       'uphold_copyright_strike',
-      'Uphold copyright strike',
-      'Record a copyright strike against the track owner and remove the track? The third strike bans uploads.',
+      translate('actions.upholdCopyrightStrike'),
+      translate('actions.recordACopyrightStrikeAgainstTheTrack'),
     )
   }
   if (type === 'user') {
-    add('clear_profile', 'Clear profile', 'Clear this profile’s bio and avatar?')
+    add(
+      'clear_profile',
+      translate('actions.clearProfile'),
+      translate('actions.clearThisProfileSBioAndAvatar'),
+    )
     if (state === 'banned') {
-      add('restore', 'Lift ban', 'Lift the ban on this account?')
+      add('restore', translate('actions.liftBan'), translate('actions.liftTheBanOnThisAccount'))
     } else {
-      add('warn', 'Warn user', 'Record a warning against this user?')
-      add('ban', 'Ban user', 'Ban this account? It is signed out everywhere and cannot sign in.')
+      add('warn', translate('actions.warnUser'), translate('actions.recordAWarningAgainstThisUser'))
+      add('ban', translate('actions.banUser'), translate('actions.banThisAccountItIsSignedOut'))
     }
   } else if (item.target_owner_id) {
     const owner = { type: 'user', id: item.target_owner_id } as const
-    add('warn', 'Warn owner', `Record a warning against the owner of this ${noun}?`, owner)
+    add(
+      'warn',
+      translate('actions.warnOwner'),
+      translate('actions.recordAWarningAgainstTheOwnerOf', { value: noun }),
+      owner,
+    )
     add(
       'ban',
-      'Ban owner',
-      `Ban the owner of this ${noun}? The account is signed out everywhere and cannot sign in.`,
+      translate('actions.banOwner'),
+      translate('actions.banTheOwnerOfThisTheAccount', { value: noun }),
       owner,
     )
   }

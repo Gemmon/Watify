@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { listMyLikes } from '../api/generated'
@@ -20,6 +21,7 @@ const SOURCE = 'playlist'
 const PAGE_SIZE = 50
 
 function Likes() {
+  const { t } = useTranslation()
   const likes = useQuery({
     queryKey: ['me', 'likes'],
     queryFn: async () =>
@@ -29,10 +31,10 @@ function Likes() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Liked tracks</h1>
+      <h1 className="text-3xl font-bold">{t('likes.likedTracks')}</h1>
       {likes.isPending ? (
         <p className="mt-4" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : likes.isError ? (
         <p className="mt-4 text-danger" role="alert">
@@ -40,9 +42,9 @@ function Likes() {
         </p>
       ) : liked.length === 0 ? (
         <div className="mt-4">
-          <EmptyState icon="heart" text="No liked tracks yet. Press the heart on a track you like.">
+          <EmptyState icon="heart" text={t('likes.empty')}>
             <Button asChild variant="outline">
-              <Link to="/browse">Browse music</Link>
+              <Link to="/browse">{t('likes.browseMusic')}</Link>
             </Button>
           </EmptyState>
         </div>
@@ -52,7 +54,7 @@ function Likes() {
             <PlayAllButton tracks={liked} source={SOURCE} />
           </div>
           <div className="mt-4">
-            <TrackList tracks={liked} label="Liked tracks" source={SOURCE} />
+            <TrackList tracks={liked} label={t('likes.likedTracks')} source={SOURCE} />
           </div>
         </>
       )}

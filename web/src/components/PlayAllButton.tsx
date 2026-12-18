@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import type { Track } from '../api/generated'
 import { toQueueTrack } from '../lib/tracks'
@@ -17,6 +18,7 @@ export function PlayAllButton({
   /** Gives the whole list when only its first pages are loaded. */
   loadAll?: () => Promise<Track[]>
 }) {
+  const { t } = useTranslation()
   const [loading, setLoading] = useState(false)
   const current = useQueueRow(tracks, source) >= 0
   const playing = usePlayer((state) => state.playing) && current
@@ -36,7 +38,7 @@ export function PlayAllButton({
     <IconButton
       variant="primary"
       icon={playing ? 'pause' : 'play'}
-      label={playing ? 'Pause' : 'Play all'}
+      label={playing ? t('common.pause') : t('playAllButton.playAll')}
       className="size-14"
       iconClassName="size-7"
       disabled={loading || tracks.length === 0}

@@ -15,14 +15,19 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
+import app.watify.core.settings.AppLanguage
+import app.watify.core.settings.currentLanguage
 import app.watify.data.legal.LegalDoc
 import app.watify.data.legal.LegalRepository
 import app.watify.ui.common.ErrorScreen
@@ -64,6 +69,7 @@ class LegalViewModel(
 @Composable
 fun LegalScreen(title: String, viewModel: LegalViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val showLanguageNotice = currentLanguage(LocalContext.current) != AppLanguage.English
     Scaffold(
         topBar = { TopAppBar(title = { Text(title) }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
@@ -76,7 +82,10 @@ fun LegalScreen(title: String, viewModel: LegalViewModel, onBack: () -> Unit) {
                 Modifier.fillMaxSize().padding(padding.exceptBottom()),
                 contentPadding = listPadding(padding, top = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) { items(state.blocks) { Block(it) } }
+            ) {
+                if (showLanguageNotice) item { Text(stringResource(R.string.legal_english_only)) }
+                items(state.blocks) { Block(it) }
+            }
         }
     }
 }

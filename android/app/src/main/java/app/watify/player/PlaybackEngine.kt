@@ -2,6 +2,7 @@ package app.watify.player
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Close
+import app.watify.R
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.core.Clock
@@ -390,17 +391,17 @@ class PlaybackEngine(
         when {
             after.items.isEmpty() -> {
                 // Nothing is left.
-                notice = NOTHING_AVAILABLE
+                notice = translator.string(R.string.player_nothing_available)
                 switchTo(after, autoplay = false)
             }
             hasFollowing -> {
                 // The next track sits at the place of the removed one.
-                notice = SKIPPED
+                notice = translator.string(R.string.player_skipped)
                 switchTo(after, autoplay = true)
             }
             else -> {
                 // It was the last: stops at the one before, from the history, without asking for a link.
-                notice = SKIPPED
+                notice = translator.string(R.string.player_skipped)
                 wantPlay = false
                 switchTo(after, autoplay = false)
             }
@@ -477,7 +478,7 @@ class PlaybackEngine(
         pendingPositionMs = position
         positionMs = position
         if (recentlyRefreshed) {
-            stop(message = PLAYBACK_FAILED)
+            stop(message = translator.string(R.string.player_playback_failed))
             return
         }
         // The link has probably expired: a new one, from the same position.
@@ -581,9 +582,6 @@ class PlaybackEngine(
     }
 
     companion object {
-        const val SKIPPED = "Skipped a track that is not available"
-        const val NOTHING_AVAILABLE = "No track in the queue is available"
-        const val PLAYBACK_FAILED = "The track could not be played"
 
         private val UNAVAILABLE = setOf(403, 404, 409, 422)
         private const val REFRESH_INTERVAL_MS = 10_000L

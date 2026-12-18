@@ -7,6 +7,8 @@ a link that changed state on GET would be spent by mail scanners that open links
 from html import escape
 from urllib.parse import urlencode
 
+from watify.accounts.email_texts import TEXTS, EmailKind
+from watify.accounts.locales import Locale
 from watify.mail import Email
 
 SIGNATURE = "Watify"
@@ -24,83 +26,42 @@ def email_change_link(web_url: str, token: str) -> str:
     return f"{web_url}/confirm-email-change?{urlencode({'token': token})}"
 
 
-def _email(to: str, subject: str, paragraphs: list[str], link: tuple[str, str] | None) -> Email:
-    """Build both bodies from the same paragraphs and an optional (label, url) link."""
-    text = list(paragraphs)
-    html = [f"<p>{escape(p)}</p>" for p in paragraphs]
-    if link is not None:
-        label, url = link
-        text.insert(1, f"{label}: {url}")
-        html.insert(1, f'<p><a href="{escape(url)}">{escape(label)}</a></p>')
+def _email(
+    to: str, locale: Locale, kind: EmailKind, link: str | None = None, **values: str
+) -> Email:
+    """Build both bodies from the same localized paragraphs and optional link."""
+    template = TEXTS[locale][kind]
+    text = [paragraph.format(**values) for paragraph in template.paragraphs]
+    html = [f"<p>{escape(paragraph)}</p>" for paragraph in text]
+    if link is not None and template.link_label is not None:
+        label = template.link_label.format(**values)
+        text.insert(1, f"{label}: {link}")
+        html.insert(1, f'<p><a href="{escape(link)}">{escape(label)}</a></p>')
     text.append(f"-- {SIGNATURE}")
     html.append(f"<p>&mdash; {SIGNATURE}</p>")
     return Email(
         to=to,
-        subject=subject,
+        subject=template.subject.format(**values),
         body="\n\n".join(text) + "\n",
-        html="<!doctype html><html><body>" + "".join(html) + "</body></html>",
+        html=f'<!doctype html><html lang="{locale}"><body>' + "".join(html) + "</body></html>",
     )
 
 
-def verification_email(to: str, display_name: str, link: str) -> Email:
-    return _email(
-        to,
-        "Confirm your Watify email",
-        [
-            f"Hi {display_name}, confirm this address to finish creating your Watify account.",
-            "The link works once and expires in 24 hours. If you did not sign up, ignore "
-            "this email.",
-        ],
-        ("Confirm your email", link),
-    )
+def verification_email(to: str, display_name: str, link: str, *, locale: Locale) -> Email:
+    return _email(to, locale, "verify", link, display_name=display_name)
 
 
-def account_exists_email(to: str, web_url: str) -> Email:
-    return _email(
-        to,
-        "Someone tried to sign up with your email",
-        [
-            "Someone tried to create a Watify account with this address, which already has "
-            "one. If it was you, sign in, or reset your password if you forgot it.",
-            "If it was not you, ignore this email: nothing has changed.",
-        ],
-        ("Reset your password", f"{web_url}/forgot-password"),
-    )
+def account_exists_email(to: str, web_url: str, *, locale: Locale) -> Email:
+    return _email(to, locale, "account_exists", f"{web_url}/forgot-password")
 
 
-def reset_email(to: str, link: str) -> Email:
-    return _email(
-        to,
-        "Reset your Watify password",
-        [
-            "Someone asked to reset the password of the Watify account for this address.",
-            "The link works once and expires in 1 hour. If you did not ask, ignore this "
-            "email: your password stays the same.",
-        ],
-        ("Choose a new password", link),
-    )
+def reset_email(to: str, link: str, *, locale: Locale) -> Email:
+    return _email(to, locale, "reset", link)
 
 
-def email_change_email(to: str, display_name: str, link: str) -> Email:
-    return _email(
-        to,
-        "Confirm your new Watify email",
-        [
-            f"Hi {display_name}, confirm this address to use it for your Watify account.",
-            "The link works once and expires in 24 hours. Until you open it, the account keeps "
-            "its old address. If you did not ask for this, ignore this email.",
-        ],
-        ("Confirm your new email", link),
-    )
+def email_change_email(to: str, display_name: str, link: str, *, locale: Locale) -> Email:
+    return _email(to, locale, "email_change", link, display_name=display_name)
 
 
-def email_changed_notice(to: str, new_address: str) -> Email:
-    return _email(
-        to,
-        "Your Watify email was changed",
-        [
-            f"The email address of your Watify account is now {new_address}.",
-            "If you did not do this, reset your password and contact us at once.",
-        ],
-        None,
-    )
+def email_changed_notice(to: str, new_address: str, *, locale: Locale) -> Email:
+    return _email(to, locale, "email_changed", new_address=new_address)

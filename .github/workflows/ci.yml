@@ -453,6 +453,9 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
+      - name: Check WAV to FLAC round trips
+        working-directory: web
+        run: pnpm test:flac
       - name: Playwright (sign-up smoke test; the player in Chrome, #31)
         working-directory: web
         env:
@@ -565,6 +568,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Check Android string literals
+        run: sh scripts/check-literals.sh
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: The generated client matches backend/openapi.json
         run: |

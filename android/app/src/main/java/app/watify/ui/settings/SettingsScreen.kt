@@ -24,19 +24,31 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
+import app.watify.core.ApiResult
+import app.watify.core.error.ErrorTranslator
+import app.watify.core.settings.AppLanguage
+import app.watify.core.settings.applyLanguage
 import app.watify.data.legal.LegalDoc
 import app.watify.data.profile.OwnProfile
 import app.watify.data.tracks.Change
@@ -45,6 +57,7 @@ import app.watify.ui.account.EmailField
 import app.watify.ui.account.PasswordField
 import app.watify.ui.account.PasswordRules
 import app.watify.ui.common.ActionButton
+import app.watify.ui.common.ChoiceField
 import app.watify.ui.common.ConfirmDialog
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
@@ -60,49 +73,95 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@Composable
+private fun LanguagePicker(saveLanguage: suspend (String) -> ApiResult<Unit>, translator: ErrorTranslator) {
+    val scope = rememberCoroutineScope()
+    val locales = ConfigurationCompat.getLocales(LocalConfiguration.current)
+    val selected = (0 until locales.size()).firstNotNullOfOrNull { index ->
+        AppLanguage.entries.firstOrNull { it.tag == locales[index]?.language }
+    } ?: AppLanguage.English
+    val names = AppLanguage.entries.map { stringResource(it.nameRes) }
+    var busy by remember { mutableStateOf(false) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+
+    WatCard {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceField(
+                label = stringResource(R.string.settings_language),
+                value = names[selected.ordinal],
+                options = names,
+                onChange = { name ->
+                    if (name == null) return@ChoiceField
+                    val language = AppLanguage.entries[names.indexOf(name)]
+                    busy = true
+                    error = null
+                    scope.launch {
+                        try {
+                            when (val result = saveLanguage(language.tag)) {
+                                is ApiResult.Success -> applyLanguage(language.tag)
+                                is ApiResult.Failure -> error = translator.translate(result.failure)
+                            }
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                enabled = !busy,
+                allowNone = false,
+            )
+            error?.let { ErrorMessage(it) }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    viewModel: SettingsViewModel,
+    viewModel: SettingsViewModel?,
+    saveLanguage: suspend (String) -> ApiResult<Unit>,
+    translator: ErrorTranslator,
     files: ContentResolverFiles,
     onOpenBlocked: () -> Unit,
     onOpenLegal: (LegalDoc) -> Unit,
     onForgotPassword: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = viewModel?.let { it.uiState.collectAsStateWithLifecycle().value }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Settings") }, navigationIcon = { BackButton(onBack) }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_title)) }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
-        val profile = state.profile
-        if (profile == null) {
-            val error = state.error
-            if (error != null) ErrorScreen(error, onRetry = viewModel::load, modifier = content) else LoadingBox(content)
-            return@Scaffold
-        }
         Column(
             content.imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ProfileSection(state, profile, viewModel, files)
-            EmailSection(state, profile, viewModel, onForgotPassword)
-            PasswordSection(state, profile, viewModel, onForgotPassword)
-            Section("Privacy") {
-                SecondaryButton(onClick = onOpenBlocked) { Text("Blocked people") }
+            LanguagePicker(saveLanguage, translator)
+            if (viewModel != null && state != null) {
+                val profile = state.profile
+                if (profile == null) {
+                    val error = state.error
+                    if (error != null) ErrorScreen(error, onRetry = viewModel::load) else LoadingBox()
+                } else {
+                    ProfileSection(state, profile, viewModel, files)
+                    EmailSection(state, profile, viewModel, onForgotPassword)
+                    PasswordSection(state, profile, viewModel, onForgotPassword)
+                    Section(stringResource(R.string.settings_privacy)) {
+                        SecondaryButton(onClick = onOpenBlocked) { Text(stringResource(R.string.navigation_blocked_people)) }
+                    }
+                    ExportSection(state, viewModel)
+                    DeleteSection(state, profile, viewModel, onForgotPassword)
+                }
             }
-            ExportSection(state, viewModel)
-            Section("About") {
-                LegalDoc.entries.forEach { doc -> LinkButton(onClick = { onOpenLegal(doc) }) { Text(doc.title) } }
+            Section(stringResource(R.string.settings_about)) {
+                LegalDoc.entries.forEach { doc -> LinkButton(onClick = { onOpenLegal(doc) }) { Text(stringResource(doc.titleRes)) } }
             }
-            DeleteSection(state, profile, viewModel, onForgotPassword)
         }
     }
-    if (state.confirmDelete) {
+    if (viewModel != null && state?.confirmDelete == true) {
         ConfirmDialog(
-            title = "Delete your account?",
-            text = "Your profile and everything you posted will be removed. This cannot be undone.",
-            confirmLabel = "Delete account",
+            title = stringResource(R.string.settings_delete_your_account),
+            text = stringResource(R.string.settings_delete_confirmation),
+            confirmLabel = stringResource(R.string.settings_delete_account),
             onConfirm = viewModel::confirmDelete,
             onDismiss = viewModel::cancelDelete,
         )
@@ -141,12 +200,12 @@ private fun ProfileSection(
             }
         }
     }
-    Section("Profile") {
+    Section(stringResource(R.string.profile_profile)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (profile.avatarUrl != null) {
                 AsyncImage(
                     model = profile.avatarUrl,
-                    contentDescription = "Your avatar",
+                    contentDescription = stringResource(R.string.settings_your_avatar),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(64.dp).clip(CircleShape),
                 )
@@ -157,14 +216,14 @@ private fun ProfileSection(
                 SecondaryButton(
                     onClick = { picker.launch(SettingsViewModel.IMAGE_TYPES.toTypedArray()) },
                     enabled = !state.avatarStatus.isBusy,
-                ) { Text(if (state.avatarStatus.isBusy) "Saving…" else "Choose avatar") }
+                ) { Text(if (state.avatarStatus.isBusy) stringResource(R.string.common_saving) else stringResource(R.string.settings_choose_avatar)) }
                 if (profile.avatarUrl != null) {
-                    LinkButton(onClick = viewModel::clearAvatar, enabled = !state.avatarStatus.isBusy) { Text("Remove avatar") }
+                    LinkButton(onClick = viewModel::clearAvatar, enabled = !state.avatarStatus.isBusy) { Text(stringResource(R.string.settings_remove_avatar)) }
                 }
             }
         }
         Text(
-            "JPEG, PNG or WebP, up to 5 MB",
+            stringResource(R.string.settings_jpeg_png_or_webp_up),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -173,7 +232,7 @@ private fun ProfileSection(
         OutlinedTextField(
             value = state.displayName,
             onValueChange = viewModel::onDisplayNameChange,
-            label = { Text("Display name") },
+            label = { Text(stringResource(R.string.account_display_name)) },
             singleLine = true,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
@@ -181,23 +240,23 @@ private fun ProfileSection(
         OutlinedTextField(
             value = state.bio,
             onValueChange = viewModel::onBioChange,
-            label = { Text("Bio") },
+            label = { Text(stringResource(R.string.settings_bio)) },
             minLines = 3,
             enabled = enabled,
             isError = state.bio.codePointLength() > BIO_MAX,
-            supportingText = { Text("${state.bio.codePointLength()}/$BIO_MAX") },
+            supportingText = { Text(stringResource(R.string.common_character_count, state.bio.codePointLength(), BIO_MAX)) },
             modifier = Modifier.fillMaxWidth(),
         )
         StatusText(state.profileStatus)
-        ActionButton(onClick = viewModel::saveProfile, enabled = enabled) { Text(if (enabled) "Save profile" else "Saving…") }
+        ActionButton(onClick = viewModel::saveProfile, enabled = enabled) { Text(if (enabled) stringResource(R.string.settings_save_profile) else stringResource(R.string.common_saving)) }
     }
 }
 
 /** An account made with Google has no password to confirm with. */
 @Composable
 private fun NeedsPassword(onForgotPassword: () -> Unit) {
-    Text("Your account has no password yet. Set one first with “Forgot password”.")
-    LinkButton(onClick = onForgotPassword) { Text("Forgot password") }
+    Text(stringResource(R.string.settings_your_account_has_no_password))
+    LinkButton(onClick = onForgotPassword) { Text(stringResource(R.string.forgot_password_title)) }
 }
 
 @Composable
@@ -206,24 +265,24 @@ private fun EmailSection(
     profile: OwnProfile,
     viewModel: SettingsViewModel,
     onForgotPassword: () -> Unit,
-) = Section("Email address") {
-    Text("Your address is ${profile.email}.")
+) = Section(stringResource(R.string.settings_email_address)) {
+    Text(stringResource(R.string.settings_current_address, profile.email))
     if (!profile.hasPassword) {
         NeedsPassword(onForgotPassword)
         return@Section
     }
     val enabled = !state.emailStatus.isBusy
-    EmailField(state.newEmail, viewModel::onNewEmailChange, null, enabled, label = "New email address")
+    EmailField(state.newEmail, viewModel::onNewEmailChange, null, enabled, label = stringResource(R.string.settings_new_email_address))
     PasswordField(
         value = state.emailPassword,
         onValueChange = viewModel::onEmailPasswordChange,
         error = null,
         enabled = enabled,
         onDone = viewModel::changeEmail,
-        label = "Password to confirm the change",
+        label = stringResource(R.string.settings_password_to_confirm_the_change),
     )
     StatusText(state.emailStatus)
-    ActionButton(onClick = viewModel::changeEmail, enabled = enabled) { Text(if (enabled) "Change email" else "Sending…") }
+    ActionButton(onClick = viewModel::changeEmail, enabled = enabled) { Text(if (enabled) stringResource(R.string.settings_change_email) else stringResource(R.string.common_sending)) }
 }
 
 @Composable
@@ -232,7 +291,7 @@ private fun PasswordSection(
     profile: OwnProfile,
     viewModel: SettingsViewModel,
     onForgotPassword: () -> Unit,
-) = Section("Password") {
+) = Section(stringResource(R.string.account_password)) {
     if (!profile.hasPassword) {
         NeedsPassword(onForgotPassword)
         return@Section
@@ -244,7 +303,7 @@ private fun PasswordSection(
         error = null,
         enabled = enabled,
         onDone = {},
-        label = "Current password",
+        label = stringResource(R.string.settings_current_password),
     )
     PasswordField(
         value = state.newPassword,
@@ -252,11 +311,11 @@ private fun PasswordSection(
         error = null,
         enabled = enabled,
         onDone = viewModel::changePassword,
-        label = "New password",
+        label = stringResource(R.string.settings_new_password),
     )
     PasswordRules(state.newPassword)
     StatusText(state.passwordStatus)
-    ActionButton(onClick = viewModel::changePassword, enabled = enabled) { Text(if (enabled) "Change password" else "Saving…") }
+    ActionButton(onClick = viewModel::changePassword, enabled = enabled) { Text(if (enabled) stringResource(R.string.settings_change_password) else stringResource(R.string.common_saving)) }
 }
 
 @Composable
@@ -265,11 +324,11 @@ private fun ExportSection(state: SettingsUiState, viewModel: SettingsViewModel) 
     val creator = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) viewModel.export { resolver.openOutputStream(uri, "wt") }
     }
-    Section("Your data") {
-        Text("Save a copy of everything Watify keeps about you as a JSON file.")
+    Section(stringResource(R.string.settings_your_data)) {
+        Text(stringResource(R.string.settings_save_a_copy_of_everything))
         StatusText(state.exportStatus)
         SecondaryButton(onClick = { creator.launch("watify-export.json") }, enabled = !state.exportStatus.isBusy) {
-            Text(if (state.exportStatus.isBusy) "Saving…" else "Export my data")
+            Text(if (state.exportStatus.isBusy) stringResource(R.string.common_saving) else stringResource(R.string.settings_export_my_data))
         }
     }
 }
@@ -280,8 +339,8 @@ private fun DeleteSection(
     profile: OwnProfile,
     viewModel: SettingsViewModel,
     onForgotPassword: () -> Unit,
-) = Section("Delete account") {
-    Text("Deleting your account removes your profile and everything you posted.")
+) = Section(stringResource(R.string.settings_delete_account)) {
+    Text(stringResource(R.string.settings_deleting_your_account_removes_your))
     if (!profile.hasPassword) {
         NeedsPassword(onForgotPassword)
         return@Section
@@ -293,12 +352,12 @@ private fun DeleteSection(
         error = null,
         enabled = enabled,
         onDone = viewModel::requestDelete,
-        label = "Password to confirm deleting",
+        label = stringResource(R.string.settings_password_to_confirm_deleting),
     )
     StatusText(state.deleteStatus)
     SecondaryButton(
         onClick = viewModel::requestDelete,
         enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-    ) { Text(if (enabled) "Delete account" else "Deleting…") }
+    ) { Text(if (enabled) stringResource(R.string.settings_delete_account) else stringResource(R.string.playlist_deleting)) }
 }

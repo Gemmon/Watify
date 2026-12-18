@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { getLegalDocument } from '../api/generated'
@@ -16,12 +17,13 @@ export const Route = createFileRoute('/legal/$doc')({
 })
 
 function Legal() {
+  const { t, i18n } = useTranslation()
   const doc = Route.useParams().doc as Doc
   const text = useQuery({
     queryKey: ['legal', doc],
     queryFn: async () => (await getLegalDocument({ path: { doc }, throwOnError: true })).data,
   })
-  if (text.isPending) return <p role="status">Loading…</p>
+  if (text.isPending) return <p role="status">{t('common.loading')}</p>
   if (text.isError) {
     return (
       <p role="alert" className="text-danger">
@@ -29,5 +31,14 @@ function Legal() {
       </p>
     )
   }
-  return <Markdown source={text.data.content} />
+  return (
+    <>
+      {i18n.language !== 'en' && (
+        <p className="mb-4 text-sm text-muted-foreground">{t('legal.englishOnly')}</p>
+      )}
+      <article lang="en">
+        <Markdown source={text.data.content} />
+      </article>
+    </>
+  )
 }

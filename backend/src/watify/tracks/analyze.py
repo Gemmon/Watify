@@ -6,15 +6,15 @@ periodic `tracks.requeue_unanalysed` job queues it again for a track whose job w
 `analyze_track` here:
 
 1. reads the track, its original and the stored pass-1 loudness. Nothing to do when the
-   track is gone, has no stream (`ANALYSABLE`), or already has a row of the active
-   analyzer version: the job is idempotent. An original that is already deleted cannot be
-   analysed: the failure is recorded at once.
+   track is gone or has no stream (`ANALYSABLE`). A row of the active analyzer version
+   skips analysis and starts the original's clock if a backfill left it unset.
+   An original that is already deleted cannot be analysed: the failure is recorded at once.
 2. `TrackAnalyser.analyse` downloads the original and runs the active `Analyzer`
    (`watify.analysis`) on it, with no database transaction open.
 3. writes, in one transaction: the `track_analysis` row and the embedding row (upserted,
    so a retry overwrites), clears an earlier failure of this version, starts the
-   original's 7 days (D-016) and refreshes the search document (the effective genre and
-   style are in it, D-020).
+   original's one-hour clock (D-090), then refreshes the search
+   document with the effective genre and style (D-020).
 
 An exception is retried by the queue with its own backoff (`ANALYZE_RETRIES`); on the last
 attempt a `track_analysis_failures` row is written and the original's 7 days start, so
@@ -29,6 +29,7 @@ import tempfile
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from pathlib import Path
 from typing import Final, Protocol
 from uuid import UUID
@@ -38,10 +39,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from watify.analysis.base import AnalysisResult, Analyzer
-from watify.domain.tracks import ANALYSABLE, AnalysisStatus, TrackStatus
+from watify.domain.tracks import ANALYSABLE, ORIGINAL_DELETED, AnalysisStatus, TrackStatus
 from watify.search_index import refresh_search_documents
 from watify.storage import Storage
-from watify.tracks.processing import KEEP_ORIGINAL_FOR, ms_since
+from watify.tracks.processing import ms_since
 
 logger = structlog.stdlib.get_logger("watify.tracks")
 
@@ -49,7 +50,8 @@ logger = structlog.stdlib.get_logger("watify.tracks")
 # worker's stay-up horizon, so a worker about to exit waits for them.
 ANALYZE_RETRIES: Final = 3
 ANALYZE_RETRY_BASE_SECONDS: Final = 30.0
-ORIGINAL_DELETED: Final = "original_deleted"
+KEEP_SUCCESSFUL_ORIGINAL_FOR: Final = timedelta(hours=1)
+KEEP_FAILED_ORIGINAL_FOR: Final = timedelta(days=7)
 ERROR_CHARS: Final = 500
 
 
@@ -122,16 +124,22 @@ def analysis_record(
 
 
 _TRACK = text(
-    "SELECT t.status, f.storage_key, f.object_deleted_at, f.loudness_lufs, "
+    "SELECT t.status, f.storage_key, f.object_deleted_at, f.delete_after, f.loudness_lufs, "
     "EXISTS (SELECT 1 FROM track_analysis a WHERE a.track_id = t.id "
     "AND a.model_version = :version) AS analysed "
     "FROM tracks t LEFT JOIN track_files f ON f.track_id = t.id AND f.kind = 'original' "
     "WHERE t.id = :id"
 )
-# Starts the original's 7 days once, when the analysis ends either way (D-016, D-051).
-_START_ORIGINAL_CLOCK = text(
-    "UPDATE track_files SET delete_after = coalesce(delete_after, now() + :keep) "
-    "WHERE track_id = :id AND kind = 'original' AND storage_key IS NOT NULL"
+# A successful retry can shorten the deadline; every earlier deadline still holds.
+_SUCCESSFUL_ORIGINAL_CLOCK = text(
+    "UPDATE track_files SET delete_after = least(delete_after, statement_timestamp() + :keep) "
+    "WHERE track_id = :id AND kind = 'original' AND storage_key IS NOT NULL "
+    "AND object_deleted_at IS NULL"
+)
+_FAILED_ORIGINAL_CLOCK = text(
+    "UPDATE track_files SET delete_after = coalesce(delete_after, statement_timestamp() + :keep) "
+    "WHERE track_id = :id AND kind = 'original' AND storage_key IS NOT NULL "
+    "AND object_deleted_at IS NULL"
 )
 _RECORD_FAILURE = text(
     "INSERT INTO track_analysis_failures (track_id, model_version, attempts, error) "
@@ -162,6 +170,9 @@ async def analyze_track(
         if row is None:
             return None
         if row.analysed:
+            if row.delete_after is None:
+                await start_successful_original_clock(session, track_id)
+                await session.commit()
             return AnalysisStatus.DONE
         if TrackStatus(row.status) not in ANALYSABLE:
             log.info("track not analysed: it has no stream", status=row.status)
@@ -197,7 +208,7 @@ async def analyze_track(
             return None
         await record_analysis(session, track_id, record)
         await session.execute(CLEAR_FAILURE, {"id": track_id, "version": model_version})
-        await session.execute(_START_ORIGINAL_CLOCK, {"id": track_id, "keep": KEEP_ORIGINAL_FOR})
+        await start_successful_original_clock(session, track_id)
         await refresh_search_documents(session, [track_id], model_version)
         await session.commit()
     result = record.result
@@ -223,6 +234,13 @@ async def still_there(session: AsyncSession, track_id: UUID) -> bool:
     return found.first() is not None
 
 
+async def start_successful_original_clock(session: AsyncSession, track_id: UUID) -> None:
+    """Set or shorten the successful-analysis deadline in the caller's transaction."""
+    await session.execute(
+        _SUCCESSFUL_ORIGINAL_CLOCK, {"id": track_id, "keep": KEEP_SUCCESSFUL_ORIGINAL_FOR}
+    )
+
+
 async def record_failure(
     session: AsyncSession, track_id: UUID, model_version: str, attempt: int, error: str
 ) -> None:
@@ -230,7 +248,9 @@ async def record_failure(
         _RECORD_FAILURE,
         {"id": track_id, "version": model_version, "attempts": attempt + 1, "error": error},
     )
-    await session.execute(_START_ORIGINAL_CLOCK, {"id": track_id, "keep": KEEP_ORIGINAL_FOR})
+    await session.execute(
+        _FAILED_ORIGINAL_CLOCK, {"id": track_id, "keep": KEEP_FAILED_ORIGINAL_FOR}
+    )
 
 
 _UPSERT_ANALYSIS = text(

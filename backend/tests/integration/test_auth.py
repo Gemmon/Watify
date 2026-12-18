@@ -85,14 +85,23 @@ def token_from(logs: Sequence[Mapping[str, Any]], page: str) -> str:
     return parse_qs(url.query)["token"][0]
 
 
-def register(client: TestClient, email: str, password: str = PASSWORD) -> httpx.Response:
+def register(
+    client: TestClient,
+    email: str,
+    password: str = PASSWORD,
+    *,
+    locale: str | None = None,
+    accept_language: str = "",
+) -> httpx.Response:
     return client.post(
         "/auth/register",
+        headers={"Accept-Language": accept_language},
         json={
             "email": email,
             "password": password,
             "display_name": "Ada",
             "terms_version": current_terms(client),
+            **({"locale": locale} if locale is not None else {}),
         },
     )
 
@@ -179,6 +188,42 @@ def test_register_refuses_a_terms_version_that_is_not_current(client: TestClient
 
     assert response.status_code == 409
     assert response.json()["current_terms_version"] == current_terms(client)
+
+
+@pytest.mark.parametrize(
+    ("locale", "accept_language", "subject"),
+    [
+        ("fr", "pl-PL,pl;q=0.9", "Confirme ton adresse e-mail sur Watify"),
+        (None, "pl-PL,pl;q=0.9", "Potwierdź swój adres e-mail w Watify"),
+        (None, "ja-JP", "Confirm your Watify email"),
+    ],
+)
+def test_registration_uses_the_saved_locale_or_request_language(
+    client: TestClient, db: Engine, locale: str | None, accept_language: str, subject: str
+) -> None:
+    email = new_email()
+    with capture_logs() as logs:
+        response = register(client, email, locale=locale, accept_language=accept_language)
+    assert response.status_code == 202
+    (mail,) = sent_emails(logs)
+    assert mail["subject"] == subject
+    with db.connect() as connection:
+        assert (
+            connection.execute(
+                text("SELECT locale FROM users WHERE email = :email"), {"email": email}
+            ).scalar_one()
+            == locale
+        )
+
+    if locale is not None:
+        with capture_logs() as logs:
+            assert register(client, email, accept_language=accept_language).status_code == 202
+        (mail,) = sent_emails(logs)
+        assert mail["subject"] == subject
+
+
+def test_register_rejects_an_unsupported_locale(client: TestClient) -> None:
+    assert register(client, new_email(), locale="pl-PL").status_code == 422
 
 
 def test_registering_a_taken_email_looks_the_same_and_notifies_the_owner(
@@ -341,13 +386,26 @@ def test_password_reset_sets_a_new_password_and_signs_out_everywhere(
 ) -> None:
     email = new_email()
     register_verified(client, email)
-    session = refresh_cookie(login(client, email))
+    signed_in = login(client, email)
+    session = refresh_cookie(signed_in)
+    assert (
+        client.patch(
+            "/me",
+            headers={"Authorization": f"Bearer {signed_in.json()['access_token']}"},
+            json={"locale": "es"},
+        ).status_code
+        == 200
+    )
 
     with capture_logs() as logs:
-        assert client.post("/auth/password/forgot", json={"email": email}).status_code == 202
+        forgot = client.post(
+            "/auth/password/forgot", json={"email": email}, headers={"Accept-Language": "pl"}
+        )
         unknown = client.post("/auth/password/forgot", json={"email": new_email()})
+    assert forgot.status_code == 202
     assert unknown.status_code == 202
-    assert len(sent_emails(logs)) == 1  # nothing goes to an address without an account
+    (mail,) = sent_emails(logs)
+    assert mail["subject"] == "Restablece tu contraseña de Watify"
 
     token = token_from(logs, "reset-password")
     new_password = "A brand new passphrase 3!"

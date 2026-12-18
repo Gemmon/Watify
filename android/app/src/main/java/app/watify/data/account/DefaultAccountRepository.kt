@@ -1,10 +1,10 @@
 package app.watify.data.account
 
-import androidx.compose.ui.semantics.Role
 import app.watify.api.models.AcceptTermsRequest
 import app.watify.api.models.ForgotPasswordRequest
 import app.watify.api.models.LoginRequest
 import app.watify.api.models.Me
+import app.watify.api.models.ProfileChanges
 import app.watify.api.models.RefreshRequest
 import app.watify.api.models.RegisterRequest
 import app.watify.core.ApiFailure
@@ -17,7 +17,6 @@ import app.watify.core.session.SessionStore
 import app.watify.core.session.StoredSession
 import app.watify.core.session.Tokens
 import app.watify.core.session.User
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,12 +26,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 class DefaultAccountRepository(
     private val api: WatifyApi,
     private val store: SessionStore,
     private val refresher: TokenRefresher,
     scope: CoroutineScope,
+    private val currentLanguage: () -> String = { "en" },
 ) : AccountRepository {
     private val restored = MutableStateFlow(false)
 
@@ -96,12 +97,14 @@ class DefaultAccountRepository(
         displayName: String,
         termsVersion: String,
     ): ApiResult<Unit> = apiCall {
+        val language = currentLanguage()
         api.auth.register(
             RegisterRequest(
                 displayName = displayName,
                 email = email,
                 password = password,
                 termsVersion = termsVersion,
+                locale = RegisterRequest.Locale.entries.firstOrNull { it.value == language },
             ),
         )
     }.map { }
@@ -122,6 +125,18 @@ class DefaultAccountRepository(
         val result = apiCall { api.users.getMe() }.map { it.toUser() }
         if (result is ApiResult.Success) store.updateUser(result.value)
         return result
+    }
+
+    suspend fun updateLocale(userId: String, language: String): ApiResult<Unit> {
+        val locale = ProfileChanges.Locale.entries.first { it.value == language }
+        val result = apiCall { api.users.updateMe(ProfileChanges(locale = locale)) }
+        if (result is ApiResult.Success) {
+            store.session.value?.user?.takeIf { it.id == userId }?.let {
+                store.updateUser(it.copy(locale = result.value.locale?.value))
+            }
+            awaitSession()
+        }
+        return result.map { }
     }
 
     override suspend fun logout() {
@@ -145,4 +160,5 @@ private fun Me.toUser() = User(
     displayName = displayName,
     isAdmin = role == Me.Role.ADMIN,
     termsAccepted = termsAccepted,
+    locale = locale?.value,
 )

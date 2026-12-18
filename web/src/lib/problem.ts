@@ -1,3 +1,4 @@
+import { i18n, translate } from '../i18n'
 import type { Problem } from '../api/generated'
 
 function isProblem(value: unknown): value is Problem {
@@ -13,13 +14,13 @@ function isProblem(value: unknown): value is Problem {
 /** A sentence for the user from an API error (RFC 9457 problem) or a network failure. */
 export function problemMessage(error: unknown): string {
   if (isProblem(error)) {
-    if (error.status === 429) return 'Too many attempts. Wait a moment and try again.'
-    if (error.errors?.length) {
-      return error.errors.map((issue) => issue.msg).join(' ')
-    }
+    const slug = error.type?.split('/').at(-1)
+    if (slug && i18n.exists('errors.' + slug)) return translate('errors.' + slug)
+    if (error.status === 429) return translate('errors.rateLimit')
+    if (error.errors?.length) return error.errors.map((issue) => issue.msg).join(' ')
     return error.detail ?? error.title
   }
-  return 'Could not reach Watify. Check your connection and try again.'
+  return translate('errors.network')
 }
 
 export function accountRestriction(error: unknown) {

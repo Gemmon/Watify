@@ -1,5 +1,6 @@
 package app.watify.live
 
+import app.watify.ui.testing.testString
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.core.error.ProblemTranslator
@@ -251,7 +252,7 @@ class LiveApiTest {
         assertNotNull(client.profile.setAvatar(image).ok().avatarUrl)
         assertNull(client.profile.clearAvatar().ok().avatarUrl)
         val wrong = client.profile.changePassword("Wrong-pass-1", "Other-pass-1") as ApiResult.Failure
-        assertTrue(ProblemTranslator().translate(wrong.failure).isNotBlank())
+        assertTrue(ProblemTranslator { id, args -> testString(id, *args) }.translate(wrong.failure).isNotBlank())
         client.profile.changePassword(password, "Other-pass-1").ok()
         assertNotEquals(second.refresh, client.store.session.value?.tokens?.refresh)
         client.profile.get().ok()

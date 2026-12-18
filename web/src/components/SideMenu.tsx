@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, type LinkProps } from '@tanstack/react-router'
 import { useState, type MouseEvent } from 'react'
 import { useMe } from '../lib/me'
@@ -71,6 +72,7 @@ function Logo() {
 
 /** The menu on the left edge; on a phone a bar that stays at the top, whose button opens it. */
 export function SideMenu() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const signedIn = useSignedIn()
 
@@ -90,7 +92,7 @@ export function SideMenu() {
           type="button"
           aria-expanded={open}
           aria-controls="side-menu"
-          aria-label={open ? 'Close menu' : 'Open menu'}
+          aria-label={open ? t('sideMenu.closeMenu') : t('sideMenu.openMenu')}
           onClick={() => {
             setOpen((now) => !now)
           }}
@@ -106,40 +108,40 @@ export function SideMenu() {
           !open && 'max-md:hidden',
         )}
       >
-        <nav aria-label="Main" className="space-y-4">
+        <nav aria-label={t('sideMenu.main')} className="space-y-4">
           <div className="space-y-1">
             <MenuLink to="/" icon="home">
-              Home
+              {t('common.home')}
             </MenuLink>
             <MenuLink to="/search" icon="search">
-              Search
+              {t('common.search')}
             </MenuLink>
             <MenuLink to="/browse" icon="browse">
-              Browse
+              {t('sideMenu.browse')}
             </MenuLink>
           </div>
           {signedIn && (
             <div className={GROUP}>
               <MenuLink to="/upload" icon="upload">
-                Upload
+                {t('common.upload')}
               </MenuLink>
               <MenuLink to="/library" icon="library">
-                Library
+                {t('sideMenu.library')}
               </MenuLink>
               <MenuLink to="/uploads" icon="upload">
-                My uploads
+                {t('sideMenu.myUploads')}
               </MenuLink>
               <MenuLink to="/likes" icon="heart">
-                Liked tracks
+                {t('sideMenu.likedTracks')}
               </MenuLink>
               <MenuLink to="/history" icon="history">
-                History
+                {t('sideMenu.history')}
               </MenuLink>
             </div>
           )}
         </nav>
         {signedIn && <SidebarPlaylists itemClass={ITEM} activeClass={ACTIVE} />}
-        <nav aria-label="Account" className={GROUP}>
+        <nav aria-label={t('sideMenu.account')} className={GROUP}>
           {signedIn ? <AccountLinks /> : <GuestLinks />}
         </nav>
       </div>
@@ -149,22 +151,24 @@ export function SideMenu() {
 }
 
 function GuestLinks() {
+  const { t } = useTranslation()
   return (
     <>
       <Link to="/login" className={cn(ITEM, ACTIVE)}>
-        Log in
+        {t('common.logIn')}
       </Link>
       <Link to="/register" className={cn(ITEM, ACTIVE)}>
-        Create account
+        {t('common.createAccount')}
       </Link>
       <MenuLink to="/settings" icon="settings">
-        Settings
+        {t('common.settings')}
       </MenuLink>
     </>
   )
 }
 
 function AccountLinks() {
+  const { t } = useTranslation()
   const me = useMe()
   const navigate = useNavigate()
   return (
@@ -178,17 +182,17 @@ function AccountLinks() {
         >
           <Avatar name={me.data.display_name} url={me.data.avatar_url} />
           <span className="min-w-0">
-            <span className="block text-xs font-normal">My profile</span>
+            <span className="block text-xs font-normal">{t('sideMenu.myProfile')}</span>
             <span className="block truncate">{me.data.display_name}</span>
           </span>
         </Link>
       )}
       <MenuLink to="/settings" icon="settings">
-        Settings
+        {t('common.settings')}
       </MenuLink>
       {me.data?.role === 'admin' && (
         <MenuLink to="/admin/moderation" icon="moderation">
-          Moderation
+          {t('sideMenu.moderation')}
         </MenuLink>
       )}
       <button
@@ -201,7 +205,7 @@ function AccountLinks() {
         }}
         className={ITEM}
       >
-        Log out
+        {t('sideMenu.logOut')}
       </button>
     </>
   )

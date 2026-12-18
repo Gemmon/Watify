@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Cover } from '../components/Cover'
@@ -6,7 +7,7 @@ import { Icon } from '../components/icons'
 import { useLights } from '../lib/lights'
 import { useSignedIn } from '../lib/session'
 import { cn } from '../lib/utils'
-import { formatBpm } from '../upload/bpm'
+import { formatNumber } from '../lib/format'
 import {
   attachAudio,
   cycleRepeat,
@@ -24,7 +25,11 @@ import { SpeedControl } from './SpeedControl'
 import { currentTrack, nextPosition, shownMs, usePlayer } from './store'
 import { Waveform } from './Waveform'
 
-const REPEAT_LABEL = { off: 'Repeat: off', all: 'Repeat: all', one: 'Repeat: one' } as const
+const REPEAT_LABEL = {
+  off: 'player.repeatOff',
+  all: 'player.repeatAll',
+  one: 'player.repeatOne',
+} as const
 
 const CONTROL =
   'relative flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40'
@@ -76,6 +81,7 @@ function useShortcuts(active: boolean) {
  * goes on while the routes change. The one <audio> element is always mounted.
  */
 export function Player() {
+  const { t } = useTranslation()
   const audioRef = useRef<HTMLAudioElement>(null)
   const state = usePlayer()
   const track = currentTrack(state)
@@ -93,7 +99,7 @@ export function Player() {
 
   return (
     <section
-      aria-label="Player"
+      aria-label={t('player.player')}
       data-player-open={track ? '' : undefined}
       className={
         track
@@ -118,7 +124,7 @@ export function Player() {
             />
             <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-col md:items-start md:gap-1">
               <p className="min-w-0 flex-1 truncate md:w-full">
-                <span className="sr-only">Now playing: </span>
+                <span className="sr-only">{t('player.nowPlaying')} </span>
                 <Link
                   to="/tracks/$trackId"
                   params={{ trackId: track.id }}
@@ -131,7 +137,12 @@ export function Player() {
               <p className="shrink-0 tabular-nums text-muted-foreground" aria-hidden="true">
                 {formatTime(shownMs(state))} / {formatTime(state.durationMs)}
                 {bpmHeard !== null && (
-                  <span data-testid="player-bpm"> · {formatBpm(bpmHeard)} BPM</span>
+                  <span data-testid="player-bpm">
+                    {' · '}
+                    {t('tracks.bpm', {
+                      value: formatNumber(bpmHeard, { maximumFractionDigits: 1 }),
+                    })}
+                  </span>
                 )}
               </p>
             </div>
@@ -145,7 +156,7 @@ export function Player() {
           <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
-              aria-label="Previous track"
+              aria-label={t('player.previousTrack')}
               aria-keyshortcuts="Shift+P"
               onClick={previous}
               className={CONTROL}
@@ -154,7 +165,7 @@ export function Player() {
             </button>
             <button
               type="button"
-              aria-label={state.playing ? 'Pause' : 'Play'}
+              aria-label={state.playing ? t('common.pause') : t('common.play')}
               aria-keyshortcuts="Space K"
               onClick={togglePlay}
               className="mx-1 flex size-11 items-center justify-center rounded-full bg-action text-action-foreground transition-colors hover:bg-action-hover"
@@ -163,7 +174,7 @@ export function Player() {
             </button>
             <button
               type="button"
-              aria-label="Next track"
+              aria-label={t('player.nextTrack')}
               aria-keyshortcuts="Shift+N"
               disabled={nextPosition(state, false) === null}
               onClick={next}
@@ -173,7 +184,7 @@ export function Player() {
             </button>
             <button
               type="button"
-              aria-label="Shuffle"
+              aria-label={t('player.shuffle')}
               aria-pressed={state.shuffle}
               onClick={toggleShuffle}
               className={cn(CONTROL, state.shuffle && CONTROL_ON)}
@@ -182,7 +193,7 @@ export function Player() {
             </button>
             <button
               type="button"
-              aria-label={REPEAT_LABEL[state.repeat]}
+              aria-label={t(REPEAT_LABEL[state.repeat])}
               onClick={cycleRepeat}
               className={cn(CONTROL, state.repeat !== 'off' && CONTROL_ON)}
             >
@@ -197,7 +208,7 @@ export function Player() {
             <SpeedControl bpm={track.bpm} />
             <button
               type="button"
-              aria-label={state.muted ? 'Unmute' : 'Mute'}
+              aria-label={state.muted ? t('player.unmute') : t('player.mute')}
               aria-keyshortcuts="M"
               onClick={toggleMute}
               className={CONTROL}
@@ -206,7 +217,7 @@ export function Player() {
             </button>
             <input
               type="range"
-              aria-label="Volume"
+              aria-label={t('player.volume')}
               min={0}
               max={100}
               value={Math.round((state.muted ? 0 : state.volume) * 100)}
@@ -216,7 +227,7 @@ export function Player() {
               className="w-24 accent-primary max-sm:hidden"
             />
             <p role="status" className="ml-2 text-sm text-muted-foreground">
-              {state.error ?? (state.loading ? 'Loading…' : '')}
+              {state.error ?? (state.loading ? t('common.loading') : '')}
             </p>
           </div>
         </div>

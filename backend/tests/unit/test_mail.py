@@ -8,6 +8,7 @@ from structlog.testing import capture_logs
 
 from tests.conftest import make_settings
 from watify.accounts import emails
+from watify.accounts.locales import SUPPORTED_LOCALES, Locale, locale_from_accept_language
 from watify.mail import ConsoleMailSender, Email, SmtpMailSender, make_mail_sender
 
 
@@ -85,7 +86,7 @@ def test_smtp_sender_sends_text_and_html_over_starttls(monkeypatch: pytest.Monke
         password="secret",
     )
     email = emails.verification_email(
-        "ada@example.com", "Ada <3", "https://watify.example/verify-email?token=t"
+        "ada@example.com", "Ada <3", "https://watify.example/verify-email?token=t", locale="en"
     )
 
     asyncio.run(sender.send(email))
@@ -108,12 +109,37 @@ def test_smtp_sender_sends_text_and_html_over_starttls(monkeypatch: pytest.Monke
     assert "Ada &lt;3" in html_part.get_content()  # names are escaped in HTML
 
 
-def test_every_account_email_has_both_bodies_and_its_link() -> None:
+@pytest.mark.parametrize("locale", SUPPORTED_LOCALES)
+def test_every_account_email_renders_in_each_language(locale: Locale) -> None:
     web = "https://watify.example"
-    for email, link in (
-        (emails.verification_email("a@x.test", "A", "https://l/1"), "https://l/1"),
-        (emails.reset_email("a@x.test", "https://l/2"), "https://l/2"),
-        (emails.account_exists_email("a@x.test", web), f"{web}/forgot-password"),
+    to = "ada@example.com"
+    name = "Ada Example"
+    new_address = "new@example.com"
+    for email, expected in (
+        (emails.verification_email(to, name, "https://l/1", locale=locale), (name, "https://l/1")),
+        (emails.reset_email(to, "https://l/2", locale=locale), ("https://l/2",)),
+        (emails.account_exists_email(to, web, locale=locale), (f"{web}/forgot-password",)),
+        (emails.email_change_email(to, name, "https://l/3", locale=locale), (name, "https://l/3")),
+        (emails.email_changed_notice(to, new_address, locale=locale), (new_address,)),
     ):
-        assert link in email.body
-        assert email.html is not None and link in email.html
+        assert email.subject
+        assert email.html is not None and f'<html lang="{locale}">' in email.html
+        assert all(value in email.body and value in email.html for value in expected)
+        assert all(
+            "{" not in text and "}" not in text for text in (email.subject, email.body, email.html)
+        )
+
+
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        ("pl-PL,pl;q=0.9", "pl"),
+        ("ja-JP,ja;q=0.9,*;q=0.2", "en"),
+        ("", "en"),
+        ("pl;q=0.2,FR-ca;q=0.8,de;q=0.8", "fr"),
+        ("pl;q=0,fr;q=invalid,es;q=0.4", "es"),
+        ("pl;q=1.5,de;q=0.5", "de"),
+    ],
+)
+def test_locale_from_accept_language(header: str, expected: Locale) -> None:
+    assert locale_from_accept_language(header) == expected

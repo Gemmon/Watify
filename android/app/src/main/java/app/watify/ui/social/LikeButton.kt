@@ -9,9 +9,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.ui.common.WatIcons
 import app.watify.ui.player.LocalPlayerMessages
 
@@ -40,7 +42,7 @@ fun LikeToggle(liked: Boolean, enabled: Boolean, onToggle: () -> Unit, modifier:
     ) {
         Icon(
             if (liked) WatIcons.HeartFilled else WatIcons.Heart,
-            contentDescription = if (liked) "Unlike" else "Like",
+            contentDescription = if (liked) stringResource(R.string.likes_unlike) else stringResource(R.string.likes_like),
             tint = tint,
             modifier = Modifier.size(28.dp),
         )

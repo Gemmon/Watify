@@ -1,3 +1,6 @@
+import { deletionCopy } from '../i18n/deletion-copy'
+import { formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { DeleteAccount } from '../account/DeleteAccount'
@@ -22,7 +25,7 @@ function List({ title, items }: { title: string; items: string[] }) {
       <h2 className="mt-6 text-lg font-semibold">{title}</h2>
       <ul className="mt-2 list-disc space-y-1 pl-6">
         {items.map((item) => (
-          <li key={item}>{item}</li>
+          <li key={item}>{deletionCopy(item)}</li>
         ))}
       </ul>
     </>
@@ -30,6 +33,7 @@ function List({ title, items }: { title: string; items: string[] }) {
 }
 
 function AccountDeletion() {
+  const { t } = useTranslation()
   const { deleted } = Route.useSearch()
   const signedIn = useSignedIn()
   const me = useMe()
@@ -39,15 +43,15 @@ function AccountDeletion() {
   })
   return (
     <>
-      <h1 className="text-3xl font-bold">Delete your Watify account</h1>
+      <h1 className="text-3xl font-bold">{t('accountDeletion.deleteYourWatifyAccount')}</h1>
       {deleted && (
         <p role="status" className="mt-4 rounded-xl border border-border bg-surface px-3 py-2">
-          Your account was deleted. Its data is being removed.
+          {t('accountDeletion.yourAccountWasDeletedItsDataIs')}
         </p>
       )}
       {info.isPending ? (
         <p className="mt-4" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : info.isError ? (
         <p className="mt-4 text-danger" role="alert">
@@ -55,11 +59,13 @@ function AccountDeletion() {
         </p>
       ) : (
         <>
-          <List title="How to delete your account" items={info.data.steps} />
-          <List title="What is deleted" items={info.data.deleted} />
-          <List title="What is kept, and why" items={info.data.kept} />
+          <List title={t('accountDeletion.howToDeleteYourAccount')} items={info.data.steps} />
+          <List title={t('accountDeletion.whatIsDeleted')} items={info.data.deleted} />
+          <List title={t('accountDeletion.whatIsKeptAndWhy')} items={info.data.kept} />
           <p className="mt-4 text-sm text-muted-foreground">
-            Backups keep older copies for up to {info.data.backup_retention_days} days.
+            {t('accountDeletion.retention', {
+              value: formatNumber(info.data.backup_retention_days),
+            })}
           </p>
         </>
       )}

@@ -13,10 +13,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.watify.R
 import app.watify.data.playlists.Playlist
 
 /**
@@ -58,7 +60,7 @@ fun PlaylistSummary(playlist: Playlist, coverSize: Dp, modifier: Modifier = Modi
                     maxLines = 1,
                 )
                 VisibilityIcon(playlist.visibility, tint = muted)
-                if (playlist.isRemoved) StatusBadge("Removed")
+                if (playlist.isRemoved) StatusBadge(stringResource(R.string.playlist_removed))
             }
         }
     }

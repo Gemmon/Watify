@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { passwordRules } from '../lib/password'
 import { Input } from './ui/input'
@@ -35,12 +36,13 @@ export function FormError({ message }: { message: string | null }) {
 
 /** The password rules, ticked off as the user types (D-034). Text, not only colour, shows the state. */
 export function PasswordRules({ password }: { password: string }) {
+  const { t } = useTranslation()
   return (
-    <ul aria-label="Password rules" className="space-y-0.5">
+    <ul aria-label={t('form.passwordRules')} className="space-y-0.5">
       {passwordRules(password).map((rule) => (
         <li key={rule.id}>
           <span aria-hidden="true">{rule.met ? '✓' : '•'}</span> {rule.label}
-          <span className="sr-only">{rule.met ? ' (met)' : ' (not met yet)'}</span>
+          <span className="sr-only">{rule.met ? t('form.met') : t('form.notMetYet')}</span>
         </li>
       ))}
     </ul>

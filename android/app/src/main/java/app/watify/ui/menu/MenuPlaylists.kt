@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -20,10 +21,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.watify.R
 import app.watify.data.playlists.Playlist
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.PlaylistCover
-import app.watify.ui.common.RETRY
 import app.watify.ui.common.VisibilityIcon
 
 /** Playlists the drawer lists, as many as the web's side menu; the rest are in the library. */
@@ -65,7 +66,7 @@ internal fun MenuPlaylistsSection(
     val colors = MaterialTheme.colorScheme
     MenuDivider()
     Text(
-        "PLAYLISTS",
+        stringResource(R.string.playlist_playlists).uppercase(),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.8.sp,
@@ -90,12 +91,12 @@ internal fun MenuPlaylistsSection(
                 }
             }
             if (playlists.total > playlists.playlists.size) {
-                MenuPlaylistRow(onClick = onOpenAll) { SmallText("All playlists (${playlists.total})") }
+                MenuPlaylistRow(onClick = onOpenAll) { SmallText(stringResource(R.string.menu_all_playlists, playlists.total)) }
             }
         }
         else -> MenuPlaylistRow(onClick = onRetry) {
-            SmallText("Could not load your playlists.", Modifier.weight(1f))
-            Text(RETRY, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+            SmallText(stringResource(R.string.menu_playlists_failed), Modifier.weight(1f))
+            Text(stringResource(R.string.common_retry), style = MaterialTheme.typography.labelLarge, color = colors.primary)
         }
     }
 }

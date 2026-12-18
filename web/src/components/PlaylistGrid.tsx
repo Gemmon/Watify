@@ -1,3 +1,5 @@
+import { formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import type { Playlist } from '../api/generated'
@@ -27,6 +29,7 @@ export function PlaylistGrid({
   label: string
   withLikes?: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <ul
       aria-label={label}
@@ -41,7 +44,7 @@ export function PlaylistGrid({
           }
         >
           <Link to="/likes" className={TILE_LINK}>
-            Liked tracks
+            {t('playlistGrid.likedTracks')}
           </Link>
         </Tile>
       )}
@@ -55,15 +58,20 @@ export function PlaylistGrid({
             {playlist.title}
           </Link>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            {playlist.track_count} {playlist.track_count === 1 ? 'track' : 'tracks'}
+            {t('playlistGrid.trackCount', {
+              count: playlist.track_count,
+              number: formatNumber(playlist.track_count),
+            })}
             {playlist.visibility === 'private' && (
               <>
                 <Icon name="lock" className="size-3.5" />
-                <span className="sr-only">Private</span>
+                <span className="sr-only">{t('common.private')}</span>
               </>
             )}
           </p>
-          {playlist.removed && <p className="text-sm text-danger">Removed by a moderator</p>}
+          {playlist.removed && (
+            <p className="text-sm text-danger">{t('playlistGrid.removedByAModerator')}</p>
+          )}
         </Tile>
       ))}
     </ul>

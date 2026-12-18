@@ -132,7 +132,7 @@ interface UsersApi {
 
     /**
      * PATCH me
-     * Change your display name, bio or avatar
+     * Change your display name, bio, avatar or account language
      * Send only what changes. To change the avatar, &#x60;POST /me/avatar&#x60;, PUT the image to the returned URL, then send the &#x60;avatar_id&#x60; here; &#x60;null&#x60; removes it. 422 for a word the filter refuses (D-054) or an avatar that is not a JPEG, PNG or WebP of at most 5 MB; 409 &#x60;avatar-not-uploaded&#x60; while the image is missing.
      * Responses:
      *  - 200: Successful Response

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useId, useState, type ReactNode, type SubmitEvent } from 'react'
@@ -45,18 +46,20 @@ function Done({ children }: { children: ReactNode }) {
 
 /** A password-confirmed action cannot be used by a Google-only account (D-059). */
 export function NeedsPassword() {
+  const { t } = useTranslation()
   return (
     <p className="text-sm">
-      Your account has no password yet. Use{' '}
+      {t('sections.yourAccountHasNoPasswordYetUse')}{' '}
       <Link to="/forgot-password" className="text-primary underline">
-        Forgot your password
+        {t('sections.forgotYourPassword')}
       </Link>{' '}
-      to set one first.
+      {t('sections.toSetOneFirst')}
     </p>
   )
 }
 
 export function ProfileSection({ me }: { me: Me }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [displayName, setDisplayName] = useState(me.display_name)
   const [bio, setBio] = useState(me.bio ?? '')
@@ -110,21 +113,21 @@ export function ProfileSection({ me }: { me: Me }) {
       return
     }
     if (!(AVATAR_TYPES as readonly string[]).includes(file.type)) {
-      setAvatarError('Choose a JPEG, PNG or WebP image.')
+      setAvatarError(t('sections.chooseAJpegPngOrWebpImage'))
       return
     }
     if (file.size > MAX_AVATAR_BYTES) {
-      setAvatarError('The image is larger than 5 MB.')
+      setAvatarError(t('sections.theImageIsLargerThan5Mb'))
       return
     }
     setAvatar(file)
   }
 
   return (
-    <Section title="Profile">
-      <form onSubmit={onSubmit} className="space-y-4" aria-label="Profile">
+    <Section title={t('sections.profile')}>
+      <form onSubmit={onSubmit} className="space-y-4" aria-label={t('sections.profile')}>
         <Field
-          label="Display name"
+          label={t('sections.displayName')}
           required
           maxLength={50}
           value={displayName}
@@ -133,7 +136,7 @@ export function ProfileSection({ me }: { me: Me }) {
           }}
         />
         <div>
-          <Label htmlFor={bioId}>Bio</Label>
+          <Label htmlFor={bioId}>{t('sections.bio')}</Label>
           <Textarea
             id={bioId}
             value={bio}
@@ -145,11 +148,11 @@ export function ProfileSection({ me }: { me: Me }) {
           />
         </div>
         <div>
-          <Label htmlFor={avatarId}>Avatar (JPEG, PNG or WebP, up to 5 MB)</Label>
+          <Label htmlFor={avatarId}>{t('sections.avatarJpegPngOrWebpUpTo')}</Label>
           {me.avatar_url && (
             <img
               src={me.avatar_url}
-              alt="Your current avatar"
+              alt={t('sections.yourCurrentAvatar')}
               className="mb-2 size-16 rounded-full"
             />
           )}
@@ -176,7 +179,7 @@ export function ProfileSection({ me }: { me: Me }) {
                 removeAvatar.mutate()
               }}
             >
-              Remove avatar
+              {t('sections.removeAvatar')}
             </Button>
           )}
         </div>
@@ -189,9 +192,9 @@ export function ProfileSection({ me }: { me: Me }) {
                 : null
           }
         />
-        {save.isSuccess && <Done>Profile saved.</Done>}
+        {save.isSuccess && <Done>{t('sections.profileSaved')}</Done>}
         <Button type="submit" disabled={save.isPending || !displayName.trim()}>
-          {save.isPending ? 'Saving…' : 'Save profile'}
+          {save.isPending ? t('common.saving') : t('sections.saveProfile')}
         </Button>
       </form>
     </Section>
@@ -199,6 +202,7 @@ export function ProfileSection({ me }: { me: Me }) {
 }
 
 export function EmailSection({ me }: { me: Me }) {
+  const { t } = useTranslation()
   const [newEmail, setNewEmail] = useState('')
   const [password, setPassword] = useState('')
   const change = useMutation({
@@ -213,14 +217,14 @@ export function EmailSection({ me }: { me: Me }) {
     change.mutate()
   }
   return (
-    <Section title="Email address">
+    <Section title={t('sections.emailAddress')}>
       <p className="text-sm">
-        Your address is <strong>{me.email}</strong>.
+        {t('sections.currentAddress')} <strong>{me.email}</strong>.
       </p>
       {me.has_password ? (
-        <form onSubmit={onSubmit} className="space-y-4" aria-label="Change email">
+        <form onSubmit={onSubmit} className="space-y-4" aria-label={t('sections.changeEmail')}>
           <Field
-            label="New email address"
+            label={t('sections.newEmailAddress')}
             type="email"
             autoComplete="email"
             required
@@ -230,7 +234,7 @@ export function EmailSection({ me }: { me: Me }) {
             }}
           />
           <Field
-            label="Password to confirm the change"
+            label={t('sections.passwordToConfirmTheChange')}
             type="password"
             autoComplete="current-password"
             required
@@ -240,14 +244,9 @@ export function EmailSection({ me }: { me: Me }) {
             }}
           />
           <FormError message={change.isError ? problemMessage(change.error) : null} />
-          {change.isSuccess && (
-            <Done>
-              If the address can be used, we sent a link to it. Your address changes when you open
-              that link.
-            </Done>
-          )}
+          {change.isSuccess && <Done>{t('sections.ifTheAddressCanBeUsedWe')}</Done>}
           <Button type="submit" disabled={change.isPending}>
-            {change.isPending ? 'Sending…' : 'Change email'}
+            {change.isPending ? t('common.sending') : t('sections.changeEmail')}
           </Button>
         </form>
       ) : (
@@ -258,6 +257,7 @@ export function EmailSection({ me }: { me: Me }) {
 }
 
 export function PasswordSection({ me }: { me: Me }) {
+  const { t } = useTranslation()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const change = useMutation({
@@ -280,11 +280,11 @@ export function PasswordSection({ me }: { me: Me }) {
     change.mutate()
   }
   return (
-    <Section title="Password">
+    <Section title={t('sections.password')}>
       {me.has_password ? (
-        <form onSubmit={onSubmit} className="space-y-4" aria-label="Change password">
+        <form onSubmit={onSubmit} className="space-y-4" aria-label={t('sections.changePassword')}>
           <Field
-            label="Current password"
+            label={t('sections.currentPassword')}
             type="password"
             autoComplete="current-password"
             required
@@ -294,7 +294,7 @@ export function PasswordSection({ me }: { me: Me }) {
             }}
           />
           <Field
-            label="New password"
+            label={t('sections.newPassword')}
             type="password"
             autoComplete="new-password"
             required
@@ -305,11 +305,9 @@ export function PasswordSection({ me }: { me: Me }) {
             }}
           />
           <FormError message={change.isError ? problemMessage(change.error) : null} />
-          {change.isSuccess && (
-            <Done>Password changed. You were signed out of your other devices.</Done>
-          )}
+          {change.isSuccess && <Done>{t('sections.passwordChangedYouWereSignedOutOf')}</Done>}
           <Button type="submit" disabled={change.isPending || !passwordIsValid(next) || !current}>
-            {change.isPending ? 'Saving…' : 'Change password'}
+            {change.isPending ? t('common.saving') : t('sections.changePassword')}
           </Button>
         </form>
       ) : (
@@ -320,6 +318,7 @@ export function PasswordSection({ me }: { me: Me }) {
 }
 
 export function ExportSection() {
+  const { t } = useTranslation()
   const download = useMutation({
     mutationFn: async () => {
       const data = (await exportMe({ throwOnError: true })).data
@@ -335,13 +334,10 @@ export function ExportSection() {
     },
   })
   return (
-    <Section title="Your data">
-      <p className="text-sm">
-        Download your profile, tracks, playlists, comments, likes, follows and listening history as
-        one JSON file. Audio files are not included.
-      </p>
+    <Section title={t('sections.yourData')}>
+      <p className="text-sm">{t('sections.downloadYourProfileTracksPlaylistsCommentsLikes')}</p>
       <FormError message={download.isError ? problemMessage(download.error) : null} />
-      {download.isSuccess && <Done>Your export was downloaded.</Done>}
+      {download.isSuccess && <Done>{t('sections.yourExportWasDownloaded')}</Done>}
       <Button
         type="button"
         variant="outline"
@@ -350,7 +346,7 @@ export function ExportSection() {
           download.mutate()
         }}
       >
-        {download.isPending ? 'Preparing…' : 'Download my data'}
+        {download.isPending ? t('sections.preparing') : t('sections.downloadMyData')}
       </Button>
     </Section>
   )

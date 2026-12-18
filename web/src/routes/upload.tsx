@@ -1,3 +1,6 @@
+import { formatNumber } from '../lib/format'
+import { uploadReason } from '../upload/my-uploads'
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { useEffect, useState, type DragEvent, type SubmitEvent } from 'react'
@@ -21,7 +24,6 @@ import { isSignedIn } from '../lib/session'
 import { formatTime } from '../player/format'
 import { AnalysisNote } from '../components/analysis-note'
 import { isAnalysing, isSettled, needsPolling, POLL_GIVE_UP_MS, pollDelayMs } from '../upload/poll'
-import { formatBpm } from '../upload/bpm'
 import { BpmButtons, CorrectionForm } from '../upload/corrections'
 import {
   cancelUpload,
@@ -60,6 +62,7 @@ function Upload() {
 }
 
 function UploadForm({ owner }: { owner: string | null }) {
+  const { t } = useTranslation()
   const tasks = useUpload((view) => view.tasks)
   const [autoPublish, setAutoPublish] = useState(true)
   const [cover, setCover] = useState<File | null>(null)
@@ -123,7 +126,7 @@ function UploadForm({ owner }: { owner: string | null }) {
     if (busy || !pending.length || pending.some(({ title }) => !title.trim())) return
     const trackTags = parseTags(tags).slice(0, MAX_TAGS)
     if (trackTags.some((tag) => Array.from(tag).length > MAX_TAG_LENGTH)) {
-      setTagsError(`Use ${String(MAX_TAG_LENGTH)} characters or fewer per tag.`)
+      setTagsError(t('upload.tagLength', { value: formatNumber(MAX_TAG_LENGTH) }))
       return
     }
     submitUploads({
@@ -151,7 +154,7 @@ function UploadForm({ owner }: { owner: string | null }) {
 
   const rows = (items: TaskView[]) =>
     items.length > 0 && (
-      <ul aria-label="Selected audio files" className="divide-y divide-border">
+      <ul aria-label={t('upload.selectedAudioFiles')} className="divide-y divide-border">
         {items.map((row) => (
           <UploadRow
             key={row.id}
@@ -176,7 +179,7 @@ function UploadForm({ owner }: { owner: string | null }) {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Upload a track</h1>
+      <h1 className="text-3xl font-bold">{t('upload.uploadATrack')}</h1>
       {needsTerms.length > 0 && (
         <TermsGate
           onAccepted={() => {
@@ -206,16 +209,14 @@ function UploadForm({ owner }: { owner: string | null }) {
                 dragging ? 'border-primary bg-muted' : 'border-input bg-surface'
               }`}
             >
-              <p className="text-sm">
-                Drop audio files here, or use the button. Up to 200 MB each.
-              </p>
+              <p className="text-sm">{t('upload.dropAudioFilesHereOrUseThe')}</p>
               {snapshot && (
                 <label className="mt-3 inline-flex cursor-pointer items-center rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-muted">
-                  Choose audio file
+                  {t('upload.chooseAudioFile')}
                   <input
                     type="file"
                     multiple
-                    accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.opus"
+                    accept="audio/*,.mp3,.wav,.aif,.aiff,.aifc,.flac,.ogg,.m4a,.aac,.opus"
                     className="sr-only"
                     onChange={(event) => {
                       chooseFiles(event.currentTarget.files)
@@ -226,15 +227,17 @@ function UploadForm({ owner }: { owner: string | null }) {
               )}
               {snapshot && (
                 <p className="mt-2 text-sm text-muted-foreground" role="status">
-                  {remaining} {remaining === 1 ? 'upload' : 'uploads'} left today
+                  {t('upload.quotaLeft', { count: remaining, number: formatNumber(remaining) })}
                 </p>
               )}
-              {quota.isFetching && !snapshot && <p role="status">Checking upload quota…</p>}
+              {quota.isFetching && !snapshot && (
+                <p role="status">{t('upload.checkingUploadQuota')}</p>
+              )}
               {quota.isError && (
                 <>
                   <FormError message={problemMessage(quota.error)} />
                   <Button type="button" variant="outline" onClick={() => void quota.refetch()}>
-                    Check quota again
+                    {t('upload.checkQuotaAgain')}
                   </Button>
                 </>
               )}
@@ -245,19 +248,19 @@ function UploadForm({ owner }: { owner: string | null }) {
         {busy || finished ? (
           <div className="flex flex-wrap gap-3">
             <Button asChild variant="outline">
-              <Link to="/uploads">My uploads</Link>
+              <Link to="/uploads">{t('upload.myUploads')}</Link>
             </Button>
             {finished && (
               <Button type="button" onClick={newUpload}>
-                Upload more files
+                {t('upload.uploadMoreFiles')}
               </Button>
             )}
           </div>
         ) : (
           <fieldset className="space-y-4">
-            <legend className="font-medium">Track details</legend>
+            <legend className="font-medium">{t('upload.trackDetails')}</legend>
             <div>
-              <Label htmlFor="upload-description">Description (optional)</Label>
+              <Label htmlFor="upload-description">{t('upload.descriptionOptional')}</Label>
               <Textarea
                 id="upload-description"
                 rows={3}
@@ -269,8 +272,8 @@ function UploadForm({ owner }: { owner: string | null }) {
               />
             </div>
             <Field
-              label="Tags (optional)"
-              hint="Separate tags with commas; up to 10."
+              label={t('upload.tagsOptional')}
+              hint={t('upload.separateTagsWithCommasUpTo10')}
               value={tags}
               onChange={(event) => {
                 setTags(event.target.value)
@@ -279,7 +282,7 @@ function UploadForm({ owner }: { owner: string | null }) {
             />
             <FormError message={tagsError} />
             <div>
-              <Label htmlFor="upload-visibility">Visibility</Label>
+              <Label htmlFor="upload-visibility">{t('common.visibility')}</Label>
               <Select
                 id="upload-visibility"
                 value={visibility}
@@ -287,15 +290,15 @@ function UploadForm({ owner }: { owner: string | null }) {
                   setVisibility(event.target.value as Visibility)
                 }}
               >
-                <option value="public">Public</option>
-                <option value="private">Private</option>
+                <option value="public">{t('common.public')}</option>
+                <option value="private">{t('common.private')}</option>
               </Select>
             </div>
             <Field
-              label="Cover image (optional)"
+              label={t('upload.coverImageOptional')}
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              hint="JPEG, PNG or WebP, up to 10 MB."
+              hint={t('upload.jpegPngOrWebpUpTo10')}
               onChange={(event) => {
                 chooseCover(event.target.files?.[0])
               }}
@@ -309,13 +312,13 @@ function UploadForm({ owner }: { owner: string | null }) {
                   setAutoPublish(event.target.checked)
                 }}
               />
-              Publish when ready
+              {t('upload.publishWhenReady')}
             </label>
             <Button
               type="submit"
               disabled={!pending.length || pending.some(({ title }) => !title.trim())}
             >
-              Upload
+              {t('common.upload')}
             </Button>
           </fieldset>
         )}
@@ -333,22 +336,25 @@ function UploadRow({
   single: boolean
   onCancel: () => void
 }) {
+  const { t } = useTranslation()
   const editable = !row.submitted && !row.closed
   const status = row.refusal
-    ? 'Refused'
+    ? t('upload.refused')
     : row.resultId
-      ? 'Sent'
+      ? t('upload.sent')
       : row.closed
-        ? 'Stopped'
+        ? t('upload.stopped')
         : row.error
-          ? 'Needs attention'
+          ? t('upload.needsAttention')
           : row.queued
-            ? 'Queued'
-            : row.sending
-              ? 'Sending audio…'
-              : row.saving
-                ? 'Saving upload…'
-                : 'Audio sent'
+            ? t('upload.queued')
+            : row.preparing !== undefined
+              ? t('upload.preparing', { value: formatNumber(row.preparing) })
+              : row.sending
+                ? t('upload.sendingAudio')
+                : row.saving
+                  ? t('upload.savingUpload')
+                  : t('upload.audioSent')
   return (
     <li
       className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
@@ -359,7 +365,7 @@ function UploadRow({
         <p className="text-sm text-muted-foreground">{formatBytes(row.size)}</p>
         {editable && (
           <Field
-            label={single ? 'Title' : `Title for ${row.name}`}
+            label={single ? t('common.title') : t('upload.titleFor', { value: row.name })}
             required
             maxLength={200}
             value={row.title}
@@ -379,7 +385,7 @@ function UploadRow({
           <progress
             max={100}
             value={row.percent}
-            aria-label={`Progress for ${row.name}`}
+            aria-label={t('upload.progressFor', { value: row.name })}
             className="w-full"
           />
         )}
@@ -393,29 +399,29 @@ function UploadRow({
               params={{ trackId: row.resultId }}
               className="text-primary underline"
             >
-              View track
+              {t('upload.viewTrack')}
             </Link>
           )}
           {!row.closed && Boolean(row.error) && (
             <Button
               type="button"
               variant="outline"
-              aria-label={`Retry ${row.name}`}
+              aria-label={t('upload.retryFile', { value: row.name })}
               onClick={() => {
                 retryUpload(row.id)
               }}
             >
-              Retry
+              {t('common.retry')}
             </Button>
           )}
           {!row.resultId && (row.closed || !row.detailsSaved) && (
             <Button
               type="button"
               variant="outline"
-              aria-label={`${row.closed ? 'Remove' : 'Cancel'} ${row.name}`}
+              aria-label={`${row.closed ? t('common.remove') : t('common.cancel')} ${row.name}`}
               onClick={onCancel}
             >
-              {row.closed ? 'Remove' : 'Cancel'}
+              {row.closed ? t('common.remove') : t('common.cancel')}
             </Button>
           )}
         </div>
@@ -426,6 +432,7 @@ function UploadRow({
 
 /** Shown when the API says the terms changed or were never accepted: accept, then carry on. */
 function TermsGate({ onAccepted }: { onAccepted: () => void }) {
+  const { t } = useTranslation()
   const [checked, setChecked] = useState(false)
   const terms = useQuery({
     queryKey: ['terms'],
@@ -439,12 +446,9 @@ function TermsGate({ onAccepted }: { onAccepted: () => void }) {
   return (
     <section aria-labelledby="terms-gate" className="mt-6 space-y-4">
       <h2 id="terms-gate" className="text-lg font-semibold">
-        Accept the terms first
+        {t('upload.acceptTheTermsFirst')}
       </h2>
-      <p className="text-sm">
-        You need to accept the current terms of use before you can post. Your file is not lost: it
-        uploads right after.
-      </p>
+      <p className="text-sm">{t('upload.youNeedToAcceptTheCurrentTerms')}</p>
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -455,7 +459,10 @@ function TermsGate({ onAccepted }: { onAccepted: () => void }) {
             setChecked(event.target.checked)
           }}
         />
-        <span>I accept the terms of use{terms.data ? ` (version ${terms.data.version})` : ''}</span>
+        <span>
+          {t('upload.iAcceptTheTermsOfUse')}
+          {terms.data ? t('upload.termsVersion', { value: terms.data.version }) : ''}
+        </span>
       </label>
       {terms.isError && <FormError message={problemMessage(terms.error)} />}
       <FormError message={accept.isError ? problemMessage(accept.error) : null} />
@@ -465,7 +472,7 @@ function TermsGate({ onAccepted }: { onAccepted: () => void }) {
           if (terms.data) accept.mutate(terms.data.version)
         }}
       >
-        {accept.isPending ? 'Saving…' : 'Accept and upload'}
+        {accept.isPending ? t('common.saving') : t('upload.acceptAndUpload')}
       </Button>
     </section>
   )
@@ -476,6 +483,7 @@ function TermsGate({ onAccepted }: { onAccepted: () => void }) {
  * polling while the analysis, a job of its own (D-051), is still running.
  */
 function Result({ trackId, onNewUpload }: { trackId: string; onNewUpload: () => void }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [startedAt] = useState(() => Date.now())
   const [gaveUp, setGaveUp] = useState(false)
@@ -516,19 +524,19 @@ function Result({ trackId, onNewUpload }: { trackId: string; onNewUpload: () => 
 
   return (
     <>
-      <h1 className="text-3xl font-bold">{data?.title ?? 'Your upload'}</h1>
+      <h1 className="text-3xl font-bold">{data?.title ?? t('upload.yourUpload')}</h1>
       <Button variant="outline" className="mt-4" onClick={onNewUpload}>
-        Upload another file
+        {t('upload.uploadAnotherFile')}
       </Button>
       {track.isError && !data ? (
         <FormError message={problemMessage(track.error)} />
       ) : !data || !settled ? (
         <p role="status" aria-live="polite" className="mt-4">
           {gaveUp
-            ? 'Processing is taking longer than usual. You can leave this page; the track stays in your uploads.'
+            ? t('upload.processingIsTakingLongerThanUsualYou')
             : data?.status === 'processing'
-              ? 'Preparing your track for playback…'
-              : 'Upload received. Waiting for processing…'}
+              ? t('upload.preparingYourTrackForPlayback')
+              : t('upload.uploadReceivedWaitingForProcessing')}
         </p>
       ) : (
         <Outcome
@@ -563,17 +571,18 @@ function Outcome({
   onPublish: () => void
   onCorrected: (track: Track) => void
 }) {
+  const { t } = useTranslation()
   if (track.status === 'rejected' || track.status === 'failed' || track.status === 'removed') {
     return (
       <div role="alert" className="mt-4 space-y-2 rounded-xl border border-danger px-3 py-2">
         <p className="font-medium text-danger">
           {track.status === 'rejected'
-            ? 'This file was rejected.'
+            ? t('upload.thisFileWasRejected')
             : track.status === 'failed'
-              ? 'Processing failed.'
-              : 'This track was removed.'}
+              ? t('upload.processingFailed')
+              : t('upload.thisTrackWasRemoved')}
         </p>
-        {track.status_reason && <p className="text-sm">{track.status_reason}</p>}
+        {uploadReason(track) && <p className="text-sm">{uploadReason(track)}</p>}
       </div>
     )
   }
@@ -583,9 +592,9 @@ function Outcome({
         role="status"
         className="mt-4 space-y-2 rounded-xl border border-border bg-surface px-3 py-2"
       >
-        <p className="font-medium">Held for review.</p>
+        <p className="font-medium">{t('upload.heldForReview')}</p>
         <p className="text-sm">
-          {track.status_reason ?? 'A moderator will look at this track before it can be published.'}
+          {uploadReason(track) ?? t('upload.aModeratorWillLookAtThisTrack')}
         </p>
       </div>
     )
@@ -593,16 +602,17 @@ function Outcome({
 
   const published = track.status === 'published'
   return (
-    <section aria-label="Upload result" className="mt-4 space-y-4">
+    <section aria-label={t('upload.uploadResult')} className="mt-4 space-y-4">
       <p role="status" aria-live="polite">
-        {published ? 'Published.' : 'Your track is ready. You can publish it now.'}
+        {published ? t('upload.published') : t('upload.yourTrackIsReadyYouCanPublish')}
       </p>
       {track.duration_ms !== null && (
         <p className="text-sm">
-          <span className="text-muted-foreground">Length</span> {formatTime(track.duration_ms)}
+          <span className="text-muted-foreground">{t('upload.length')}</span>{' '}
+          {formatTime(track.duration_ms)}
         </p>
       )}
-      <section aria-label="Analysis results" className="space-y-2">
+      <section aria-label={t('upload.analysisResults')} className="space-y-2">
         {track.analysis_status === 'done' ? (
           <AnalysisResults track={track} onCorrected={onCorrected} />
         ) : (
@@ -621,12 +631,12 @@ function Outcome({
             params={{ trackId: track.id }}
             className="text-primary underline"
           >
-            Go to the track page
+            {t('upload.goToTheTrackPage')}
           </Link>
         </p>
       ) : (
         <Button disabled={publishing} onClick={onPublish}>
-          {publishing ? 'Publishing…' : 'Publish'}
+          {publishing ? t('upload.publishing') : t('common.publish')}
         </Button>
       )}
     </section>
@@ -641,39 +651,41 @@ function AnalysisResults({
   track: Track
   onCorrected: (track: Track) => void
 }) {
+  const { t } = useTranslation()
   const analysis = track.analysis
   const { bpm, genre, style } = track.effective
   const corrected = track.overrides?.bpm != null
   return (
     <>
       <p role="status" aria-live="polite" className="text-sm">
-        Analysis finished.
+        {t('upload.analysisFinished')}
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">BPM</dt>
+        <dt className="text-muted-foreground">{t('upload.bpm')}</dt>
         <dd data-testid="result-bpm" aria-live="polite">
-          {bpm != null ? formatBpm(bpm) : 'Not detected'}
+          {bpm != null ? formatNumber(bpm, { maximumFractionDigits: 1 }) : t('upload.notDetected')}
           {corrected && analysis?.bpm != null && (
             <span className="ml-2 text-xs text-muted-foreground">
-              (corrected, detected {formatBpm(analysis.bpm)})
+              {t('upload.correctedDetected')}{' '}
+              {formatNumber(analysis.bpm, { maximumFractionDigits: 1 })})
             </span>
           )}
           {analysis?.octave_flag && !corrected && (
             <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs">
-              May be half or double time
+              {t('upload.mayBeHalfOrDoubleTime')}
             </span>
           )}
           <BpmButtons track={track} onChanged={onCorrected} />
         </dd>
-        <dt className="text-muted-foreground">Key</dt>
+        <dt className="text-muted-foreground">{t('common.key')}</dt>
         <dd data-testid="result-key">
           {analysis?.key
-            ? `${analysis.key}${analysis.scale ? ` ${analysis.scale}` : ''}`
-            : 'Not detected'}
+            ? `${analysis.key}${analysis.scale ? ` ${t('music.' + analysis.scale, { defaultValue: analysis.scale })}` : ''}`
+            : t('upload.notDetected')}
         </dd>
-        <dt className="text-muted-foreground">Genre</dt>
+        <dt className="text-muted-foreground">{t('common.genre')}</dt>
         <dd aria-live="polite">
-          <ul aria-label="Genre and style" className="flex flex-wrap gap-2">
+          <ul aria-label={t('upload.genreAndStyle')} className="flex flex-wrap gap-2">
             {genre && (
               <li
                 data-testid="result-genre"
@@ -690,7 +702,7 @@ function AnalysisResults({
                 {style}
               </li>
             )}
-            {!genre && !style && <li>Not detected</li>}
+            {!genre && !style && <li>{t('upload.notDetected')}</li>}
           </ul>
         </dd>
       </dl>

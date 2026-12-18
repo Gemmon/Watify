@@ -1,3 +1,5 @@
+import { formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
@@ -28,6 +30,7 @@ export const Route = createFileRoute('/playlists/$playlistId')({ component: Play
 const PAGE_SIZE = 50
 
 function PlaylistPage() {
+  const { t } = useTranslation()
   const { playlistId } = Route.useParams()
   const queryClient = useQueryClient()
   const me = useCurrentUserId()
@@ -92,7 +95,7 @@ function PlaylistPage() {
     },
   })
 
-  if (playlist.isPending) return <p role="status">Loading…</p>
+  if (playlist.isPending) return <p role="status">{t('common.loading')}</p>
   if (playlist.isError) {
     return (
       <p role="alert" className="text-danger">
@@ -135,14 +138,16 @@ function PlaylistPage() {
         backdrop={<PlaylistBackdrop playlistId={data.id} tracks={tracks} />}
         facts={
           <>
-            <Fact name="Tracks">{data.track_count}</Fact>
+            <Fact name={t('playlists.factsTracks')}>{formatNumber(data.track_count)}</Fact>
             {data.visibility !== 'public' && (
-              <Fact name="Visibility">{visibilityLabel(data.visibility)}</Fact>
+              <Fact name={t('playlists.factsVisibility')}>{visibilityLabel(data.visibility)}</Fact>
             )}
           </>
         }
       >
-        {data.removed && <p className="text-danger">A moderator removed this playlist.</p>}
+        {data.removed && (
+          <p className="text-danger">{t('playlists.aModeratorRemovedThisPlaylist')}</p>
+        )}
         <div className="flex items-center gap-2">
           <PlayAllButton tracks={tracks} source="playlist" loadAll={loadAll} />
           {data.visibility !== 'private' && !data.removed && <ShareButton playlistId={data.id} />}
@@ -150,14 +155,14 @@ function PlaylistPage() {
           {me !== null && !owned && (
             <div className="ml-auto flex gap-2">
               <ReportButton targetType="playlist" targetId={data.id} />
-              <BlockButton userId={data.owner_id} displayName="the owner" />
+              <BlockButton userId={data.owner_id} displayName={t('blockDialog.theOwner')} />
             </div>
           )}
         </div>
       </Hero>
       {entries.isPending ? (
         <p className="mt-4" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : entries.isError ? (
         <p className="mt-4 text-danger" role="alert">
@@ -165,10 +170,10 @@ function PlaylistPage() {
         </p>
       ) : items.length === 0 ? (
         <div className="mt-6">
-          <EmptyState icon="playlistAdd" text="This playlist is empty.">
+          <EmptyState icon="playlistAdd" text={t('playlists.empty')}>
             {owned && (
               <Button asChild variant="outline">
-                <Link to="/browse">Browse music</Link>
+                <Link to="/browse">{t('playlists.browseMusic')}</Link>
               </Button>
             )}
           </EmptyState>
@@ -177,7 +182,7 @@ function PlaylistPage() {
         <div className="mt-6">
           <TrackList
             tracks={tracks}
-            label="Playlist tracks"
+            label={t('playlists.playlistTracks')}
             source="playlist"
             onMove={canReorder ? move : undefined}
             actions={
@@ -189,7 +194,7 @@ function PlaylistPage() {
                           <IconButton
                             variant="ghost"
                             icon="arrowUp"
-                            label={`Move ${track.title} up`}
+                            label={t('playlists.moveUp', { value: track.title })}
                             disabled={index === 0 || reorder.isPending}
                             onClick={() => {
                               move(index, index - 1)
@@ -198,7 +203,7 @@ function PlaylistPage() {
                           <IconButton
                             variant="ghost"
                             icon="arrowDown"
-                            label={`Move ${track.title} down`}
+                            label={t('playlists.moveDown', { value: track.title })}
                             disabled={index === items.length - 1 || reorder.isPending}
                             onClick={() => {
                               move(index, index + 1)
@@ -209,7 +214,7 @@ function PlaylistPage() {
                       <IconButton
                         variant="ghost"
                         icon="close"
-                        label={`Remove ${track.title} from the playlist`}
+                        label={t('playlists.removeFromThePlaylist', { value: track.title })}
                         disabled={remove.isPending}
                         onClick={() => {
                           const entry = items[index]
@@ -229,9 +234,7 @@ function PlaylistPage() {
         </p>
       )}
       {owned && entries.hasNextPage && (
-        <p className="mt-2 text-sm text-muted-foreground">
-          Show the whole playlist to change its order.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{t('playlists.showWholeToReorder')}</p>
       )}
       {remove.isError && (
         <p role="alert" className="mt-2 text-sm text-danger">
@@ -247,7 +250,7 @@ function PlaylistPage() {
             void entries.fetchNextPage()
           }}
         >
-          Show more
+          {t('common.showMore')}
         </Button>
       )}
     </>

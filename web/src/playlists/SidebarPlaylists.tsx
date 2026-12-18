@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { useId } from 'react'
+import { useTranslation } from 'react-i18next'
 import { PlaylistCover } from '../components/PlaylistCover'
 import { Icon } from '../components/icons'
+import { formatNumber } from '../lib/format'
 import { useMyPlaylists } from '../lib/queries'
 import { cn } from '../lib/utils'
 import { visibilityLabel } from './visibility'
@@ -21,6 +23,7 @@ export function SidebarPlaylists({
   itemClass: string
   activeClass: string
 }) {
+  const { t } = useTranslation()
   const headingId = useId()
   const playlists = useMyPlaylists()
   const own = (playlists.data ?? []).filter((playlist) => !playlist.removed)
@@ -32,7 +35,7 @@ export function SidebarPlaylists({
         id={headingId}
         className="px-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
       >
-        Playlists
+        {t('sideMenu.playlists')}
       </h2>
       <ul className="space-y-0.5">
         {shown.map((playlist) => (
@@ -63,7 +66,7 @@ export function SidebarPlaylists({
       </ul>
       {own.length > shown.length && (
         <Link to="/library" className={cn(itemClass, 'py-1.5 text-xs')}>
-          All playlists ({own.length})
+          {t('sideMenu.allPlaylists', { value: formatNumber(own.length) })}
         </Link>
       )}
     </section>

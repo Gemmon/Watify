@@ -1,3 +1,4 @@
+import { currentLanguage, translate } from '../i18n'
 /** Listening history (#112, D-068): entries grouped by the listener's local day. */
 
 export interface DayGroup<T> {
@@ -16,9 +17,9 @@ function dayKey(date: Date): string {
 /** "Today", "Yesterday", or the date, with the year only when it is not this year. */
 export function dayLabel(date: Date, now: Date, locale?: string): string {
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
-  if (dayKey(date) === dayKey(now)) return 'Today'
-  if (dayKey(date) === dayKey(yesterday)) return 'Yesterday'
-  return date.toLocaleDateString(locale, {
+  if (dayKey(date) === dayKey(now)) return translate('history.today')
+  if (dayKey(date) === dayKey(yesterday)) return translate('history.yesterday')
+  return date.toLocaleDateString(locale ?? currentLanguage(), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -45,5 +46,8 @@ export function groupByDay<T extends { played_at: string }>(
 
 /** The local time of day of a listen, like 14:05. */
 export function timeOfDay(playedAt: string, locale?: string): string {
-  return new Date(playedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  return new Date(playedAt).toLocaleTimeString(locale ?? currentLanguage(), {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }

@@ -1,3 +1,5 @@
+import { dateTimeOptions, formatDate } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
 import { useState, type SubmitEvent } from 'react'
@@ -15,6 +17,7 @@ export const Route = createFileRoute('/login')({
 })
 
 function Login() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -36,13 +39,13 @@ function Login() {
 
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="text-3xl font-bold">Log in</h1>
+      <h1 className="text-3xl font-bold">{t('common.logIn')}</h1>
       <form
         onSubmit={onSubmit}
         className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-5"
       >
         <Field
-          label="Email"
+          label={t('common.email')}
           type="email"
           autoComplete="email"
           required
@@ -52,7 +55,7 @@ function Login() {
           }}
         />
         <Field
-          label="Password"
+          label={t('login.password')}
           type="password"
           autoComplete="current-password"
           required
@@ -69,23 +72,25 @@ function Login() {
             <p>
               {restriction.until ? (
                 <>
-                  Your account is suspended until{' '}
+                  {t('login.yourAccountIsSuspendedUntil')}{' '}
                   <time dateTime={restriction.until}>
-                    {new Date(restriction.until).toLocaleString()}
+                    {formatDate(restriction.until, dateTimeOptions)}
                   </time>
                   .
                 </>
               ) : (
-                'Your account is banned.'
+                t('login.yourAccountIsBanned')
               )}
             </p>
             {restriction.reason && (
-              <p className="whitespace-pre-wrap wrap-anywhere">Reason: {restriction.reason}</p>
+              <p className="whitespace-pre-wrap wrap-anywhere">
+                {t('login.reason')} {restriction.reason}
+              </p>
             )}
             <p>
-              Contact Watify using the address in the{' '}
+              {t('login.contactWatifyUsingTheAddressInThe')}{' '}
               <Link to="/legal/$doc" params={{ doc: 'terms' }} className="underline">
-                Terms of Use
+                {t('login.termsOfUse')}
               </Link>
               .
             </p>
@@ -94,17 +99,17 @@ function Login() {
           <FormError message={signIn.isError ? problemMessage(signIn.error) : null} />
         )}
         <Button type="submit" className="w-full" disabled={signIn.isPending}>
-          {signIn.isPending ? 'Logging in…' : 'Log in'}
+          {signIn.isPending ? t('login.loggingIn') : t('common.logIn')}
         </Button>
       </form>
       <p className="mt-6 space-y-1 text-sm">
         <Link to="/forgot-password" className="text-primary underline">
-          Forgot your password?
+          {t('common.forgotYourPassword')}
         </Link>
         <br />
-        No account yet?{' '}
+        {t('login.noAccountYet')}{' '}
         <Link to="/register" className="text-primary underline">
-          Create one
+          {t('login.createOne')}
         </Link>
       </p>
     </div>

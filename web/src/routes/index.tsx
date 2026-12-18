@@ -1,3 +1,5 @@
+import { formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState, type SyntheticEvent } from 'react'
@@ -24,10 +26,11 @@ const SHELF_SIZE = 20
 const SHELF_STALE_MS = 5 * 60_000
 
 function Home() {
+  const { t } = useTranslation()
   const signedIn = useSignedIn()
   return signedIn ? (
     <>
-      <h1 className="text-3xl font-bold">Home</h1>
+      <h1 className="text-3xl font-bold">{t('common.home')}</h1>
       <SignedInShelves />
     </>
   ) : (
@@ -40,6 +43,7 @@ function Home() {
 
 /** What a visitor sees first: what Watify is and the way in. */
 function Welcome() {
+  const { t } = useTranslation()
   return (
     <section
       aria-labelledby="welcome-title"
@@ -60,17 +64,15 @@ function Welcome() {
         <circle cx="50" cy="50" r="7" fill="currentColor" />
       </svg>
       <h1 id="welcome-title" className="max-w-md text-4xl leading-tight font-bold sm:text-5xl">
-        Share and listen to music
+        {t('home.shareAndListenToMusic')}
       </h1>
-      <p className="mt-3 max-w-md">
-        Upload your tracks, find others by genre and tempo, and get picks that fit your taste.
-      </p>
+      <p className="mt-3 max-w-md">{t('home.uploadYourTracksFindOthersByGenre')}</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <Button asChild>
-          <Link to="/register">Create account</Link>
+          <Link to="/register">{t('common.createAccount')}</Link>
         </Button>
         <Button asChild variant="outline">
-          <Link to="/login">Log in</Link>
+          <Link to="/login">{t('common.logIn')}</Link>
         </Button>
       </div>
     </section>
@@ -78,6 +80,7 @@ function Welcome() {
 }
 
 function NewTracks() {
+  const { t } = useTranslation()
   const tracks = useQuery({
     queryKey: ['browse-new'],
     queryFn: async () =>
@@ -86,12 +89,12 @@ function NewTracks() {
   })
   return (
     <Shelf
-      title="New tracks"
+      title={t('home.newTracks')}
       tracks={tracks.data}
       loading={tracks.isPending}
       error={tracks.error}
       source="search"
-      empty="Nothing has been published yet."
+      empty={t('home.nothingHasBeenPublishedYet')}
     />
   )
 }
@@ -107,6 +110,7 @@ function useShelf(shelf: RecommendationShelfName) {
 }
 
 function SignedInShelves() {
+  const { t } = useTranslation()
   const onboarding = useQuery({
     queryKey: ['me', 'onboarding-genres'],
     queryFn: async () => (await getOnboardingGenres({ throwOnError: true })).data.genres,
@@ -125,16 +129,18 @@ function SignedInShelves() {
     <>
       {onboarding.data && onboarding.data.length < MIN_GENRES && <OnboardingPicker />}
       <Shelf
-        title="For you"
+        title={t('home.forYou')}
         tracks={forYou.data?.items.map((item) => item.track)}
         loading={forYou.isPending}
         error={forYou.error}
         source="recs:for_you"
-        empty="Nothing to recommend yet. Pick some genres, follow people or listen to a few tracks."
+        empty={t('home.nothingToRecommendYetPickSomeGenres')}
       />
       {because.data && because.data.items.length > 0 && (
         <Shelf
-          title={`Because you listened to ${because.data.because?.title ?? 'a track'}`}
+          title={t('home.becauseListened', {
+            value: because.data.because?.title ?? t('home.aTrack'),
+          })}
           tracks={because.data.items.map((item) => item.track)}
           loading={false}
           error={null}
@@ -143,20 +149,20 @@ function SignedInShelves() {
         />
       )}
       <Shelf
-        title="New from people you follow"
+        title={t('home.newFromPeopleYouFollow')}
         tracks={feed.data?.items}
         loading={feed.isPending}
         error={feed.error}
         source="feed"
-        empty="Follow uploaders on their profile or track page to see their new tracks here."
+        empty={t('home.followUploadersOnTheirProfileOrTrack')}
       />
       <Shelf
-        title="Popular in your genres"
+        title={t('home.popularInYourGenres')}
         tracks={popular.data?.items.map((item) => item.track)}
         loading={popular.isPending}
         error={popular.error}
         source="recs:popular_in_genres"
-        empty="Nothing here yet."
+        empty={t('home.nothingHereYet')}
       />
     </>
   )
@@ -164,6 +170,7 @@ function SignedInShelves() {
 
 /** New listeners pick the genres For you starts from (D-021, D-058). */
 function OnboardingPicker() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const genres = useQuery({
     queryKey: ['genres'],
@@ -187,13 +194,13 @@ function OnboardingPicker() {
   return (
     <form
       onSubmit={submit}
-      aria-label="Pick your genres"
+      aria-label={t('home.pickYourGenres')}
       className="mt-6 rounded-2xl border border-border bg-surface p-5"
     >
       <fieldset>
-        <legend className="font-semibold">What do you like to listen to?</legend>
+        <legend className="font-semibold">{t('home.whatDoYouLikeToListenTo')}</legend>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pick at least {MIN_GENRES} genres; For you starts from them.
+          {t('home.chooseGenres', { value: formatNumber(MIN_GENRES) })}
         </p>
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
           {(genres.data ?? []).map(({ genre }) => (
@@ -221,7 +228,7 @@ function OnboardingPicker() {
         className="mt-4"
         disabled={picked.length < MIN_GENRES || save.isPending}
       >
-        Save genres
+        {t('home.saveGenres')}
       </Button>
       {save.isError && (
         <p role="alert" className="mt-2 text-sm text-danger">
