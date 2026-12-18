@@ -33,7 +33,9 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +75,7 @@ import app.watify.data.social.Comment
 import app.watify.data.tracks.Track
 import app.watify.data.tracks.TrackStatus
 import app.watify.data.users.FollowList
+import app.watify.player.PlayerUiState
 import app.watify.player.queue.ListenSource
 import app.watify.ui.account.AccountViewModel
 import app.watify.ui.account.ForgotPasswordScreen
@@ -180,9 +183,15 @@ fun WatifyNavHost(
     }
 
     val playerVm = vm { PlayerViewModel(container.musicPlayer) }
-    val playerState by playerVm.state.collectAsStateWithLifecycle()
+    // The position in it changes twice a second, so only the player bar reads the whole state; this function
+    // reads the parts it needs, and runs again only when one of them changes.
+    val playerState = playerVm.state.collectAsStateWithLifecycle()
+    val hasQueue by remember { derivedStateOf { playerState.value.queue.items.isNotEmpty() } }
+    val playerNotice by remember { derivedStateOf { playerState.value.notice } }
     // The mini player's heart follows the current track (D-086); a guest's tap leads to the login.
-    val miniTrackId = playerState.current?.id ?: playerState.queue.items.firstOrNull()?.id
+    val miniTrackId by remember {
+        derivedStateOf { playerState.value.let { it.current?.id ?: it.queue.items.firstOrNull()?.id } }
+    }
     val miniLikeVm = vm("like-mini") {
         LikeViewModel(miniTrackId.orEmpty(), container.likesRepository, container.accountRepository, container.errorTranslator)
     }
@@ -208,8 +217,8 @@ fun WatifyNavHost(
             }
         }
     }
-    LaunchedEffect(playerState.notice) {
-        playerState.notice?.let { notice ->
+    LaunchedEffect(playerNotice) {
+        playerNotice?.let { notice ->
             playerVm.dismissNotice()
             showPlayerMessage(notice)
         }
@@ -267,7 +276,7 @@ fun WatifyNavHost(
             // The player bar sits once under all screens. While it shows, the insets below it are consumed,
             // so the Scaffolds above do not add the same space again. The player screen hides it.
             val onPlayerScreen = backStackEntry?.destination?.hasRoute<TrackRoute>() == true
-            val showMiniPlayer = playerState.queue.items.isNotEmpty() && !onPlayerScreen
+            val showMiniPlayer = hasQueue && !onPlayerScreen
             val density = LocalDensity.current
             var miniPlayerHeight by remember { mutableStateOf(0.dp) }
             Column(Modifier.fillMaxSize()) {
@@ -295,7 +304,7 @@ fun WatifyNavHost(
                     )
                 }
                 if (showMiniPlayer) {
-                    MiniPlayer(
+                    PlayerBar(
                         state = playerState,
                         onPlayPause = playerVm::togglePlayPause,
                         onNext = playerVm::next,
@@ -618,6 +627,19 @@ private fun PlaylistDestination(
     )
 }
 
+/** Reads the player state in a scope of its own, so a new position redraws the bar and not the screens above it. */
+@Composable
+private fun PlayerBar(
+    state: State<PlayerUiState>,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onOpenTrack: (String) -> Unit,
+    modifier: Modifier,
+    like: @Composable () -> Unit,
+) {
+    MiniPlayer(state.value, onPlayPause, onNext, onOpenTrack, modifier, like)
+}
+
 @Composable
 private fun TrackDestination(
     container: AppContainer,
@@ -629,8 +651,8 @@ private fun TrackDestination(
 ) {
     val translator = container.errorTranslator
     val routeId = entry.toRoute<TrackRoute>().id
-    val playerState by playerVm.state.collectAsStateWithLifecycle()
-    val currentId = playerState.current?.id
+    val playerState = playerVm.state.collectAsStateWithLifecycle()
+    val currentId by remember { derivedStateOf { playerState.value.current?.id } }
     var follow by rememberSaveable(stateSaver = FollowStateSaver) { mutableStateOf(followStart(routeId, currentId)) }
     LaunchedEffect(currentId) { follow = followUpdate(follow, currentId) }
     val shownId = follow.shownId
