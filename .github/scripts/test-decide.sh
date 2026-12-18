@@ -88,6 +88,13 @@ out=$(ci push refs/heads/feat/web)
 check "branch web-only" "$out" mode=changed web=true web-e2e=true backend=false benchmarks=false \
   images=false android=false gitleaks=true semgrep=true trivy=false decide-tests=false
 
+# Branch, release certificate: the web job checks assetlinks.json against it.
+git switch -q main
+git switch -q -c cert/x
+commit android/release-cert.sha256 "cert change" > /dev/null
+out=$(ci push refs/heads/cert/x)
+check "branch release cert" "$out" web=true web-e2e=true backend=false images=false
+
 # Branch, docs only.
 git switch -q main
 git switch -q -c docs/x
