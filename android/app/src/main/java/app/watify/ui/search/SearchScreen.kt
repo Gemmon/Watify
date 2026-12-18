@@ -24,8 +24,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -46,6 +46,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -64,6 +65,7 @@ import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatCard
+import app.watify.ui.common.describe
 import app.watify.ui.common.WatIcons
 import app.watify.ui.menu.MenuButton
 import app.watify.ui.player.currentTrack
@@ -72,8 +74,8 @@ import app.watify.ui.tracks.LocalBlockedUsers
 import app.watify.ui.tracks.RowActions
 import app.watify.ui.tracks.trackItems
 import app.watify.ui.tracks.withoutBlocked
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.filter
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +85,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
     val blocked = LocalBlockedUsers.current
     val current = currentTrack(actions.player)
     val listState = rememberLazyListState()
+    val emptyTracksText = stringResource(R.string.search_no_tracks_match)
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var showFilters by rememberSaveable { mutableStateOf(false) }
@@ -105,7 +108,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                     TextField(
                         value = state.form.query,
                         onValueChange = { text -> viewModel.onFormChange { it.copy(query = text) } },
-                        placeholder = { Text("Tracks or people") },
+                        placeholder = { Text(stringResource(R.string.search_tracks_or_people)) },
                         singleLine = true,
                         isError = state.queryError != null,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -122,11 +125,11 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(focusRequester)
-                            .semantics { contentDescription = "Search words" },
+                            .describe(stringResource(R.string.search_search_words)),
                     )
                 },
                 actions = {
-                    IconButton(onClick = submit) { Icon(WatIcons.Search, contentDescription = "Search") }
+                    IconButton(onClick = submit) { Icon(WatIcons.Search, contentDescription = stringResource(R.string.search_title)) }
                 },
             )
         },
@@ -146,7 +149,8 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                         state.queryError?.let { ErrorMessage(it) }
                         val count = state.form.filterCount
                         SecondaryButton(onClick = { showFilters = !showFilters }) {
-                            Text((if (showFilters) "Hide filters" else "Filters") + if (count > 0) " ($count)" else "")
+                            val label = stringResource(if (showFilters) R.string.search_hide_filters else R.string.search_filters)
+                            Text(if (count > 0) stringResource(R.string.search_filter_count, label, count) else label)
                         }
                         if (showFilters) {
                             Filters(state, viewModel, { actions.player?.state?.value?.isActive == true }, submit)
@@ -155,7 +159,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                 }
                 if (state.submitted == null) {
                     item(key = "hint") {
-                        CenteredMessage("Type a title, a tag or a name, or pick filters.", Modifier.fillParentMaxWidth(), icon = WatIcons.Search)
+                        CenteredMessage(stringResource(R.string.search_type_a_title_a_tag), Modifier.fillParentMaxWidth(), icon = WatIcons.Search)
                     }
                     return@LazyColumn
                 }
@@ -163,10 +167,10 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                 if (users.isNotEmpty()) {
                     item(key = "people") { People(users, actions.onOpenProfile) }
                 }
-                item(key = "tracks") { Heading("Tracks") }
+                item(key = "tracks") { Heading(stringResource(R.string.common_tracks)) }
                 trackItems(
                     results, current, actions,
-                    emptyText = "No tracks match.",
+                    emptyText = emptyTracksText,
                     listenSource = ListenSource.SEARCH,
                     onRetry = viewModel::retry,
                     onLoadMore = viewModel::loadMore,
@@ -189,7 +193,7 @@ private fun Heading(text: String) {
 @Composable
 private fun People(users: List<FoundUser>, onOpenProfile: (String) -> Unit) {
     Column {
-        Heading("People")
+        Heading(stringResource(R.string.search_people))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             users.forEach { user ->
                 SuggestionChip(onClick = { onOpenProfile(user.id) }, label = { Text(user.displayName) })
@@ -206,52 +210,54 @@ private fun Filters(
     onSubmit: () -> Unit,
 ) {
     val form = state.form
+    val sortLabels = sortLabels()
     WatCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ChoiceField(
-                "Genre", form.genre, state.genres,
+                stringResource(R.string.browse_genre), form.genre, state.genres,
                 onChange = { genre -> viewModel.onFormChange { it.copy(genre = genre) } },
-                emptyLabel = "Any genre",
+                emptyLabel = stringResource(R.string.search_any_genre),
             )
             TempoFilter(state, viewModel, musicPlaying)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ChoiceField(
-                    "Key", form.note, NOTES,
+                    stringResource(R.string.search_key), form.note, NOTES,
                     onChange = { note ->
                         viewModel.onFormChange { it.copy(note = note, scale = it.scale.takeIf { note != null }) }
                     },
                     modifier = Modifier.weight(1f),
-                    emptyLabel = "Any key",
+                    emptyLabel = stringResource(R.string.search_any_key),
                 )
                 ChoiceField(
-                    "Scale", form.scale, listOf("major", "minor"),
+                    stringResource(R.string.search_scale), form.scale, listOf(stringResource(R.string.search_major), stringResource(R.string.search_minor)),
                     onChange = { scale -> viewModel.onFormChange { it.copy(scale = scale) } },
                     enabled = form.note != null,
                     modifier = Modifier.weight(1f),
-                    emptyLabel = "Either",
+                    emptyLabel = stringResource(R.string.search_either),
                 )
             }
             ChoiceField(
-                "Sort by", SORT_LABELS.getValue(form.sort).takeIf { form.sort != SearchSort.Relevance },
-                SORT_LABELS.filterKeys { it != SearchSort.Relevance }.values.toList(),
+                stringResource(R.string.search_sort_by), sortLabels.getValue(form.sort).takeIf { form.sort != SearchSort.Relevance },
+                sortLabels.filterKeys { it != SearchSort.Relevance }.values.toList(),
                 onChange = { label ->
-                    val sort = SORT_LABELS.entries.firstOrNull { it.value == label }?.key ?: SearchSort.Relevance
+                    val sort = sortLabels.entries.firstOrNull { it.value == label }?.key ?: SearchSort.Relevance
                     viewModel.onFormChange { it.copy(sort = sort) }
                 },
-                emptyLabel = SORT_LABELS.getValue(SearchSort.Relevance),
+                emptyLabel = sortLabels.getValue(SearchSort.Relevance),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionButton(onClick = onSubmit) { Text("Search") }
-                LinkButton(onClick = viewModel::clearFilters) { Text("Clear filters") }
+                ActionButton(onClick = onSubmit) { Text(stringResource(R.string.search_title)) }
+                LinkButton(onClick = viewModel::clearFilters) { Text(stringResource(R.string.search_clear_filters)) }
             }
         }
     }
 }
 
-private val SORT_LABELS = mapOf(
-    SearchSort.Relevance to "Best match",
-    SearchSort.New to "Newest",
-    SearchSort.Popular to "Most played",
+@Composable
+private fun sortLabels() = mapOf(
+    SearchSort.Relevance to stringResource(R.string.search_best_match),
+    SearchSort.New to stringResource(R.string.browse_newest),
+    SearchSort.Popular to stringResource(R.string.browse_most_played),
 )
 
 /**
@@ -269,11 +275,11 @@ private fun TempoFilter(state: SearchUiState, viewModel: SearchViewModel, musicP
     LaunchedEffect(state.tick) { if (!state.tick) ticker.stop() }
 
     Column {
-        Text("Tempo: ${tempoLabel(form.chosenTempo)}", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.search_tempo_label, tempoLabel(form.chosenTempo)), style = MaterialTheme.typography.labelLarge)
         // The line is there also without a tempo, so the slider does not jump under the finger
         // when its first move turns "Any BPM" off.
         Text(
-            form.chosenTempo?.let(::rangeLabel) ?: "All tempos",
+            form.chosenTempo?.let { rangeLabel(it) } ?: stringResource(R.string.search_all_tempos),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -288,16 +294,16 @@ private fun TempoFilter(state: SearchUiState, viewModel: SearchViewModel, musicP
                 onValueChangeFinished = ticker::letGo,
                 valueRange = BPM_DOMAIN.first.toFloat()..BPM_DOMAIN.last.toFloat(),
                 interactionSource = interaction,
-                modifier = Modifier.weight(1f).semantics { contentDescription = "Tempo" },
+                modifier = Modifier.weight(1f).describe(stringResource(R.string.browse_tempo)),
             )
             IconButton(onClick = { viewModel.setTick(!state.tick) }) {
                 Icon(
                     painterResource(if (state.tick) R.drawable.ic_volume else R.drawable.ic_muted),
-                    contentDescription = if (state.tick) "Turn tempo ticking off" else "Turn tempo ticking on",
+                    contentDescription = if (state.tick) stringResource(R.string.search_turn_tempo_ticking_off) else stringResource(R.string.search_turn_tempo_ticking_on),
                 )
             }
         }
-        CheckRow("Any BPM", form.anyBpm) { any -> viewModel.onFormChange { it.copy(anyBpm = any) } }
+        CheckRow(stringResource(R.string.search_any_bpm), form.anyBpm) { any -> viewModel.onFormChange { it.copy(anyBpm = any) } }
     }
 }
 
@@ -315,3 +321,12 @@ private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Uni
         Text(label)
     }
 }
+
+@Composable
+private fun tempoLabel(tempo: Int?): String =
+    if (tempo == null) stringResource(R.string.search_any_bpm)
+    else stringResource(R.string.search_tempo_value, tempo, BPM_SPREAD)
+
+@Composable
+private fun rangeLabel(tempo: Int): String =
+    stringResource(R.string.search_tempo_range, tempo - BPM_SPREAD, tempo + BPM_SPREAD)

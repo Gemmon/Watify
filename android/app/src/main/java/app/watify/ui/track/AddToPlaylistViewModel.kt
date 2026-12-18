@@ -99,7 +99,7 @@ class AddToPlaylistViewModel(
         if (!s.isOpen || s.isCreating || s.addingTo != null) return
         val title = when (val check = checkPlaylistTitle(s.newTitle)) {
             is FieldCheck.Invalid -> {
-                _uiState.update { it.copy(newTitleError = check.message) }
+                _uiState.update { it.copy(newTitleError = check.message.resolve(translator)) }
                 return
             }
             is FieldCheck.Ok -> check.value

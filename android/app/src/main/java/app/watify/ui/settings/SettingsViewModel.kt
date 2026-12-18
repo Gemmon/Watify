@@ -2,6 +2,7 @@ package app.watify.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
@@ -11,7 +12,6 @@ import app.watify.data.profile.ProfileRepository
 import app.watify.data.upload.UploadContent
 import app.watify.ui.account.AuthValidation
 import app.watify.ui.common.codePointLength
-import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.OutputStream
 
 /** One form of the screen: what it is doing and how the last try ended. */
 data class FormStatus(val isBusy: Boolean = false, val error: String? = null, val done: String? = null)
@@ -79,8 +80,8 @@ class SettingsViewModel(
         val s = _uiState.value
         val profile = s.profile ?: return
         if (s.profileStatus.isBusy) return
-        val problem = AuthValidation.validateDisplayName(s.displayName)
-            ?: "A bio has at most $BIO_MAX characters.".takeIf { s.bio.trim().codePointLength() > BIO_MAX }
+        val problem = AuthValidation.validateDisplayName(s.displayName)?.resolve(translator)
+            ?: translator.string(R.string.settings_validation_bio_too_long, BIO_MAX).takeIf { s.bio.trim().codePointLength() > BIO_MAX }
         if (problem != null) {
             _uiState.update { it.copy(profileStatus = FormStatus(error = problem)) }
             return
@@ -88,25 +89,25 @@ class SettingsViewModel(
         run(
             status = { state, status -> state.copy(profileStatus = status) },
             call = { repository.update(profile, s.displayName.trim(), s.bio.trim()) },
-        ) { state, saved -> state.withProfile(saved).copy(profileStatus = FormStatus(done = "Profile saved.")) }
+        ) { state, saved -> state.withProfile(saved).copy(profileStatus = FormStatus(done = translator.string(R.string.settings_profile_saved))) }
     }
 
     /** null: the picked file could not be read. */
     fun setAvatar(image: UploadContent?) {
         val problem = when {
-            image == null -> "The image cannot be read."
-            image.contentType !in IMAGE_TYPES -> "Choose a JPEG, PNG or WebP image."
-            image.length > MAX_AVATAR_BYTES -> "The image is larger than 5 MB."
+            image == null -> translator.string(R.string.settings_the_image_cannot_be_read)
+            image.contentType !in IMAGE_TYPES -> translator.string(R.string.settings_choose_a_jpeg_png_or_webp_image)
+            image.length > MAX_AVATAR_BYTES -> translator.string(R.string.settings_the_image_is_larger_than_5_mb)
             else -> null
         }
         if (image == null || problem != null) {
             _uiState.update { it.copy(avatarStatus = FormStatus(error = problem)) }
             return
         }
-        changeAvatar("Avatar saved.") { repository.setAvatar(image) }
+        changeAvatar(translator.string(R.string.settings_avatar_saved)) { repository.setAvatar(image) }
     }
 
-    fun clearAvatar() = changeAvatar("Avatar removed.") { repository.clearAvatar() }
+    fun clearAvatar() = changeAvatar(translator.string(R.string.settings_avatar_removed)) { repository.clearAvatar() }
 
     private fun changeAvatar(done: String, call: suspend () -> ApiResult<OwnProfile>) {
         if (_uiState.value.avatarStatus.isBusy) return
@@ -119,7 +120,7 @@ class SettingsViewModel(
     fun changeEmail() {
         val s = _uiState.value
         if (s.emailStatus.isBusy) return
-        val problem = AuthValidation.validateEmail(s.newEmail) ?: AuthValidation.validateLoginPassword(s.emailPassword)
+        val problem = AuthValidation.validateEmail(s.newEmail)?.resolve(translator) ?: AuthValidation.validateLoginPassword(s.emailPassword)?.resolve(translator)
         if (problem != null) {
             _uiState.update { it.copy(emailStatus = FormStatus(error = problem)) }
             return
@@ -131,7 +132,7 @@ class SettingsViewModel(
             state.copy(
                 emailPassword = "",
                 emailStatus = FormStatus(
-                    done = "If the address can be used, we sent a link to it. Your address changes when you open that link.",
+                    done = translator.string(R.string.settings_if_the_address_can_be_used_we),
                 ),
             )
         }
@@ -140,8 +141,8 @@ class SettingsViewModel(
     fun changePassword() {
         val s = _uiState.value
         if (s.passwordStatus.isBusy) return
-        val problem = AuthValidation.validateLoginPassword(s.currentPassword)
-            ?: AuthValidation.validateNewPassword(s.newPassword)
+        val problem = AuthValidation.validateLoginPassword(s.currentPassword)?.resolve(translator)
+            ?: AuthValidation.validateNewPassword(s.newPassword)?.resolve(translator)
         if (problem != null) {
             _uiState.update { it.copy(passwordStatus = FormStatus(error = problem)) }
             return
@@ -153,7 +154,7 @@ class SettingsViewModel(
             state.copy(
                 currentPassword = "",
                 newPassword = "",
-                passwordStatus = FormStatus(done = "Password changed. You were signed out of your other devices."),
+                passwordStatus = FormStatus(done = translator.string(R.string.settings_password_changed_you_were_signed_out_of)),
             )
         }
     }
@@ -166,11 +167,11 @@ class SettingsViewModel(
                 val target = withContext(Dispatchers.IO) { runCatching(open).getOrNull() }
                 if (target == null) ApiResult.Failure(ApiFailure.Unexpected("export file")) else target.use { repository.export(it) }
             },
-        ) { state, _ -> state.copy(exportStatus = FormStatus(done = "Your data is saved.")) }
+        ) { state, _ -> state.copy(exportStatus = FormStatus(done = translator.string(R.string.settings_your_data_is_saved))) }
     }
 
     fun requestDelete() {
-        val problem = AuthValidation.validateLoginPassword(_uiState.value.deletePassword)
+        val problem = AuthValidation.validateLoginPassword(_uiState.value.deletePassword)?.resolve(translator)
         _uiState.update {
             if (problem != null) it.copy(deleteStatus = FormStatus(error = problem)) else it.copy(confirmDelete = true)
         }

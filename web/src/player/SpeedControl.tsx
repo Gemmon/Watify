@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { formatBpm } from '../upload/bpm'
+import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../lib/format'
 import { cn } from '../lib/utils'
 import {
   bpmAtSpeed,
@@ -11,6 +12,10 @@ import {
   usePlaybackSpeed,
 } from './speed'
 
+function formatBpmShown(bpm: number) {
+  return formatNumber(bpm, { maximumFractionDigits: 1 })
+}
+
 const BUTTON =
   'flex h-10 min-w-14 items-center justify-center rounded-full px-2 text-sm font-semibold tabular-nums text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
 
@@ -19,6 +24,7 @@ const BUTTON =
  * with the tempo heard for the current track. The speed holds for every track.
  */
 export function SpeedControl({ bpm }: { bpm: number | null | undefined }) {
+  const { t } = useTranslation()
   const speed = usePlaybackSpeed((state) => state.speed)
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -48,7 +54,7 @@ export function SpeedControl({ bpm }: { bpm: number | null | undefined }) {
     <div ref={root} className="relative">
       <button
         type="button"
-        aria-label={`Playback speed: ${formatSpeed(speed)}`}
+        aria-label={t('speed.playbackSpeedValue', { value: formatSpeed(speed) })}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => {
@@ -62,12 +68,12 @@ export function SpeedControl({ bpm }: { bpm: number | null | undefined }) {
         <div
           id={panelId}
           role="group"
-          aria-label="Playback speed"
+          aria-label={t('speed.playbackSpeed')}
           className="absolute bottom-full left-1/2 z-20 mb-2 w-64 -translate-x-1/2 rounded-2xl border border-border bg-surface p-4 shadow-xl"
         >
           <div className="flex items-baseline justify-between gap-2">
             <label htmlFor={sliderId} className="text-sm font-semibold">
-              Speed
+              {t('speed.speed')}
             </label>
             <output htmlFor={sliderId} className="text-sm tabular-nums">
               {formatSpeed(speed)}
@@ -89,9 +95,12 @@ export function SpeedControl({ bpm }: { bpm: number | null | undefined }) {
           <p className="mt-2 text-sm text-muted-foreground" data-testid="speed-bpm">
             {bpm != null
               ? changed
-                ? `${formatBpm(bpm)} BPM plays at ${formatBpm(bpmAtSpeed(bpm, speed))} BPM`
-                : `${formatBpm(bpm)} BPM, as recorded`
-              : 'This track has no tempo yet.'}
+                ? t('speed.bpmPlaysAt', {
+                    bpm: formatBpmShown(bpm),
+                    heard: formatBpmShown(bpmAtSpeed(bpm, speed)),
+                  })
+                : t('speed.bpmAsRecorded', { bpm: formatBpmShown(bpm) })
+              : t('speed.noTempo')}
           </p>
           <button
             type="button"
@@ -101,7 +110,7 @@ export function SpeedControl({ bpm }: { bpm: number | null | undefined }) {
             }}
             className="mt-3 text-sm font-semibold text-primary underline-offset-4 hover:underline disabled:pointer-events-none disabled:opacity-40"
           >
-            Back to 1×
+            {t('speed.backToNormal')}
           </button>
         </div>
       )}

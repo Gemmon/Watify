@@ -6,6 +6,7 @@ import {
   type Track,
   type TrackStatus,
 } from '../api/generated'
+import { translate } from '../i18n'
 
 /** States whose processed files exist, so the cover can change (D-088). */
 export function canChangeCover(status: TrackStatus) {
@@ -29,8 +30,8 @@ export class CoverError extends Error {}
 
 /** Why this file cannot be a cover, or null when it can. */
 export function coverProblem(file: File): string | null {
-  if (!COVER_TYPES.includes(file.type)) return 'Pick a JPEG, PNG or WebP image.'
-  if (file.size > MAX_COVER_BYTES) return 'The image is larger than 10 MB.'
+  if (!COVER_TYPES.includes(file.type)) return translate('trackManage.pickAnImage')
+  if (file.size > MAX_COVER_BYTES) return translate('trackManage.imageTooLarge')
   return null
 }
 
@@ -56,6 +57,6 @@ export async function sendCoverChange(trackId: string, change: CoverChange): Pro
     headers: target.headers,
     body: change.file,
   })
-  if (!sent.ok) throw new CoverError('The image could not be sent. Try again.')
+  if (!sent.ok) throw new CoverError(translate('trackManage.imageNotSent'))
   return (await completeTrackCover({ path: { track_id: trackId }, throwOnError: true })).data
 }

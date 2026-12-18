@@ -13,10 +13,12 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.data.tracks.Track
 import app.watify.player.queue.ListenSource
 import app.watify.ui.common.CenteredMessage
@@ -37,14 +39,15 @@ internal fun LikesScreen(
     val list = withoutBlocked(state.list)
     val current = currentTrack(actions.player)
     val listState = rememberLazyListState()
+    val emptyTracksText = stringResource(R.string.likes_you_have_not_liked_any)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     LoadMoreEffect(listState, list, onLoadMore = viewModel::loadMore)
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Liked tracks") }, navigationIcon = { MenuButton() }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.menu_likes)) }, navigationIcon = { MenuButton() }) },
     ) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
         if (state.isGuest) {
-            CenteredMessage("Log in to see the tracks you like.", content, "Log in", onLogin, WatIcons.Heart)
+            CenteredMessage(stringResource(R.string.likes_log_in_to_see_the), content, stringResource(R.string.login_title), onLogin, WatIcons.Heart)
             return@Scaffold
         }
         PullToRefreshBox(isRefreshing = list.isRefreshing, onRefresh = viewModel::refresh, modifier = content) {
@@ -55,7 +58,7 @@ internal fun LikesScreen(
             ) {
                 trackItems(
                     list, current, actions,
-                    emptyText = "You have not liked any tracks yet.",
+                    emptyText = emptyTracksText,
                     listenSource = ListenSource.TRACK,
                     onRetry = viewModel::retry,
                     onLoadMore = viewModel::loadMore,

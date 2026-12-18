@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { IconButton } from '../components/ui/icon-button'
 import { playlistLink } from './visibility'
 
@@ -7,6 +8,7 @@ import { playlistLink } from './visibility'
  * page without permission) the address is shown, selected, to copy by hand.
  */
 export function ShareButton({ playlistId }: { playlistId: string }) {
+  const { t } = useTranslation()
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle')
   const link = playlistLink(playlistId)
   useEffect(() => {
@@ -22,7 +24,7 @@ export function ShareButton({ playlistId }: { playlistId: string }) {
     <div className="flex items-center gap-2">
       <IconButton
         icon="link"
-        label="Copy link"
+        label={t('playlists.copyLink')}
         onClick={() => {
           navigator.clipboard.writeText(link).then(
             () => {
@@ -35,12 +37,12 @@ export function ShareButton({ playlistId }: { playlistId: string }) {
         }}
       />
       <span role="status" className="text-sm text-muted-foreground">
-        {state === 'copied' && 'Link copied.'}
+        {state === 'copied' && t('playlists.linkCopied')}
       </span>
       {state === 'manual' && (
         <input
           readOnly
-          aria-label="Playlist link"
+          aria-label={t('playlists.playlistLink')}
           value={link}
           ref={(element) => {
             element?.select()

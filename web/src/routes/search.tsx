@@ -1,3 +1,5 @@
+import { formatNumber } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { listGenres, search as searchApi } from '../api/generated'
@@ -16,6 +18,7 @@ export const Route = createFileRoute('/search')({
 })
 
 function SearchPage() {
+  const { t } = useTranslation()
   const params = Route.useSearch()
   const navigate = useNavigate()
   const genres = useQuery({
@@ -24,7 +27,7 @@ function SearchPage() {
   })
   return (
     <>
-      <h1 className="text-3xl font-bold">Search</h1>
+      <h1 className="text-3xl font-bold">{t('common.search')}</h1>
       <SearchForm
         params={params}
         genres={(genres.data ?? []).map((entry) => entry.genre)}
@@ -38,6 +41,7 @@ function SearchPage() {
 }
 
 function Results({ params }: { params: SearchParams }) {
+  const { t } = useTranslation()
   const results = useInfiniteQuery({
     queryKey: ['search', params],
     initialPageParam: null as string | null,
@@ -58,7 +62,7 @@ function Results({ params }: { params: SearchParams }) {
   if (results.isPending) {
     return (
       <p className="mt-6" role="status">
-        Searching…
+        {t('search.searching')}
       </p>
     )
   }
@@ -72,11 +76,11 @@ function Results({ params }: { params: SearchParams }) {
   const tracks = results.data.pages.flatMap((page) => page.tracks.items)
   const users = results.data.pages[0]?.users ?? []
   return (
-    <section aria-label="Results" className="mt-6">
+    <section aria-label={t('search.results')} className="mt-6">
       {users.length > 0 && (
         <>
-          <h2 className="text-xl font-semibold">People</h2>
-          <ul aria-label="People" className="mt-2 flex flex-wrap gap-3">
+          <h2 className="text-xl font-semibold">{t('search.people')}</h2>
+          <ul aria-label={t('search.people')} className="mt-2 flex flex-wrap gap-3">
             {users.map((user) => (
               <li key={user.id}>
                 <Link
@@ -91,18 +95,18 @@ function Results({ params }: { params: SearchParams }) {
           </ul>
         </>
       )}
-      <h2 className="mt-4 text-xl font-semibold">Tracks</h2>
+      <h2 className="mt-4 text-xl font-semibold">{t('common.tracks')}</h2>
       {tracks.length === 0 ? (
         <div className="mt-3">
-          <EmptyState icon="search" text="No tracks match. Try other words or fewer filters." />
+          <EmptyState icon="search" text={t('search.empty')} />
         </div>
       ) : (
         <>
           <p className="sr-only" role="status">
-            {tracks.length} tracks shown.
+            {t('search.tracksShown', { count: tracks.length, number: formatNumber(tracks.length) })}
           </p>
           <div className="mt-2">
-            <TrackList tracks={tracks} label="Search results" source="search" />
+            <TrackList tracks={tracks} label={t('search.searchResults')} source="search" />
           </div>
         </>
       )}
@@ -115,7 +119,7 @@ function Results({ params }: { params: SearchParams }) {
             void results.fetchNextPage()
           }}
         >
-          Show more
+          {t('common.showMore')}
         </Button>
       )}
     </section>

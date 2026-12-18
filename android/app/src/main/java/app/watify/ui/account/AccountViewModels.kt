@@ -75,8 +75,8 @@ class LoginViewModel(
     }
 
     private fun LoginUiState.withFieldErrors(): LoginUiState = if (!submitted) this else copy(
-        emailError = AuthValidation.validateEmail(email),
-        passwordError = AuthValidation.validateLoginPassword(password),
+        emailError = AuthValidation.validateEmail(email)?.resolve(translator),
+        passwordError = AuthValidation.validateLoginPassword(password)?.resolve(translator),
     )
 }
 
@@ -166,9 +166,9 @@ class RegisterViewModel(
     }
 
     private fun RegisterUiState.withFieldErrors(): RegisterUiState = if (!submitted) this else copy(
-        emailError = AuthValidation.validateEmail(email),
-        displayNameError = AuthValidation.validateDisplayName(displayName),
-        passwordError = AuthValidation.validateNewPassword(password),
+        emailError = AuthValidation.validateEmail(email)?.resolve(translator),
+        displayNameError = AuthValidation.validateDisplayName(displayName)?.resolve(translator),
+        passwordError = AuthValidation.validateNewPassword(password)?.resolve(translator),
     )
 }
 
@@ -193,7 +193,7 @@ class ForgotPasswordViewModel(
     fun submit() {
         val state = _uiState.value
         if (state.isSubmitting) return
-        val emailError = AuthValidation.validateEmail(state.email)
+        val emailError = AuthValidation.validateEmail(state.email)?.resolve(translator)
         if (emailError != null) {
             _uiState.update { it.copy(emailError = emailError) }
             return

@@ -1,8 +1,9 @@
+import { translate } from '../i18n'
 /** Storage answered the PUT with an error status (a 403 is usually an expired link). */
 export class StorageRefusal extends Error {
   readonly status: number
   constructor(status: number) {
-    super(`The storage service refused the file (HTTP ${String(status)}).`)
+    super(translate('put.storageRefusal', { value: String(status) }))
     this.name = 'StorageRefusal'
     this.status = status
   }
@@ -20,7 +21,7 @@ export function putFile(
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(new DOMException('The upload was cancelled.', 'AbortError'))
+      reject(new DOMException(translate('put.theUploadWasCancelled'), 'AbortError'))
       return
     }
     const xhr = new XMLHttpRequest()
@@ -45,10 +46,10 @@ export function putFile(
       }
     }
     xhr.onerror = () => {
-      reject(new Error('The upload was interrupted. Check your connection and try again.'))
+      reject(new Error(translate('put.theUploadWasInterruptedCheckYourConnection')))
     }
     xhr.onabort = () => {
-      reject(new Error('The upload was cancelled.'))
+      reject(new Error(translate('put.theUploadWasCancelled')))
     }
     xhr.send(file)
   })

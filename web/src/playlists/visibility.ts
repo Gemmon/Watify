@@ -1,22 +1,33 @@
 import type { PlaylistVisibility } from '../api/generated'
+import { translate } from '../i18n'
 
 /** Who may open a playlist (D-087), in the words the pages use. */
-export const VISIBILITY_OPTIONS: readonly {
+export function visibilityOptions(): readonly {
   value: PlaylistVisibility
   label: string
   hint: string
-}[] = [
-  { value: 'public', label: 'Public', hint: 'On your profile; anyone can open it.' },
-  {
-    value: 'unlisted',
-    label: 'Link only',
-    hint: 'Not on your profile; anyone with the link can open it.',
-  },
-  { value: 'private', label: 'Private', hint: 'Only you can open it.' },
-]
+}[] {
+  return [
+    {
+      value: 'public',
+      label: translate('common.public'),
+      hint: translate('playlists.visibilityPublicHint'),
+    },
+    {
+      value: 'unlisted',
+      label: translate('playlists.linkOnly'),
+      hint: translate('playlists.visibilityUnlistedHint'),
+    },
+    {
+      value: 'private',
+      label: translate('common.private'),
+      hint: translate('playlists.visibilityPrivateHint'),
+    },
+  ]
+}
 
 export function visibilityLabel(visibility: PlaylistVisibility): string {
-  return VISIBILITY_OPTIONS.find((option) => option.value === visibility)?.label ?? visibility
+  return visibilityOptions().find((option) => option.value === visibility)?.label ?? visibility
 }
 
 /** The address to share: the playlist's own page on this site. */

@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify import queue
 from watify.accounts import emails
+from watify.accounts.locales import Locale
 from watify.accounts.service import (
     banned_identity,
     invalid_email_token,
@@ -56,6 +57,7 @@ class Profile:
     id: UUID
     email: str
     display_name: str
+    locale: Locale | None
     bio: str | None
     avatar_key: str | None
     role: str
@@ -89,7 +91,7 @@ async def get_profile(session: AsyncSession, user_id: UUID) -> Profile:
     row = (
         await session.execute(
             text(
-                "SELECT u.id, u.email, u.display_name, u.bio, u.avatar_key, u.role, "
+                "SELECT u.id, u.email, u.display_name, u.locale, u.bio, u.avatar_key, u.role, "
                 "u.password_hash IS NOT NULL AS has_password, u.upload_banned, "
                 "u.email_verified_at IS NOT NULL AS email_verified, u.created_at, "
                 "u.status, u.banned_until, "
@@ -105,6 +107,7 @@ async def get_profile(session: AsyncSession, user_id: UUID) -> Profile:
         id=row.id,
         email=row.email,
         display_name=row.display_name,
+        locale=row.locale,
         bio=row.bio,
         avatar_key=row.avatar_key,
         role=row.role,
@@ -161,9 +164,9 @@ async def update_profile(
     changes: dict[str, str | None],
     blocked_words: list[str],
 ) -> ProfileUpdate:
-    """Apply `changes` (keys `display_name`, `bio`, `avatar_id`; only keys that were sent).
+    """Apply the changes sent for `display_name`, `bio`, `avatar_id` and `locale`.
 
-    `bio: None` and `avatar_id: None` clear them. The caller commits, then deletes
+    `None` clears the bio, avatar or account language. The caller commits, then deletes
     `replaced_avatar_key`.
     """
     current = (
@@ -202,6 +205,9 @@ async def update_profile(
             replaced = current.avatar_key
         assignments.append("avatar_key = :avatar_key")
         params["avatar_key"] = new_key
+    if "locale" in changes:
+        assignments.append("locale = :locale")
+        params["locale"] = changes["locale"]
 
     if assignments:
         await session.execute(
@@ -227,6 +233,7 @@ async def request_email_change(
     password: str,
     new_email: str,
     web_url: str,
+    request_locale: Locale,
 ) -> Email | None:
     """Mail a confirmation link to `new_email`; returns the email to send, or None.
 
@@ -237,7 +244,7 @@ async def request_email_change(
     await verify_account_password(session, user_id, password)
     current = (
         await session.execute(
-            text("SELECT email, display_name FROM users WHERE id = :id"), {"id": user_id}
+            text("SELECT email, display_name, locale FROM users WHERE id = :id"), {"id": user_id}
         )
     ).one()
     if current.email.lower() == new_email.strip().lower():
@@ -245,13 +252,15 @@ async def request_email_change(
 
     taken = (
         await session.execute(
-            text("SELECT EXISTS (SELECT 1 FROM users WHERE email = CAST(:email AS citext))"),
+            text("SELECT locale FROM users WHERE email = CAST(:email AS citext)"),
             {"email": new_email},
         )
-    ).scalar_one()
-    if taken:
+    ).one_or_none()
+    if taken is not None:
         await session.commit()
-        return emails.account_exists_email(new_email, web_url)
+        return emails.account_exists_email(
+            new_email, web_url, locale=taken.locale or request_locale
+        )
     if await banned_identity(session, new_email):
         await session.commit()
         return None
@@ -278,11 +287,16 @@ async def request_email_change(
     )
     await session.commit()
     return emails.email_change_email(
-        new_email, current.display_name, emails.email_change_link(web_url, token)
+        new_email,
+        current.display_name,
+        emails.email_change_link(web_url, token),
+        locale=current.locale or request_locale,
     )
 
 
-async def confirm_email_change(session: AsyncSession, token: str) -> Email | None:
+async def confirm_email_change(
+    session: AsyncSession, token: str, *, request_locale: Locale
+) -> Email | None:
     """Switch the account to the new address; returns a notice for the old address."""
     await lock_email_token_user(session, token, "email_change")
     row = (
@@ -300,10 +314,10 @@ async def confirm_email_change(session: AsyncSession, token: str) -> Email | Non
     await lift_if_expired(session, row.user_id)
     old = (
         await session.execute(
-            text("SELECT email FROM users WHERE id = :id AND status = 'active'"),
+            text("SELECT email, locale FROM users WHERE id = :id AND status = 'active'"),
             {"id": row.user_id},
         )
-    ).scalar_one_or_none()
+    ).one_or_none()
     if old is None:
         await session.rollback()
         raise invalid_email_token()
@@ -330,4 +344,6 @@ async def confirm_email_change(session: AsyncSession, token: str) -> Email | Non
     )
     await session.commit()
     logger.info("email changed", user_id=str(row.user_id))
-    return emails.email_changed_notice(old, row.new_email)
+    return emails.email_changed_notice(
+        old.email, row.new_email, locale=old.locale or request_locale
+    )

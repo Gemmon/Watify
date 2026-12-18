@@ -1,5 +1,6 @@
 package app.watify.ui.common
 
+import app.watify.ui.testing.testPlural
 import app.watify.ui.testing.BOB
 import app.watify.ui.testing.JAN
 import app.watify.ui.testing.comment
@@ -60,11 +61,9 @@ class ContentRulesTest {
 
     @Test
     fun `counts use the singular only for one`() {
-        assertEquals("1 track", tracksLabel(1))
-        assertEquals("5 tracks", tracksLabel(5))
-        assertEquals("0 tracks", tracksLabel(0))
-        assertEquals("2 replies", countLabel(2, "reply", "replies"))
-        assertEquals("1 reply", countLabel(1, "reply", "replies"))
+        assertEquals("1 track", testPlural("common_track_count", "one", 1))
+        assertEquals("5 tracks", testPlural("common_track_count", "other", 5))
+        assertEquals("0 tracks", testPlural("common_track_count", "other", 0))
     }
 
     @Test

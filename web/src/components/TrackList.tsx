@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Track } from '../api/generated'
@@ -58,6 +59,7 @@ export function TrackList({
   actions,
   onMove,
 }: Props) {
+  const { t } = useTranslation()
   const [dragged, setDragged] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const positions = new Map<number, number>()
@@ -150,7 +152,7 @@ export function TrackList({
             {position !== undefined && (
               <button
                 type="button"
-                aria-label={`${isPlaying ? 'Pause' : 'Play'} ${track.title}`}
+                aria-label={`${isPlaying ? t('common.pause') : t('common.play')} ${track.title}`}
                 onClick={() => {
                   if (isRow) togglePlay()
                   else playQueue(queue, position, source)

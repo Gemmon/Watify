@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.data.playlists.Playlist
 import app.watify.data.playlists.PlaylistVisibility
 import app.watify.ui.common.ActionButton
@@ -81,7 +83,7 @@ fun MyPlaylistsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Library") }, navigationIcon = { MenuButton() })
+            TopAppBar(title = { Text(stringResource(R.string.menu_library)) }, navigationIcon = { MenuButton() })
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
@@ -91,7 +93,7 @@ fun MyPlaylistsScreen(
                     containerColor = MaterialTheme.colorScheme.action,
                     contentColor = MaterialTheme.colorScheme.onAction,
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("New playlist") },
+                    text = { Text(stringResource(R.string.menu_new_playlist)) },
                 )
             }
         },
@@ -110,14 +112,14 @@ fun MyPlaylistsScreen(
             ) {
                 when {
                     state.isGuest -> item {
-                        CenteredMessage("Log in to see your playlists.", Modifier.fillParentMaxSize(), "Log in", onLogin, WatIcons.Playlists)
+                        CenteredMessage(stringResource(R.string.playlist_log_in_to_see_your), Modifier.fillParentMaxSize(), stringResource(R.string.login_title), onLogin, WatIcons.Playlists)
                     }
                     list.items.isEmpty() && list.error != null -> item {
                         ErrorScreen(list.error, onRetry = viewModel::retry, modifier = Modifier.fillParentMaxSize())
                     }
                     list.items.isEmpty() && list.endReached -> item {
                         CenteredMessage(
-                            "You have no playlists yet.", Modifier.fillParentMaxSize(), "Create a playlist", onNewPlaylist,
+                            stringResource(R.string.playlist_you_have_no_playlists_yet), Modifier.fillParentMaxSize(), stringResource(R.string.playlist_create_a_playlist), onNewPlaylist,
                             WatIcons.Playlists,
                         )
                     }
@@ -158,7 +160,7 @@ fun NewPlaylistScreen(
         }
     }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("New playlist") }, navigationIcon = { BackButton(onBack) }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.menu_new_playlist)) }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
         Column(
             Modifier
@@ -179,7 +181,7 @@ fun NewPlaylistScreen(
             )
             state.error?.let { ErrorMessage(it) }
             ActionButton(onClick = viewModel::submit, enabled = !state.isSaving) {
-                Text(if (state.isSaving) "Creating…" else "Create playlist")
+                Text(if (state.isSaving) stringResource(R.string.playlist_creating) else stringResource(R.string.playlist_create_playlist))
             }
         }
     }
@@ -199,11 +201,11 @@ internal fun PlaylistFormFields(
     OutlinedTextField(
         value = title,
         onValueChange = onTitleChange,
-        label = { Text("Title") },
+        label = { Text(stringResource(R.string.playlist_title)) },
         singleLine = true,
         enabled = enabled,
         isError = titleError != null || length > PLAYLIST_TITLE_MAX,
-        supportingText = { Text(titleError ?: "$length/$PLAYLIST_TITLE_MAX") },
+        supportingText = { Text(titleError ?: stringResource(R.string.common_character_count, length, PLAYLIST_TITLE_MAX)) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         modifier = Modifier.fillMaxWidth(),
     )

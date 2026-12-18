@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState, type SubmitEvent } from 'react'
@@ -9,6 +10,7 @@ import { problemMessage } from '../lib/problem'
 import { endSession, useSignedIn } from '../lib/session'
 
 function DeleteDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const remove = useMutation({
@@ -24,14 +26,11 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
     remove.mutate()
   }
   return (
-    <Dialog title="Delete your account?" onClose={onClose}>
+    <Dialog title={t('deleteAccount.confirmTitle')} onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-3">
-        <p>
-          This deletes your profile, tracks, playlists, comments and likes. It cannot be undone.
-          Enter your password to confirm.
-        </p>
+        <p>{t('deleteAccount.confirmDescription')}</p>
         <Field
-          label="Your password"
+          label={t('deleteAccount.yourPassword')}
           type="password"
           autoComplete="current-password"
           required
@@ -43,10 +42,10 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
         <FormError message={remove.isError ? problemMessage(remove.error) : null} />
         <div className="flex gap-2">
           <Button type="submit" disabled={remove.isPending || !password}>
-            {remove.isPending ? 'Deleting…' : 'Delete my account'}
+            {remove.isPending ? t('deleteAccount.deleting') : t('deleteAccount.deleteMyAccount')}
           </Button>
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         </div>
       </form>
@@ -59,26 +58,27 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
  * and the public deletion page. Signed out, it sends the visitor to log in first.
  */
 export function DeleteAccount({ hasPassword = true }: { hasPassword?: boolean }) {
+  const { t } = useTranslation()
   const signedIn = useSignedIn()
   const [open, setOpen] = useState(false)
   if (!signedIn) {
     return (
       <p>
         <Link to="/login" className="text-primary underline">
-          Log in
+          {t('common.logIn')}
         </Link>{' '}
-        to delete your account, then come back to this page.
+        {t('deleteAccount.toDeleteYourAccountThenComeBack')}
       </p>
     )
   }
   if (!hasPassword) {
     return (
       <p>
-        Your account has no password yet. Use{' '}
+        {t('deleteAccount.yourAccountHasNoPasswordYetUse')}{' '}
         <Link to="/forgot-password" className="text-primary underline">
-          Forgot your password
+          {t('deleteAccount.forgotYourPassword')}
         </Link>{' '}
-        to set one, then delete your account.
+        {t('deleteAccount.toSetOneThenDeleteYourAccount')}
       </p>
     )
   }
@@ -90,7 +90,7 @@ export function DeleteAccount({ hasPassword = true }: { hasPassword?: boolean })
           setOpen(true)
         }}
       >
-        Delete account
+        {t('deleteAccount.deleteAccount')}
       </Button>
       {open && (
         <DeleteDialog

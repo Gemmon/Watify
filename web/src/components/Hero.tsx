@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import { useId, type ReactNode } from 'react'
 import { useProfile } from '../lib/queries'
@@ -78,11 +79,12 @@ export function Fact({
 
 /** "By <name>", linked to the profile. */
 export function Owner({ userId }: { userId: string }) {
+  const { t } = useTranslation()
   const profile = useProfile(userId)
   if (!profile.data) return null
   return (
     <p>
-      By{' '}
+      {t('hero.by')}{' '}
       <Link
         to="/users/$userId"
         params={{ userId }}

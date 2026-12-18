@@ -1,6 +1,7 @@
+import { formatNumber } from './format'
+import { translate } from '../i18n'
 import type { Track } from '../api/generated'
 import type { QueueTrack } from '../player/store'
-import { formatBpm } from '../upload/bpm'
 
 export function toQueueTrack(track: Track): QueueTrack {
   return {
@@ -22,6 +23,11 @@ export function trackMeta(track: Track): string | null {
         : track.effective.genre,
     )
   }
-  if (track.effective.bpm != null) parts.push(`${formatBpm(track.effective.bpm)} BPM`)
+  if (track.effective.bpm != null)
+    parts.push(
+      translate('tracks.bpm', {
+        value: formatNumber(track.effective.bpm, { maximumFractionDigits: 1 }),
+      }),
+    )
   return parts.length > 0 ? parts.join(' · ') : null
 }

@@ -1,6 +1,7 @@
 package app.watify.data.safety
 
 import androidx.compose.foundation.lazy.items
+import app.watify.R
 import app.watify.api.apis.ModerationApi
 import app.watify.api.models.NewReport
 import app.watify.api.models.ReportReason as ApiReason
@@ -21,15 +22,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 
-enum class ReportTarget(val label: String) {
-    Track("track"), Comment("comment"), User("profile"), Playlist("playlist")
+enum class ReportTarget(val labelRes: Int) {
+    Track(R.string.report_target_track), Comment(R.string.report_target_comment), User(R.string.report_target_profile), Playlist(R.string.report_target_playlist)
 }
 
-enum class ReportReason(val label: String) {
-    Abuse("Abuse or harassment"),
-    Spam("Spam"),
-    Copyright("Copyright infringement"),
-    Other("Something else"),
+enum class ReportReason(val labelRes: Int) {
+    Abuse(R.string.report_reason_abuse),
+    Spam(R.string.report_reason_spam),
+    Copyright(R.string.report_reason_copyright),
+    Other(R.string.report_reason_other),
 }
 
 /** Copyright only makes sense for tracks and playlists, as on the web. */

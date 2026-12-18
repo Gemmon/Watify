@@ -169,6 +169,27 @@ def test_the_word_filter_covers_the_display_name_and_the_bio(
     assert client.get("/me", headers=headers).json()["display_name"] == "Test user"
 
 
+def test_patch_locale_round_trip_preserves_omitted_locale_and_can_clear_it(
+    client: TestClient, app: FastAPI, db: Engine
+) -> None:
+    user = create_user(db)
+    headers = bearer(app, user)
+    assert client.get("/me", headers=headers).json()["locale"] is None
+
+    changed = client.patch("/me", json={"locale": "de"}, headers=headers)
+    assert changed.status_code == 200
+    assert changed.json()["locale"] == "de"
+    assert client.patch("/me", json={"bio": "Hello"}, headers=headers).json()["locale"] == "de"
+    for invalid in ("it", "pl-PL", "DE", 1):
+        assert client.patch("/me", json={"locale": invalid}, headers=headers).status_code == 422
+    assert client.get("/me", headers=headers).json()["locale"] == "de"
+
+    cleared = client.patch("/me", json={"locale": None}, headers=headers)
+    assert cleared.status_code == 200
+    assert cleared.json()["locale"] is None
+    assert client.get("/me", headers=headers).json()["locale"] is None
+
+
 def test_a_nul_character_is_a_422_not_a_500(client: TestClient, app: FastAPI, db: Engine) -> None:
     # Found by the Schemathesis contract run (#41): Postgres cannot store NUL in text.
     user, _ = make_account(db)
@@ -259,6 +280,8 @@ def test_email_change_takes_effect_only_after_the_new_address_confirms(
 ) -> None:
     user, old = make_account(db)
     headers = bearer(app, user)
+    headers["Accept-Language"] = "pl"
+    assert client.patch("/me", json={"locale": "de"}, headers=headers).status_code == 200
     new = "new-" + old
 
     wrong = client.post(
@@ -278,7 +301,9 @@ def test_email_change_takes_effect_only_after_the_new_address_confirms(
             "/me/email", json={"new_email": new, "password": PASSWORD}, headers=headers
         )
     assert asked.status_code == 202
-    assert [e["to"] for e in sent_emails(logs)] == [new]
+    (confirmation,) = sent_emails(logs)
+    assert confirmation["to"] == new
+    assert confirmation["subject"] == "Bestätige deine neue E-Mail-Adresse bei Watify"
     token = change_token(logs)
 
     # Until the link is used the old address still signs in and stays on the account.
@@ -287,9 +312,13 @@ def test_email_change_takes_effect_only_after_the_new_address_confirms(
     assert client.post("/auth/login", json={"email": new, "password": PASSWORD}).status_code == 401
 
     with capture_logs() as logs:
-        confirmed = client.post("/auth/email/confirm", json={"token": token})
+        confirmed = client.post(
+            "/auth/email/confirm", json={"token": token}, headers={"Accept-Language": "es"}
+        )
     assert confirmed.status_code == 204
-    assert [e["to"] for e in sent_emails(logs)] == [old]  # the old address is told
+    (notice,) = sent_emails(logs)
+    assert notice["to"] == old
+    assert notice["subject"] == "Deine E-Mail-Adresse bei Watify wurde geändert"
     assert client.get("/me", headers=headers).json()["email"] == new
     assert client.post("/auth/login", json={"email": new, "password": PASSWORD}).status_code == 200
     assert client.post("/auth/login", json={"email": old, "password": PASSWORD}).status_code == 401
@@ -323,15 +352,21 @@ def test_a_taken_address_gets_the_same_answer_and_a_notice_instead_of_a_link(
     client: TestClient, app: FastAPI, db: Engine
 ) -> None:
     user, _ = make_account(db)
-    _, taken = make_account(db)
+    recipient, taken = make_account(db)
+    assert (
+        client.patch("/me", json={"locale": "pl"}, headers=bearer(app, recipient)).status_code
+        == 200
+    )
     with capture_logs() as logs:
         asked = client.post(
             "/me/email", json={"new_email": taken, "password": PASSWORD}, headers=bearer(app, user)
         )
     assert asked.status_code == 202
     emails = sent_emails(logs)
-    assert [e["to"] for e in emails] == [taken]
-    assert all("/confirm-email-change?" not in link for e in emails for link in e["links"])
+    (notice,) = emails
+    assert notice["to"] == taken
+    assert notice["subject"] == "Ktoś próbował założyć konto z Twoim adresem e-mail"
+    assert all("/confirm-email-change?" not in link for link in notice["links"])
     assert (
         scalar(
             db,

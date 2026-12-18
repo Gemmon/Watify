@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type SyntheticEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { updatePlaylist, type Playlist, type PlaylistVisibility } from '../api/generated'
 import { Button } from '../components/ui/button'
 import { Dialog } from '../components/ui/dialog'
@@ -9,16 +10,17 @@ import { Label } from '../components/ui/label'
 import { problemMessage } from '../lib/problem'
 import { isTermsProblem } from '../lib/terms'
 import { TermsPrompt } from '../components/TermsPrompt'
-import { VISIBILITY_OPTIONS } from './visibility'
+import { visibilityOptions } from './visibility'
 
 /** The owner's button that opens the playlist's name and visibility (D-087). */
 export function PlaylistSettingsButton({ playlist }: { playlist: Playlist }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   return (
     <>
       <IconButton
         icon="edit"
-        label="Edit playlist"
+        label={t('playlistSettings.editPlaylist')}
         aria-haspopup="dialog"
         onClick={() => {
           setOpen(true)
@@ -26,7 +28,7 @@ export function PlaylistSettingsButton({ playlist }: { playlist: Playlist }) {
       />
       {open && (
         <Dialog
-          title="Edit playlist"
+          title={t('playlistSettings.editPlaylist')}
           onClose={() => {
             setOpen(false)
           }}
@@ -44,6 +46,7 @@ export function PlaylistSettingsButton({ playlist }: { playlist: Playlist }) {
 }
 
 function PlaylistSettings({ playlist, onClose }: { playlist: Playlist; onClose: () => void }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const nameId = useId()
   const [title, setTitle] = useState(playlist.title)
@@ -74,9 +77,9 @@ function PlaylistSettings({ playlist, onClose }: { playlist: Playlist; onClose: 
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4" aria-label="Edit playlist">
+    <form onSubmit={submit} className="space-y-4" aria-label={t('playlistSettings.editPlaylist')}>
       <div>
-        <Label htmlFor={nameId}>Name</Label>
+        <Label htmlFor={nameId}>{t('playlistSettings.name')}</Label>
         <Input
           id={nameId}
           value={title}
@@ -88,8 +91,8 @@ function PlaylistSettings({ playlist, onClose }: { playlist: Playlist; onClose: 
         />
       </div>
       <fieldset className="space-y-2">
-        <legend className="mb-1 text-sm font-medium">Who can open it</legend>
-        {VISIBILITY_OPTIONS.map((option) => (
+        <legend className="mb-1 text-sm font-medium">{t('playlistSettings.whoCanOpenIt')}</legend>
+        {visibilityOptions().map((option) => (
           <label
             key={option.value}
             className="flex cursor-pointer gap-3 rounded-xl border border-border p-3 has-checked:border-primary has-focus-visible:outline-2 has-focus-visible:outline-primary"
@@ -125,10 +128,10 @@ function PlaylistSettings({ playlist, onClose }: { playlist: Playlist; onClose: 
         ))}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button type="submit" disabled={save.isPending || !title.trim()}>
-          Save
+          {t('playlistSettings.save')}
         </Button>
       </div>
     </form>

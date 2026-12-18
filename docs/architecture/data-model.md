@@ -84,6 +84,7 @@ erDiagram
 | email_verified_at | timestamptz | yes | Set by `/auth/verify` |
 | password_hash | text | yes | argon2id (D-022); null for Google-only accounts |
 | display_name | text | no | Shown as artist name; trigram-indexed; part of the search document |
+| locale | text | yes | Account language. Allowed values are `en`, `pl`, `fr`, `de` and `es` (0020, D-091). |
 | bio | text | yes | Profile field (plan.md § 6) |
 | avatar_key | text | yes | Storage key of the avatar |
 | role | text | no | `user` (default) or `admin`; admin gates `/admin/*` (#26) and is set by the admin role endpoint or `python -m watify.admin promote <email>`, both audit-logged (D-083) |

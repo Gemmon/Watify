@@ -2,6 +2,7 @@ package app.watify.ui.upload
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.data.account.AccountRepository
@@ -80,18 +81,18 @@ class UploadViewModel(
 
     /** null: the picked file cannot be read. The title is suggested only while it is empty. */
     fun onAudioPicked(file: PickedFile?) = _uiState.update {
-        if (file == null) return@update it.copy(audioError = UNREADABLE)
+        if (file == null) return@update it.copy(audioError = translator.string(R.string.upload_file_unreadable))
         it.copy(
             audio = file,
-            audioError = UploadValidation.validateAudio(file),
+            audioError = UploadValidation.validateAudio(file)?.resolve(translator),
             title = it.title.ifBlank { UploadValidation.titleFromFileName(file.name) },
             titleError = null,
         )
     }
 
     fun onCoverPicked(file: PickedFile?) = _uiState.update {
-        if (file == null) it.copy(coverError = UNREADABLE)
-        else it.copy(cover = file, coverError = UploadValidation.validateCover(file))
+        if (file == null) it.copy(coverError = translator.string(R.string.upload_file_unreadable))
+        else it.copy(cover = file, coverError = UploadValidation.validateCover(file)?.resolve(translator))
     }
 
     fun onCoverRemoved() = _uiState.update { it.copy(cover = null, coverError = null) }
@@ -100,11 +101,11 @@ class UploadViewModel(
         val user = (account.session.value as? SessionState.LoggedIn)?.user ?: return
         val s = _uiState.value
         val checked = s.copy(
-            titleError = UploadValidation.validateTitle(s.title),
-            audioError = UploadValidation.validateAudio(s.audio),
-            coverError = UploadValidation.validateCover(s.cover),
-            descriptionError = UploadValidation.validateDescription(s.description),
-            tagsError = UploadValidation.validateTags(s.tags),
+            titleError = UploadValidation.validateTitle(s.title)?.resolve(translator),
+            audioError = UploadValidation.validateAudio(s.audio)?.resolve(translator),
+            coverError = UploadValidation.validateCover(s.cover)?.resolve(translator),
+            descriptionError = UploadValidation.validateDescription(s.description)?.resolve(translator),
+            tagsError = UploadValidation.validateTags(s.tags)?.resolve(translator),
         )
         _uiState.value = checked
         val audio = s.audio
@@ -158,6 +159,5 @@ class UploadViewModel(
     }
 
     companion object {
-        const val UNREADABLE = "The file cannot be read. Pick another one."
     }
 }

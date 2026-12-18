@@ -65,7 +65,7 @@ class AddTracksViewModel(
 
     fun submit() {
         when (val check = checkSearchQuery(_uiState.value.query)) {
-            is FieldCheck.Invalid -> _uiState.update { it.copy(queryError = check.message) }
+            is FieldCheck.Invalid -> _uiState.update { it.copy(queryError = check.message.resolve(translator)) }
             is FieldCheck.Ok -> load(check.value)
         }
     }

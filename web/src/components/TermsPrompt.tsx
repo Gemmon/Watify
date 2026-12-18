@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { acceptTerms, currentTerms } from '../api/generated'
 import { problemMessage } from '../lib/problem'
@@ -5,6 +6,7 @@ import { Button } from './ui/button'
 
 /** Asks for the current terms to be accepted, then calls `onAccepted` so the action can be retried. */
 export function TermsPrompt({ onAccepted }: { onAccepted: () => void }) {
+  const { t } = useTranslation()
   const accept = useMutation({
     mutationFn: async () => {
       const terms = (await currentTerms({ throwOnError: true })).data
@@ -14,7 +16,7 @@ export function TermsPrompt({ onAccepted }: { onAccepted: () => void }) {
   })
   return (
     <div className="space-y-2 text-sm">
-      <p className="text-danger">Accept the current terms of use before posting.</p>
+      <p className="text-danger">{t('termsPrompt.acceptTheCurrentTermsOfUseBefore')}</p>
       <Button
         type="button"
         variant="outline"
@@ -23,7 +25,7 @@ export function TermsPrompt({ onAccepted }: { onAccepted: () => void }) {
           accept.mutate()
         }}
       >
-        Accept the terms
+        {t('termsPrompt.acceptTheTerms')}
       </Button>
       {accept.isError && (
         <p role="alert" className="text-danger">

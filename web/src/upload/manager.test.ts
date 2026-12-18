@@ -1,6 +1,7 @@
 import type { Transfer } from './transfer'
 import type { PreparationMessage } from './prepare.worker'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dateTimeOptions, formatDate } from '../lib/format'
 import { clearSession, setSession, signOut } from '../lib/session'
 import {
   abandonUnsubmitted,
@@ -486,7 +487,8 @@ describe('web upload manager', () => {
     await vi.waitFor(() => {
       expect(rows().map(({ resultId }) => resultId)).toEqual([undefined, 'Two', 'Three', undefined])
     })
-    const formatted = new Date(reset).toLocaleString()
+    // In the app's language (English in tests), not the machine's.
+    const formatted = formatDate(reset, dateTimeOptions)
     expect(row(0).refusal).toContain(formatted)
     expect(row(3).refusal).toContain(formatted)
     expect(api.createTrack).toHaveBeenCalledTimes(3)

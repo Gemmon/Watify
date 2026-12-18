@@ -60,6 +60,8 @@ fun <T> Responses<ApiResult<T>>.succeed(value: T) = enqueue(ApiResult.Success(va
 fun <T> Responses<ApiResult<T>>.fail(failure: ApiFailure = ApiFailure.Network) = enqueue(ApiResult.Failure(failure))
 
 class FakeErrorTranslator : ErrorTranslator {
+    override fun string(id: Int, vararg arguments: Any): String = testString(id, *arguments)
+
     override fun translate(failure: ApiFailure): String = t(failure)
 }
 

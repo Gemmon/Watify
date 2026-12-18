@@ -1,3 +1,5 @@
+import { dateTimeOptions, formatDate } from '../lib/format'
+import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useId, useState, type SyntheticEvent } from 'react'
@@ -38,6 +40,7 @@ function isTermsProblem(error: unknown): boolean {
 
 /** Comments on a track with one level of replies. Text only: bodies are never rendered as HTML. */
 export function Comments({ trackId, ownerId }: { trackId: string; ownerId: string }) {
+  const { t } = useTranslation()
   const signedIn = useSignedIn()
   const me = useCurrentUserId()
   const comments = useInfiniteQuery({
@@ -61,37 +64,41 @@ export function Comments({ trackId, ownerId }: { trackId: string; ownerId: strin
       className="mt-10 rounded-2xl border border-border bg-surface p-5 sm:p-6"
     >
       <h2 id="comments-heading" className="text-xl font-semibold">
-        Comments
+        {t('comments.comments')}
       </h2>
       {signedIn ? (
-        <CommentForm trackId={trackId} label="Add a comment" submitLabel="Post comment" />
+        <CommentForm
+          trackId={trackId}
+          label={t('comments.addAComment')}
+          submitLabel={t('comments.post')}
+        />
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">
           <Link to="/login" className="underline underline-offset-4">
-            Sign in
+            {t('common.signIn')}
           </Link>{' '}
-          to comment.
+          {t('comments.toComment')}
         </p>
       )}
       {comments.isPending ? (
         <p className="mt-4" role="status">
-          Loading comments…
+          {t('comments.loadingComments')}
         </p>
       ) : comments.isError ? (
         <p className="mt-4 text-danger" role="alert">
           {problemMessage(comments.error)}
         </p>
       ) : threads.length === 0 ? (
-        <p className="mt-4">No comments yet.</p>
+        <p className="mt-4">{t('comments.noCommentsYet')}</p>
       ) : (
-        <ul className="mt-4 divide-y divide-border" aria-label="Comments">
+        <ul className="mt-4 divide-y divide-border" aria-label={t('comments.comments')}>
           {threads.map((thread) => (
             <li key={thread.id} className="py-3">
               <CommentItem comment={thread} trackId={trackId} ownerId={ownerId} me={me} />
               {thread.replies.length > 0 && (
                 <ul
                   className="mt-3 space-y-3 border-l border-border pl-4"
-                  aria-label={`Replies to ${thread.author_display_name}`}
+                  aria-label={t('comments.repliesTo', { value: thread.author_display_name })}
                 >
                   {thread.replies.map((reply) => (
                     <li key={reply.id}>
@@ -113,7 +120,7 @@ export function Comments({ trackId, ownerId }: { trackId: string; ownerId: strin
             void comments.fetchNextPage()
           }}
         >
-          {comments.isFetchingNextPage ? 'Loading…' : 'Show more comments'}
+          {comments.isFetchingNextPage ? t('common.loading') : t('comments.showMoreComments')}
         </Button>
       )}
     </section>
@@ -139,6 +146,7 @@ function CommentForm({
   commentId?: string
   onDone?: () => void
 }) {
+  const { t } = useTranslation()
   const id = useId()
   const queryClient = useQueryClient()
   const [body, setBody] = useState(initialBody)
@@ -199,7 +207,7 @@ function CommentForm({
       />
       {needsTerms ? (
         <div role="alert" className="rounded-xl border border-danger px-3 py-2 text-sm">
-          <p className="text-danger">Accept the current terms of use before posting.</p>
+          <p className="text-danger">{t('comments.acceptTheCurrentTermsOfUseBefore')}</p>
           <Button
             type="button"
             variant="outline"
@@ -209,7 +217,7 @@ function CommentForm({
               accept.mutate()
             }}
           >
-            Accept the terms
+            {t('comments.acceptTheTerms')}
           </Button>
           {accept.isError && <p className="mt-2 text-danger">{problemMessage(accept.error)}</p>}
         </div>
@@ -218,7 +226,7 @@ function CommentForm({
       )}
       {termsAccepted && !save.isError && (
         <p role="status" className="text-sm text-muted-foreground">
-          Terms accepted. You can post now.
+          {t('comments.termsAcceptedYouCanPostNow')}
         </p>
       )}
       <div className="flex items-center gap-2">
@@ -226,10 +234,10 @@ function CommentForm({
           type="submit"
           variant="primary"
           icon={commentId ? 'check' : 'send'}
-          label={save.isPending ? 'Sending…' : submitLabel}
+          label={save.isPending ? t('common.sending') : submitLabel}
           disabled={save.isPending || !body.trim()}
         />
-        {onDone && <IconButton icon="close" label="Cancel" onClick={onDone} />}
+        {onDone && <IconButton icon="close" label={t('common.cancel')} onClick={onDone} />}
         <span className="ml-auto text-xs text-muted-foreground" aria-hidden="true">
           {body.length}/{MAX_LENGTH}
         </span>
@@ -251,6 +259,7 @@ function CommentItem({
   ownerId: string
   me: string | null
 }) {
+  const { t } = useTranslation()
   const [panel, setPanel] = useState<Panel>(null)
   const mine = me !== null && me === comment.author_id
   const canDelete = mine || (me !== null && me === ownerId)
@@ -264,19 +273,19 @@ function CommentItem({
   const name = comment.author_display_name
 
   return (
-    <article aria-label={`Comment by ${name}`}>
+    <article aria-label={t('comments.commentBy', { value: name })}>
       <header className="flex flex-wrap items-baseline gap-x-2 text-sm">
         <strong>{name}</strong>
         <time dateTime={comment.created_at} className="text-muted-foreground">
-          {new Date(comment.created_at).toLocaleString()}
+          {formatDate(comment.created_at, dateTimeOptions)}
         </time>
-        {comment.edited_at && <span className="text-muted-foreground">(edited)</span>}
+        {comment.edited_at && <span className="text-muted-foreground">{t('comments.edited')}</span>}
       </header>
       {panel === 'edit' ? (
         <CommentForm
           trackId={trackId}
-          label="Edit your comment"
-          submitLabel="Save"
+          label={t('comments.editYourComment')}
+          submitLabel={t('comments.save')}
           initialBody={comment.body}
           commentId={comment.id}
           onDone={close}
@@ -286,25 +295,37 @@ function CommentItem({
       )}
       {comment.removed && (
         <p className="mt-1 text-sm text-danger" role="note">
-          A moderator removed this comment. Only you can see it.
+          {t('comments.aModeratorRemovedThisCommentOnlyYou')}
         </p>
       )}
       {me !== null && (
         <div className="mt-1 -ml-2 flex flex-wrap gap-1">
-          {canReply && <ItemButton icon="reply" label="Reply" onClick={toggle('reply')} />}
-          {mine && !comment.removed && (
-            <ItemButton icon="edit" label="Edit" onClick={toggle('edit')} />
+          {canReply && (
+            <ItemButton icon="reply" label={t('comments.reply')} onClick={toggle('reply')} />
           )}
-          {canDelete && <ItemButton icon="remove" label="Delete" onClick={toggle('delete')} />}
-          {!mine && <ItemButton icon="report" label="Report" onClick={toggle('report')} />}
-          {!mine && <ItemButton icon="block" label={`Block ${name}`} onClick={toggle('block')} />}
+          {mine && !comment.removed && (
+            <ItemButton icon="edit" label={t('common.edit')} onClick={toggle('edit')} />
+          )}
+          {canDelete && (
+            <ItemButton icon="remove" label={t('common.delete')} onClick={toggle('delete')} />
+          )}
+          {!mine && (
+            <ItemButton icon="report" label={t('common.report')} onClick={toggle('report')} />
+          )}
+          {!mine && (
+            <ItemButton
+              icon="block"
+              label={t('comments.block', { value: name })}
+              onClick={toggle('block')}
+            />
+          )}
         </div>
       )}
       {panel === 'reply' && (
         <CommentForm
           trackId={trackId}
-          label={`Reply to ${name}`}
-          submitLabel="Post reply"
+          label={t('comments.replyTo', { value: name })}
+          submitLabel={t('comments.postReply')}
           parentId={comment.id}
           onDone={close}
         />
@@ -333,6 +354,7 @@ function DeletePanel({
   trackId: string
   onDone: () => void
 }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const remove = useMutation({
     mutationFn: async () => deleteComment({ path: { comment_id: comment.id }, throwOnError: true }),
@@ -345,11 +367,12 @@ function DeletePanel({
     <div
       className="mt-2 space-y-2 rounded-2xl border border-border bg-surface p-4 text-sm"
       role="group"
-      aria-label="Confirm delete"
+      aria-label={t('comments.confirmDelete')}
     >
       <p>
-        Delete this comment{comment.parent_id === null ? ' and its replies' : ''}? This cannot be
-        undone.
+        {t('comments.deleteThisComment')}
+        {comment.parent_id === null ? t('comments.andItsReplies') : ''}
+        {t('comments.thisCannotBeUndone')}
       </p>
       <FormError message={remove.isError ? problemMessage(remove.error) : null} />
       <div className="flex gap-2">
@@ -360,10 +383,10 @@ function DeletePanel({
             remove.mutate()
           }}
         >
-          Delete
+          {t('common.delete')}
         </Button>
         <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
+          {t('common.cancel')}
         </Button>
       </div>
     </div>

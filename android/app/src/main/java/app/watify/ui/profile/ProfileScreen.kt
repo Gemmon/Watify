@@ -20,6 +20,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.data.users.FollowList
 import app.watify.data.users.UserProfile
 import app.watify.player.queue.ListenSource
@@ -38,10 +41,8 @@ import app.watify.ui.common.ErrorScreen
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.PlaylistListItem
-import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatIcons
-import app.watify.ui.common.countLabel
 import app.watify.ui.menu.BackButton
 import app.watify.ui.player.currentTrack
 import app.watify.ui.tracks.LoadMoreEffect
@@ -65,20 +66,21 @@ internal fun ProfileScreen(
     val profile = state.profile
     val current = currentTrack(actions.player)
     val listState = rememberLazyListState()
+    val emptyTracksText = stringResource(R.string.profile_no_tracks_yet)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     LoadMoreEffect(listState, state.tracks, onLoadMore = viewModel::loadMoreTracks)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(profile?.displayName ?: "Profile", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(profile?.displayName ?: stringResource(R.string.profile_profile), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
                     if (profile != null && !state.isOwn && onReport != null) {
                         RowMoreMenu(
                             profile.displayName,
                             listOf(
-                                RowMenuItem("Report", WatIcons.Report, onClick = onReport),
-                                RowMenuItem("Block", WatIcons.Block, enabled = !state.isBusy, destructive = true, onClick = viewModel::requestBlock),
+                                RowMenuItem(stringResource(R.string.navigation_report), WatIcons.Report, onClick = onReport),
+                                RowMenuItem(stringResource(R.string.profile_block), WatIcons.Block, enabled = !state.isBusy, destructive = true, onClick = viewModel::requestBlock),
                             ),
                         )
                     }
@@ -88,7 +90,7 @@ internal fun ProfileScreen(
     ) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
         when {
-            state.notFound -> CenteredMessage("This profile does not exist.", content, "Go back", onBack)
+            state.notFound -> CenteredMessage(stringResource(R.string.profile_this_profile_does_not_exist), content, stringResource(R.string.playlist_go_back), onBack)
             profile == null && state.error != null ->
                 ErrorScreen(state.error.orEmpty(), onRetry = viewModel::retry, modifier = content)
             profile == null -> LoadingBox(content)
@@ -104,10 +106,10 @@ internal fun ProfileScreen(
                 ) {
                     item(key = "header") { ProfileHeader(state, profile, viewModel::toggleFollow, onOpenFollows) }
                     playlistsSection(state, viewModel, onOpenPlaylist)
-                    item(key = "tracksHeader") { Heading("Tracks") }
+                    item(key = "tracksHeader") { Heading(stringResource(R.string.common_tracks)) }
                     trackItems(
                         state.tracks, current, actions,
-                        emptyText = "No tracks yet.",
+                        emptyText = emptyTracksText,
                         listenSource = ListenSource.TRACK,
                         onRetry = viewModel::retryTracks,
                         onLoadMore = viewModel::loadMoreTracks,
@@ -119,10 +121,9 @@ internal fun ProfileScreen(
     }
     if (state.confirmBlock && profile != null) {
         ConfirmDialog(
-            title = "Block ${profile.displayName}?",
-            text = "You will not see each other’s tracks, playlists and comments, and any follows between you end. " +
-                "You can unblock later in Settings.",
-            confirmLabel = "Block",
+            title = stringResource(R.string.profile_block_confirm, profile.displayName),
+            text = stringResource(R.string.profile_block_explanation),
+            confirmLabel = stringResource(R.string.profile_block),
             onConfirm = viewModel::confirmBlock,
             onDismiss = viewModel::cancelBlock,
         )
@@ -146,7 +147,7 @@ private fun LazyListScope.playlistsSection(
 ) {
     val playlists = state.playlists
     if (playlists.items.isEmpty() && playlists.error == null) return
-    item(key = "playlistsHeader") { Heading("Playlists") }
+    item(key = "playlistsHeader") { Heading(stringResource(R.string.playlist_playlists)) }
     items(playlists.items, key = { "playlist:" + it.id }) { playlist ->
         PlaylistListItem(playlist, onClick = { onOpenPlaylist(playlist.id) }, modifier = Modifier.padding(bottom = 8.dp))
     }
@@ -154,10 +155,10 @@ private fun LazyListScope.playlistsSection(
         Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             (playlists.error ?: playlists.loadMoreError)?.let { ErrorMessage(it) }
             if (playlists.items.isEmpty()) {
-                SecondaryButton(onClick = viewModel::retryPlaylists) { Text(RETRY) }
+                SecondaryButton(onClick = viewModel::retryPlaylists) { Text(stringResource(R.string.common_retry)) }
             } else if (!playlists.endReached) {
                 LinkButton(onClick = viewModel::loadMorePlaylists, enabled = !playlists.isLoadingMore) {
-                    Text("Show more playlists")
+                    Text(stringResource(R.string.profile_show_more_playlists))
                 }
             }
         }
@@ -179,20 +180,20 @@ private fun ProfileHeader(
         )
         Row {
             LinkButton(onClick = { onOpenFollows(FollowList.Followers) }) {
-                Text(countLabel(profile.followers, "follower"))
+                Text(pluralStringResource(R.plurals.profile_follower_count, profile.followers, profile.followers))
             }
-            LinkButton(onClick = { onOpenFollows(FollowList.Following) }) { Text("${profile.following} following") }
+            LinkButton(onClick = { onOpenFollows(FollowList.Following) }) { Text(stringResource(R.string.profile_following_count, profile.following)) }
         }
         if (state.isOwn) {
             Text(
-                "You also see your private tracks and playlists here. Others do not.",
+                stringResource(R.string.profile_private_content_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (profile.followedByMe) {
-            SecondaryButton(onClick = onToggleFollow, enabled = !state.isBusy) { Text("Unfollow") }
+            SecondaryButton(onClick = onToggleFollow, enabled = !state.isBusy) { Text(stringResource(R.string.profile_unfollow)) }
         } else {
-            ActionButton(onClick = onToggleFollow, enabled = !state.isBusy) { Text("Follow") }
+            ActionButton(onClick = onToggleFollow, enabled = !state.isBusy) { Text(stringResource(R.string.profile_follow)) }
         }
         (state.actionError ?: state.error)?.let { ErrorMessage(it) }
     }

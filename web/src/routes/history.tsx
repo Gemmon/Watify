@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { listMyHistory } from '../api/generated'
@@ -21,6 +22,7 @@ const PAGE_SIZE = 50
 
 /** What the listener played in the last 180 days, newest first, by day (#112, D-068). */
 function History() {
+  const { t } = useTranslation()
   const history = useInfiniteQuery({
     queryKey: ['me', 'history'],
     initialPageParam: null as string | null,
@@ -37,13 +39,11 @@ function History() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Listening history</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Only you see it. It covers the last 180 days.
-      </p>
+      <h1 className="text-3xl font-bold">{t('history.listeningHistory')}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{t('history.onlyYouSeeItItCoversThe')}</p>
       {history.isPending ? (
         <p className="mt-4" role="status">
-          Loading…
+          {t('common.loading')}
         </p>
       ) : history.isError ? (
         <p className="mt-4 text-danger" role="alert">
@@ -51,9 +51,9 @@ function History() {
         </p>
       ) : days.length === 0 ? (
         <div className="mt-4">
-          <EmptyState icon="history" text="Nothing here yet. Tracks you play will show up here.">
+          <EmptyState icon="history" text={t('history.empty')}>
             <Button asChild variant="outline">
-              <Link to="/browse">Browse music</Link>
+              <Link to="/browse">{t('history.browseMusic')}</Link>
             </Button>
           </EmptyState>
         </div>
@@ -66,7 +66,7 @@ function History() {
               </h2>
               <TrackList
                 tracks={day.entries.map((entry) => entry.track)}
-                label={`Played: ${day.label}`}
+                label={t('history.playedDay', { value: day.label })}
                 source={SOURCE}
                 actions={(_, index) => {
                   const playedAt = day.entries[index]?.played_at
@@ -91,7 +91,7 @@ function History() {
                 void history.fetchNextPage()
               }}
             >
-              {history.isFetchingNextPage ? 'Loading…' : 'Show more'}
+              {history.isFetchingNextPage ? t('common.loading') : t('common.showMore')}
             </Button>
           )}
         </>

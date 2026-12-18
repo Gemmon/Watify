@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type SubmitEvent } from 'react'
 import { applyModerationAction, setAdminUserRole } from '../api/generated'
@@ -25,6 +26,7 @@ export function ConfirmAction({
   reportId?: string
   onClose: () => void
 }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const noteId = useId()
   const reasonId = useId()
@@ -72,13 +74,13 @@ export function ConfirmAction({
   }
 
   return (
-    <Dialog title={`Confirm: ${spec.label}`} onClose={onClose}>
+    <Dialog title={t('confirmAction.confirmTitle', { value: spec.label })} onClose={onClose}>
       <form className="space-y-3" onSubmit={submit}>
         <p>{spec.question}</p>
         {suspension && (
           <>
             <Field
-              label="Days"
+              label={t('confirmAction.days')}
               type="number"
               step={1}
               min={1}
@@ -89,15 +91,12 @@ export function ConfirmAction({
                 setDays(event.target.value)
               }}
             />
-            <p className="text-muted-foreground">
-              The account can sign in when the suspension ends. If they do not sign in, their
-              content may stay hidden for up to a day.
-            </p>
+            <p className="text-muted-foreground">{t('confirmAction.theAccountCanSignInWhenThe')}</p>
           </>
         )}
         {hasReason && (
           <div>
-            <Label htmlFor={reasonId}>Reason shown at log in (optional)</Label>
+            <Label htmlFor={reasonId}>{t('confirmAction.reasonShownAtLogInOptional')}</Label>
             <Textarea
               id={reasonId}
               value={reason}
@@ -111,7 +110,7 @@ export function ConfirmAction({
         )}
         {'action' in spec && (
           <div>
-            <Label htmlFor={noteId}>Note for the log (optional)</Label>
+            <Label htmlFor={noteId}>{t('confirmAction.noteForTheLogOptional')}</Label>
             <Textarea
               id={noteId}
               value={note}
@@ -126,10 +125,12 @@ export function ConfirmAction({
         <FormError message={act.isError ? problemMessage(act.error) : null} />
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={act.isPending}>
-            {act.isPending ? 'Working…' : `Confirm ${spec.label.toLowerCase()}`}
+            {act.isPending
+              ? t('confirmAction.working')
+              : t('confirmAction.confirmAction', { value: spec.label.toLowerCase() })}
           </Button>
           <Button type="button" variant="outline" onClick={onClose} disabled={act.isPending}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import { translate } from '../i18n'
 import {
   renewTrackUpload,
   signTrackUploadParts,
@@ -27,7 +28,7 @@ export function renew(draft: UploadDraft, file: File, signal: AbortSignal, cover
 
 export const sendSingle: Transfer = async ({ draft, file, signal, progress, retry }) => {
   const target = retry ? (await renew(draft, file, signal)).upload : draft.upload
-  if (!target) throw new Error('Watify did not return an audio upload link.')
+  if (!target) throw new Error(translate('transfer.watifyDidNotReturnAnAudioUpload'))
   await putFile(target, file, progress, signal)
 }
 

@@ -7,9 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.data.account.AccountRepository
@@ -64,20 +66,20 @@ fun TermsDialog(
     LaunchedEffect(state.isAccepted) { if (state.isAccepted) accepted() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Terms of use") },
+        title = { Text(stringResource(R.string.account_terms_of_use)) },
         text = {
             Column {
-                Text("To upload and create playlists you have to accept the current terms of use and the copyright policy.")
-                LinkButton(onClick = { onOpenLegal(LegalDoc.Terms) }) { Text("Read the terms of use") }
-                LinkButton(onClick = { onOpenLegal(LegalDoc.Copyright) }) { Text("Read the copyright policy") }
+                Text(stringResource(R.string.terms_to_upload_and_create_playlists))
+                LinkButton(onClick = { onOpenLegal(LegalDoc.Terms) }) { Text(stringResource(R.string.terms_read_the_terms_of_use)) }
+                LinkButton(onClick = { onOpenLegal(LegalDoc.Copyright) }) { Text(stringResource(R.string.terms_read_the_copyright_policy)) }
                 state.error?.let { ErrorMessage(it) }
             }
         },
         confirmButton = {
             LinkButton(onClick = viewModel::accept, enabled = !state.isSending) {
-                Text(if (state.isSending) "Sending…" else "I accept")
+                Text(if (state.isSending) stringResource(R.string.common_sending) else stringResource(R.string.terms_i_accept))
             }
         },
-        dismissButton = { LinkButton(onClick = onDismiss) { Text("Not now") } },
+        dismissButton = { LinkButton(onClick = onDismiss) { Text(stringResource(R.string.terms_not_now)) } },
     )
 }

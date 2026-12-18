@@ -33,16 +33,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.watify.R
 import app.watify.core.settings.ThemeChoice
 import app.watify.player.PlaybackStatus
 import app.watify.player.PlayerUiState
@@ -50,6 +51,7 @@ import app.watify.player.queue.QueueState
 import app.watify.player.queue.QueueTrack
 import app.watify.ui.common.QueueCover
 import app.watify.ui.common.WatIcons
+import app.watify.ui.common.describePane
 import app.watify.ui.common.formatDuration
 import app.watify.ui.social.LikeToggle
 import app.watify.ui.theme.WatifyTheme
@@ -77,12 +79,12 @@ fun MiniPlayer(
         color = colors.surface,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { paneTitle = "Now playing" },
+            .describePane(stringResource(R.string.player_now_playing)),
     ) {
         // A tap anywhere but the buttons opens the player; for TalkBack the bar is one node with that action.
         Column(
             Modifier
-                .clickable(onClickLabel = "Open the player", role = Role.Button) { onOpenTrack(track.id) }
+                .clickable(onClickLabel = stringResource(R.string.player_open_the_player), role = Role.Button) { onOpenTrack(track.id) }
                 .windowInsetsPadding(WindowInsets.navigationBars),
         ) {
             HorizontalDivider(color = colors.outlineVariant)
@@ -125,7 +127,7 @@ fun MiniPlayer(
                 like()
                 SmallPlayPauseButton(state, onPlayPause)
                 IconButton(onClick = onNext, enabled = state.hasNext) {
-                    Icon(WatIcons.Next, contentDescription = "Next", modifier = Modifier.size(20.dp))
+                    Icon(WatIcons.Next, contentDescription = stringResource(R.string.player_next), modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -137,14 +139,16 @@ fun MiniPlayer(
 internal fun SmallPlayPauseButton(state: PlayerUiState, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val loading = state.isPreparing || state.status == PlaybackStatus.Buffering
+    val action = stringResource(if (state.isActive) R.string.player_pause else R.string.player_play)
+    val loadingDescription = stringResource(R.string.player_loading)
     Box(contentAlignment = Alignment.Center) {
         FilledIconButton(
             onClick = onClick,
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = colors.action, contentColor = colors.onAction),
             shape = CircleShape,
             modifier = Modifier.semantics {
-                contentDescription = if (state.isActive) "Pause" else "Play"
-                if (loading) stateDescription = "Loading"
+                contentDescription = action
+                if (loading) stateDescription = loadingDescription
             },
         ) {
             Icon(if (state.isActive) WatIcons.Pause else WatIcons.Play, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -166,13 +170,14 @@ private fun Progress(state: PlayerUiState, track: QueueTrack) {
     val scheme = MaterialTheme.colorScheme
     val total = state.durationMs ?: track.durationSeconds?.let { (it * 1000).toLong() } ?: 0L
     val fraction = if (total > 0) (state.positionMs.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val description = stringResource(R.string.player_position, formatDuration(state.positionMs / 1000.0), formatDuration(total / 1000.0))
     Box(
         Modifier
             .fillMaxWidth()
             .height(2.dp)
             .background(scheme.outlineVariant)
             .clearAndSetSemantics {
-                stateDescription = "${formatDuration(state.positionMs / 1000.0)} of ${formatDuration(total / 1000.0)}"
+                stateDescription = description
             },
     ) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(scheme.primary))

@@ -1,4 +1,10 @@
-import type { Preparation, PreparationMessage } from './prepare.worker'
+import { translate } from '../i18n'
+import type { Preparation, PreparationMessage, RefusalReason } from './prepare.worker'
+
+const REFUSALS: Record<RefusalReason, string> = {
+  'too-long': 'validate.audioTooLong',
+  'too-large': 'validate.preparedAudioTooLarge',
+}
 
 export function prepareAudio(
   file: File,
@@ -30,6 +36,8 @@ export function prepareAudio(
     signal.addEventListener('abort', abort, { once: true })
     worker.onmessage = ({ data }: MessageEvent<PreparationMessage>) => {
       if (data.kind === 'progress') onProgress(data.percent)
+      else if (data.kind === 'refused')
+        finish({ kind: 'refused', message: translate(REFUSALS[data.reason]) })
       else finish(data)
     }
     worker.onerror = abort

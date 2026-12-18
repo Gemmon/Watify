@@ -48,7 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +67,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.watify.AppContainer
+import app.watify.R
 import app.watify.core.session.User
 import app.watify.data.account.SessionState
 import app.watify.data.history.HistoryEntry
@@ -454,8 +457,8 @@ private fun Screens(
             val route = entry.toRoute<FollowsRoute>()
             val isFollowers = route.list == FollowList.Followers
             UserListScreen(
-                title = if (isFollowers) "Followers" else "Following",
-                emptyText = if (isFollowers) "Nobody follows this profile yet." else "This profile follows nobody yet.",
+                title = if (isFollowers) stringResource(R.string.navigation_followers) else stringResource(R.string.navigation_following),
+                emptyText = if (isFollowers) stringResource(R.string.navigation_nobody_follows_this_profile_yet) else stringResource(R.string.navigation_this_profile_follows_nobody_yet),
                 viewModel = vm {
                     UserListViewModel(translator) { cursor ->
                         container.usersRepository.follows(route.userId, route.list, cursor = cursor)
@@ -468,8 +471,8 @@ private fun Screens(
         composable<BlockedRoute> {
             SignedInOnly(session, back)
             UserListScreen(
-                title = "Blocked people",
-                emptyText = "You have not blocked anyone.",
+                title = stringResource(R.string.navigation_blocked_people),
+                emptyText = stringResource(R.string.navigation_you_have_not_blocked_anyone),
                 viewModel = vm {
                     UserListViewModel(translator, unblock = container.safetyRepository::unblock) { cursor ->
                         container.safetyRepository.blocked(cursor = cursor)
@@ -521,9 +524,14 @@ private fun Screens(
             )
         }
         composable<SettingsRoute> {
-            SignedInOnly(session, back)
             SettingsScreen(
-                viewModel = vm { SettingsViewModel(container.profileRepository, translator) },
+                viewModel = if (session is SessionState.LoggedIn) {
+                    vm { SettingsViewModel(container.profileRepository, translator) }
+                } else {
+                    null
+                },
+                saveLanguage = container::saveLanguage,
+                translator = translator,
                 files = container.files,
                 onOpenBlocked = { navController.navigate(BlockedRoute) },
                 onOpenLegal = openLegal,
@@ -533,7 +541,7 @@ private fun Screens(
         }
         composable<LegalRoute> { entry ->
             val doc = entry.toRoute<LegalRoute>().doc
-            LegalScreen(doc.title, vm { LegalViewModel(doc, container.legalRepository, translator) }, back)
+            LegalScreen(stringResource(doc.titleRes), vm { LegalViewModel(doc, container.legalRepository, translator) }, back)
         }
         composable<LoginRoute> { entry ->
             val returnTo = entry.toRoute<LoginRoute>().returnTo
@@ -602,7 +610,9 @@ private fun PlaylistDestination(
     LaunchedEffect(state.entries, state.playlist?.trackCount) {
         addVm.onPlaylist(state.entries.mapTo(HashSet()) { it.track.id }, state.playlist?.trackCount ?: 0)
     }
-    LaunchedEffect(playlistVm, addVm) {
+    // LocalResources, not LocalContext: it follows a language change (lint LocalContextGetResourceValueCall).
+    val resources = LocalResources.current
+    LaunchedEffect(playlistVm, addVm, resources) {
         launch {
             addVm.added.collect { track ->
                 playlistVm.onTrackAdded()
@@ -611,7 +621,7 @@ private fun PlaylistDestination(
         }
         playlistVm.effects.collect { effect ->
             when (effect) {
-                is PlaylistEffect.Deleted -> navController.afterPlaylistDeleted(effect.title)
+                is PlaylistEffect.Deleted -> navController.afterPlaylistDeleted(resources.getString(R.string.playlist_deleted, effect.title))
             }
         }
     }
@@ -743,13 +753,13 @@ private fun TrackDestination(
         onOpenProfile = openProfile,
         queue = { QueueSection(playerVm) },
         menuActions = listOfNotNull(
-            PlayerMenuAction("Add to playlist", WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
+            PlayerMenuAction(stringResource(R.string.navigation_add_to_playlist), WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
             editState.takeIf { track != null && track.ownerId == userId && it.canEdit }?.let { edit ->
-                PlayerMenuAction("Edit details", WatIcons.Edit, enabled = !edit.isBusy, onClick = editVm::open)
+                PlayerMenuAction(stringResource(R.string.track_edit_details), WatIcons.Edit, enabled = !edit.isBusy, onClick = editVm::open)
             },
             editState.takeIf { track != null && track.ownerId == userId && it.canDelete }?.let { edit ->
                 PlayerMenuAction(
-                    "Delete track",
+                    stringResource(R.string.track_delete_track),
                     WatIcons.Remove,
                     destructive = true,
                     enabled = !edit.isBusy,
@@ -758,20 +768,24 @@ private fun TrackDestination(
             },
             uploaderVm?.takeIf { track?.status == TrackStatus.Published }?.let { up ->
                 val following = uploader?.profile?.followedByMe == true
-                val name = uploader?.profile?.displayName ?: track?.authorName?.ifEmpty { null } ?: "the uploader"
+                val name = uploader?.profile?.displayName ?: track?.authorName?.ifEmpty { null }
                 PlayerMenuAction(
-                    if (following) "Unfollow $name" else "Follow $name",
+                    when {
+                        name == null -> stringResource(if (following) R.string.uploader_unfollow else R.string.uploader_follow)
+                        following -> stringResource(R.string.uploader_unfollow_named, name)
+                        else -> stringResource(R.string.uploader_follow_named, name)
+                    },
                     if (following) WatIcons.Following else WatIcons.Follow,
                     enabled = uploader?.profile != null && uploader.isBusy.not(),
                     onClick = up::toggleFollow,
                 )
             },
             onReport?.takeIf { track != null && track.ownerId != userId }?.let { open ->
-                PlayerMenuAction("Report", WatIcons.Report) { open(ReportTarget.Track, shownId) }
+                PlayerMenuAction(stringResource(R.string.navigation_report), WatIcons.Report) { open(ReportTarget.Track, shownId) }
             },
             uploaderVm?.let { up ->
                 PlayerMenuAction(
-                    "Block the uploader",
+                    stringResource(R.string.uploader_block),
                     WatIcons.Block,
                     destructive = true,
                     enabled = uploader?.isBusy != true,
@@ -807,10 +821,10 @@ private fun TrackDestination(
 private fun UploaderDialogs(viewModel: UploaderViewModel, state: UploaderUiState) {
     if (state.confirmBlock) {
         ConfirmDialog(
-            title = "Block ${state.profile?.displayName ?: "the uploader"}?",
-            text = "You will not see each other’s tracks, playlists and comments, and any follows between you end. " +
-                "You can unblock later in Settings.",
-            confirmLabel = "Block",
+            title = state.profile?.displayName?.let { stringResource(R.string.profile_block_confirm, it) }
+                ?: stringResource(R.string.uploader_block_confirm),
+            text = stringResource(R.string.profile_block_explanation),
+            confirmLabel = stringResource(R.string.profile_block),
             onConfirm = viewModel::confirmBlock,
             onDismiss = viewModel::cancelBlock,
         )
@@ -819,7 +833,7 @@ private fun UploaderDialogs(viewModel: UploaderViewModel, state: UploaderUiState
         AlertDialog(
             onDismissRequest = viewModel::dismissError,
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = viewModel::dismissError) { Text("OK") } },
+            confirmButton = { TextButton(onClick = viewModel::dismissError) { Text(stringResource(R.string.common_ok)) } },
         )
     }
 }
@@ -907,11 +921,11 @@ private fun NavHostController.navigateFromMenu(destination: MenuDestination, use
 }
 
 /** Back to the library, where a message says which playlist is gone. */
-private fun NavHostController.afterPlaylistDeleted(title: String) {
+private fun NavHostController.afterPlaylistDeleted(message: String) {
     if (!popBackStack<LibraryRoute>(inclusive = false)) {
         navigate(LibraryRoute) { popUpTo<PlaylistRoute> { inclusive = true } }
     }
-    currentBackStackEntry?.savedStateHandle?.set(FLASH_KEY, "Deleted the playlist “$title”.")
+    currentBackStackEntry?.savedStateHandle?.set(FLASH_KEY, message)
 }
 
 /** The entry of the menu to mark for the current screen. */

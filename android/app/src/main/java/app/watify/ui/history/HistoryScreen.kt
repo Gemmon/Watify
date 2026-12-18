@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.data.history.HistoryEntry
 import app.watify.player.queue.ListenSource
 import app.watify.ui.common.CenteredMessage
@@ -56,11 +58,11 @@ internal fun HistoryScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     LoadMoreEffect(listState, list, onLoadMore = viewModel::loadMore)
     Scaffold(
-        topBar = { TopAppBar(title = { Text("History") }, navigationIcon = { MenuButton() }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.history_title)) }, navigationIcon = { MenuButton() }) },
     ) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
         if (state.isGuest) {
-            CenteredMessage("Log in to see what you played.", content, "Log in", onLogin, WatIcons.History)
+            CenteredMessage(stringResource(R.string.history_log_in_to_see_what), content, stringResource(R.string.login_title), onLogin, WatIcons.History)
             return@Scaffold
         }
         PullToRefreshBox(isRefreshing = list.isRefreshing, onRefresh = viewModel::refresh, modifier = content) {
@@ -78,7 +80,7 @@ internal fun HistoryScreen(
                     }
                     list.items.isEmpty() && list.endReached -> item(key = "empty") {
                         CenteredMessage(
-                            "Nothing here yet. Tracks you play will show up here.",
+                            stringResource(R.string.history_nothing_here_yet_tracks_you),
                             Modifier.fillParentMaxWidth(),
                             icon = WatIcons.History,
                         )
@@ -86,7 +88,7 @@ internal fun HistoryScreen(
                     else -> {
                         item(key = "note") {
                             Text(
-                                "Only you see it. It covers the last 180 days.",
+                                stringResource(R.string.history_only_you_see_it_it),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -97,7 +99,7 @@ internal fun HistoryScreen(
                         days.forEach { day ->
                             item(key = "day:${day.key}") {
                                 Text(
-                                    day.label,
+                                    day.label?.let { stringResource(it.id) } ?: day.dateLabel,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
@@ -116,7 +118,7 @@ internal fun HistoryScreen(
                                     onAddToPlaylist = actions.onAddToPlaylist,
                                     // A list the listener made, as on the web's history page.
                                     listenSource = ListenSource.PLAYLIST,
-                                    detail = "Played at ${timeOfDay(entry.playedAtMillis)}",
+                                    detail = stringResource(R.string.history_played_at, timeOfDay(entry.playedAtMillis)),
                                 )
                             }
                         }

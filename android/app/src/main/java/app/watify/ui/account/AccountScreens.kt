@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,11 +39,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.data.legal.LegalDoc
 import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
-import app.watify.ui.common.RETRY
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.menu.BackButton
 import app.watify.ui.navigation.ReturnTarget
@@ -61,7 +62,7 @@ fun LoginScreen(
     CollectAuthEffects(viewModel.effects, onDone)
     val enabled = !state.isSubmitting
 
-    AuthScaffold(title = "Log in", onBack = onBack) {
+    AuthScaffold(title = stringResource(R.string.login_title), onBack = onBack) {
         EmailField(state.email, viewModel::onEmailChange, state.emailError, enabled)
         PasswordField(
             value = state.password,
@@ -72,13 +73,13 @@ fun LoginScreen(
         )
         state.error?.let { ErrorMessage(it) }
         ActionButton(onClick = viewModel::submit, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-            Text(if (state.isSubmitting) "Logging in…" else "Log in")
+            Text(if (state.isSubmitting) stringResource(R.string.login_submitting) else stringResource(R.string.login_title))
         }
         LinkButton(onClick = onForgotPassword, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("Forgot password?")
+            Text(stringResource(R.string.login_forgot_password))
         }
         LinkButton(onClick = onRegister, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("No account yet? Create one")
+            Text(stringResource(R.string.login_signup_prompt))
         }
     }
 }
@@ -96,29 +97,28 @@ fun RegisterScreen(
 
     val sentTo = state.sentTo
     if (sentTo != null) {
-        AuthScaffold(title = "Check your email", onBack = onBack) {
+        AuthScaffold(title = stringResource(R.string.account_check_email), onBack = onBack) {
             Text(
-                "If $sentTo can be used, an email with a link to confirm it is on its way. " +
-                    "Open the link, then come back and log in.",
+                stringResource(R.string.register_email_sent, sentTo),
             )
             Text(
-                "Nothing arrived? Look in your spam folder.",
+                stringResource(R.string.register_check_spam),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            ActionButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text("Log in") }
+            ActionButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.login_title)) }
         }
         return
     }
 
-    AuthScaffold(title = "Create account", onBack = onBack) {
+    AuthScaffold(title = stringResource(R.string.register_title), onBack = onBack) {
         EmailField(state.email, viewModel::onEmailChange, state.emailError, enabled)
         OutlinedTextField(
             value = state.displayName,
             onValueChange = viewModel::onDisplayNameChange,
-            label = { Text("Display name") },
+            label = { Text(stringResource(R.string.account_display_name)) },
             isError = state.displayNameError != null,
-            supportingText = { Text(state.displayNameError ?: "Everyone can see it") },
+            supportingText = { Text(state.displayNameError ?: stringResource(R.string.register_display_name_hint)) },
             singleLine = true,
             enabled = enabled,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -146,22 +146,25 @@ fun RegisterScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Checkbox(checked = state.acceptedTerms, onCheckedChange = null, enabled = enabled && state.termsVersion != null)
-            Text("I accept the terms of use" + (state.termsVersion?.let { " (version $it)" } ?: ""))
+            Text(
+                state.termsVersion?.let { stringResource(R.string.register_accept_version, it) }
+                    ?: stringResource(R.string.register_accept_terms),
+            )
         }
         Row {
-            LinkButton(onClick = { onOpenLegal(LegalDoc.Terms) }) { Text("Terms of use") }
-            LinkButton(onClick = { onOpenLegal(LegalDoc.Privacy) }) { Text("Privacy policy") }
+            LinkButton(onClick = { onOpenLegal(LegalDoc.Terms) }) { Text(stringResource(R.string.account_terms_of_use)) }
+            LinkButton(onClick = { onOpenLegal(LegalDoc.Privacy) }) { Text(stringResource(R.string.account_privacy_policy)) }
         }
         state.termsError?.let {
-            ErrorMessage("The terms could not be loaded, so signing up has to wait. $it")
-            SecondaryButton(onClick = viewModel::loadTerms) { Text(RETRY) }
+            ErrorMessage(stringResource(R.string.register_terms_error, it))
+            SecondaryButton(onClick = viewModel::loadTerms) { Text(stringResource(R.string.common_retry)) }
         }
         state.error?.let { ErrorMessage(it) }
         ActionButton(onClick = viewModel::submit, enabled = state.canSubmit, modifier = Modifier.fillMaxWidth()) {
-            Text(if (state.isSubmitting) "Creating…" else "Create account")
+            Text(if (state.isSubmitting) stringResource(R.string.register_submitting) else stringResource(R.string.register_title))
         }
         LinkButton(onClick = onLogin, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("Already have an account? Log in")
+            Text(stringResource(R.string.register_login_prompt))
         }
     }
 }
@@ -171,16 +174,16 @@ fun RegisterScreen(
 fun ForgotPasswordScreen(viewModel: ForgotPasswordViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sentTo = state.sentTo
-    AuthScaffold(title = if (sentTo == null) "Forgot password" else "Check your email", onBack = onBack) {
+    AuthScaffold(title = if (sentTo == null) stringResource(R.string.forgot_password_title) else stringResource(R.string.account_check_email), onBack = onBack) {
         if (sentTo != null) {
-            Text("If $sentTo has an account, a link to set a new password is on its way. Open it, then log in here.")
-            ActionButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to login") }
+            Text(stringResource(R.string.forgot_password_sent, sentTo))
+            ActionButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.forgot_password_back)) }
         } else {
-            Text("Enter the address of your account and we will send you a link to set a new password.")
+            Text(stringResource(R.string.forgot_password_instructions))
             EmailField(state.email, viewModel::onEmailChange, state.emailError, !state.isSubmitting)
             state.error?.let { ErrorMessage(it) }
             ActionButton(onClick = viewModel::submit, enabled = !state.isSubmitting, modifier = Modifier.fillMaxWidth()) {
-                Text(if (state.isSubmitting) "Sending…" else "Send the link")
+                Text(if (state.isSubmitting) stringResource(R.string.common_sending) else stringResource(R.string.forgot_password_send))
             }
         }
     }
@@ -191,12 +194,15 @@ fun ForgotPasswordScreen(viewModel: ForgotPasswordViewModel, onBack: () -> Unit)
 internal fun PasswordRules(password: String) {
     Column(Modifier.padding(start = 16.dp, bottom = 8.dp)) {
         AuthValidation.passwordRules(password).forEach { rule ->
+            val label = stringResource(rule.label.id, *rule.label.arguments.toTypedArray())
+            val description = if (rule.isMet) stringResource(R.string.account_password_rule_met, label)
+            else stringResource(R.string.account_password_rule_unmet, label)
             Text(
-                (if (rule.isMet) "✓ " else "• ") + rule.label,
+                (if (rule.isMet) "✓ " else "• ") + label,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (rule.isMet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics {
-                    contentDescription = rule.label + if (rule.isMet) ": met" else ": not met yet"
+                    contentDescription = description
                 },
             )
         }
@@ -245,7 +251,7 @@ internal fun EmailField(
     onValueChange: (String) -> Unit,
     error: String?,
     enabled: Boolean,
-    label: String = "Email",
+    label: String = stringResource(R.string.account_email),
 ) {
     OutlinedTextField(
         value = value,
@@ -267,7 +273,7 @@ internal fun PasswordField(
     error: String?,
     enabled: Boolean,
     onDone: () -> Unit,
-    label: String = "Password",
+    label: String = stringResource(R.string.account_password),
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
@@ -283,7 +289,7 @@ internal fun PasswordField(
         enabled = enabled,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
-            LinkButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") }
+            LinkButton(onClick = { visible = !visible }) { Text(if (visible) stringResource(R.string.account_hide) else stringResource(R.string.account_show)) }
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),

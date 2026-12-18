@@ -1,3 +1,7 @@
+import { PageTitle } from '../i18n/PageTitle'
+import { useTranslation } from 'react-i18next'
+import { changeLanguage, preferredLanguage } from '../i18n'
+import { useMe } from '../lib/me'
 import { useEffect } from 'react'
 import { createRootRoute, Link, Outlet, useLocation } from '@tanstack/react-router'
 import { Footer } from '../components/Footer'
@@ -16,32 +20,47 @@ export const Route = createRootRoute({
   beforeLoad: () => restoreSession(),
   component: RootLayout,
   errorComponent: ({ error }) => <CrashScreen error={error} />,
-  notFoundComponent: () => (
+  notFoundComponent: NotFound,
+})
+
+function NotFound() {
+  const { t } = useTranslation()
+  return (
     <>
-      <h1 className="text-3xl font-bold">Page not found</h1>
+      <title>{t('layout.pageTitle', { page: t('layout.pageNotFound') })}</title>
+      <h1 className="text-3xl font-bold">{t('layout.pageNotFound')}</h1>
       <p className="mt-2">
         <Link to="/" className="text-primary underline">
-          Go to the home page
+          {t('layout.goToTheHomePage')}
         </Link>
       </p>
     </>
-  ),
-})
+  )
+}
 
 function CrashScreen({ error }: { error: unknown }) {
+  const { t } = useTranslation()
   Sentry.captureException(error)
   return (
     <div role="alert">
-      <h1 className="text-3xl font-bold">Something went wrong</h1>
-      <p className="mt-2">Reload the page to try again.</p>
+      <title>{t('layout.pageTitle', { page: t('layout.somethingWentWrong') })}</title>
+      <h1 className="text-3xl font-bold">{t('layout.somethingWentWrong')}</h1>
+      <p className="mt-2">{t('layout.reloadThePageToTryAgain')}</p>
     </div>
   )
 }
 
 function RootLayout() {
+  const { t } = useTranslation()
   // The search page has its own field with filters, so the quick search steps aside there.
   const pathname = useLocation({ select: (location) => location.pathname })
   const onSearchPage = pathname === '/search'
+  const locale = useMe().data?.locale
+  useEffect(() => {
+    void changeLanguage(locale ?? preferredLanguage()).catch((error: unknown) =>
+      Sentry.captureException(error),
+    )
+  }, [locale])
   useEffect(monitorUploads, [])
   useEffect(() => {
     if (pathname !== '/upload') abandonUnsubmitted()
@@ -49,11 +68,12 @@ function RootLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
+      <PageTitle />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-40 focus:bg-background focus:p-2"
       >
-        Skip to content
+        {t('layout.skipToContent')}
       </a>
       <SideMenu />
       <div className="isolate flex min-w-0 flex-1 flex-col">

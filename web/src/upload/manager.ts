@@ -1,3 +1,5 @@
+import { dateTimeOptions, formatDate } from '../lib/format'
+import { translate } from '../i18n'
 import { create } from 'zustand'
 import {
   completeTrackUpload,
@@ -180,8 +182,8 @@ export function uploadError(error: unknown) {
 export function quotaRefusal(resetsAt: string | null) {
   const date = resetsAt ? new Date(resetsAt) : null
   return date && !Number.isNaN(date.getTime())
-    ? `Upload quota reached. A slot opens at ${date.toLocaleString()}.`
-    : 'No uploads are available under the current quota.'
+    ? translate('manager.quotaReset', { value: formatDate(date, dateTimeOptions) })
+    : translate('manager.noUploadsAreAvailableUnderTheCurrent')
 }
 
 function hasStatus(error: unknown, status: number) {
@@ -192,7 +194,7 @@ function canResend(error: unknown) {
   return problemType(error, 'upload-not-found') || problemType(error, 'upload-url-expired')
 }
 
-const alreadyFinished = 'This upload already finished. View track status.'
+const alreadyFinished = () => translate('manager.thisUploadAlreadyFinishedViewTrackStatus')
 
 function discard(id: string, token: string): Promise<Response | undefined> {
   // Keep the request alive if an unsubmitted form is abandoned by closing the page.
@@ -252,7 +254,7 @@ export async function cancelUpload(id: string) {
           saving: false,
           sending: false,
           resultId: draftId,
-          notice: alreadyFinished,
+          notice: alreadyFinished(),
         })
         sync(rows)
       }
@@ -266,7 +268,7 @@ export async function cancelUpload(id: string) {
 /** Stop the local sender before deleting. Reserve durable drafts against other tabs, too. */
 export async function discardDraft(id: string, owner: string) {
   const checkOwner = () => {
-    if (getSessionOwner() !== owner) throw new Error('Sign in to discard this upload.')
+    if (getSessionOwner() !== owner) throw new Error(translate('manager.signInToDiscardThisUpload'))
   }
   checkOwner()
   const current = [...tasks.values()].find(
@@ -278,7 +280,7 @@ export async function discardDraft(id: string, owner: string) {
       removeTask(current)
       if (current.durable) await removeSavedUpload(id).catch(() => undefined)
     } else if (canResumeUploads() && !(await lockUpload(id, lockController.signal))) {
-      throw new Error('This upload is active in another tab. Discard it there.')
+      throw new Error(translate('manager.thisUploadIsActiveInAnotherTab'))
     }
     checkOwner()
     try {
@@ -304,7 +306,7 @@ function newView(name: string, size: number): TaskView {
       name
         .replace(/\.[^.]+$/, '')
         .trim()
-        .slice(0, 200) || 'Untitled track',
+        .slice(0, 200) || translate('manager.untitledTrack'),
     started: false,
     queued: true,
     submitted: false,
@@ -363,13 +365,14 @@ export function setUploadTitle(id: string, title: string) {
 
 async function createDraft(current: Task, multipart: boolean): Promise<UploadDraft> {
   const body = {
-    title: current.view.title.trim() || 'Untitled track',
+    title: current.view.title.trim() || translate('manager.untitledTrack'),
     content_type: current.file.type,
     details_pending: true,
   }
   const options = {
     fetch: (request: RequestInfo | URL) => {
-      if (!stillCurrent(current)) return Promise.reject(new Error('The upload was cancelled.'))
+      if (!stillCurrent(current))
+        return Promise.reject(new Error(translate('manager.theUploadWasCancelled')))
       return fetch(request)
     },
     throwOnError: true as const,
@@ -418,7 +421,7 @@ function ensureDraft(current: Task) {
       if (resumable && stillCurrent(current)) {
         try {
           if (!(await lockUpload(data.track.id, current.lockController.signal))) {
-            throw new Error('Upload lock unavailable.')
+            throw new Error(translate('manager.uploadLockUnavailable'))
           }
           await saveUpload(
             { id: data.track.id, owner: current.owner, file: current.file },
@@ -443,7 +446,7 @@ function ensureDraft(current: Task) {
         draftAt: Date.now(),
         notice:
           !current.durable && canResumeUploads()
-            ? 'Keep Watify open to finish this upload.'
+            ? translate('manager.keepWatifyOpenToFinishThisUpload')
             : undefined,
       })
     } finally {
@@ -561,7 +564,7 @@ function finish(current: Task, submission: Submission) {
           await removeSavedUpload(draft.track.id).catch(() => undefined)
           current.durable = false
           copies.delete(current)
-          render(current, { notice: 'Keep Watify open to finish this upload.' })
+          render(current, { notice: translate('manager.keepWatifyOpenToFinishThisUpload') })
         }
       }
       let listed: UploadParts | undefined
@@ -573,7 +576,7 @@ function finish(current: Task, submission: Submission) {
         await sending?.catch(() => undefined)
         const cover = submission.cover
         const { cover_upload } = await renew(draft, current.file, signal, cover)
-        if (!cover_upload) throw new Error('Watify did not return a cover upload link.')
+        if (!cover_upload) throw new Error(translate('manager.watifyDidNotReturnACoverUpload'))
         await putFile(cover_upload, cover, undefined, signal)
         current.coverDone = true
       }
@@ -652,10 +655,10 @@ async function fail(current: Task, error: unknown) {
   ) {
     await closeTask(current, { resultId: id, notice: uploadError(error) }, true)
   } else if (id && problemType(error, 'illegal-transition')) {
-    await closeTask(current, { resultId: id, notice: alreadyFinished }, true)
+    await closeTask(current, { resultId: id, notice: alreadyFinished() }, true)
   } else if (id && (problemType(error, 'upload-draft-expired') || hasStatus(error, 404))) {
     await closeTask(current, {
-      notice: 'This upload is unavailable. Choose the file again to start a new upload.',
+      notice: translate('manager.thisUploadIsUnavailableChooseTheFile'),
     })
   } else {
     render(current, { error })
@@ -674,7 +677,7 @@ function restoreWaiting(owner: string) {
       queued: false,
       submitted: true,
       closed: true,
-      notice: 'Not started. Pick this file again.',
+      notice: translate('manager.notStartedPickThisFileAgain'),
     }))
     sync([...useUpload.getState().tasks, ...rows])
   } catch {

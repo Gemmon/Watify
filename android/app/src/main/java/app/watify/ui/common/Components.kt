@@ -33,11 +33,16 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.watify.R
 import app.watify.ui.theme.BricolageGrotesque
 import app.watify.ui.theme.action
 import app.watify.ui.theme.onAction
@@ -73,7 +78,7 @@ fun ErrorScreen(text: String, onRetry: () -> Unit, modifier: Modifier = Modifier
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ErrorMessage(text)
-        SecondaryButton(onClick = onRetry) { Text(RETRY) }
+        SecondaryButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
     }
 }
 
@@ -168,7 +173,7 @@ fun ConfirmDialog(
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) { Text(confirmLabel) }
         },
-        dismissButton = { LinkButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { LinkButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -228,3 +233,7 @@ fun InitialAvatar(name: String, size: Dp, modifier: Modifier = Modifier) {
         )
     }
 }
+
+fun Modifier.describe(label: String): Modifier = semantics { contentDescription = label }
+
+fun Modifier.describePane(label: String): Modifier = semantics { paneTitle = label }

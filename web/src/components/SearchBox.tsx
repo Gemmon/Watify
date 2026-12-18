@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from '@tanstack/react-router'
 import { useState, type SyntheticEvent } from 'react'
 import { Icon } from './icons'
@@ -5,6 +6,7 @@ import { Input } from './ui/input'
 
 /** The quick search above every page; Enter opens the search page, which has the filters. */
 export function SearchBox() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [value, setValue] = useState('')
 
@@ -17,15 +19,20 @@ export function SearchBox() {
   }
 
   return (
-    <form role="search" aria-label="Quick search" onSubmit={submit} className="relative">
+    <form
+      role="search"
+      aria-label={t('searchBox.quickSearch')}
+      onSubmit={submit}
+      className="relative"
+    >
       <Icon
         name="search"
         className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
       />
       <Input
         type="search"
-        aria-label="Search for tracks and people"
-        placeholder="Search for tracks and people"
+        aria-label={t('searchBox.searchForTracksAndPeople')}
+        placeholder={t('searchBox.searchForTracksAndPeople')}
         value={value}
         onChange={(event) => {
           setValue(event.target.value)

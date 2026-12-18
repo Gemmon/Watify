@@ -1,5 +1,7 @@
 package app.watify.ui.history
 
+import app.watify.R
+import app.watify.core.error.TextResource
 import app.watify.data.history.HistoryEntry
 import java.time.Instant
 import java.time.LocalDate
@@ -8,17 +10,17 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Entries of one local day; [key] is the date as YYYY-MM-DD. */
-data class HistoryDay(val key: String, val label: String, val entries: List<HistoryEntry>)
+data class HistoryDay(val key: String, val label: TextResource?, val dateLabel: String, val entries: List<HistoryEntry>)
 
-private val dayFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
-private val dayWithYearFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)
-private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+fun dayLabel(day: LocalDate, today: LocalDate): TextResource? = when (day) {
+    today -> TextResource(R.string.history_today)
+    today.minusDays(1) -> TextResource(R.string.history_yesterday)
+    else -> null
+}
 
-/** "Today", "Yesterday", or the date, with the year only when it is not this year (as on the web). */
-fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
-    today -> "Today"
-    today.minusDays(1) -> "Yesterday"
-    else -> (if (day.year == today.year) dayFormatter else dayWithYearFormatter).format(day)
+private fun historyDate(day: LocalDate, today: LocalDate): String {
+    val pattern = if (day.year == today.year) "EEEE, d MMMM" else "EEEE, d MMMM yyyy"
+    return day.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
 }
 
 /** Groups entries, already newest first, by local day; the order within a day is kept. */
@@ -36,7 +38,7 @@ fun groupByDay(
         if (last?.key == key) {
             days[days.lastIndex] = last.copy(entries = last.entries + entry)
         } else {
-            days += HistoryDay(key, dayLabel(day, today), listOf(entry))
+            days += HistoryDay(key, dayLabel(day, today), historyDate(day, today), listOf(entry))
         }
     }
     return days
@@ -44,4 +46,4 @@ fun groupByDay(
 
 /** The local time of day of a listen, like 14:05. */
 fun timeOfDay(playedAtMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
-    timeFormatter.withZone(zone).format(Instant.ofEpochMilli(playedAtMillis))
+    DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()).withZone(zone).format(Instant.ofEpochMilli(playedAtMillis))

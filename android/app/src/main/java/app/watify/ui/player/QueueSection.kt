@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +43,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.core.settings.ThemeChoice
 import app.watify.player.PlaybackStatus
 import app.watify.player.PlayerUiState
@@ -49,6 +51,7 @@ import app.watify.ui.common.QueueCover
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatCard
 import app.watify.ui.common.WatIcons
+import app.watify.ui.common.describe
 import app.watify.ui.common.formatDuration
 import app.watify.ui.common.tracksLabel
 import app.watify.ui.theme.Ink950
@@ -105,7 +108,7 @@ internal fun QueueSectionContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Queue", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.queue_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(
                     tracksLabel(total),
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_NUMS),
@@ -116,10 +119,8 @@ internal fun QueueSectionContent(
                 SecondaryButton(
                     onClick = onClearManual,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
-                    modifier = Modifier.semantics {
-                        contentDescription = "Clear the queue (${sections.manualCount}): removes what you added and has not played yet"
-                    },
-                ) { Text("Clear queue (${sections.manualCount})") }
+                    modifier = Modifier.describe(stringResource(R.string.queue_clear_description, sections.manualCount)),
+                ) { Text(stringResource(R.string.queue_clear, sections.manualCount)) }
             }
         }
         val firstUpcoming = sections.upcoming.firstOrNull()?.index
@@ -144,13 +145,13 @@ internal fun QueueSectionContent(
             }
         }
         sections.current?.let { current ->
-            SectionTitle("Now playing", SectionTitlePadding)
+            SectionTitle(stringResource(R.string.player_now_playing), SectionTitlePadding)
             row(current)
         }
-        SectionTitle("Next in the queue", SectionTitlePadding)
+        SectionTitle(stringResource(R.string.queue_next_in_the_queue), SectionTitlePadding)
         if (sections.upcoming.isEmpty()) {
             Text(
-                "Nothing else is waiting.",
+                stringResource(R.string.queue_nothing_else_is_waiting),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -161,13 +162,13 @@ internal fun QueueSectionContent(
             val hidden = sections.upcoming.size - UPCOMING_SHOWN
             if (hidden > 0) {
                 TextButton(onClick = { showAll = !showAll }) {
-                    Text(if (showAll) "Show fewer" else "Show all (${sections.upcoming.size})")
+                    Text(if (showAll) stringResource(R.string.queue_show_fewer) else stringResource(R.string.queue_show_all, sections.upcoming.size))
                 }
             }
         }
         if (sections.played.isNotEmpty()) {
             TextButton(onClick = { showPlayed = !showPlayed }) {
-                Text(if (showPlayed) "Hide played" else "Show played (${sections.played.size})")
+                Text(if (showPlayed) stringResource(R.string.queue_hide_played) else stringResource(R.string.queue_show_played, sections.played.size))
             }
             if (showPlayed) sections.played.forEach { row(it) }
         }
@@ -219,7 +220,7 @@ private fun QueueRowItem(
                     .matchParentSize()
                     .background(Ink950.copy(alpha = if (isCurrent) 0.45f else 0.25f))
                     .clickable(role = Role.Button, onClick = onPlay)
-                    .semantics { contentDescription = if (isPlaying) "Pause ${track.title}" else "Play ${track.title}" },
+                    .describe(stringResource(if (isPlaying) R.string.queue_pause_track else R.string.queue_play_track, track.title)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -235,7 +236,7 @@ private fun QueueRowItem(
                 .weight(1f)
                 .clip(MaterialTheme.shapes.small)
                 .clickable(
-                    onClickLabel = if (isCurrent) (if (isPlaying) "Pause" else "Play") else "Play",
+                    onClickLabel = stringResource(if (isCurrent && isPlaying) R.string.player_pause else R.string.player_play),
                     role = Role.Button,
                     onClick = onPlay,
                 )
@@ -270,13 +271,13 @@ private fun QueueRowItem(
         }
         if (editable) {
             IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up: ${track.title}")
+                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.queue_move_up, track.title))
             }
             IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down: ${track.title}")
+                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.queue_move_down, track.title))
             }
             IconButton(onClick = onRemove) {
-                Icon(Icons.Filled.Close, contentDescription = "Remove from the queue: ${track.title}")
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.queue_remove_from_the_queue, track.title))
             }
         }
     }
@@ -285,14 +286,15 @@ private fun QueueRowItem(
 
 @Composable
 private fun ManualBadge() {
+    val addedDescription = stringResource(R.string.queue_added_by_you)
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = "Added to the queue by you" },
+        modifier = Modifier.clearAndSetSemantics { contentDescription = addedDescription },
     ) {
         Text(
-            "ADDED",
+            stringResource(R.string.queue_added),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 6.dp),

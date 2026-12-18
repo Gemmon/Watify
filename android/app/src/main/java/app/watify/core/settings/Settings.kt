@@ -6,13 +6,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import java.io.IOException
+import app.watify.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 
 // Settings of the app (the theme) in a plain DataStore.
 
@@ -23,10 +24,10 @@ enum class ThemeChoice { Light, Dark, System }
 val THEME_OPTIONS: List<ThemeChoice> = listOf(ThemeChoice.Light, ThemeChoice.Dark, ThemeChoice.System)
 
 /** What the menu calls [choice]. */
-fun themeLabel(choice: ThemeChoice): String = when (choice) {
-    ThemeChoice.Light -> "Light"
-    ThemeChoice.Dark -> "Dark"
-    ThemeChoice.System -> "System"
+fun themeLabel(choice: ThemeChoice): Int = when (choice) {
+    ThemeChoice.Light -> R.string.theme_light
+    ThemeChoice.Dark -> R.string.theme_dark
+    ThemeChoice.System -> R.string.theme_system
 }
 
 /** Whether [choice] means dark when the system preference is [systemDark]. */

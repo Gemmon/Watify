@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import { translate } from '../i18n'
 import { useId, useRef, useState, type SyntheticEvent } from 'react'
 import { rangeAround, rangeLabel, tempoOf } from '../lib/bpm-range'
 import { SEARCH_SORTS, type SearchParams } from '../lib/search-params'
@@ -52,7 +54,16 @@ function activeFilters(params: SearchParams) {
   if (params.genre) filters.push({ label: params.genre, names: ['genre'] })
   const tempo = tempoOf(params.bpm_min, params.bpm_max)
   if (tempo !== null) filters.push({ label: rangeLabel(tempo), names: ['bpm_min', 'bpm_max'] })
-  if (params.key) filters.push({ label: `Key: ${params.key}`, names: ['key'] })
+  if (params.key)
+    filters.push({
+      label: translate('searchForm.key', {
+        value: params.key.replace(
+          / (major|minor)$/i,
+          (_, scale: string) => ' ' + translate('music.' + scale.toLowerCase()),
+        ),
+      }),
+      names: ['key'],
+    })
   return filters
 }
 
@@ -75,6 +86,7 @@ export function SearchForm({
   genres: string[]
   onSearch: (params: SearchParams) => void
 }) {
+  const { t } = useTranslation()
   const panelId = useId()
   const sortId = useId()
   const toggleRef = useRef<HTMLButtonElement>(null)
@@ -127,7 +139,7 @@ export function SearchForm({
     <form
       onSubmit={submit}
       role="search"
-      aria-label="Search and filters"
+      aria-label={t('searchForm.searchAndFilters')}
       className="mt-4 space-y-3"
     >
       <div className="flex gap-2">
@@ -138,8 +150,8 @@ export function SearchForm({
           />
           <Input
             type="search"
-            aria-label="Search words"
-            placeholder="Title, artist or tag"
+            aria-label={t('searchForm.searchWords')}
+            placeholder={t('searchForm.titleArtistOrTag')}
             value={draft.q}
             onChange={(event) => {
               change({ q: event.target.value })
@@ -147,7 +159,7 @@ export function SearchForm({
             className="rounded-full pl-10 placeholder:text-muted-foreground"
           />
         </div>
-        <Button type="submit">Search</Button>
+        <Button type="submit">{t('common.search')}</Button>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -160,7 +172,9 @@ export function SearchForm({
           onClick={toggle}
           className="gap-1.5"
         >
-          {filters.length > 0 ? `Filters (${String(filters.length)})` : 'Filters'}
+          {filters.length > 0
+            ? t('searchForm.filterCount', { value: String(filters.length) })
+            : t('searchForm.filters')}
           <Icon
             name="chevron"
             className={cn('size-4 transition-transform', open && 'rotate-180')}
@@ -168,7 +182,7 @@ export function SearchForm({
         </Button>
         <div className="flex items-center gap-2">
           <Label htmlFor={sortId} className="mb-0 shrink-0">
-            Sort by
+            {t('searchForm.sortBy')}
           </Label>
           <Select
             id={sortId}
@@ -180,9 +194,9 @@ export function SearchForm({
             }}
             className="w-auto"
           >
-            <option value="relevance">Best match</option>
-            <option value="new">Newest</option>
-            <option value="popular">Most played</option>
+            <option value="relevance">{t('searchForm.bestMatch')}</option>
+            <option value="new">{t('searchForm.newest')}</option>
+            <option value="popular">{t('searchForm.mostPlayed')}</option>
           </Select>
         </div>
       </div>
@@ -190,18 +204,18 @@ export function SearchForm({
       <div
         id={panelId}
         role="group"
-        aria-label="Filters"
+        aria-label={t('searchForm.filters')}
         hidden={!open}
         className="space-y-3 rounded-2xl border border-border bg-surface p-4"
       >
         <SelectField
-          label="Genre"
+          label={t('common.genre')}
           value={draft.genre}
           onChange={(genre) => {
             change({ genre })
           }}
           options={[
-            { value: '', label: 'Any genre' },
+            { value: '', label: t('searchForm.anyGenre') },
             ...genres.map((name) => ({ value: name, label: name })),
           ]}
         />
@@ -213,41 +227,41 @@ export function SearchForm({
         />
         <div className="grid grid-cols-2 gap-3">
           <SelectField
-            label="Key"
+            label={t('common.key')}
             value={draft.note}
             onChange={(note) => {
               change({ note })
             }}
             options={[
-              { value: '', label: 'Any key' },
+              { value: '', label: t('searchForm.anyKey') },
               ...NOTES.map((name) => ({ value: name, label: name })),
             ]}
           />
           <SelectField
-            label="Scale"
+            label={t('searchForm.scale')}
             value={draft.scale}
             onChange={(scale) => {
               change({ scale })
             }}
             disabled={!draft.note}
             options={[
-              { value: '', label: 'Major or minor' },
-              { value: 'major', label: 'Major' },
-              { value: 'minor', label: 'Minor' },
+              { value: '', label: t('searchForm.majorOrMinor') },
+              { value: 'major', label: t('searchForm.major') },
+              { value: 'minor', label: t('searchForm.minor') },
             ]}
           />
         </div>
-        <Button type="submit">Show results</Button>
+        <Button type="submit">{t('searchForm.showResults')}</Button>
       </div>
 
       {filters.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <ul aria-label="Active filters" className="flex flex-wrap gap-2">
+          <ul aria-label={t('searchForm.activeFilters')} className="flex flex-wrap gap-2">
             {filters.map(({ label, names }) => (
               <li key={names[0]}>
                 <button
                   type="button"
-                  aria-label={`Remove filter: ${label}`}
+                  aria-label={t('searchForm.removeFilter', { value: label })}
                   onClick={() => {
                     remove(names)
                   }}
@@ -267,7 +281,7 @@ export function SearchForm({
               remove(filters.flatMap((filter) => filter.names))
             }}
           >
-            Clear all
+            {t('searchForm.clearAll')}
           </Button>
         </div>
       )}

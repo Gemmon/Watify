@@ -1,3 +1,4 @@
+import { translate } from '../i18n'
 import type { Track, TrackStatus } from '../api/generated'
 import { problemMessage } from '../lib/problem'
 import { problemType, type ActiveDraft, type UploadHandoff } from './manager'
@@ -38,50 +39,63 @@ export function uploadsToPoll<T extends Pick<Track, 'id' | 'status'>>(
 
 export function trackEditError(error: unknown) {
   if (problemType(error, 'upload-banned')) {
-    return 'Track editing is unavailable while uploads are banned for this account.'
+    return translate('myUploads.trackEditingIsUnavailableWhileUploadsAre')
   }
   return problemMessage(error)
 }
 
 const stateLabels: Record<TrackStatus, string> = {
-  draft: 'Draft',
-  uploaded: 'Waiting for processing',
-  processing: 'Processing',
-  ready: 'Ready to publish',
-  published: 'Published',
-  rejected: 'Rejected',
-  failed: 'Failed',
-  held_for_review: 'Held for review',
-  removed: 'Removed',
+  draft: 'myUploads.draft',
+  uploaded: 'myUploads.waitingForProcessing',
+  processing: 'myUploads.processing',
+  ready: 'myUploads.readyToPublish',
+  published: 'myUploads.published',
+  rejected: 'myUploads.rejected',
+  failed: 'myUploads.failed',
+  held_for_review: 'myUploads.heldForReview',
+  removed: 'myUploads.removed',
 }
 
 const reasons: Record<string, string> = {
-  too_large: 'The audio file exceeds the upload limit.',
-  not_audio: 'The file could not be read as audio.',
-  too_long: 'The audio is longer than 20 minutes.',
-  processing_error: 'Watify could not finish processing the audio.',
-  duplicate: 'A moderator will review a possible duplicate.',
+  too_large: 'myUploads.theAudioFileExceedsTheUploadLimit',
+  not_audio: 'myUploads.theFileCouldNotBeReadAs',
+  too_long: 'myUploads.theAudioIsLongerThan20Minutes',
+  processing_error: 'myUploads.watifyCouldNotFinishProcessingTheAudio',
+  duplicate: 'myUploads.aModeratorWillReviewAPossibleDuplicate',
+  removed_by_moderator: 'playlistGrid.removedByAModerator',
+}
+
+export function trackStatusLabel(status: string) {
+  return Object.hasOwn(stateLabels, status) ? translate(stateLabels[status as TrackStatus]) : status
 }
 
 export function uploadState(track: Pick<Track, 'status'>, local?: ActiveDraft) {
   if (track.status === 'draft' && local) {
-    if (local.error) return 'Upload needs attention'
-    if (local.saving) return 'Saving upload details…'
-    if (local.sending) return 'Sending audio…'
-    if (local.queued) return 'Queued'
-    return 'Audio sent'
+    if (local.error) return translate('myUploads.uploadNeedsAttention')
+    if (local.saving) return translate('myUploads.savingUploadDetails')
+    if (local.sending) return translate('myUploads.sendingAudio')
+    if (local.queued) return translate('myUploads.queued')
+    return translate('myUploads.audioSent')
   }
-  return stateLabels[track.status]
+  return trackStatusLabel(track.status)
 }
 
 export function uploadReason({ status, status_reason }: Pick<Track, 'status' | 'status_reason'>) {
-  if (status !== 'rejected' && status !== 'failed' && status !== 'held_for_review') return null
+  if (
+    status !== 'rejected' &&
+    status !== 'failed' &&
+    status !== 'held_for_review' &&
+    status !== 'removed'
+  )
+    return null
   if (!status_reason) {
     return status === 'held_for_review'
-      ? 'A moderator will review this track before it can be published.'
+      ? translate('myUploads.aModeratorWillReviewThisTrackBefore')
       : null
   }
-  return Object.hasOwn(reasons, status_reason) ? reasons[status_reason] : status_reason
+  return Object.hasOwn(reasons, status_reason)
+    ? translate(reasons[status_reason] ?? status_reason)
+    : status_reason
 }
 
 export function trackActions(status: TrackStatus, managed: boolean) {

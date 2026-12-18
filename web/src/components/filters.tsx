@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useId, useRef, useState } from 'react'
 import { BPM_DOMAIN, DEFAULT_TEMPO, tempoLabel } from '../lib/bpm-range'
 import { cn } from '../lib/utils'
@@ -54,6 +55,7 @@ export function TempoField({
   tempo: number | null
   onChange: (tempo: number | null) => void
 }) {
+  const { t } = useTranslation()
   const sliderId = useId()
   // Where the slider waits while "Any BPM" is on, so that turning it off brings the tempo back.
   const [resting, setResting] = useState(DEFAULT_TEMPO)
@@ -82,7 +84,7 @@ export function TempoField({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <Label htmlFor={sliderId} className="mb-0">
-          Tempo
+          {t('filters.tempo')}
         </Label>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -94,7 +96,7 @@ export function TempoField({
             }}
             className="size-4 accent-primary"
           />
-          Any BPM
+          {t('filters.anyBpm')}
         </label>
       </div>
       <div className="mt-1 flex items-center gap-2">
@@ -119,7 +121,7 @@ export function TempoField({
         />
         <IconButton
           icon={ticks ? 'volume' : 'muted'}
-          label={ticks ? 'Turn tempo ticking off' : 'Turn tempo ticking on'}
+          label={ticks ? t('filters.turnTempoTickingOff') : t('filters.turnTempoTickingOn')}
           variant="ghost"
           onClick={() => {
             setTempoTick(!ticks)

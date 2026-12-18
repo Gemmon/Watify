@@ -82,7 +82,7 @@ class WatifyPlaybackService : MediaSessionService() {
             listens = container.listenTracker,
         )
         // Closing the notification, or a stop from outside while paused, ends the service.
-        val sessionPlayer = EnginePlayer(engine, exo, onStop = { mainHandler.post { stopIfIdle() } })
+        val sessionPlayer = EnginePlayer(engine, exo, getString(R.string.app_name), onStop = { mainHandler.post { stopIfIdle() } })
         val openApp = PendingIntent.getActivity(
             this,
             0,
@@ -217,6 +217,7 @@ class WatifyPlaybackService : MediaSessionService() {
 private class EnginePlayer(
     private val engine: PlaybackEngine,
     private val exo: ExoPlayer,
+    private val appName: String,
     /** A stop from outside, for example swiping the notification away; after a pause it ends the service. */
     private val onStop: () -> Unit,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
@@ -256,7 +257,7 @@ private class EnginePlayer(
             val metadata = MediaMetadata.Builder()
                 .setTitle(track.title)
                 .setArtist(track.ownerName)
-                .setAlbumTitle(ALBUM)
+                .setAlbumTitle(appName)
                 .build()
             val durationMs = if (i == ui.queue.index) ui.durationMs else track.durationSeconds?.let { Math.round(it * 1000) }
             MediaItemData.Builder(track.uid)
@@ -331,6 +332,5 @@ private class EnginePlayer(
     }
 
     private companion object {
-        const val ALBUM = "Watify"
     }
 }

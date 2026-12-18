@@ -28,10 +28,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.R
 import app.watify.data.tracks.Visibility
 import app.watify.data.upload.ContentResolverFiles
 import app.watify.ui.common.ActionButton
@@ -41,6 +43,7 @@ import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
+import app.watify.ui.common.visibilityLabel
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,9 +60,9 @@ fun TrackEditDialogs(viewModel: TrackEditViewModel, files: ContentResolverFiles)
     if (state.isOpen) EditSheet(viewModel, files)
     if (state.confirmDelete) {
         ConfirmDialog(
-            title = "Delete “${track.title}”?",
-            text = "Its likes, comments and places in playlists go too. This cannot be undone.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.track_delete_confirm, track.title),
+            text = stringResource(R.string.track_delete_explanation),
+            confirmLabel = stringResource(R.string.playlist_delete),
             onConfirm = viewModel::confirmDelete,
             onDismiss = viewModel::cancelDelete,
         )
@@ -69,7 +72,7 @@ fun TrackEditDialogs(viewModel: TrackEditViewModel, files: ContentResolverFiles)
             AlertDialog(
                 onDismissRequest = viewModel::dismissError,
                 text = { Text(message) },
-                confirmButton = { TextButton(onClick = viewModel::dismissError) { Text("OK") } },
+                confirmButton = { TextButton(onClick = viewModel::dismissError) { Text(stringResource(R.string.common_ok)) } },
             )
         }
     }
@@ -108,7 +111,7 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Edit details", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.track_edit_details), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             if (state.canChangeCover) {
                 val change = state.coverChange
                 val hasCover = change is CoverChange.Replace || (change == null && track.coverSmallUrl != null)
@@ -128,27 +131,27 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
                         SecondaryButton(
                             onClick = { picker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
                             enabled = enabled && !state.isCoverProcessing,
-                        ) { Text(if (hasCover) "Change cover" else "Add cover") }
+                        ) { Text(stringResource(if (hasCover) R.string.track_edit_change_cover else R.string.track_edit_add_cover)) }
                         if (hasCover) {
                             LinkButton(onClick = viewModel::removeCover, enabled = enabled && !state.isCoverProcessing) {
-                                Text("Remove cover")
+                                Text(stringResource(R.string.upload_remove_cover))
                             }
                         }
                         if (change != null) {
-                            LinkButton(onClick = viewModel::keepCover, enabled = enabled) { Text("Keep the current cover") }
+                            LinkButton(onClick = viewModel::keepCover, enabled = enabled) { Text(stringResource(R.string.track_edit_keep_cover)) }
                         }
                     }
                 }
                 when {
-                    change is CoverChange.Replace -> Hint("The new cover is used when you save.")
-                    change == CoverChange.Remove -> Hint("The cover goes when you save.")
-                    state.isCoverProcessing -> Hint("Preparing the new cover…")
+                    change is CoverChange.Replace -> Hint(stringResource(R.string.track_edit_cover_on_save))
+                    change == CoverChange.Remove -> Hint(stringResource(R.string.track_edit_cover_removed_on_save))
+                    state.isCoverProcessing -> Hint(stringResource(R.string.track_edit_cover_preparing))
                 }
             }
             OutlinedTextField(
                 value = state.title,
                 onValueChange = viewModel::onTitleChange,
-                label = { Text("Title") },
+                label = { Text(stringResource(R.string.playlist_title)) },
                 singleLine = true,
                 enabled = enabled,
                 isError = state.titleError != null,
@@ -158,7 +161,7 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
             OutlinedTextField(
                 value = state.description,
                 onValueChange = viewModel::onDescriptionChange,
-                label = { Text("Description") },
+                label = { Text(stringResource(R.string.track_edit_description)) },
                 minLines = 2,
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth(),
@@ -166,16 +169,16 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
             OutlinedTextField(
                 value = state.tags,
                 onValueChange = viewModel::onTagsChange,
-                label = { Text("Tags, separated by commas") },
+                label = { Text(stringResource(R.string.track_edit_tags)) },
                 singleLine = true,
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Visibility")
-                listOf(Visibility.Public to "Public", Visibility.Private to "Private").forEach { (value, label) ->
+                Text(stringResource(R.string.common_visibility))
+                listOf(Visibility.Public, Visibility.Private).forEach { value ->
                     ChoiceChip(
-                        label,
+                        visibilityLabel(value),
                         selected = state.visibility == value,
                         onClick = { viewModel.onVisibilityChange(value) },
                         enabled = enabled,
@@ -184,8 +187,8 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
             }
             state.error?.let { ErrorMessage(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionButton(onClick = { leaving(viewModel::save) }, enabled = enabled) { Text(if (state.isBusy) "Saving…" else "Save changes") }
-                LinkButton(onClick = { leaving(viewModel::close) }, enabled = enabled) { Text("Cancel") }
+                ActionButton(onClick = { leaving(viewModel::save) }, enabled = enabled) { Text(stringResource(if (state.isBusy) R.string.common_saving else R.string.track_edit_save)) }
+                LinkButton(onClick = { leaving(viewModel::close) }, enabled = enabled) { Text(stringResource(R.string.common_cancel)) }
             }
         }
     }

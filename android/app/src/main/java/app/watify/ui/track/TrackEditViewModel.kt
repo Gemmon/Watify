@@ -2,6 +2,7 @@ package app.watify.ui.track
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.data.tracks.Track
@@ -108,7 +109,7 @@ class TrackEditViewModel(
         if (s.isBusy) return
         val title = s.title.trim()
         if (title.isEmpty()) {
-            _uiState.update { it.copy(titleError = "Enter a title.") }
+            _uiState.update { it.copy(titleError = translator.string(R.string.validation_enter_a_title)) }
             return
         }
         val details = TrackDetails(
@@ -137,15 +138,15 @@ class TrackEditViewModel(
     fun setCover(image: UploadContent?, preview: Any? = null) {
         if (_uiState.value.track == null) return
         if (image == null) {
-            _uiState.update { it.copy(error = "That file could not be read.") }
+            _uiState.update { it.copy(error = translator.string(R.string.track_edit_file_unreadable)) }
             return
         }
         if (image.contentType !in COVER_TYPES) {
-            _uiState.update { it.copy(error = "Pick a JPEG, PNG or WebP image.") }
+            _uiState.update { it.copy(error = translator.string(R.string.track_edit_cover_type)) }
             return
         }
         if (image.length > MAX_COVER_BYTES) {
-            _uiState.update { it.copy(error = "The image is larger than 10 MB.") }
+            _uiState.update { it.copy(error = translator.string(R.string.track_edit_cover_too_large)) }
             return
         }
         _uiState.update { it.copy(coverChange = CoverChange.Replace(image, preview), error = null) }
