@@ -15,8 +15,8 @@
 | A6 | Web: `assetlinks.json` with the release fingerprint | the plan § 7 | `web/public/.well-known/assetlinks.json` names `app.watify` with the fingerprint in `android/release-cert.sha256`, a check in CI fails when the two differ, and the deployed web serves the file as `application/json`. |  | A1 | claude-haiku-5-5 · medium |  |
 | A7 | Android: update check, "Update available" and the version in Settings | the plan § 8 | Section V is in `docs/mobile/android-contract.md` on `main`, the tests of § 8 pass in CI's `android` job, and `android/scripts/check-literals.sh` passes with the new strings in all five languages. |  |  | claude-sonnet-5-5 · high |  |
 | A8 | Docs and issues after D-096 | the plan § 9, § 10 | D-096 is `accepted` in the log and its ADR with the owner's answers, every file named in § 9 is updated, `sh ./verify` passes, and, with the owner's yes to each text, #39 is closed as not planned, #48 has A4's body, #53's Android line is changed and `docs/plan/issues.md` shows all three. |  |  | claude-sonnet-5-5 · medium |  |
-| A9 | First release installed on the test phone | the plan § 11 | The owner reports in the issue that 1.0.0 installed from `/download` on the LG-M250 (with what Play Protect showed), that 1.0.1 was offered by "Update available" and installed over it with the session kept, and that the redirect is on in production while a desktop and an iPhone are not redirected. | owner | A1, A10 | owner, with claude-sonnet-5-5 · medium for the tags and any copy change |  |
-| A10 | Owner: register `app.watify` with Google's developer verification | the plan § 12 | The owner reports in the issue that an Android Developer Console account exists, the package name `app.watify` is registered with the fingerprint in `android/release-cert.sha256`, and the console shows `Registered`; and that the pages named in the plan's Risks were read again, with any change to the plan noted there. | owner | A1 | owner |  |
+| A9 | First release installed on the test phone | the plan § 11 | The owner reports in the issue that 1.0.0 installed from `/download` on the LG-M250 (with what Play Protect showed), that 1.0.1 was offered by "Update available" and installed over it with the session kept, and that the redirect is on in production while a desktop and an iPhone are not redirected. | owner | A1 | owner, with claude-sonnet-5-5 · medium for the tags and any copy change |  |
+| A10 | **Deferred (owner, 2026-12-18).** Owner: register `app.watify` with Google's developer verification | the plan § 12 | The owner reports in the issue that an Android Developer Console account exists, the package name `app.watify` is registered with the fingerprint in `android/release-cert.sha256`, and the console shows `Registered`; and that the pages named in the plan's Risks were read again, with any change to the plan noted there. | owner | A1 | owner |  |
 
 Every section of the plan has an issue: § 1 is scope (carried by every issue), § 2 A1, § 3 A2, § 4 A4, § 5 and § 6 A3, § 7 A5 and A6, § 8 A7, § 9 and § 10 A8, § 11 A9, § 12 A10.
 
@@ -170,11 +170,11 @@ Decisions: D-096, D-025, D-027, D-029
 Source: docs/plan/next/android-website-distribution.md § 11
 Done when: The owner reports in the issue that 1.0.0 installed from /download on the LG-M250 (with what Play Protect showed), that 1.0.1 was offered by "Update available" and installed over it with the session kept, and that the redirect is on in production while a desktop and an iPhone are not redirected.
 Waits on: owner
-Blocked by: #<A1>, #<A10>
+Blocked by: #<A1>
 Depends on: #<A4>, #<A5>, #<A6>, #<A7>, #43
 Worker: owner, with claude-sonnet-5-5 · medium for the tags and any copy change
 
-- Before the tag: confirm that #<A10> is done (the console shows Registered), and say in the issue what Google's pages say now about apps installed from a website (the plan, Risks, checked 2026-12-18).
+- Before the tag: A10 is deferred (owner, 2026-12-18); say in the issue what Google's pages say now about apps installed from a website (the plan, Risks, checked 2026-12-18).
 - Run the Maestro flows (#43), tag android-v1.0.0, install from /download on a fresh Chrome, compare SHA-256 and fingerprint, sign in (with a password, and with Google once Google sign-in is in the app, #17), play a track.
 - Tag android-v1.0.1, open 1.0.0, take the update.
 - Set VITE_ANDROID_DOWNLOAD_REDIRECT for the production build; check desktop and iPhone agents.
@@ -184,6 +184,8 @@ Decisions: D-096
 ```
 
 ### A10. Owner: register `app.watify` with Google's developer verification
+
+**Deferred (owner, 2026-12-18).** The owner does not register for now: Google's verification does not apply to apps installed from a website yet (the plan, Risks, checked 2026-12-18), and its global rollout is announced for 2027 without a date. Without it, from that rollout users must turn on Android's advanced install flow to install or update. Revisit before the rollout; A9 no longer waits on it.
 
 ```
 Source: docs/plan/next/android-website-distribution.md § 12
