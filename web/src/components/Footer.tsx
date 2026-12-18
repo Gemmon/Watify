@@ -34,6 +34,7 @@ export function Footer() {
           {t('footer.copyright')}
         </LegalLink>
         <LegalLink to="/account-deletion">{t('common.deleteYourAccount')}</LegalLink>
+        <LegalLink to="/download">{t('footer.androidApp')}</LegalLink>
       </nav>
       {!signedIn && !onSettings && (
         <div className="mx-auto mt-3 max-w-4xl text-sm text-muted-foreground">

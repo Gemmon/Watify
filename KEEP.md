@@ -64,6 +64,9 @@ found: curl at /usr/bin/curl
 - A git worktree has no `android/local.properties` (git-ignored), so Gradle stops with `SDK location not found` until the main checkout's file is copied in · source: android/.gitignore:3 · how: ran
 - On Windows `./gradlew.bat :api:generateApiClient` rewrites `models/Problem.kt` and `infrastructure/Serializer.kt` with CRLF line ends only (`git diff` shows no change), so `git checkout --` on those two leaves just the real changes · source: android/api/build.gradle.kts:79 · how: ran
 - `ListenSendingTest` "finish sends what is waiting" failed once in a full run on Windows with `NoSuchElementException` at its line 185 and passed when run alone right after, next to the 12 known DataStore and Uploads failures · source: android/app/src/test/java/app/watify/data/listens/ListenSendingTest.kt:185 · how: ran
+- Playwright's browsers are not installed on this Windows machine (no `%LOCALAPPDATA%\ms-playwright`), so `pnpm test:e2e` cannot run here; the new `web/e2e/android-download.spec.ts` was only type-checked and linted, and CI's web-e2e job is its first run · source: web/playwright.config.ts:1 · how: ran
+- A new file route in `web/src/routes` makes `pnpm lint` fail with `no-unsafe-assignment` on `createFileRoute('/new')` until `vite build` regenerates `src/routeTree.gen.ts`; run `pnpm exec vite build` once after adding a route · source: web/src/routeTree.gen.ts:1 · how: ran
+- Writing a repo file with Python's default text mode on Windows gives it CRLF line ends although `.gitattributes` keeps LF (`git diff` warns "CRLF will be replaced by LF"); open with `newline=''` or run `sed -i 's/\r$//'` on the file · source: .gitattributes:3 · how: ran
 
 ## Receipts
 

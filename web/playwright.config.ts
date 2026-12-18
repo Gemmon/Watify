@@ -36,6 +36,11 @@ export default defineConfig({
     url: 'http://localhost:5173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { API_ORIGIN: process.env.API_ORIGIN ?? 'http://localhost:8000' },
+    env: {
+      API_ORIGIN: process.env.API_ORIGIN ?? 'http://localhost:8000',
+      // The build the tests run against has the Android redirect on (android-download.spec.ts).
+      // Every other test is a desktop browser that Playwright drives, which is never redirected.
+      VITE_ANDROID_DOWNLOAD_REDIRECT: 'true',
+    },
   },
 })

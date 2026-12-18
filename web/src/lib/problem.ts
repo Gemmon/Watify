@@ -23,6 +23,11 @@ export function problemMessage(error: unknown): string {
   return translate('errors.network')
 }
 
+/** The problem type URL of an API error, or null for anything else (a network failure). */
+export function problemType(error: unknown): string | null {
+  return isProblem(error) ? (error.type ?? null) : null
+}
+
 export function accountRestriction(error: unknown) {
   if (!isProblem(error) || error.type !== 'https://watify.app/problems/account-banned') return null
   return {
