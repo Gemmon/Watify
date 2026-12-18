@@ -4,7 +4,7 @@ import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.core.network.Network
 import app.watify.core.session.SessionStore
-import app.watify.data.tracks.Visibility
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.fakes.FakeSessionStore
 import app.watify.fakes.Fixtures
 import java.time.Instant
@@ -49,10 +49,18 @@ class DefaultPlaylistsRepositoryTest {
         val at = Instant.parse(Fixtures.AT).toEpochMilli()
         assertEquals(
             ApiResult.Success(
-                Playlist(Fixtures.PLAYLIST_ID, "Mix", Visibility.Private, Fixtures.OWNER_ID, 9, isRemoved = true, at, at),
+                Playlist(Fixtures.PLAYLIST_ID, "Mix", PlaylistVisibility.Private, Fixtures.OWNER_ID, 9, isRemoved = true, at, at),
             ),
             playlists.get(Fixtures.PLAYLIST_ID),
         )
+    }
+
+    @Test
+    fun `an unlisted playlist keeps its level both ways`() = net {
+        server.answer = { Fixtures.json(200, playlist(visibility = "unlisted")) }
+        assertEquals(PlaylistVisibility.Unlisted, (playlists.get(Fixtures.PLAYLIST_ID) as ApiResult.Success).value.visibility)
+        playlists.update(Fixtures.PLAYLIST_ID, visibility = PlaylistVisibility.Unlisted)
+        assertEquals("unlisted", server.calls("PATCH", "/playlists/${Fixtures.PLAYLIST_ID}").single().json().str("visibility"))
     }
 
     @Test
@@ -114,7 +122,7 @@ class DefaultPlaylistsRepositoryTest {
     fun `an update has no value for a field that stays`() = net {
         server.answer = { Fixtures.json(200, playlist("New")) }
         playlists.update(Fixtures.PLAYLIST_ID, title = "New")
-        playlists.update(Fixtures.PLAYLIST_ID, visibility = Visibility.Private)
+        playlists.update(Fixtures.PLAYLIST_ID, visibility = PlaylistVisibility.Private)
         val (first, second) = server.calls("PATCH", "/playlists/${Fixtures.PLAYLIST_ID}").map { it.json() }
         assertEquals("New", first.str("title"))
         assertNull(first.str("visibility"))

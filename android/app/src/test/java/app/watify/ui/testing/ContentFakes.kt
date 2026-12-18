@@ -10,6 +10,7 @@ import app.watify.data.home.Shelf
 import app.watify.data.home.ShelfKind
 import app.watify.data.playlists.Playlist
 import app.watify.data.playlists.PlaylistEntry
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.data.playlists.PlaylistsRepository
 import app.watify.data.safety.ReportReason
 import app.watify.data.safety.ReportTarget
@@ -19,7 +20,6 @@ import app.watify.data.social.CommentsRepository
 import app.watify.data.social.LikesRepository
 import app.watify.data.tracks.Track
 import app.watify.data.tracks.TrackSort
-import app.watify.data.tracks.Visibility
 import app.watify.data.upload.UploadForm
 import app.watify.data.upload.UploadJob
 import app.watify.data.upload.UploadsRepository
@@ -48,8 +48,8 @@ class FakePlaylistsRepository : PlaylistsRepository {
     override suspend fun ofUser(userId: String, limit: Int, cursor: String?) = record("ofUser($userId,$cursor)", ofUserResponses)
     override suspend fun get(id: String) = record("get($id)", getResponses)
     override suspend fun entries(id: String) = record("entries($id)", entriesResponses)
-    override suspend fun create(title: String, visibility: Visibility) = record("create($title,$visibility)", createResponses)
-    override suspend fun update(id: String, title: String?, visibility: Visibility?) =
+    override suspend fun create(title: String, visibility: PlaylistVisibility) = record("create($title,$visibility)", createResponses)
+    override suspend fun update(id: String, title: String?, visibility: PlaylistVisibility?) =
         record("update($id,$title,$visibility)", updateResponses)
     override suspend fun delete(id: String) = record("delete($id)", deleteResponses)
     override suspend fun addTrack(id: String, trackId: String) = record("addTrack($id,$trackId)", addTrackResponses)
@@ -66,7 +66,7 @@ fun playlist(
     id: String = "p1",
     ownerId: String = "u1",
     title: String = "Playlist $id",
-    visibility: Visibility = Visibility.Public,
+    visibility: PlaylistVisibility = PlaylistVisibility.Public,
     trackCount: Int = 0,
     isRemoved: Boolean = false,
 ) = Playlist(id, title, visibility, ownerId, trackCount, isRemoved)

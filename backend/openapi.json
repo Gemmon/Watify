@@ -2993,7 +2993,7 @@
             "type": "string"
           },
           "visibility": {
-            "$ref": "#/components/schemas/Visibility"
+            "$ref": "#/components/schemas/PlaylistVisibility"
           }
         },
         "required": [
@@ -3018,7 +3018,7 @@
             "type": "string"
           },
           "visibility": {
-            "$ref": "#/components/schemas/Visibility",
+            "$ref": "#/components/schemas/PlaylistVisibility",
             "default": "public"
           }
         },
@@ -3070,7 +3070,7 @@
           "visibility": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Visibility"
+                "$ref": "#/components/schemas/PlaylistVisibility"
               },
               {
                 "type": "null"
@@ -3080,6 +3080,16 @@
         },
         "title": "PlaylistUpdate",
         "type": "object"
+      },
+      "PlaylistVisibility": {
+        "description": "Who may open a playlist (D-052, D-087).\n\n`unlisted` opens for anyone with its link, but is listed nowhere: not on the owner's\nprofile, not in search. Tracks keep `public` and `private` only.",
+        "enum": [
+          "public",
+          "unlisted",
+          "private"
+        ],
+        "title": "PlaylistVisibility",
+        "type": "string"
       },
       "Problem": {
         "additionalProperties": true,
@@ -7970,7 +7980,7 @@
     },
     "/playlists": {
       "post": {
-        "description": "Public unless `visibility` says `private`. Needs accepted terms.",
+        "description": "Public unless `visibility` says `unlisted` or `private`. Needs accepted terms.",
         "operationId": "createPlaylist",
         "requestBody": {
           "content": {
@@ -8151,7 +8161,7 @@
         ]
       },
       "get": {
-        "description": "404 for a private playlist of someone else, a removed one, and when either side blocked the other.",
+        "description": "An unlisted playlist opens for anyone with its id. 404 for a private playlist of someone else, a removed one, and when either side blocked the other.",
         "operationId": "getPlaylist",
         "parameters": [
           {
@@ -11562,7 +11572,7 @@
     },
     "/users/{user_id}/playlists": {
       "get": {
-        "description": "Empty for a user the caller cannot see (blocked either way, banned).",
+        "description": "Unlisted and private ones only for the user themself. Empty for a user the caller cannot see (blocked either way, banned).",
         "operationId": "listUserPlaylists",
         "parameters": [
           {

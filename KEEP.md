@@ -36,6 +36,10 @@ found: curl at /usr/bin/curl
 - The owner accepted D-060 and D-061 on 2026-12-10 (commit 3434178 by Gemmon, merged as d2a64b3); `sh ./verify` passes all 8 checks after that · source: docs/adr/0061-for-you-anchor-tracks.md:5 · how: read
 - The `Gemmon` account also pushes to `chrapson551/Watify`'s main, so fetch and check main before a PR that touches docs or decisions · source: docs/decisions-log.md:1 · how: ran
 - gitleaks flags fake `curl -u` credentials in rook-loop's self-test; it is ignored by fingerprint so the skill text stays as its source · source: .gitleaksignore:3 · how: ran
+- PR #130 (#110) was merged into `feat/issue-119-search-filters`, not `main`: #129 merged 24 s before it and GitHub had not yet moved its base, so the tempo slider missed `main` (PR #132 brings it there); a PR stacked on another PR's branch needs its base set to `main` before it is merged, and "merged" alone does not say the code is on `main` · source: KEEP.md:115 · how: ran
+- The test phone LG-M250 (USB `1004:633e`) has its ADB interface only in USB configuration 2; Linux picks configuration 1 (MTP only) on every plug-in, so `adb devices` is empty until `echo 2 | sudo tee /sys/bus/usb/devices/<port>/bConfigurationValue` (lost on replug) and an adb server restart; a udev rule setting `ATTR{bConfigurationValue}="2"` for `1004:633e` makes it stick · source: /sys/bus/usb/devices/1-1/bConfigurationValue:1 · how: ran
+- oasdiff 1.43 in CI `prepare` fails with ERR on a new enum value in a response and on a request `$ref` renamed inside `anyOf` (`Visibility` to `PlaylistVisibility`), even when the new schema admits more; adding `x-extensible-enum` only on the branch does not clear it, and `ci-gate` requires `prepare` to pass, so such a change cannot go green without the owner's decision · source: .github/workflows/ci.yml:206 · how: ran
+- Browser tests in CI verify every account from 127.0.0.1 and the verification limit is 20 per IP per hour (`VERIFY_PER_IP`), so the 21st sign-up in a run fails with `Error: email verification` · source: backend/src/watify/accounts/ratelimit.py:44 · how: ran
 
 ## Receipts
 
@@ -109,4 +113,30 @@ FAILED tests/integration/test_worker.py::test_woken_worker_runs_jobs_retries_fai
 command: docker compose run --rm --no-deps tests tests/unit tests/integration -q -rs -m "not benchmark" (test variables only)
 ```
 520 passed, 11 deselected in 171.00s (0:02:50)
+```
+
+command: gh pr view 130 -R Gemmon/Watify --json number,baseRefName,mergedAt; gh pr view 129 -R Gemmon/Watify --json number,baseRefName,mergedAt
+```
+{"baseRefName":"feat/issue-119-search-filters","mergedAt":"2026-12-15T08:37:17Z","number":130}
+{"baseRefName":"main","mergedAt":"2026-12-15T08:36:53Z","number":129}
+```
+
+command: cat /sys/bus/usb/devices/1-1/bConfigurationValue; ~/Android/Sdk/platform-tools/adb kill-server; ~/Android/Sdk/platform-tools/adb devices -l (excerpt, lines copied as printed)
+```
+2
+List of devices attached
+LGM250AIORRONZ7LMN     device usb:1-1 product:mlv5n_global_com model:LG_M250 device:mlv5n transport_id:1
+```
+
+command: oasdiff breaking main.json <branch openapi.json with x-extensible-enum added to PlaylistVisibility> --fail-on ERR | grep -E "^error" | sort | uniq -c
+```
+      1 error	[request-property-any-of-removed] at /tmp/claude-1000/s/376419361103/scratchpad/oasdiff-dl/main.json
+      5 error	[response-property-enum-value-added] at /tmp/claude-1000/s/376419361103/scratchpad/oasdiff-dl/v1.json
+exit=1
+```
+
+from: gh api repos/Gemmon/Watify/actions/jobs/154691121087/logs (PR #145 web-e2e, excerpt)
+```
+  ✘  22 [chromium] › e2e/upload.spec.ts:314:1 › signing out stops transfer and clears the local copy (301ms)
+    Error: email verification
 ```

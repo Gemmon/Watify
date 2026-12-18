@@ -1823,7 +1823,7 @@ export type Playlist = {
      * Updated At
      */
     updated_at: string;
-    visibility: Visibility;
+    visibility: PlaylistVisibility;
 };
 
 /**
@@ -1834,7 +1834,7 @@ export type PlaylistCreate = {
      * Title
      */
     title: string;
-    visibility?: Visibility;
+    visibility?: PlaylistVisibility;
 };
 
 /**
@@ -1862,8 +1862,18 @@ export type PlaylistUpdate = {
      * Title
      */
     title?: string | null;
-    visibility?: Visibility | null;
+    visibility?: PlaylistVisibility | null;
 };
+
+/**
+ * PlaylistVisibility
+ *
+ * Who may open a playlist (D-052, D-087).
+ *
+ * `unlisted` opens for anyone with its link, but is listed nowhere: not on the owner's
+ * profile, not in search. Tracks keep `public` and `private` only.
+ */
+export type PlaylistVisibility = 'public' | 'unlisted' | 'private';
 
 /**
  * Problem

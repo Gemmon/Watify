@@ -41,7 +41,7 @@ class Limit:
 # stop guessing against one account from many addresses.
 REGISTER_PER_IP = Limit("register-ip", 10, 3600)  # count from REGISTER_PER_IP_PER_HOUR
 REGISTER_PER_EMAIL = Limit("register-email", 3, 3600)
-VERIFY_PER_IP = Limit("verify-ip", 20, 3600)
+VERIFY_PER_IP = Limit("verify-ip", 20, 3600)  # count from VERIFY_PER_IP_PER_HOUR
 LOGIN_PER_IP = Limit("login-ip", 30, 900)
 LOGIN_PER_EMAIL = Limit("login-email", 10, 900)
 REFRESH_PER_IP = Limit("refresh-ip", 120, 900)
@@ -122,3 +122,8 @@ def register_per_ip(settings: Settings) -> Limit:
     return Limit(
         REGISTER_PER_IP.name, settings.register_per_ip_per_hour, REGISTER_PER_IP.window_seconds
     )
+
+
+def verify_per_ip(settings: Settings) -> Limit:
+    """`VERIFY_PER_IP` with the count of `VERIFY_PER_IP_PER_HOUR`."""
+    return Limit(VERIFY_PER_IP.name, settings.verify_per_ip_per_hour, VERIFY_PER_IP.window_seconds)

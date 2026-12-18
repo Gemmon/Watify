@@ -1,9 +1,14 @@
 package app.watify.ui.playlists
 
+import android.content.Intent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,16 +21,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -34,10 +43,15 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -47,9 +61,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watify.BuildConfig
 import app.watify.data.playlists.Playlist
 import app.watify.data.playlists.PlaylistEntry
-import app.watify.data.tracks.Visibility
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.player.queue.ListenSource
 import app.watify.player.queue.enqueue
 import app.watify.ui.common.CenteredMessage
@@ -59,11 +74,15 @@ import app.watify.ui.common.ErrorScreen
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.VisibilityBadge
+import app.watify.ui.common.playlistBadge
 import app.watify.ui.common.WatCard
 import app.watify.ui.common.WatIcons
+import app.watify.ui.common.coverPalette
 import app.watify.ui.common.formatDuration
+import app.watify.ui.common.oklchToSrgb
 import app.watify.ui.common.tracksLabel
 import app.watify.ui.menu.BackButton
+import app.watify.ui.navigation.playlistLink
 import app.watify.ui.player.PlayerViewModel
 import app.watify.ui.player.currentTrackId
 import app.watify.ui.theme.TABULAR_NUMS
@@ -74,6 +93,8 @@ import app.watify.ui.tracks.RowMoreMenu
 import app.watify.ui.tracks.rowCustomActions
 import app.watify.ui.tracks.rowTapLabel
 import app.watify.ui.tracks.trackMenuItems
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** One playlist, with the "Add tracks" panel while the owner has it open. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,13 +174,31 @@ private fun PlaylistContent(
     val panelOpen = state.canEdit && state.isAddingTracks
     val blocked = LocalBlockedUsers.current
     val entries = remember(state.entries, blocked) { state.entries.filterNot { it.track.ownerId in blocked } }
+    // While a row is dragged the list shows the order under the finger; on release the view
+    // model takes the move (D-087).
+    var rows by remember(entries) { mutableStateOf(entries) }
+    var dragged by remember { mutableStateOf<PlaylistEntry?>(null) }
+    val listState = rememberLazyListState()
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        val fromIndex = rows.indexOfFirst { entryKey(it) == from.key }
+        val toIndex = rows.indexOfFirst { entryKey(it) == to.key }
+        if (fromIndex >= 0 && toIndex >= 0) rows = rows.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+    }
+    val canDrag = state.canEdit && !panelOpen && entries.size > 1
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "header") {
-            PlaylistHeader(state, playlist, onOpenProfile, onPlay = { player.playPlaylist(playlist.id, entries) })
+            PlaylistHeader(
+                state,
+                playlist,
+                leadTrackId = entries.firstOrNull { it.track.id == currentId }?.track?.id ?: entries.firstOrNull()?.track?.id,
+                onOpenProfile = onOpenProfile,
+                onPlay = { player.playPlaylist(playlist.id, entries) },
+            )
         }
         if (state.isOwner) {
             item(key = "manage") {
@@ -183,8 +222,9 @@ private fun PlaylistContent(
             }
         }
         // The same track may be in here more than once, so the position is the key.
-        itemsIndexed(entries, key = { _, entry -> "entry-${entry.position}" }) { index, entry ->
+        itemsIndexed(rows, key = { _, entry -> entryKey(entry) }) { index, entry ->
             val isCurrent = entry.track.id == currentId
+            ReorderableItem(reorderState, key = entryKey(entry), enabled = canDrag) { isDragging ->
             EntryRow(
                 number = index + 1,
                 entry = entry,
@@ -199,13 +239,37 @@ private fun PlaylistContent(
                 } else {
                     emptyList()
                 },
-                onTap = { player.onPlaylistEntryTap(playlist.id, entries, index, openPlayer = onOpenTrack) },
+                onTap = { player.onPlaylistEntryTap(playlist.id, rows, index, openPlayer = onOpenTrack) },
                 onOpenProfile = onOpenProfile,
                 isCurrent = isCurrent,
+                isDragging = isDragging,
+                dragHandle = if (canDrag && state.canChangeEntries) {
+                    {
+                        IconButton(
+                            onClick = {},
+                            modifier = Modifier.draggableHandle(
+                                onDragStarted = { dragged = entry },
+                                onDragStopped = {
+                                    val moved = dragged
+                                    dragged = null
+                                    val target = moved?.let { m -> entries.getOrNull(rows.indexOfFirst { it.position == m.position }) }
+                                    if (moved != null && target != null) viewModel.moveTo(moved.position, target.position)
+                                },
+                            ),
+                        ) {
+                            Icon(Icons.Filled.Menu, contentDescription = "Drag ${entry.track.title} to another place")
+                        }
+                    }
+                } else {
+                    null
+                },
             )
+            }
         }
     }
 }
+
+private fun entryKey(entry: PlaylistEntry) = "entry-${entry.position}"
 
 private fun entryActions(
     entry: PlaylistEntry,
@@ -223,33 +287,72 @@ private fun entryActions(
     RowMenuItem("Remove from playlist", Icons.Filled.Close, enabled = !isBusy) { viewModel.remove(entry.position) },
 )
 
+/**
+ * The playlist's colour (D-087): the generated colour of the track that plays when it is in
+ * the playlist, else of the first one; it fades to the next when the music moves on.
+ */
+@Composable
+private fun leadColor(leadTrackId: String?, playlistId: String): Color {
+    val band = coverPalette(leadTrackId ?: playlistId).band
+    val target = Color(0xFF000000.toInt() or oklchToSrgb(band))
+    val color by animateColorAsState(target, tween(900), label = "playlist colour")
+    return color
+}
+
 @Composable
 private fun PlaylistHeader(
     state: PlaylistUiState,
     playlist: Playlist,
+    leadTrackId: String?,
     onOpenProfile: (String) -> Unit,
     onPlay: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val color = leadColor(leadTrackId, playlist.id)
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.45f), Color.Transparent)))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Text(
             playlist.title,
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() },
         )
-        if (playlist.visibility == Visibility.Private) VisibilityBadge()
+        playlistBadge(playlist.visibility)?.let { VisibilityBadge(text = it) }
         if (state.ownerName.isNotEmpty()) {
             AuthorLink("By ${state.ownerName}", state.ownerName, playlist.ownerId, onOpenProfile)
         }
         Text(tracksLabel(playlist.trackCount), style = MaterialTheme.typography.bodySmall, color = muted)
-        if (state.entries.isNotEmpty()) {
-            Button(onClick = onPlay, modifier = Modifier.padding(top = 8.dp)) {
-                Icon(WatIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Play", Modifier.padding(start = 8.dp))
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state.entries.isNotEmpty()) {
+                Button(onClick = onPlay) {
+                    Icon(WatIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Play", Modifier.padding(start = 8.dp))
+                }
+            }
+            if (playlist.visibility != PlaylistVisibility.Private && !playlist.isRemoved) {
+                IconButton(onClick = { context.startActivity(shareIntent(playlist)) }) {
+                    Icon(Icons.Filled.Share, contentDescription = "Share playlist")
+                }
             }
         }
     }
 }
+
+/** The system's share sheet with the playlist's web address, which opens the app where it is installed. */
+private fun shareIntent(playlist: Playlist): Intent = Intent.createChooser(
+    Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, playlist.title)
+        putExtra(Intent.EXTRA_TEXT, playlistLink(playlist.id, BuildConfig.WEB_BASE_URL))
+    },
+    "Share playlist",
+)
 
 /** A name that leads to a profile. */
 @Composable
@@ -323,13 +426,17 @@ private fun EntryRow(
     onTap: () -> Unit,
     onOpenProfile: (String) -> Unit,
     isCurrent: Boolean,
+    isDragging: Boolean = false,
+    /** The owner's handle for dragging the row; menu items do the same without a drag. */
+    dragHandle: (@Composable () -> Unit)? = null,
 ) {
     val track = entry.track
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        color = if (isDragging) colors.surfaceVariant else colors.surface,
+        shadowElevation = if (isDragging) 8.dp else 0.dp,
+        border = BorderStroke(1.dp, if (isDragging) colors.primary else colors.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -372,6 +479,7 @@ private fun EntryRow(
                 }
             }
             RowMoreMenu(track.title, menuItems)
+            dragHandle?.invoke()
         }
     }
 }

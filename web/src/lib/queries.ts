@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { getUser, listMyLikes } from '../api/generated'
+import { getUser, listMyLikes, listMyPlaylists } from '../api/generated'
 
 type Page = { items: { track: { id: string } }[]; next_cursor?: string | null }
 
@@ -26,6 +26,16 @@ export function useLikedIds() {
       }
       return ids
     },
+  })
+}
+
+/** The signed-in user's playlists, newest first: the library, the side menu and "Add to
+ * playlist" share this read, so a change shows in all of them. */
+export function useMyPlaylists() {
+  return useQuery({
+    queryKey: ['me', 'playlists'],
+    queryFn: async () =>
+      (await listMyPlaylists({ query: { limit: 100 }, throwOnError: true })).data.items,
   })
 }
 

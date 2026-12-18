@@ -41,7 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.data.playlists.Playlist
-import app.watify.data.tracks.Visibility
+import app.watify.data.playlists.PlaylistVisibility
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
@@ -49,7 +49,7 @@ import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.OwnListViewModel
 import app.watify.ui.common.PLAYLIST_TITLE_MAX
 import app.watify.ui.common.PlaylistListItem
-import app.watify.ui.common.VisibilityChooser
+import app.watify.ui.common.PlaylistVisibilityChooser
 import app.watify.ui.common.codePointLength
 import app.watify.ui.menu.BackButton
 import app.watify.ui.menu.MenuButton
@@ -187,8 +187,8 @@ internal fun PlaylistFormFields(
     title: String,
     onTitleChange: (String) -> Unit,
     titleError: String?,
-    visibility: Visibility,
-    onVisibilityChange: (Visibility) -> Unit,
+    visibility: PlaylistVisibility,
+    onVisibilityChange: (PlaylistVisibility) -> Unit,
     enabled: Boolean,
 ) {
     val length = title.codePointLength()
@@ -203,10 +203,5 @@ internal fun PlaylistFormFields(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         modifier = Modifier.fillMaxWidth(),
     )
-    VisibilityChooser(
-        selected = visibility,
-        onSelect = onVisibilityChange,
-        privateHint = "Only you can see a private playlist.",
-        enabled = enabled,
-    )
+    PlaylistVisibilityChooser(selected = visibility, onSelect = onVisibilityChange, enabled = enabled)
 }
