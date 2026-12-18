@@ -39,6 +39,7 @@ Steps, done by the owner on their own machine, never by an agent:
    - `ANDROID_RELEASE_KEY_PASSWORD` (the same value as the store password with PKCS12; kept as its own secret so a JKS keystore also works).
    The CI secret is the third place the key lives, and the only working copy outside the two offline ones. The four `ANDROID_UPLOAD_*` names planned in #39 and `PLAY_SERVICE_ACCOUNT_JSON` are not created.
 4. Print the certificate's SHA-256 fingerprint (`keytool -list -v`, or `apksigner verify --print-certs` on a signed APK) and commit it to `android/release-cert.sha256` (one line, uppercase hex with colons). A fingerprint is public by design: it is what users compare with.
+5. Add an Android OAuth client for the release key in the Google Cloud project `watify` (Google sign-in, #17): package `app.watify` and the release certificate's SHA-1 (`keytool -list -v` prints it next to SHA-256). The client made for #17 holds only the owner's debug SHA-1, so without this one Google sign-in fails in every release build. Its client id needs no new secret: Google matches an Android client by package and SHA-1. Source: the #17 setup comment, https://github.com/Gemmon/Watify/issues/17#issuecomment-7849022827.
 
 The fingerprint is then published in three places: on `/download` (§ 7), in the version manifest (§ 5), and in `web/public/.well-known/assetlinks.json` (§ 7), which today does not exist, so the `autoVerify` app link for shared playlists (D-087) cannot verify on any device.
 

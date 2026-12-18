@@ -7,7 +7,7 @@
 
 | # | Title | Source | Done when | Waits on | Blocked by | Worker | Issue |
 |---|---|---|---|---|---|---|---|
-| A1 | Owner: create the Android release key and store it as secrets | the plan § 2 | The owner and JJaneq each confirm in the issue that they hold a copy of the keystore that opens with the password, the four `ANDROID_RELEASE_*` repository secrets exist, `android/release-cert.sha256` with the certificate fingerprint is on `main`, and a tag ruleset lets only admins create `android-v*` tags. | owner |  | owner |  |
+| A1 | Owner: create the Android release key and store it as secrets | the plan § 2 | The owner and JJaneq each confirm in the issue that they hold a copy of the keystore that opens with the password, the four `ANDROID_RELEASE_*` repository secrets exist, `android/release-cert.sha256` with the certificate fingerprint is on `main`, a tag ruleset lets only admins create `android-v*` tags, and the Google Cloud project `watify` has an Android OAuth client for `app.watify` with the release SHA-1. | owner |  | owner |  |
 | A2 | Release build: version from the tag and the release signing config | the plan § 3 | With a throwaway test keystore in the four environment variables, `./gradlew :app:assembleRelease -Pwatify.versionCode=10203 -Pwatify.versionName=1.2.3` gives an APK that `apksigner verify` accepts and whose badging shows `versionCode` 10203 and `versionName` 1.2.3; without the variables the build still succeeds unsigned and CI's `android` job is green. |  |  | claude-opus-5-5 · high |  |
 | A3 | API: the latest Android release and its download | the plan § 5, § 6 | `uv run pytest` against SeaweedFS passes the cases of § 6 (200 with a `download_url` that returns the APK's bytes, 404 without a manifest, 503 for a broken one, 302 from `/app/android/apk`), `openapi.json` and both generated clients are regenerated, and `ci-gate` is green. |  |  | claude-opus-5-5 · high |  |
 | A4 | Android release to R2 from a tag (new body of #48) | the plan § 4 | Pushing `android-v1.0.0` builds an APK signed with the release key, whose fingerprint matches `android/release-cert.sha256`, and puts it and `app/android/latest.json` in R2; a run that fails before the end changes nothing in R2. |  | A1 | claude-opus-5-5 · high |  |
@@ -32,7 +32,7 @@ The owner chose (b) in § 5 (the API endpoint over the private bucket), so A3 st
 
 ```
 Source: docs/plan/next/android-website-distribution.md § 2
-Done when: The owner and JJaneq each confirm in the issue that they hold a copy of the keystore that opens with the password, the four ANDROID_RELEASE_* repository secrets exist, android/release-cert.sha256 with the certificate fingerprint is on main, and a tag ruleset lets only admins create android-v* tags.
+Done when: The owner and JJaneq each confirm in the issue that they hold a copy of the keystore that opens with the password, the four ANDROID_RELEASE_* repository secrets exist, android/release-cert.sha256 with the certificate fingerprint is on main, a tag ruleset lets only admins create android-v* tags, and the Google Cloud project watify has an Android OAuth client for app.watify with the release SHA-1.
 Waits on: owner
 Worker: owner
 
@@ -42,6 +42,7 @@ The key that signs the APK is the app's identity: losing it forces every user to
 - Add repository secrets (names only here): ANDROID_RELEASE_KEYSTORE_BASE64, ANDROID_RELEASE_KEYSTORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS, ANDROID_RELEASE_KEY_PASSWORD.
 - Commit the certificate's SHA-256 fingerprint (keytool -list -v) as one line to android/release-cert.sha256.
 - A repository ruleset that lets only admins create tags android-v*.
+- In Google Cloud (project watify), an Android OAuth client for package app.watify with the release key's SHA-1 (keytool -list -v), next to the debug-only client made for #17; without it Google sign-in fails in release builds.
 - Either of the two may rotate the CI secrets or revoke a copy, and tells the other. Never paste the keystore, a password or base64 into an issue, a PR or a chat.
 
 Decisions: D-096
@@ -174,7 +175,7 @@ Depends on: #<A4>, #<A5>, #<A6>, #<A7>, #43
 Worker: owner, with claude-sonnet-5-5 · medium for the tags and any copy change
 
 - Before the tag: confirm that #<A10> is done (the console shows Registered), and say in the issue what Google's pages say now about apps installed from a website (the plan, Risks, checked 2026-12-18).
-- Run the Maestro flows (#43), tag android-v1.0.0, install from /download on a fresh Chrome, compare SHA-256 and fingerprint, sign in, play a track.
+- Run the Maestro flows (#43), tag android-v1.0.0, install from /download on a fresh Chrome, compare SHA-256 and fingerprint, sign in (with a password, and with Google once Google sign-in is in the app, #17), play a track.
 - Tag android-v1.0.1, open 1.0.0, take the update.
 - Set VITE_ANDROID_DOWNLOAD_REDIRECT for the production build; check desktop and iPhone agents.
 - Put what Play Protect showed into the /download copy if it differs.
