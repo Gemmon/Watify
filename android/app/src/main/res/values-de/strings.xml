@@ -356,6 +356,7 @@
     <string name="upload_only_you_can_see_and">Nur du kannst einen privaten Track sehen und abspielen.</string>
     <string name="upload_processing">Wird verarbeitet</string>
     <string name="upload_processing_failed">Der Track konnte nicht verarbeitet werden. Lade ihn erneut hoch.</string>
+    <string name="upload_publish_when_ready">Veröffentlichen, sobald bereit</string>
     <string name="upload_publishing">Wird veröffentlicht…</string>
     <string name="upload_read_the_terms">Bedingungen lesen</string>
     <string name="upload_ready_to_publish">Bereit zur Veröffentlichung</string>

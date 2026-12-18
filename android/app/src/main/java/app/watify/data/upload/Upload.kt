@@ -27,6 +27,8 @@ data class UploadForm(
     val description: String? = null,
     val tags: List<String> = emptyList(),
     val visibility: Visibility = Visibility.Public,
+    /** The server publishes the track once it is ready (U9). Off for uploads stored before this choice. */
+    val publishWhenReady: Boolean = false,
 )
 
 @Serializable
@@ -46,9 +48,9 @@ data class Draft(
 )
 
 @Serializable
-enum class UploadStage { Waiting, Sending, Processing, Ready, Failed, NeedsTerms }
+enum class UploadStage { Waiting, Sending, Processing, Ready, Failed, NeedsTerms, Published }
 
-/** One upload made on this device, kept until it is published or dismissed (U10). */
+/** One upload made on this device, kept until it is published by hand or dismissed (U10). */
 @Serializable
 data class UploadJob(
     val id: String,

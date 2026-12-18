@@ -362,6 +362,7 @@
     <string name="upload_only_you_can_see_and">Only you can see and play a private track.</string>
     <string name="upload_processing">Processing</string>
     <string name="upload_processing_failed">The track could not be processed. Try the upload again.</string>
+    <string name="upload_publish_when_ready">Publish when ready</string>
     <string name="upload_publishing">Publishing…</string>
     <string name="upload_read_the_terms">Read the terms</string>
     <string name="upload_ready_to_publish">Ready to publish</string>
