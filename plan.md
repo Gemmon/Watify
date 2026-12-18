@@ -36,7 +36,7 @@ flowchart LR
 | Database and queue | PostgreSQL 18 (or 17) + pgvector, pg_trgm, unaccent, citext | Neon Free (Frankfurt) | docker compose | D-014, D-015 |
 | Object storage | S3 API: R2 (prod and a dev prefix for local runs), SeaweedFS (CI tests) | R2 | R2 | D-016, D-031 |
 | Web | React + TypeScript + Vite, TanStack, Tailwind + shadcn/ui | Cloudflare Pages + Pages Function proxy | same | D-003, D-023, D-024 |
-| Android | Kotlin, Compose, Media3, Retrofit | Google Play internal testing | same | D-004, D-025, D-068 |
+| Android | Kotlin, Compose, Media3, Retrofit | APK downloaded from the website (replaced by D-096; was Google Play internal testing) | same | D-004, D-025, D-068, D-096 |
 | CI/CD | GitHub Actions, Fly remote builders, wrangler | GitHub-hosted runners (private repo) | same | D-007, D-027, D-031 |
 
 ## 1. Repository, tooling and local stack
@@ -181,7 +181,7 @@ Goal: a native Android app with background playback, uploads from the device and
 - Upload: Storage Access Framework picker (`audio/*`), metadata form, WorkManager foreground job (foreground service type `dataSync`, permission `FOREGROUND_SERVICE_DATA_SYNC`) streaming the file to the presigned PUT with a progress notification, retry with backoff.
 - Listen events (`start`, `end`) sent as ordinary, non-foreground WorkManager work with a network constraint; POST_NOTIFICATIONS asked in context.
 - Screens mirror the web: home, search with filters, browse, track detail, library, profile, upload, settings (in-app account deletion), report and block.
-- Store tasks (owner): Play Console developer account, app, Data safety form, UGC and foreground-service declarations, privacy-policy and account-deletion URLs, internal-testing testers.
+- Store tasks (owner): Play Console developer account, app, Data safety form, UGC and foreground-service declarations, privacy-policy and account-deletion URLs, internal-testing testers (replaced by D-096: no store; the owner's release key instead, see the [Android website distribution plan](docs/plan/next/android-website-distribution.md)).
 
 ## 13. Tests
 
@@ -201,7 +201,7 @@ Goal: every pull request is tested within the private repo's minute budget, and 
 - PR workflow: path filters per component plus one always-running `ci-gate` job; backend lint, types, tests; web lint, types, tests, build; Android lint, unit tests, assemble; Docker builds with buildx and GHA cache; `openapi.json` drift check; contract tests.
 - Security: Dependabot (uv, npm, gradle, docker, actions), Semgrep Free, Trivy on images (fail on fixable HIGH/CRITICAL), gitleaks.
 - Main workflow (`deploy.yml`, after a green CI on main): Fly builds and deploys the API and worker on its remote builders, labelled with the SHA; Alembic migrations as Fly's release command; `wrangler pages deploy` the web build; smoke-test `/api/healthz` for the SHA; rollback by running the workflow with the previous SHA. Secrets are repository secrets, because GitHub Free has no environment secrets for a private repository (D-031).
-- Android release: on tag `android-v*`, build a signed AAB and upload to Play internal testing.
+- Android release: on tag `android-v*`, build a signed AAB and upload to Play internal testing (replaced by D-096: build a signed APK and put it and a version manifest in R2).
 - Budget: estimated about 1,200 of 2,000 Actions minutes a month; measured per run and recorded; emulator E2E only on demand.
 - Branch protection on a private Free repository is unavailable (spike #3, D-032): merge only on a green ci-gate, deploys only after green CI; GitHub Pro for the owner is the revisit step.
 
@@ -214,7 +214,7 @@ Goal: run at $0 with visible limits, real backups and a rehearsed path to a VPS 
 - Observability: Sentry in all four components with release = SHA; JSON logs; a weekly budget workflow reports Neon storage and compute-hours, R2 storage and Fly usage against the move thresholds (Neon > ~800 MB, compute-hours low, Fly bill > $5, analysis waits growing).
 - Backups: nightly pg_dump → age-encrypted → R2 `backups/` (14 days); monthly restore drill into a fresh Neon branch.
 - VPS migration runbook, dry-run before it is needed: Hetzner x86 VPS, cloud-init (Docker, ufw, unattended upgrades), `infra/compose.prod.yaml` with Caddy (TLS), pg_dump/pg_restore from Neon, switch the Pages proxy's `API_ORIGIN` (web and Android both follow), rollback by switching back; images move to GHCR with retention or the repo goes public; the VPS origin needs a hostname for TLS (buy a domain, about $10/year, or use an IP-based name such as sslip.io): decided in the runbook issue.
-- Closed beta launch: owner checklist (legal texts approved, licensing review done, deploy green, backups verified, moderation queue staffed, Play internal testing live).
+- Closed beta launch: owner checklist (legal texts approved, licensing review done, deploy green, backups verified, moderation queue staffed, Play internal testing live (replaced by D-096: the app installs from `/download` and the update prompt works)).
 
 ## Milestones
 
@@ -225,7 +225,7 @@ Rough sequencing for a small team; issues carry the exact order through `Depends
 | M0 Foundations | skeleton, local development without Docker, API skeleton, schema, queue, external accounts, spike | § 1, § 2, § 3, § 15 (accounts) |
 | M1 Upload → analyse → play | storage, upload, transcode, analyzer, email auth, web skeleton, player, upload UI | § 4, § 5, § 6, § 11 |
 | M2 Discover | search, browse, likes, playlists, follows, comments, recommendations, web discovery screens | § 7, § 8, § 9, § 11 |
-| M3 Android | skeleton, playback service, upload, screens, Play internal testing | § 12 |
+| M3 Android | skeleton, playback service, upload, screens, Play internal testing (replaced by D-096: APK from `/download`) | § 12 |
 | M4 Hardening and closed beta | moderation, legal, CI/CD, security, E2E, load test, backups, observability, VPS runbook, launch | § 10, § 13, § 14, § 15 |
 
 ## Risks and open questions
@@ -235,7 +235,7 @@ Rough sequencing for a small team; issues carry the exact order through `Depends
 - Several research facts are marked "unconfirmed" (Fly autostart via Flycast, Procrastinate on Neon, essentia CPU time, branch protection on private Free): the spike resolves them before dependent work.
 - Copyright: covers and remixes escape automated checks; the takedown process and repeat-infringer rule carry them (D-019, D-029). Not legal advice.
 - Docker is not installed on the planning machine; every developer needs Docker Desktop or an equivalent.
-- Google Play rules for new personal developer accounts (closed-testing requirements before production) were not researched; internal testing is the MVP channel.
+- Google Play rules for new personal developer accounts (closed-testing requirements before production) were not researched; internal testing is the MVP channel (replaced by D-096: Play is dropped for now, so this risk does not apply; Google's developer verification replaces it, see the Android website distribution plan).
 - Media backups: `pg_dump` covers the database only. Once originals are deleted (D-016), the stream files in R2 are the only copy of the audio, and the backups sit in the same R2 account. The backups issue decides whether to mirror `tracks/` to a second provider (for example Backblaze B2's free 10 GB).
 - Recommendation quality with very few users rests on audio embeddings; the evaluation script and impression logging show whether it works.
 

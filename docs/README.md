@@ -32,7 +32,7 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [Spike 001: free-tier assumptions](spikes/001-free-tier.md) | The research assumptions checked before code depends on them: essentia install and cost, Neon, Fly, R2, Procrastinate, Pages cookies, branch protection, Actions minutes (#3, #57). |
 | [Legal drafts](legal/terms.md) | Drafts of the [terms of use](legal/terms.md), [privacy policy](legal/privacy.md) and [copyright and takedown policy](legal/copyright.md), pending owner approval (#28); served by `GET /legal/{doc}` (#27, D-038). |
 | [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
-| [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, Play checklist, testing, release flow. |
+| [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, store and safety checklist, testing, release flow. |
 | [Android behaviour contract](mobile/android-contract.md) | What the Android app does against the API, as numbered rules; the source for its code and tests (D-068). |
 | [Shared design tokens](design/tokens.md) | Colours with contrast, type, corners, spacing and icons that the web and Android share (#144). |
 | [Android and web compared](design/android-web-audit.md) | Every difference between the two clients, screen by screen: kept with the reason, to fix, or for later (#144). |
@@ -156,7 +156,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-093](adr/0093-cover-from-the-audio-file.md) | The cover inside an audio file is found by the client and shown before the upload |
 | [D-094](adr/0094-moderation-tools-web-only.md) | Moderator and admin tools stay on the web; Android keeps reporting, blocking and what users see |
 | [D-095](adr/0095-upload-state-on-the-menu-entry.md) | A change in the web uploads rings the "Upload" menu entry; no bar above the player (amends D-077) |
-| [D-096](adr/0096-android-distribution-from-the-website.md) | The Android app is downloaded from the website, not from Google Play (supersedes the distribution part of D-025) |
+| [D-096](adr/0096-android-distribution-from-the-website.md) | The Android app is downloaded from the website, not from Google Play (supersedes the distribution part of D-025 and D-027) |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 
