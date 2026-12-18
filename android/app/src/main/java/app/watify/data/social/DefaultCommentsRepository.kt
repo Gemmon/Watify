@@ -43,6 +43,7 @@ private fun ApiComment.toDomain() = Comment(
     content = body,
     createdAtMillis = createdAt.toInstant().toEpochMilli(),
     isEdited = editedAt != null,
+    isRemoved = removed,
     parentId = parentId?.toString(),
 )
 
@@ -54,5 +55,6 @@ private fun CommentThread.toDomain() = Comment(
     content = body,
     createdAtMillis = createdAt.toInstant().toEpochMilli(),
     isEdited = editedAt != null,
+    isRemoved = removed,
     replies = replies.map { it.toDomain() },
 )

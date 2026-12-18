@@ -36,6 +36,7 @@
     <string name="browse_tempo">Tempo</string>
     <string name="browse_title">Browse</string>
     <string name="comments_add_comment">Add comment</string>
+    <string name="comments_a_moderator_removed_this_comment">A moderator removed this comment. Only you can see it.</string>
     <string name="comments_comment_by">comment by %1$s</string>
     <string name="comments_comments">Comments</string>
     <string name="comments_delete_this_comment">Delete this comment?</string>

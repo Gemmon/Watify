@@ -136,7 +136,8 @@ fun comment(
     content: String = "Comment $id",
     parentId: String? = null,
     replies: List<Comment> = emptyList(),
-) = Comment(id, "t1", authorId, "Author $authorId", content, 0, parentId = parentId, replies = replies)
+    removed: Boolean = false,
+) = Comment(id, "t1", authorId, "Author $authorId", content, 0, parentId = parentId, isRemoved = removed, replies = replies)
 
 class FakeUsersRepository : UsersRepository {
     val calls = mutableListOf<String>()

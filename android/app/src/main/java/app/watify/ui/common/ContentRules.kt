@@ -50,8 +50,9 @@ fun checkPlaylistTitle(raw: String): FieldCheck<String> =
 fun checkComment(raw: String): FieldCheck<String> =
     checkText(raw, COMMENT_MAX, TextResource(R.string.validation_write_something_first), TextResource(R.string.comments_validation_comment_too_long, COMMENT_MAX))
 
-/** C2. */
-fun canEditComment(viewer: User?, comment: Comment): Boolean = viewer != null && viewer.id == comment.authorId
+/** C2, C8. */
+fun canEditComment(viewer: User?, comment: Comment): Boolean =
+    viewer != null && viewer.id == comment.authorId && !comment.isRemoved
 
 /** C2. */
 fun canDeleteComment(viewer: User?, comment: Comment, trackOwnerId: String?): Boolean =

@@ -35,6 +35,7 @@
     <string name="browse_tempo">Tempo</string>
     <string name="browse_title">Explorar</string>
     <string name="comments_add_comment">Añadir comentario</string>
+    <string name="comments_a_moderator_removed_this_comment">Un moderador retiró este comentario. Solo tú puedes verlo.</string>
     <string name="comments_comment_by">Comentario de %1$s</string>
     <string name="comments_comments">Comentarios</string>
     <string name="comments_delete_this_comment">¿Eliminar este comentario</string>
