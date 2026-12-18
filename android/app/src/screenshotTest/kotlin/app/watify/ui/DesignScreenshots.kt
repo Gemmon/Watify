@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -43,15 +41,20 @@ import app.watify.player.queue.QueueState
 import app.watify.player.queue.trackFrom
 import app.watify.ui.browse.BrowseScreen
 import app.watify.ui.browse.BrowseViewModel
+import app.watify.ui.common.ActionButton
+import app.watify.ui.common.ChoiceChip
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.OwnListViewModel
+import app.watify.ui.common.PlaylistCoversPreviewContent
 import app.watify.ui.common.PlaylistListItem
 import app.watify.ui.common.PlaylistVisibilityChooser
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.home.HomeScreen
 import app.watify.ui.home.HomeViewModel
 import app.watify.ui.menu.AppMenu
+import app.watify.ui.menu.AppMenuPreviewContent
+import app.watify.ui.menu.MenuPlaylists
 import app.watify.ui.player.PlayerViewModel
 import app.watify.ui.playlists.AddTracksViewModel
 import app.watify.ui.playlists.MyPlaylistsScreen
@@ -59,6 +62,7 @@ import app.watify.ui.playlists.PlaylistScreen
 import app.watify.ui.playlists.PlaylistViewModel
 import app.watify.ui.theme.WatifyTheme
 import app.watify.ui.tracks.RowActions
+import app.watify.ui.tracks.TrackListPreviewContent
 import java.lang.reflect.Proxy
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 import kotlinx.coroutines.Dispatchers
@@ -86,10 +90,12 @@ private val tracks = listOf(
     Track(
         id = "00000000-0000-0000-0000-000000000000", title = "Night studio", authorName = "Ala Kowalska",
         durationSeconds = 214.0, createdAtMillis = 1_764_000_000_000, ownerId = ME,
+        genre = "Electronic", style = "House", bpm = 124.0,
     ),
     Track(
         id = "3f2a9c4e-7b1d-4e8a-9c3f-1a2b3c4d5e6f", title = "VU lamps, a rehearsal with a very long title",
         authorName = "Jan", durationSeconds = 3725.0, createdAtMillis = 1_763_900_000_000, ownerId = "u2",
+        genre = "Jazz", bpm = 92.5,
     ),
     Track(
         id = "d8e1f0a2-5c6b-4f7e-8a9d-0b1c2d3e4f50", title = "Tape noise", authorName = "Zażółć Gęślą",
@@ -197,14 +203,14 @@ private fun Browse() {
 private fun Controls() = Surface(color = MaterialTheme.colorScheme.background) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({}) { Text("Save") }
+            ActionButton({}) { Text("Save") }
             SecondaryButton({}) { Text("Cancel") }
             LinkButton({}) { Text("Forgot password") }
-            Button({}, enabled = false) { Text("Saving…") }
+            ActionButton({}, enabled = false) { Text("Saving…") }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(true, {}, { Text("All genres") })
-            FilterChip(false, {}, { Text("Jazz (8)") })
+            ChoiceChip("All genres", true, {})
+            ChoiceChip("Jazz (8)", false, {})
         }
         OutlinedTextField("Evening", {}, label = { Text("Title") }, supportingText = { Text("7/100") })
         OutlinedTextField("", {}, label = { Text("Title") }, isError = true, supportingText = { Text("Enter a title.") })
@@ -222,6 +228,24 @@ private fun Rows() = Surface(color = MaterialTheme.colorScheme.background) {
 
 @Composable
 private fun GuestDrawer() = AppMenu(SessionState.Guest, false, ThemeChoice.System, null, {}, {}, {})
+
+@Composable
+private fun DrawerWith(playlists: MenuPlaylists) = AppMenuPreviewContent(playlists)
+
+private val drawerPlaylists = MenuPlaylists.Shown(
+    List(8) { i -> playlists[i % 3].let { it.copy(id = it.id + i, title = if (i < 3) it.title else "Mix $i") } }, total = 11,
+)
+
+@Composable
+private fun GuestHome() {
+    val viewModel = remember { ready {
+        HomeViewModel(
+            stub<HomeRepository>(mapOf("shelf" to ApiResult.Success(Shelf(ShelfKind.ForYou, tracks)))),
+            tracksRepository(), account(SessionState.Guest), translator,
+        )
+    } }
+    HomeScreen(viewModel, actions(), {}, {}, {}, {})
+}
 
 private const val W = 360
 private const val H = 760
@@ -315,3 +339,53 @@ fun ControlsDark() = WatifyTheme(ThemeChoice.Dark) { Controls() }
 @Preview(name = "guest", widthDp = W, heightDp = H)
 @Composable
 fun DrawerGuestLight() = WatifyTheme(ThemeChoice.Light) { GuestDrawer() }
+
+@PreviewTest
+@Preview(name = "light", widthDp = W)
+@Composable
+fun PlaylistCoversLight() = WatifyTheme(ThemeChoice.Light) { PlaylistCoversPreviewContent() }
+
+@PreviewTest
+@Preview(name = "light", widthDp = W, heightDp = 1300)
+@Composable
+fun DrawerPlaylistsLight() = WatifyTheme(ThemeChoice.Light) { DrawerWith(drawerPlaylists) }
+
+@PreviewTest
+@Preview(name = "light", widthDp = W)
+@Composable
+fun ListPausedLight() = WatifyTheme(ThemeChoice.Light) { TrackListPreviewContent(currentIndex = 1, isPlaying = false) }
+
+@PreviewTest
+@Preview(name = "light", widthDp = W, heightDp = H)
+@Composable
+fun HomeGuestLight() = WatifyTheme(ThemeChoice.Light) { GuestHome() }
+
+@PreviewTest
+@Preview(name = "dark", widthDp = W)
+@Composable
+fun PlaylistCoversDark() = WatifyTheme(ThemeChoice.Dark) { PlaylistCoversPreviewContent() }
+
+@PreviewTest
+@Preview(name = "dark", widthDp = W, heightDp = 1300)
+@Composable
+fun DrawerPlaylistsDark() = WatifyTheme(ThemeChoice.Dark) { DrawerWith(drawerPlaylists) }
+
+@PreviewTest
+@Preview(name = "dark", widthDp = W)
+@Composable
+fun ListPausedDark() = WatifyTheme(ThemeChoice.Dark) { TrackListPreviewContent(currentIndex = 1, isPlaying = false) }
+
+@PreviewTest
+@Preview(name = "dark", widthDp = W, heightDp = H)
+@Composable
+fun HomeGuestDark() = WatifyTheme(ThemeChoice.Dark) { GuestHome() }
+
+@PreviewTest
+@Preview(name = "error", widthDp = W, heightDp = H)
+@Composable
+fun DrawerPlaylistsError() = WatifyTheme(ThemeChoice.Light) { DrawerWith(MenuPlaylists.Failed) }
+
+@PreviewTest
+@Preview(name = "large-font", widthDp = W, heightDp = 1600, fontScale = 2f)
+@Composable
+fun DrawerPlaylistsLargeFont() = WatifyTheme(ThemeChoice.Light) { DrawerWith(drawerPlaylists) }

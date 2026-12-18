@@ -17,14 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
@@ -98,8 +95,9 @@ import app.watify.ui.legal.LegalScreen
 import app.watify.ui.legal.LegalViewModel
 import app.watify.ui.menu.AppMenu
 import app.watify.ui.menu.LocalOpenMenu
+import app.watify.ui.menu.MENU_PLAYLISTS_READ
 import app.watify.ui.menu.MenuDestination
-import app.watify.ui.menu.MenuEntry
+import app.watify.ui.menu.menuPlaylists
 import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.player.MiniPlayer
 import app.watify.ui.player.NotificationPermissionEffect
@@ -221,6 +219,15 @@ fun WatifyNavHost(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val backStackEntry by navController.currentBackStackEntryAsState()
     val menuEnabled = backStackEntry?.destination?.let(::isMainScreen) ?: true
+    // The newest playlists in the drawer (M4). Read again after a change made here, and when the drawer
+    // opens, for changes made on the web.
+    val menuPlaylistsVm = vm("menu-playlists") {
+        OwnListViewModel(
+            container.accountRepository, container.errorTranslator, Playlist::id, container.playlistsRepository.changes,
+        ) { cursor -> container.playlistsRepository.mine(limit = MENU_PLAYLISTS_READ, cursor = cursor) }
+    }
+    val ownPlaylists by menuPlaylistsVm.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(drawerState.isOpen) { if (drawerState.isOpen) menuPlaylistsVm.refresh() }
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
 
     ModalNavigationDrawer(
@@ -241,6 +248,12 @@ fun WatifyNavHost(
                     accountViewModel.logout()
                 },
                 onSelectTheme = themeViewModel::select,
+                playlists = menuPlaylists(ownPlaylists.list),
+                onOpenPlaylist = { id ->
+                    scope.launch { drawerState.close() }
+                    navController.navigate(PlaylistRoute(id)) { launchSingleTop = true }
+                },
+                onRetryPlaylists = menuPlaylistsVm::retry,
             )
         },
     ) {
@@ -710,12 +723,12 @@ private fun TrackDestination(
         menuActions = listOfNotNull(
             PlayerMenuAction("Add to playlist", WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
             editState.takeIf { track != null && track.ownerId == userId && it.canEdit }?.let { edit ->
-                PlayerMenuAction("Edit details", Icons.Default.Edit, enabled = !edit.isBusy, onClick = editVm::open)
+                PlayerMenuAction("Edit details", WatIcons.Edit, enabled = !edit.isBusy, onClick = editVm::open)
             },
             editState.takeIf { track != null && track.ownerId == userId && it.canDelete }?.let { edit ->
                 PlayerMenuAction(
                     "Delete track",
-                    Icons.Default.Delete,
+                    WatIcons.Remove,
                     destructive = true,
                     enabled = !edit.isBusy,
                     onClick = editVm::requestDelete,
@@ -732,7 +745,7 @@ private fun TrackDestination(
                 )
             },
             onReport?.takeIf { track != null && track.ownerId != userId }?.let { open ->
-                PlayerMenuAction("Report", Icons.Default.Warning) { open(ReportTarget.Track, shownId) }
+                PlayerMenuAction("Report", WatIcons.Report) { open(ReportTarget.Track, shownId) }
             },
             uploaderVm?.let { up ->
                 PlayerMenuAction(

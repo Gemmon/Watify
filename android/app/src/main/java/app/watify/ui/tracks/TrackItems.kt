@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.watify.data.tracks.Track
@@ -16,6 +17,8 @@ import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.PagedState
+import app.watify.ui.common.WatIcons
+import app.watify.ui.player.CurrentTrack
 import app.watify.ui.player.PlayerViewModel
 import kotlinx.coroutines.flow.filter
 
@@ -41,7 +44,7 @@ internal fun withoutBlocked(state: PagedState<Track>): PagedState<Track> {
 /** A list of tracks inside a bigger one, with its loading, error and empty states. */
 internal fun LazyListScope.trackItems(
     state: PagedState<Track>,
-    currentId: String?,
+    current: CurrentTrack?,
     actions: RowActions,
     emptyText: String,
     listenSource: String,
@@ -51,6 +54,7 @@ internal fun LazyListScope.trackItems(
     showProfile: Boolean = true,
     /** For a list without a padding of its own. */
     horizontalPadding: Dp = 0.dp,
+    emptyIcon: ImageVector = WatIcons.Music,
 ) {
     when {
         state.items.isEmpty() && state.isLoading -> item(key = "loading") {
@@ -60,19 +64,19 @@ internal fun LazyListScope.trackItems(
             ErrorScreen(state.error, onRetry = onRetry, modifier = Modifier.fillParentMaxWidth())
         }
         state.items.isEmpty() && state.endReached -> item(key = "empty") {
-            CenteredMessage(emptyText, Modifier.fillParentMaxWidth())
+            CenteredMessage(emptyText, Modifier.fillParentMaxWidth(), icon = emptyIcon)
         }
         else -> {
             state.error?.let { error ->
                 item(key = "error") { ErrorMessage(error, Modifier.padding(bottom = 8.dp)) }
             }
-            itemsIndexed(state.items, key = { _, track -> track.id }) { index, _ ->
+            itemsIndexed(state.items, key = { _, track -> track.id }, contentType = { _, _ -> "track" }) { index, _ ->
                 Box(Modifier.padding(horizontal = horizontalPadding)) {
                     PlayableTrackRow(
                         state.items,
                         index,
                         player = actions.player,
-                        currentId = currentId,
+                        current = current,
                         onOpenTrack = actions.onOpenTrack,
                         onOpenProfile = actions.onOpenProfile.takeIf { showProfile },
                         onAddToPlaylist = actions.onAddToPlaylist,

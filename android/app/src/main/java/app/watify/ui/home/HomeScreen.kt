@@ -1,8 +1,10 @@
 package app.watify.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,15 +22,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -37,6 +37,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,21 +53,28 @@ import app.watify.data.home.HomeRepository
 import app.watify.data.tracks.Track
 import app.watify.player.queue.ListenSource
 import app.watify.player.queue.enqueue
+import app.watify.ui.common.ActionButton
+import app.watify.ui.common.ChoiceChip
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.PagedState
+import app.watify.ui.common.PlayingMarker
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
 import app.watify.ui.common.WatCard
+import app.watify.ui.common.WatIcons
 import app.watify.ui.menu.MenuButton
 import app.watify.ui.menu.WatifyLogo
-import app.watify.ui.player.currentTrackId
+import app.watify.ui.player.CurrentTrack
+import app.watify.ui.player.currentTrack
+import app.watify.ui.theme.action
 import app.watify.ui.tracks.LoadMoreEffect
 import app.watify.ui.tracks.LocalBlockedUsers
 import app.watify.ui.tracks.RowActions
 import app.watify.ui.tracks.RowMenuItem
 import app.watify.ui.tracks.RowMoreMenu
+import app.watify.ui.tracks.playingState
 import app.watify.ui.tracks.rowCustomActions
 import app.watify.ui.tracks.rowTapLabel
 import app.watify.ui.tracks.trackItems
@@ -83,7 +95,7 @@ internal fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val newTracks = withoutBlocked(state.newTracks)
-    val currentId = currentTrackId(actions.player)
+    val current = currentTrack(actions.player)
     val listState = rememberLazyListState()
     LoadMoreEffect(listState, newTracks, onLoadMore = viewModel::loadMore)
     Scaffold(
@@ -92,7 +104,7 @@ internal fun HomeScreen(
                 title = { WatifyLogo() },
                 navigationIcon = { MenuButton() },
                 actions = {
-                    IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = "Search") }
+                    IconButton(onClick = onSearch) { Icon(WatIcons.Search, contentDescription = "Search") }
                 },
             )
         },
@@ -111,7 +123,7 @@ internal fun HomeScreen(
                     null -> item(key = "start") { LoadingBox(Modifier.fillParentMaxSize()) }
                     true -> {
                         item(key = "welcome") { Welcome(onLogin, onRegister, onBrowse) }
-                        guestTracks(newTracks, currentId, actions, viewModel)
+                        guestTracks(newTracks, current, actions, viewModel)
                     }
                     false -> {
                         state.onboarding?.let { onboarding ->
@@ -120,7 +132,7 @@ internal fun HomeScreen(
                         items(
                             state.shelves.filterNot { it.emptyText.isEmpty() && it.tracks.isNullOrEmpty() },
                             key = { it.source },
-                        ) { shelf -> Shelf(shelf, currentId, actions) }
+                        ) { shelf -> Shelf(shelf, current, actions) }
                         item(key = "browse") {
                             SecondaryButton(onClick = onBrowse, modifier = Modifier.padding(16.dp)) { Text("Browse all tracks") }
                         }
@@ -133,13 +145,13 @@ internal fun HomeScreen(
 
 private fun LazyListScope.guestTracks(
     tracks: PagedState<Track>,
-    currentId: String?,
+    current: CurrentTrack?,
     actions: RowActions,
     viewModel: HomeViewModel,
 ) {
     item(key = "newTracks") { SectionTitle("New tracks") }
     trackItems(
-        tracks, currentId, actions,
+        tracks, current, actions,
         emptyText = "There are no tracks yet.",
         listenSource = ListenSource.SEARCH,
         onRetry = viewModel::retry,
@@ -157,14 +169,27 @@ private fun SectionTitle(text: String) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Welcome(onLogin: () -> Unit, onRegister: () -> Unit, onBrowse: () -> Unit) {
-    WatCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Welcome to Watify", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-            Text("Listen to what people upload. Sign up to share your own tracks and get recommendations.")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onRegister) { Text("Sign up") }
+    val wave = MaterialTheme.colorScheme.action
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.extraLarge,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.drawBehind { logoWaves(wave) }.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Welcome to Watify", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            Text("Listen to what people upload. Create an account to share your own tracks and get recommendations.")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                ActionButton(onClick = onRegister) { Text("Create account") }
                 SecondaryButton(onClick = onLogin) { Text("Log in") }
                 LinkButton(onClick = onBrowse) { Text("Browse") }
             }
@@ -172,8 +197,18 @@ private fun Welcome(onLogin: () -> Unit, onRegister: () -> Unit, onBrowse: () ->
     }
 }
 
+/** The waves of the logo, running out of the top right corner (web/src/routes/index.tsx). */
+private fun DrawScope.logoWaves(color: Color) {
+    val center = Offset(size.width - 80.dp.toPx(), 80.dp.toPx())
+    val line = Stroke(14.dp.toPx())
+    drawCircle(color, 20.dp.toPx(), center, alpha = 0.2f)
+    drawCircle(color, 52.dp.toPx(), center, alpha = 0.2f, style = line)
+    drawCircle(color, 92.dp.toPx(), center, alpha = 0.14f, style = line)
+    drawCircle(color, 132.dp.toPx(), center, alpha = 0.08f, style = line)
+}
+
 @Composable
-private fun Shelf(shelf: ShelfUi, currentId: String?, actions: RowActions) {
+private fun Shelf(shelf: ShelfUi, current: CurrentTrack?, actions: RowActions) {
     val blocked = LocalBlockedUsers.current
     val tracks = shelf.tracks?.filter { it.ownerId !in blocked }
     Column(Modifier.padding(bottom = 12.dp)) {
@@ -194,7 +229,8 @@ private fun Shelf(shelf: ShelfUi, currentId: String?, actions: RowActions) {
                 itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
                     ShelfCard(
                         track,
-                        isCurrent = track.id == currentId,
+                        isCurrent = track.id == current?.id,
+                        isPlaying = track.id == current?.id && current.isPlaying,
                         menuItems = trackMenuItems(
                             track,
                             actions.onOpenTrack,
@@ -214,30 +250,33 @@ private fun Shelf(shelf: ShelfUi, currentId: String?, actions: RowActions) {
 }
 
 @Composable
-private fun ShelfCard(track: Track, isCurrent: Boolean, menuItems: List<RowMenuItem>, onClick: () -> Unit) {
+private fun ShelfCard(
+    track: Track,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    menuItems: List<RowMenuItem>,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier
             .width(148.dp)
-            .clip(MaterialTheme.shapes.medium)
+            .clip(MaterialTheme.shapes.large)
             .clickable(onClickLabel = rowTapLabel(isCurrent), onClick = onClick)
+            .playingState(isCurrent, isPlaying)
             .rowCustomActions(menuItems),
     ) {
-        TrackCover(
-            track.id, track.coverSmallUrl,
-            Modifier
-                .size(148.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .then(if (isCurrent) Modifier.border(2.dp, colors.tertiary, MaterialTheme.shapes.medium) else Modifier),
-            version = track.coverVersion,
-        )
+        Box(Modifier.size(148.dp).clip(MaterialTheme.shapes.large)) {
+            TrackCover(track.id, track.coverSmallUrl, Modifier.matchParentSize(), version = track.coverVersion)
+            if (isCurrent) PlayingMarker(isPlaying, Modifier.matchParentSize(), signSize = 40.dp)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(
                     track.title,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isCurrent) colors.tertiary else colors.onSurface,
+                    color = if (isCurrent) colors.primary else colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -267,16 +306,16 @@ private fun OnboardingPicker(state: OnboardingUi, viewModel: HomeViewModel) {
             Text("Pick at least ${HomeRepository.MIN_GENRES} genres. Your recommendations start from them.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.genres.forEach { genre ->
-                    FilterChip(
+                    ChoiceChip(
+                        genre,
                         selected = genre in state.picked,
                         onClick = { viewModel.toggleGenre(genre) },
                         enabled = !state.isSaving,
-                        label = { Text(genre) },
                     )
                 }
             }
             state.error?.let { ErrorMessage(it) }
-            Button(onClick = viewModel::saveGenres, enabled = state.canSave) {
+            ActionButton(onClick = viewModel::saveGenres, enabled = state.canSave) {
                 Text(if (state.isSaving) "Saving…" else "Save genres")
             }
         }

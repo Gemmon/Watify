@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -45,9 +44,11 @@ import app.watify.data.upload.ContentResolverFiles
 import app.watify.ui.account.EmailField
 import app.watify.ui.account.PasswordField
 import app.watify.ui.account.PasswordRules
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ConfirmDialog
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
+import app.watify.ui.common.InitialAvatar
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.SecondaryButton
@@ -149,6 +150,8 @@ private fun ProfileSection(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(64.dp).clip(CircleShape),
                 )
+            } else {
+                InitialAvatar(profile.displayName, 64.dp)
             }
             Column {
                 SecondaryButton(
@@ -186,7 +189,7 @@ private fun ProfileSection(
             modifier = Modifier.fillMaxWidth(),
         )
         StatusText(state.profileStatus)
-        Button(onClick = viewModel::saveProfile, enabled = enabled) { Text(if (enabled) "Save profile" else "Saving…") }
+        ActionButton(onClick = viewModel::saveProfile, enabled = enabled) { Text(if (enabled) "Save profile" else "Saving…") }
     }
 }
 
@@ -220,7 +223,7 @@ private fun EmailSection(
         label = "Password to confirm the change",
     )
     StatusText(state.emailStatus)
-    Button(onClick = viewModel::changeEmail, enabled = enabled) { Text(if (enabled) "Change email" else "Sending…") }
+    ActionButton(onClick = viewModel::changeEmail, enabled = enabled) { Text(if (enabled) "Change email" else "Sending…") }
 }
 
 @Composable
@@ -253,7 +256,7 @@ private fun PasswordSection(
     )
     PasswordRules(state.newPassword)
     StatusText(state.passwordStatus)
-    Button(onClick = viewModel::changePassword, enabled = enabled) { Text(if (enabled) "Change password" else "Saving…") }
+    ActionButton(onClick = viewModel::changePassword, enabled = enabled) { Text(if (enabled) "Change password" else "Saving…") }
 }
 
 @Composable

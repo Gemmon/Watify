@@ -18,9 +18,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -59,14 +57,16 @@ import app.watify.R
 import app.watify.data.tracks.FoundUser
 import app.watify.data.tracks.SearchSort
 import app.watify.player.queue.ListenSource
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ChoiceField
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.WatCard
+import app.watify.ui.common.WatIcons
 import app.watify.ui.menu.MenuButton
-import app.watify.ui.player.currentTrackId
+import app.watify.ui.player.currentTrack
 import app.watify.ui.tracks.LoadMoreEffect
 import app.watify.ui.tracks.LocalBlockedUsers
 import app.watify.ui.tracks.RowActions
@@ -81,7 +81,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val results = withoutBlocked(state.results)
     val blocked = LocalBlockedUsers.current
-    val currentId = currentTrackId(actions.player)
+    val current = currentTrack(actions.player)
     val listState = rememberLazyListState()
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -126,7 +126,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                     )
                 },
                 actions = {
-                    IconButton(onClick = submit) { Icon(Icons.Filled.Search, contentDescription = "Search") }
+                    IconButton(onClick = submit) { Icon(WatIcons.Search, contentDescription = "Search") }
                 },
             )
         },
@@ -155,7 +155,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                 }
                 if (state.submitted == null) {
                     item(key = "hint") {
-                        CenteredMessage("Type a title, a tag or a name, or pick filters.", Modifier.fillParentMaxWidth())
+                        CenteredMessage("Type a title, a tag or a name, or pick filters.", Modifier.fillParentMaxWidth(), icon = WatIcons.Search)
                     }
                     return@LazyColumn
                 }
@@ -165,7 +165,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                 }
                 item(key = "tracks") { Heading("Tracks") }
                 trackItems(
-                    results, currentId, actions,
+                    results, current, actions,
                     emptyText = "No tracks match.",
                     listenSource = ListenSource.SEARCH,
                     onRetry = viewModel::retry,
@@ -241,7 +241,7 @@ private fun Filters(
                 emptyLabel = SORT_LABELS.getValue(SearchSort.Relevance),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onSubmit) { Text("Search") }
+                ActionButton(onClick = onSubmit) { Text("Search") }
                 LinkButton(onClick = viewModel::clearFilters) { Text("Clear filters") }
             }
         }

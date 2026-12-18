@@ -30,7 +30,7 @@ import app.watify.ui.theme.WatifyTheme
 import kotlin.math.max
 
 /** Colours and layout ready to draw, worked out once per seed. */
-private class CoverSpec(seed: String) {
+internal class CoverSpec(seed: String) {
     private val palette = coverPalette(seed)
     val geometry = coverGeometry(seed)
     val base = palette.base.toColor()

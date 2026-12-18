@@ -13,9 +13,12 @@ import androidx.compose.ui.unit.dp
  * their colour.
  */
 object WatIcons {
-    // Menu: an outline of 2 with round ends.
-    val Latest = stroke("Latest", "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z")
-    val Top = stroke("Top", "m12 3.5 2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z")
+    // Menu: an outline of 2 with round ends, as in web/src/components/icons.tsx.
+    val Home = stroke("Home", "m4 11 8-7 8 7v8a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z")
+    val Search = stroke("Search", "M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5")
+    val Browse = stroke("Browse", "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z")
+    val History = stroke("History", "M4 12a8 8 0 1 0 2.35-5.65L4 8.7M4 4.5v4.2h4.2M12 8v4.2l2.8 1.8")
+    val Settings = stroke("Settings", "M4 7h9m5 0h2M4 17h2m5 0h9M15.5 4.5v5M8.5 14.5v5")
     val Upload = stroke("Upload", "M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3")
     val Playlists = stroke("Playlists", "M4 6h12M4 12h12M4 18h7m6.5-3.5V20m0 0a1.75 1.75 0 1 1-1.75-1.75H17.5z")
     val NewPlaylist = stroke("NewPlaylist", "M12 5v14M5 12h14")
@@ -45,6 +48,25 @@ object WatIcons {
     )
     val QueueAdd = stroke("QueueAdd", "M4 6h16M4 12h9M4 18h9M18 13v8m-4-4h8")
     val Check = stroke("Check", "m5 12.5 4.5 4.5L19 7.5")
+
+    // Who may open it (D-087).
+    val Lock = stroke("Lock", "M6 10.5h12v9H6zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5")
+    val Link = stroke(
+        "Link",
+        "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1",
+    )
+
+    // Entries of the ⋮ menus.
+    val Edit = stroke("Edit", "M4 20l1-4.5L16 4.5 19.5 8 8.5 19zM13.5 7l3.5 3.5")
+    val Remove = stroke("Remove", "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5")
+    val Report = stroke("Report", "M5.5 21V4M5.5 4.5h12.5l-2.5 4.25L18 13H5.5")
+    val Music = stroke(
+        "Music",
+        "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
+    )
+
+    /** The handle of a row that can be dragged; only Android has one. */
+    val Grip = stroke("Grip", "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01")
 
     // The uploader, from the player's menu (as on the web).
     val Follow = stroke(

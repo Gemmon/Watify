@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +41,7 @@ import app.watify.data.upload.ContentResolverFiles
 import app.watify.data.upload.PickedFile
 import app.watify.data.upload.UploadJob
 import app.watify.data.upload.UploadStage
+import app.watify.ui.common.ActionButton
 import app.watify.ui.common.Cover
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
@@ -169,7 +169,7 @@ private fun Form(state: UploadUiState, viewModel: UploadViewModel, files: Conten
         onSelect = viewModel::onVisibilityChange,
         privateHint = "Only you can see and play a private track.",
     )
-    Button(onClick = viewModel::submit, modifier = Modifier.fillMaxWidth()) { Text("Upload") }
+    ActionButton(onClick = viewModel::submit, modifier = Modifier.fillMaxWidth()) { Text("Upload") }
 }
 
 @Composable
@@ -232,13 +232,13 @@ private fun UploadCard(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (job.stage) {
                     UploadStage.Ready -> {
-                        Button(onClick = { viewModel.publish(job) }, enabled = !isPublishing) {
+                        ActionButton(onClick = { viewModel.publish(job) }, enabled = !isPublishing) {
                             Text(if (isPublishing) "Publishing…" else "Publish")
                         }
                         job.trackId?.let { id -> SecondaryButton(onClick = { onOpenTrack(id) }) { Text("Open track") } }
                     }
                     UploadStage.Failed -> SecondaryButton(onClick = { viewModel.retry(job.id) }) { Text(RETRY) }
-                    UploadStage.NeedsTerms -> Button(onClick = { viewModel.onAcceptTerms(job.id) }) { Text("Read the terms") }
+                    UploadStage.NeedsTerms -> ActionButton(onClick = { viewModel.onAcceptTerms(job.id) }) { Text("Read the terms") }
                     else -> Unit
                 }
                 LinkButton(onClick = { viewModel.dismiss(job.id) }, enabled = !isPublishing) {
