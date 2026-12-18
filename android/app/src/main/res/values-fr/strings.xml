@@ -371,6 +371,7 @@
     <string name="upload_only_you_can_see_and">Toi seul peux voir et écouter un titre privé.</string>
     <string name="upload_processing">Traitement</string>
     <string name="upload_processing_failed">Impossible de traiter le titre. Relance l’import.</string>
+    <string name="upload_publish_when_ready">Publier dès que prêt</string>
     <string name="upload_publishing">Publication…</string>
     <string name="upload_read_the_terms">Lis les conditions</string>
     <string name="upload_ready_to_publish">Prêt à publier</string>

@@ -60,7 +60,7 @@ class Uploader(
 
     suspend fun run(id: String): Outcome {
         val job = store.get(id) ?: return Outcome.Finished
-        if (job.stage == UploadStage.Ready) return Outcome.Finished
+        if (job.stage == UploadStage.Ready || job.stage == UploadStage.Published) return Outcome.Finished
 
         var draft = job.draft
         if (draft != null && !draft.audioSent && draft.isExpired()) {
@@ -104,6 +104,7 @@ class Uploader(
             description = form.description,
             tags = form.tags,
             visibility = form.visibility.toApi(),
+            publishWhenReady = form.publishWhenReady,
         )
         return when (val result = apiCall { api.uploads.createTrack(body) }) {
             is ApiResult.Failure -> failed(job.id, result.failure)
@@ -237,9 +238,12 @@ class Uploader(
             TrackStatus.Removed -> translator.string(R.string.upload_removed)
             else -> translator.string(R.string.upload_processing_failed)
         }
-        store.update(id) {
-            it.copy(stage = if (message == null) UploadStage.Ready else UploadStage.Failed, message = message)
+        val stage = when (track.status) {
+            TrackStatus.Ready -> UploadStage.Ready
+            TrackStatus.Published -> UploadStage.Published
+            else -> UploadStage.Failed
         }
+        store.update(id) { it.copy(stage = stage, message = message) }
         return Outcome.Finished
     }
 

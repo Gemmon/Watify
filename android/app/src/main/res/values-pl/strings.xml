@@ -371,6 +371,7 @@
     <string name="upload_only_you_can_see_and">Tylko Ty widzisz prywatny utwór i możesz go odtworzyć.</string>
     <string name="upload_processing">Przetwarzanie</string>
     <string name="upload_processing_failed">Nie udało się przetworzyć utworu. Prześlij go ponownie.</string>
+    <string name="upload_publish_when_ready">Opublikuj po przygotowaniu</string>
     <string name="upload_publishing">Publikowanie…</string>
     <string name="upload_read_the_terms">Przeczytaj regulamin</string>
     <string name="upload_ready_to_publish">Gotowe do publikacji</string>

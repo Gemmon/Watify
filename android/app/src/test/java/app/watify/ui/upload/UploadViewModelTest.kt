@@ -69,7 +69,7 @@ class UploadViewModelTest {
         vm.onVisibilityChange(Visibility.Private)
         vm.submit()
         assertEquals(
-            listOf(UploadForm("Song", audio, cover, "About it", listOf("a", "b"), Visibility.Private)),
+            listOf(UploadForm("Song", audio, cover, "About it", listOf("a", "b"), Visibility.Private, publishWhenReady = true)),
             uploads.started,
         )
     }
@@ -219,6 +219,18 @@ class UploadViewModelTest {
         vm.retry("job1")
         vm.dismiss("job1")
         assertEquals(listOf("retry(job1)", "dismiss(job1)"), uploads.calls.filter { it != "resume" })
+    }
+
+    @Test
+    fun `a track is published when it is ready, unless the user says no`() = runTest {
+        val vm = vm()
+        vm.onAudioPicked(audio)
+        vm.submit()
+        vm.onAudioPicked(audio)
+        vm.onPublishWhenReadyChange(false)
+        vm.submit()
+        assertEquals(listOf(true, false), uploads.started.map { it.publishWhenReady })
+        assertTrue(vm.uiState.value.publishWhenReady)
     }
 
     @Test
