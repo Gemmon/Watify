@@ -4,6 +4,8 @@ The audit for [#144](https://github.com/Gemmon/Watify/issues/144), made on 2026-
 
 **Status: approved by the owner on 2026-12-18, every disputed row as proposed, and applied with [D-089](../adr/0089-shared-visual-language.md).** The "Android" column and its line numbers describe the app before the change.
 
+**Status of the fixes: complete as of [PR #147](https://github.com/Gemmon/Watify/pull/147) (2026-12-18); every remaining row is `kept` or `web, later`.**
+
 How to read it:
 
 - **Decision**: `kept` is a difference that stays, with the reason. `fixed` was a difference that this issue removed on Android, in [#147](https://github.com/Gemmon/Watify/pull/147). `web, later` needs a change in the web client (point 3 of #144) or a separate issue.
