@@ -104,7 +104,7 @@ Problems on screens this issue changes, fixed with them:
 
 Not related to #144, only noted:
 
-- Lists put the Scaffold padding on their parent, so they end above the navigation bar instead of scrolling under it (10 screens, for example `browse/Browse.kt:158`).
-- `navigation/WatifyNavHost.kt:185` and `:619` read the whole player state, with the position, at the root of the navigation, so each position update can recompose it.
+- Lists put the Scaffold padding on their parent, so they ended above the navigation bar instead of scrolling under it (10 screens). Fixed later with `common/ScreenPadding.kt`.
+- `navigation/WatifyNavHost.kt:185` and `:619` read the whole player state, with the position, at the root of the navigation, so each position update can recompose it. Fixed in [#148](https://github.com/Gemmon/Watify/pull/148).
 - `data/playlists/DefaultPlaylistsRepository.kt:3` imported a Compose function it did not use; removed.
 - `docs/mobile/android-contract.md`: T5 (no counts, editing or deleting) and Y4 (public or private only) are older than #121, #122 and #115. Y4 is corrected with this issue, T5 only where #122 made it wrong.

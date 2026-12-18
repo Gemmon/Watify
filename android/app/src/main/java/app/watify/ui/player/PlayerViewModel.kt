@@ -134,6 +134,18 @@ class PlayerViewModel(private val player: MusicPlayer) : ViewModel() {
         player.move(index, index + 1)
     }
 
+    /**
+     * Puts a dragged track in the place of another one. Both are found by their uid: the queue may have
+     * moved on during the drag. Only among the upcoming tracks, like [moveUp] and [moveDown].
+     */
+    fun moveTo(uid: String, targetUid: String) {
+        val items = player.state.value.queue.items
+        val from = items.indexOfFirst { it.uid == uid }
+        val to = items.indexOfFirst { it.uid == targetUid }
+        if (from == to || from <= currentIndex() || to <= currentIndex()) return
+        player.move(from, to)
+    }
+
     /** The current index; -1 when there is none or it is out of range. */
     private fun currentIndex(): Int {
         val q = player.state.value.queue

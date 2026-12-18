@@ -80,6 +80,8 @@ import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ConfirmDialog
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
+import app.watify.ui.common.exceptBottom
+import app.watify.ui.common.listPadding
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.PlaylistCover
 import app.watify.ui.common.SecondaryButton
@@ -157,9 +159,17 @@ fun PlaylistScreen(
             else -> PullToRefreshBox(
                 isRefreshing = state.isRefreshing,
                 onRefresh = viewModel::refresh,
-                modifier = modifier,
+                // The bottom is not consumed, so with the keyboard open the list ends right above it.
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding.exceptBottom())
+                    .consumeWindowInsets(padding.exceptBottom())
+                    .imePadding(),
             ) {
-                PlaylistContent(state, playlist, viewModel, addTracksViewModel, onOpenTrack, onOpenProfile, player, onAddToPlaylist)
+                PlaylistContent(
+                    state, playlist, viewModel, addTracksViewModel, onOpenTrack, onOpenProfile, player, onAddToPlaylist,
+                    contentPadding = listPadding(padding, top = 16.dp),
+                )
             }
         }
     }
@@ -184,6 +194,7 @@ private fun PlaylistContent(
     onOpenProfile: (String) -> Unit,
     player: PlayerViewModel,
     onAddToPlaylist: ((String) -> Unit)?,
+    contentPadding: PaddingValues,
 ) {
     val addState by addTracksViewModel.uiState.collectAsStateWithLifecycle()
     val current = currentTrack(player)
@@ -207,7 +218,7 @@ private fun PlaylistContent(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         // No spacing here: the rows of the tracks are one card. The other items end with their own.
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = contentPadding,
     ) {
         item(key = "header") {
             PlaylistHeader(

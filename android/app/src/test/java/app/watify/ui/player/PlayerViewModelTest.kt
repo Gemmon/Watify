@@ -255,6 +255,29 @@ class PlayerViewModelTest {
         assertEquals(emptyList<Call>(), callsFor(middle) { removeAt(2); removeAt(1); removeAt(0) })
     }
 
+    @Test
+    fun `a dragged track takes the place of another upcoming one`() = runTest {
+        val queue = QueueState(listOf(a, b, c, d, e), 1)
+        assertEquals(
+            listOf(Call.Move(4, 2), Call.Move(2, 4)),
+            callsFor(queue) { moveTo(e.uid, c.uid); moveTo(c.uid, e.uid) },
+        )
+    }
+
+    @Test
+    fun `a drag changes nothing when a track is gone, plays now or has played`() = runTest {
+        assertEquals(
+            emptyList<Call>(),
+            callsFor(middle) {
+                moveTo(d.uid, d.uid)
+                moveTo(d.uid, c.uid)
+                moveTo(a.uid, e.uid)
+                moveTo("gone", e.uid)
+                moveTo(e.uid, "gone")
+            },
+        )
+    }
+
     private val noCurrent = QueueState(listOf(a, b, c), -1)
 
     @Test

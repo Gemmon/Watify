@@ -1,6 +1,5 @@
 package app.watify.ui.history
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,6 +29,8 @@ import app.watify.player.queue.ListenSource
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
+import app.watify.ui.common.exceptBottom
+import app.watify.ui.common.listPadding
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.OwnListViewModel
 import app.watify.ui.common.WatIcons
@@ -65,11 +66,15 @@ internal fun HistoryScreen(
             CenteredMessage(stringResource(R.string.history_log_in_to_see_what), content, stringResource(R.string.login_title), onLogin, WatIcons.History)
             return@Scaffold
         }
-        PullToRefreshBox(isRefreshing = list.isRefreshing, onRefresh = viewModel::refresh, modifier = content) {
+        PullToRefreshBox(
+            isRefreshing = list.isRefreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding.exceptBottom()),
+        ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = listPadding(padding),
             ) {
                 when {
                     list.items.isEmpty() && list.isLoading -> item(key = "loading") {

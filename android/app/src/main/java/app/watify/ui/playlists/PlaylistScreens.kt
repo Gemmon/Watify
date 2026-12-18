@@ -2,7 +2,6 @@ package app.watify.ui.playlists
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -47,6 +46,8 @@ import app.watify.ui.common.ActionButton
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
+import app.watify.ui.common.exceptBottom
+import app.watify.ui.common.listPadding
 import app.watify.ui.common.LoadingBox
 import app.watify.ui.common.OwnListViewModel
 import app.watify.ui.common.PLAYLIST_TITLE_MAX
@@ -101,13 +102,13 @@ fun MyPlaylistsScreen(
         PullToRefreshBox(
             isRefreshing = list.isRefreshing,
             onRefresh = viewModel::refresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(padding.exceptBottom()),
         ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 // Room for the button, so it does not cover the last playlist.
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                contentPadding = listPadding(padding, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when {

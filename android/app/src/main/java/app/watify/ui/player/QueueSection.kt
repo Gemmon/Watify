@@ -1,6 +1,7 @@
 package app.watify.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,14 +23,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +61,10 @@ import app.watify.ui.common.tracksLabel
 import app.watify.ui.theme.Ink950
 import app.watify.ui.theme.TABULAR_NUMS
 import app.watify.ui.theme.WatifyTheme
+import app.watify.ui.tracks.RowMenuItem
+import app.watify.ui.tracks.RowMoreMenu
+import app.watify.ui.tracks.rowCustomActions
+import sh.calvin.reorderable.ReorderableColumn
 
 /** Upcoming tracks shown before "Show all": a long playlist must not push the comments out of reach. */
 internal const val UPCOMING_SHOWN = 10
@@ -68,16 +76,20 @@ internal const val UPCOMING_SHOWN = 10
 @Composable
 fun QueueSection(player: PlayerViewModel, modifier: Modifier = Modifier) {
     val sections by player.sections.collectAsStateWithLifecycle()
-    val state by player.state.collectAsStateWithLifecycle()
-    if (state.queue.items.isEmpty()) return
+    // Not the whole state: its position would redraw the section twice a second, also during a drag.
+    val state = player.state.collectAsStateWithLifecycle()
+    val total by remember { derivedStateOf { state.value.queue.items.size } }
+    val isActive by remember { derivedStateOf { state.value.isActive } }
+    if (total == 0) return
     QueueSectionContent(
         sections = sections,
-        total = state.queue.items.size,
-        isActive = state.isActive,
+        total = total,
+        isActive = isActive,
         onPlayPause = player::togglePlayPause,
         onJumpTo = player::jumpTo,
         onMoveUp = player::moveUp,
         onMoveDown = player::moveDown,
+        onMoveTo = player::moveTo,
         onRemove = player::removeAt,
         onClearManual = player::clearManual,
         modifier = modifier,
@@ -94,6 +106,8 @@ internal fun QueueSectionContent(
     onJumpTo: (Int) -> Unit,
     onMoveUp: (Int) -> Unit,
     onMoveDown: (Int) -> Unit,
+    /** A drag: the uid of the moved track and of the one whose place it takes. */
+    onMoveTo: (String, String) -> Unit,
     onRemove: (Int) -> Unit,
     onClearManual: () -> Unit,
     modifier: Modifier = Modifier,
@@ -123,30 +137,11 @@ internal fun QueueSectionContent(
                 ) { Text(stringResource(R.string.queue_clear, sections.manualCount)) }
             }
         }
-        val firstUpcoming = sections.upcoming.firstOrNull()?.index
-        val lastUpcoming = sections.upcoming.lastOrNull()?.index
-        val row: @Composable (QueueRow) -> Unit = { r ->
-            val isCurrent = r.index == sections.current?.index
-            // Only upcoming tracks can be moved or removed.
-            val upcoming = sections.upcoming.any { it.index == r.index }
-            key(r.track.uid) {
-                QueueRowItem(
-                    row = r,
-                    isCurrent = isCurrent,
-                    isPlaying = isCurrent && isActive,
-                    onPlay = { if (isCurrent) onPlayPause() else onJumpTo(r.index) },
-                    editable = upcoming,
-                    canMoveUp = upcoming && r.index != firstUpcoming,
-                    canMoveDown = upcoming && r.index != lastUpcoming,
-                    onMoveUp = { onMoveUp(r.index) },
-                    onMoveDown = { onMoveDown(r.index) },
-                    onRemove = { onRemove(r.index) },
-                )
-            }
-        }
         sections.current?.let { current ->
             SectionTitle(stringResource(R.string.player_now_playing), SectionTitlePadding)
-            row(current)
+            key(current.track.uid) {
+                QueueRowItem(current, isCurrent = true, isPlaying = isActive, onPlay = onPlayPause)
+            }
         }
         SectionTitle(stringResource(R.string.queue_next_in_the_queue), SectionTitlePadding)
         if (sections.upcoming.isEmpty()) {
@@ -158,7 +153,40 @@ internal fun QueueSectionContent(
             )
         } else {
             val shown = if (showAll) sections.upcoming else sections.upcoming.take(UPCOMING_SHOWN)
-            shown.forEach { row(it) }
+            val first = sections.upcoming.first().index
+            val last = sections.upcoming.last().index
+            // Only upcoming tracks can be moved or removed, the same way as in a playlist (D-092).
+            ReorderableColumn(
+                list = shown,
+                onSettle = { from, to -> onMoveTo(shown[from].track.uid, shown[to].track.uid) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { _, r, isDragging ->
+                key(r.track.uid) {
+                    ReorderableItem {
+                        QueueRowItem(
+                            row = r,
+                            isCurrent = false,
+                            isPlaying = false,
+                            onPlay = { onJumpTo(r.index) },
+                            menuItems = listOf(
+                                RowMenuItem(stringResource(R.string.playlist_move_up), Icons.Filled.KeyboardArrowUp, enabled = r.index > first) { onMoveUp(r.index) },
+                                RowMenuItem(stringResource(R.string.playlist_move_down), Icons.Filled.KeyboardArrowDown, enabled = r.index < last) { onMoveDown(r.index) },
+                                RowMenuItem(stringResource(R.string.queue_remove_from_queue), Icons.Filled.Close) { onRemove(r.index) },
+                            ),
+                            isDragging = isDragging,
+                            dragHandle = if (shown.size > 1) {
+                                {
+                                    IconButton(onClick = {}, modifier = Modifier.draggableHandle()) {
+                                        Icon(WatIcons.Grip, contentDescription = stringResource(R.string.playlist_drag_track, r.track.title))
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+            }
             val hidden = sections.upcoming.size - UPCOMING_SHOWN
             if (hidden > 0) {
                 TextButton(onClick = { showAll = !showAll }) {
@@ -170,7 +198,13 @@ internal fun QueueSectionContent(
             TextButton(onClick = { showPlayed = !showPlayed }) {
                 Text(if (showPlayed) stringResource(R.string.queue_hide_played) else stringResource(R.string.queue_show_played, sections.played.size))
             }
-            if (showPlayed) sections.played.forEach { row(it) }
+            if (showPlayed) {
+                sections.played.forEach { r ->
+                    key(r.track.uid) {
+                        QueueRowItem(r, isCurrent = false, isPlaying = false, onPlay = { onJumpTo(r.index) })
+                    }
+                }
+            }
         }
     }
 }
@@ -195,20 +229,34 @@ private fun QueueRowItem(
     isCurrent: Boolean,
     isPlaying: Boolean,
     onPlay: () -> Unit,
-    editable: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-    onRemove: () -> Unit,
+    menuItems: List<RowMenuItem> = emptyList(),
+    isDragging: Boolean = false,
+    /** For dragging the row; the menu does the same without a drag. */
+    dragHandle: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val track = row.track
     Row(
         Modifier
             .fillMaxWidth()
+            // Lifted out of the list like a dragged row of a playlist.
+            .then(
+                if (isDragging) {
+                    Modifier
+                        .shadow(8.dp, MaterialTheme.shapes.medium)
+                        .border(1.dp, colors.primary, MaterialTheme.shapes.medium)
+                } else {
+                    Modifier
+                },
+            )
             .clip(MaterialTheme.shapes.medium)
-            .background(if (isCurrent) colors.primary.copy(alpha = 0.08f) else Color.Transparent)
+            .background(
+                when {
+                    isDragging -> colors.surfaceVariant
+                    isCurrent -> colors.primary.copy(alpha = 0.08f)
+                    else -> Color.Transparent
+                },
+            )
             .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -240,6 +288,7 @@ private fun QueueRowItem(
                     role = Role.Button,
                     onClick = onPlay,
                 )
+                .rowCustomActions(menuItems)
                 .padding(vertical = 4.dp),
         ) {
             Text(
@@ -269,15 +318,11 @@ private fun QueueRowItem(
                 }
             }
         }
-        if (editable) {
-            IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.queue_move_up, track.title))
-            }
-            IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.queue_move_down, track.title))
-            }
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.queue_remove_from_the_queue, track.title))
+        // One group: the spacing of the row would push the two buttons apart.
+        if (menuItems.isNotEmpty()) {
+            Row {
+                RowMoreMenu(track.title, menuItems)
+                dragHandle?.invoke()
             }
         }
     }
@@ -312,7 +357,7 @@ internal fun QueueSectionPreviewContent(state: PlayerUiState = previewPlayerStat
                 sections = queueSections(state),
                 total = state.queue.items.size,
                 isActive = state.isActive,
-                onPlayPause = {}, onJumpTo = {}, onMoveUp = {}, onMoveDown = {}, onRemove = {},
+                onPlayPause = {}, onJumpTo = {}, onMoveUp = {}, onMoveDown = {}, onMoveTo = { _, _ -> }, onRemove = {},
                 onClearManual = {},
             )
         }

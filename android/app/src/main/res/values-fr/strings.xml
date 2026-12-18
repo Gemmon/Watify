@@ -209,14 +209,12 @@
     <string name="queue_clear_description">Vider la file (%1$,d) : retire tes ajouts qui n’ont pas encore été lus</string>
     <string name="queue_close_the_queue">Fermer la file</string>
     <string name="queue_enqueued">Ajouté à la file</string>
-    <string name="queue_move_down">Descendre : %1$s</string>
-    <string name="queue_move_up">Monter : %1$s</string>
     <string name="queue_next_in_the_queue">À suivre</string>
     <string name="queue_nothing_else_is_waiting">Il n’y a plus de titres en attente.</string>
     <string name="queue_pause_track">Mettre en pause : %1$s</string>
     <string name="queue_play_track">Écouter : %1$s</string>
     <string name="queue_played">Déjà écoutés</string>
-    <string name="queue_remove_from_the_queue">Retirer de la file : %1$s</string>
+    <string name="queue_remove_from_queue">Retirer de la file</string>
     <string name="queue_the_queue_is_empty_pick">La file est vide. Choisis un titre dans une liste.</string>
     <string name="queue_title">File d’attente</string>
     <string name="register_accept_terms">J’accepte les conditions d’utilisation</string>

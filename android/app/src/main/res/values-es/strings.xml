@@ -209,14 +209,12 @@
     <string name="queue_clear_description">Vaciar cola (%1$,d): quita las pistas que añadiste y aún no se han reproducido</string>
     <string name="queue_close_the_queue">Cerrar la cola</string>
     <string name="queue_enqueued">Añadida a la cola</string>
-    <string name="queue_move_down">Bajar: %1$s</string>
-    <string name="queue_move_up">Subir: %1$s</string>
     <string name="queue_next_in_the_queue">A continuación</string>
     <string name="queue_nothing_else_is_waiting">No quedan más pistas.</string>
     <string name="queue_pause_track">Pausar: %1$s</string>
     <string name="queue_play_track">Reproducir: %1$s</string>
     <string name="queue_played">Reproducidas</string>
-    <string name="queue_remove_from_the_queue">Quitar de la cola: %1$s</string>
+    <string name="queue_remove_from_queue">Quitar de la cola</string>
     <string name="queue_the_queue_is_empty_pick">La cola está vacía. Elige una pista de cualquier lista.</string>
     <string name="queue_title">Cola</string>
     <string name="register_accept_terms">Acepto las condiciones de uso</string>

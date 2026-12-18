@@ -215,14 +215,12 @@
     <string name="queue_clear_description">Clear the queue (%1$,d): removes what you added and has not played yet</string>
     <string name="queue_close_the_queue">Close the queue</string>
     <string name="queue_enqueued">Added to the queue</string>
-    <string name="queue_move_down">Move down: %1$s</string>
-    <string name="queue_move_up">Move up: %1$s</string>
     <string name="queue_next_in_the_queue">Next in the queue</string>
     <string name="queue_nothing_else_is_waiting">Nothing else is waiting.</string>
     <string name="queue_pause_track">Pause %1$s</string>
     <string name="queue_play_track">Play %1$s</string>
     <string name="queue_played">Played</string>
-    <string name="queue_remove_from_the_queue">Remove from the queue: %1$s</string>
+    <string name="queue_remove_from_queue">Remove from queue</string>
     <string name="queue_the_queue_is_empty_pick">The queue is empty. Pick something to listen to from any list.</string>
     <string name="queue_title">Queue</string>
     <string name="register_accept_terms">I accept the terms of use</string>

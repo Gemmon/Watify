@@ -37,6 +37,8 @@ import app.watify.data.tracks.TrackSort
 import app.watify.data.tracks.TracksRepository
 import app.watify.player.queue.ListenSource
 import app.watify.ui.common.ChoiceChip
+import app.watify.ui.common.exceptBottom
+import app.watify.ui.common.listPadding
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.Pager
 import app.watify.ui.menu.MenuButton
@@ -158,9 +160,9 @@ internal fun BrowseScreen(viewModel: BrowseViewModel, actions: RowActions) {
         PullToRefreshBox(
             isRefreshing = list.isRefreshing,
             onRefresh = viewModel::refresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(padding.exceptBottom()),
         ) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = listPadding(padding, horizontal = 0.dp)) {
                 item(key = "filters") {
                     Column(Modifier.padding(bottom = 8.dp)) {
                         val filters = state.filters

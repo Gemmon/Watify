@@ -209,14 +209,12 @@
     <string name="queue_clear_description">Wyczyść kolejkę (%1$,d): usuwa dodane przez Ciebie utwory, które jeszcze nie grały</string>
     <string name="queue_close_the_queue">Zamknij kolejkę</string>
     <string name="queue_enqueued">Dodano do kolejki</string>
-    <string name="queue_move_down">Przenieś niżej: %1$s</string>
-    <string name="queue_move_up">Przenieś wyżej: %1$s</string>
     <string name="queue_next_in_the_queue">Następne w kolejce</string>
     <string name="queue_nothing_else_is_waiting">Nic więcej nie czeka.</string>
     <string name="queue_pause_track">Wstrzymaj: %1$s</string>
     <string name="queue_play_track">Odtwórz: %1$s</string>
     <string name="queue_played">Odtworzone</string>
-    <string name="queue_remove_from_the_queue">Usuń z kolejki: %1$s</string>
+    <string name="queue_remove_from_queue">Usuń z kolejki</string>
     <string name="queue_the_queue_is_empty_pick">Kolejka jest pusta. Wybierz utwór z dowolnej listy.</string>
     <string name="queue_title">Kolejka</string>
     <string name="register_accept_terms">Akceptuję regulamin</string>

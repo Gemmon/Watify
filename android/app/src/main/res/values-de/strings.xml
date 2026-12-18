@@ -209,14 +209,12 @@
     <string name="queue_clear_description">Warteschlange leeren (%1$,d): Entfernt hinzugefügte Tracks, die noch nicht gespielt wurden</string>
     <string name="queue_close_the_queue">Warteschlange schließen</string>
     <string name="queue_enqueued">Zur Warteschlange hinzugefügt</string>
-    <string name="queue_move_down">Nach unten: %1$s</string>
-    <string name="queue_move_up">Nach oben: %1$s</string>
     <string name="queue_next_in_the_queue">Als Nächstes</string>
     <string name="queue_nothing_else_is_waiting">Es stehen keine weiteren Tracks an.</string>
     <string name="queue_pause_track">Pausieren: %1$s</string>
     <string name="queue_play_track">Abspielen: %1$s</string>
     <string name="queue_played">Gespielt</string>
-    <string name="queue_remove_from_the_queue">Aus der Warteschlange entfernen: %1$s</string>
+    <string name="queue_remove_from_queue">Aus der Warteschlange entfernen</string>
     <string name="queue_the_queue_is_empty_pick">Die Warteschlange ist leer. Wähle einen Track aus einer Liste.</string>
     <string name="queue_title">Warteschlange</string>
     <string name="register_accept_terms">Ich akzeptiere die Nutzungsbedingungen</string>
