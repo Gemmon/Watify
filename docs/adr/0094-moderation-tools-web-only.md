@@ -1,4 +1,4 @@
-# D-093. Moderator and admin tools stay on the web
+# D-094. Moderator and admin tools stay on the web
 
 - Status: accepted
 - Date: 2026-12-18
