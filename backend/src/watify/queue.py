@@ -320,7 +320,7 @@ PERIODIC_JOBS: Final = (
     # Uploads that arrived while nobody was looking are finished (D-074); then drafts older
     # than 24 hours go, with their objects (#9).
     PeriodicJob("tracks.delete_stale_drafts"),
-    # Tracks left `uploaded` without a job, and originals 7 days after processing (#10).
+    # Tracks left `uploaded` without a job, and a backstop for expired originals (D-090).
     PeriodicJob("tracks.requeue_uploaded"),
     PeriodicJob("tracks.delete_expired_originals"),
     # Ready tracks whose analysis job was lost (D-051).

@@ -11,6 +11,7 @@ import asyncio
 import io
 import json
 import shutil
+import subprocess
 from collections.abc import Coroutine, Iterator
 from pathlib import Path
 from typing import Any
@@ -147,7 +148,7 @@ def file_rows(db: Engine, track_id: str) -> dict[tuple[str, str | None], Any]:
     with db.connect() as connection:
         rows = connection.execute(
             text(
-                "SELECT kind, variant, storage_key, size_bytes, sha256, delete_after "
+                "SELECT kind, variant, storage_key, size_bytes, sha256, delete_after, bit_rate "
                 "FROM track_files WHERE track_id = :id"
             ),
             {"id": track_id},
@@ -185,8 +186,9 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
         ("cover", "512"),
         ("cover", "256"),
     }
-    # The analysis job still needs the original: its 7 days start when the analysis ends.
+    # The analysis job still needs the original: its clock starts when the analysis ends.
     assert rows[("original", None)].delete_after is None
+    assert rows[("stream", None)].bit_rate == 160_000
     assert storage.head(cover_upload_key(track_id)) is None
     with db.connect() as connection:
         duration_ms = connection.execute(
@@ -278,7 +280,7 @@ def test_a_wav_becomes_a_normalised_aac_stream_with_peaks_and_covers(
     assert client.get(f"/tracks/{track_id}/stream", headers=other).status_code == 404
     assert client.get(f"/tracks/{track_id}/stream", headers=owner).status_code == 200
 
-    # Seven days on, the original goes; its row stays, without a key.
+    # The daily sweep also deletes expired originals; the original row stays without a key.
     with db.begin() as connection:
         connection.execute(
             text(
@@ -304,14 +306,73 @@ async def expired_originals(settings: Settings, storage: Storage) -> int:
         await engine.dispose()
 
 
+@pytest.mark.parametrize(
+    ("codec", "source_rate", "content_type", "target_rate"),
+    [
+        ("libmp3lame", "96k", "audio/mpeg", 128_000),
+        ("libmp3lame", "128k", "audio/mpeg", 128_000),
+        ("libmp3lame", "192k", "audio/mpeg", 160_000),
+        ("flac", None, "audio/flac", 160_000),
+    ],
+)
+def test_real_upload_uses_the_bitrate_for_its_source(
+    codec: str,
+    source_rate: str | None,
+    content_type: str,
+    target_rate: int,
+    app: FastAPI,
+    client: TestClient,
+    db: Engine,
+    settings: Settings,
+    fixtures: dict[str, Path],
+    tmp_path: Path,
+) -> None:
+    storage: Storage = app.state.storage
+    source = tmp_path / ("source.flac" if codec == "flac" else "source.mp3")
+    command = [
+        transcode.tool("ffmpeg"),
+        "-loglevel",
+        "error",
+        "-nostdin",
+        "-i",
+        str(fixtures["music_120bpm.wav"]),
+        "-ar",
+        "44100",
+        "-c:a",
+        codec,
+    ]
+    if source_rate is not None:
+        command.extend(["-b:a", source_rate])
+    subprocess.run([*command, str(source)], check=True)
+    owner = bearer(app, create_user(db))
+    track_id = upload(client, owner, source.read_bytes(), content_type)
+
+    try:
+        assert run(process(settings, storage, track_id)) is TrackStatus.READY
+        stream = file_rows(db, track_id)[("stream", None)]
+        assert stream.bit_rate == target_rate
+        downloaded = tmp_path / "stream.m4a"
+        assert storage.download_file(stream.storage_key, downloaded)
+        probed = transcode.probe(downloaded)
+        assert probed.codec == "aac" and probed.profile == "LC"
+        assert probed.bit_rate is not None and abs(probed.bit_rate - target_rate) <= 15_000
+    finally:
+        storage.delete_prefix(track_prefix(track_id))
+
+
 @pytest.mark.parametrize("name", ["music_120bpm.wav", "noise.wav", "sine_440hz.wav"])
+@pytest.mark.parametrize("bit_rate", [128_000, 160_000])
 def test_fixtures_reach_the_loudness_target(
-    name: str, fixtures: dict[str, Path], tmp_path: Path, request: pytest.FixtureRequest
+    name: str,
+    bit_rate: int,
+    fixtures: dict[str, Path],
+    tmp_path: Path,
+    request: pytest.FixtureRequest,
 ) -> None:
     source = fixtures[name]
     target = tmp_path / "stream.m4a"
     measured = transcode.measure(source).loudness
-    transcode.encode_stream(source, target, measured)
+    transcode.encode_stream(source, target, measured, bit_rate)
     loudness = transcode.measure(target).loudness
     probed = transcode.probe(target)
     report(

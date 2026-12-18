@@ -40,6 +40,35 @@ def test_probe_rejection() -> None:
     assert probe_rejection(True, None) is None
 
 
+@pytest.mark.parametrize(
+    ("codec", "source_rate", "target_rate"),
+    [
+        ("mp3", 96_000, 128_000),
+        ("mp3", 128_000, 128_000),
+        ("aac", 159_999, 128_000),
+        ("aac", 160_000, 160_000),
+        ("mp3", 192_000, 160_000),
+        ("opus", 32_000, 128_000),
+        ("vorbis", 112_000, 128_000),
+        ("wmav2", 112_000, 128_000),
+        ("flac", 100_000, 160_000),
+        ("alac", 100_000, 160_000),
+        ("pcm_s16le", 100_000, 160_000),
+        ("pcm_s24be", 100_000, 160_000),
+        ("wav", 100_000, 160_000),
+        ("aiff", 100_000, 160_000),
+        ("wavpack", 100_000, 160_000),
+        ("ape", 100_000, 160_000),
+        ("mp3", None, 160_000),
+        ("mp3", 0, 160_000),
+        ("mp3", -1, 160_000),
+        (None, 96_000, 160_000),
+    ],
+)
+def test_stream_bit_rate(codec: str | None, source_rate: int | None, target_rate: int) -> None:
+    assert transcode.stream_bit_rate(codec, source_rate) == target_rate
+
+
 def test_parse_ebur128_reads_the_summary() -> None:
     measured = transcode.parse_ebur128(EBUR128_STDERR)
     assert measured == transcode.Loudness(integrated=-23.7, true_peak=-4.4)

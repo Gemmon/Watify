@@ -7,17 +7,20 @@ export function UploadIndicator() {
   const relevant = tasks.filter((row) => !row.refusal)
   if (!relevant.length) return null
   const single = relevant.length === 1 ? relevant[0] : undefined
+  const preparing = relevant.find((row) => row.preparing !== undefined)?.preparing
   const label = single?.resultId
     ? 'Upload sent. View track status.'
     : relevant.some((row) => row.error) && !uploading
       ? 'Upload needs attention'
       : uploading
         ? `${String(uploading)} of ${String(total)} uploading, ${String(percent)} %`
-        : relevant.some((row) => row.saving)
-          ? 'Saving upload details…'
-          : left
-            ? `${String(left)} ${left === 1 ? 'file' : 'files'} left`
-            : 'View upload status'
+        : preparing !== undefined
+          ? `Preparing… ${String(preparing)} %`
+          : relevant.some((row) => row.saving)
+            ? 'Saving upload details…'
+            : left
+              ? `${String(left)} ${left === 1 ? 'file' : 'files'} left`
+              : 'View upload status'
   return (
     <aside
       aria-label="Track upload"

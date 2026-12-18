@@ -17,9 +17,8 @@
 - `tracks.requeue_unanalysed` (periodic, D-051): a track with a stream and its original,
   but no analysis or recorded failure of the active version and no waiting or running
   `tracks.analyze_track` job, gets a new job.
-- `tracks.delete_expired_originals` (periodic, #10): originals past `delete_after`
-  (7 days after the analysis ended, D-016, D-051) are deleted; the row stays, without its
-  key, so its hash stays recorded (D-062: no duplicate detection).
+- `tracks.delete_expired_originals` backs up the sweep the worker runs each time it starts
+  (D-090). The sweeps keep the file row and clear its storage key.
 """
 
 import asyncio
@@ -248,7 +247,7 @@ async def requeue_unanalysed_job(context: queue.JobContext) -> int:
 
 _EXPIRED_ORIGINALS = text(
     "SELECT id, storage_key FROM track_files WHERE kind = 'original' "
-    "AND delete_after < now() AND storage_key IS NOT NULL AND object_deleted_at IS NULL "
+    "AND delete_after <= now() AND storage_key IS NOT NULL AND object_deleted_at IS NULL "
     "ORDER BY delete_after LIMIT :limit FOR UPDATE SKIP LOCKED"
 )
 _ORIGINALS_DELETED = text(
@@ -264,6 +263,7 @@ async def delete_expired_originals(session: AsyncSession, storage: Storage) -> i
         if not rows:
             return deleted
         for row in rows:
+            # S3 DeleteObject also succeeds when the key is already absent.
             await asyncio.to_thread(storage.delete, row.storage_key)
         await session.execute(_ORIGINALS_DELETED, {"ids": [row.id for row in rows]})
         await session.commit()
@@ -273,7 +273,7 @@ async def delete_expired_originals(session: AsyncSession, storage: Storage) -> i
 
 @queue.task("tracks.delete_expired_originals")
 async def delete_expired_originals_job(context: queue.JobContext) -> int:
-    """Periodic job: originals are kept 7 days after their analysis, then deleted (D-016)."""
+    """Daily backstop for expired originals, including after failed analysis (D-090)."""
     resources = queue.resources(context)
     async with resources.sessionmaker() as session:
         return await delete_expired_originals(session, Storage(resources.settings))

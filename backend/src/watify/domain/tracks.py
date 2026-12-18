@@ -64,6 +64,7 @@ PROCESSED: Final = frozenset({S.READY, S.PUBLISHED, S.REJECTED, S.HELD_FOR_REVIE
 EDITABLE: Final = frozenset(set(TrackStatus) - {S.REJECTED, S.REMOVED})
 # States whose track has a stream, so the analysis job runs on it (D-051).
 ANALYSABLE: Final = frozenset({S.READY, S.PUBLISHED, S.HELD_FOR_REVIEW, S.REMOVED})
+ORIGINAL_DELETED: Final = "original_deleted"
 
 
 class AnalysisStatus(StrEnum):

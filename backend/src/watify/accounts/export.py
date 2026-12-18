@@ -6,10 +6,10 @@ their listening history (listen events of the last 180 days, then the daily roll
 It is built in one request (a user's data is small at this scale); a heavier export would
 become a job that leaves the file in storage behind a presigned URL.
 
-Not included: the audio files (the uploader has them, and originals are deleted a week after
-processing, D-016), and other people's data (a comment on the user's track, a follower's
-profile: followers appear as ids only; a track title appears only while the track is still
-visible to the user).
+The export leaves out other people's data, such as a comment on the user's track or a
+follower's profile. Followers appear as IDs only, and a track title appears only while
+the track is still visible to the user. The export omits audio files because the uploader
+has them and originals are temporary (D-090).
 """
 
 import asyncio

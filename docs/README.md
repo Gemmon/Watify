@@ -45,7 +45,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-086 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-090 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [Upload split](plan/uploads-split.md) | Faster uploads that continue away from the upload page (D-081, D-082), approved for local implementation. |
@@ -150,6 +150,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-087](adr/0087-playlist-expansion.md) | Link-only playlists, reordering, sharing a link and the playlist's colour (amends D-052) |
 | [D-088](adr/0088-owners-delete-tracks-and-change-covers.md) | Owners delete tracks and change covers after upload |
 | [D-089](adr/0089-shared-visual-language.md) | One visual language for the web and Android (amends D-065, D-068, D-087) |
+| [D-090](adr/0090-temporary-originals-and-audio-compression.md) | Shorter original retention, source-aware stream bitrate and lossless web upload preparation |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 

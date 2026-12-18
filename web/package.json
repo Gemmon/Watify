@@ -12,6 +12,7 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:flac": "node scripts/flac-round-trip.mjs",
     "test:e2e": "playwright test",
     "gen:api": "openapi-ts",
     "check:api": "openapi-ts && sh scripts/check-api.sh"
