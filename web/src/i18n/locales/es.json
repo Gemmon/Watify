@@ -826,18 +826,14 @@
     "yourUpload": "Tu subida"
   },
   "uploadIndicator": {
-    "filesLeft_many": "Quedan {{number}} archivos",
-    "filesLeft_one": "Queda {{number}} archivo",
-    "filesLeft_other": "Quedan {{number}} archivos",
-    "myUploads": "Mis subidas",
-    "percentage": "Subiendo, {{value}} por ciento",
-    "savingUploadDetails": "Guardando detalles de la subida…",
-    "trackUpload": "Subida de pista",
+    "filesTurnedDown_many": "Se rechazaron {{number}} archivos",
+    "filesTurnedDown_one": "Se rechazó un archivo",
+    "filesTurnedDown_other": "Se rechazaron {{number}} archivos",
     "uploadNeedsAttention": "La subida requiere atención",
-    "uploadProgress": "Subiendo: {{value}} de {{value2}}, {{value3}} %",
-    "uploadProgress2": "Progreso de la subida",
-    "uploadSentViewTrackStatus": "Subida enviada. Ver estado de la pista.",
-    "viewUploadStatus": "Ver estado de la subida"
+    "uploadStarted": "Subida iniciada",
+    "uploadsSent_many": "{{number}} subidas enviadas",
+    "uploadsSent_one": "Subida enviada",
+    "uploadsSent_other": "{{number}} subidas enviadas"
   },
   "uploads": {
     "activeTransfers": "Transferencias activas",

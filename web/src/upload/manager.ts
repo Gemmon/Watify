@@ -73,6 +73,8 @@ export interface TaskView {
   resultId?: string
   error?: unknown
   refusal?: string
+  /** The server turned the sent file down (too large, not audio): it has a track, but is not sent. */
+  turnedDown?: boolean
   notice?: string
   closed?: boolean
   /** Details are saved: the server may finish the upload now, so it is no longer cancelled here. */
@@ -684,7 +686,7 @@ async function fail(current: Task, error: unknown) {
     id &&
     (problemType(error, 'upload-too-large') || problemType(error, 'upload-not-audio'))
   ) {
-    await closeTask(current, { resultId: id, notice: uploadError(error) }, true)
+    await closeTask(current, { resultId: id, notice: uploadError(error), turnedDown: true }, true)
   } else if (id && problemType(error, 'illegal-transition')) {
     await closeTask(current, { resultId: id, notice: alreadyFinished() }, true)
   } else if (id && (problemType(error, 'upload-draft-expired') || hasStatus(error, 404))) {

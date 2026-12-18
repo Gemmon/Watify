@@ -821,17 +821,12 @@
     "yourUpload": "Your upload"
   },
   "uploadIndicator": {
-    "filesLeft_one": "{{number}} file left",
-    "filesLeft_other": "{{number}} files left",
-    "myUploads": "My uploads",
-    "percentage": "Uploading, {{value}} percent",
-    "savingUploadDetails": "Saving upload details…",
-    "trackUpload": "Track upload",
+    "filesTurnedDown_one": "A file was turned down",
+    "filesTurnedDown_other": "{{number}} files were turned down",
     "uploadNeedsAttention": "Upload needs attention",
-    "uploadProgress": "{{value}} of {{value2}} uploading, {{value3}} %",
-    "uploadProgress2": "Upload progress",
-    "uploadSentViewTrackStatus": "Upload sent. View track status.",
-    "viewUploadStatus": "View upload status"
+    "uploadStarted": "Upload started",
+    "uploadsSent_one": "Upload sent",
+    "uploadsSent_other": "{{number}} uploads sent"
   },
   "uploads": {
     "activeTransfers": "Active transfers",

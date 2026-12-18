@@ -77,9 +77,11 @@ test('upload a track with a cover, publish it, then see it analysed', async ({ p
   await page.getByRole('checkbox', { name: 'Publish when ready' }).uncheck()
   await page.getByRole('button', { name: 'Upload', exact: true }).click()
 
-  // Progress is on screen and announced.
-  await expect(page.getByRole('progressbar', { name: 'Upload progress' })).toBeVisible()
-  await expect(page.getByRole('status').filter({ hasText: 'Uploading,' })).toBeAttached()
+  // Progress is on the upload page and announced (D-095: no bar over the player).
+  await expect(
+    page.getByRole('progressbar', { name: 'Progress for click-track.wav' }),
+  ).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Sending audio…' })).toBeAttached()
   const draft = (await draftRequest).postDataJSON() as { content_type: string; size_bytes: number }
   expect(draft.content_type).toBe('audio/flac')
   expect(draft.size_bytes).toBeLessThan(wav.length)
@@ -159,23 +161,29 @@ test('sending starts at file pick and publishing survives navigation', async ({
   await expect(page.getByRole('alert')).toContainText('40 characters or fewer per tag')
   await page.getByLabel('Tags (optional)').fill('test')
   await page.getByRole('button', { name: 'Upload', exact: true }).click()
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Browse' }).click()
-  const progress = page.getByRole('progressbar', { name: 'Upload progress' })
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  await menu.getByRole('link', { name: 'Browse' }).click()
+  // No bar over the player (D-095): the Upload entry, or on a phone the menu button, is ringed.
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(viewport)
+    const hint =
+      viewport.width < 768
+        ? page.getByRole('button', { name: 'Open menu' })
+        : menu.getByRole('link', { name: 'Upload', exact: true })
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      await expect(progress).toBeInViewport()
+      await expect(hint).toBeInViewport()
       await page.screenshot({
         path: testInfo.outputPath(`upload-${String(viewport.width)}-${colorScheme}.png`),
       })
     }
   }
   hold.resolve()
-  await page.getByRole('link', { name: 'Upload sent. View track status.' }).click()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await menu.getByRole('link', { name: 'Upload', exact: true }).click()
   await expect(
     page.getByRole('region', { name: 'Upload result' }).getByText('Published.'),
   ).toBeVisible({ timeout: 90_000 })
@@ -219,7 +227,7 @@ test('several files share details, publish after leaving, and respect the quota'
   await expect(page).toHaveURL(/\/browse$/)
 
   await page
-    .getByRole('complementary', { name: 'Track upload' })
+    .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'My uploads' })
     .click()
   const uploaded = page.getByRole('list', { name: 'Uploaded tracks' })
@@ -353,7 +361,7 @@ test('signing out stops transfer and clears the local copy', async ({ page }) =>
   await started.promise
   expect(await savedCount(page)).toBe(1)
   await page.getByRole('button', { name: /log out/i }).click()
-  await expect(page.getByRole('progressbar', { name: 'Upload progress' })).toHaveCount(0)
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
   await expect.poll(() => savedCount(page)).toBe(0)
   hold.resolve()
 })

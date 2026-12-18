@@ -826,18 +826,14 @@
     "yourUpload": "Ton envoi"
   },
   "uploadIndicator": {
-    "filesLeft_many": "{{number}} fichiers restants",
-    "filesLeft_one": "{{number}} fichier restant",
-    "filesLeft_other": "{{number}} fichiers restants",
-    "myUploads": "Mes envois",
-    "percentage": "Envoi, {{value}} pour cent",
-    "savingUploadDetails": "Enregistrement des détails…",
-    "trackUpload": "Envoi de titre",
+    "filesTurnedDown_many": "{{number}} fichiers ont été refusés",
+    "filesTurnedDown_one": "Un fichier a été refusé",
+    "filesTurnedDown_other": "{{number}} fichiers ont été refusés",
     "uploadNeedsAttention": "Envoi à vérifier",
-    "uploadProgress": "Envoi : {{value}} sur {{value2}}, {{value3}} %",
-    "uploadProgress2": "Progression de l’envoi",
-    "uploadSentViewTrackStatus": "Envoi terminé. Voir l’état du titre.",
-    "viewUploadStatus": "Voir l’état de l’envoi"
+    "uploadStarted": "Envoi commencé",
+    "uploadsSent_many": "{{number}} envois terminés",
+    "uploadsSent_one": "Envoi terminé",
+    "uploadsSent_other": "{{number}} envois terminés"
   },
   "uploads": {
     "activeTransfers": "Transferts en cours",
