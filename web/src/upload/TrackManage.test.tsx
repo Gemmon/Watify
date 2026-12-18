@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   completeTrackCover: vi.fn(),
   deleteTrackCover: vi.fn(),
   discardTrackUpload: vi.fn(),
+  listGenres: vi.fn(),
+  putTrackOverrides: vi.fn(),
   updateTrack: vi.fn(),
 }))
 const navigate = vi.hoisted(() => vi.fn())
@@ -28,7 +30,12 @@ const TRACK = {
   tags: [],
   visibility: 'public',
   media: { cover_256_url: 'https://cdn/cover-256', cover_512_url: 'https://cdn/cover-512' },
+  analysis: { top_genre: 'Electronic', bpm: 124 },
+  overrides: null,
+  effective: { genre: 'Electronic', style: null, bpm: 124 },
 } as unknown as Track
+
+const GENRES = { data: { genres: [{ genre: 'Electronic' }, { genre: 'Rock' }] } }
 
 function wrap(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -38,6 +45,7 @@ function wrap(children: ReactNode) {
 describe('the cover in the track editor', () => {
   beforeEach(() => {
     Object.values(api).forEach((mock) => mock.mockReset())
+    api.listGenres.mockResolvedValue(GENRES)
     URL.createObjectURL = vi.fn(() => 'blob:local')
     URL.revokeObjectURL = vi.fn()
     vi.stubGlobal(
@@ -114,6 +122,35 @@ describe('the cover in the track editor', () => {
     await userEvent.upload(screen.getByLabelText('Change cover'), file, { applyAccept: false })
     expect(await screen.findByText('Pick a JPEG, PNG or WebP image.')).toBeInTheDocument()
     expect(screen.queryByText('The new cover is used when you save.')).not.toBeInTheDocument()
+  })
+})
+
+describe('the genre in the track editor', () => {
+  beforeEach(() => {
+    Object.values(api).forEach((mock) => mock.mockReset())
+    api.listGenres.mockResolvedValue(GENRES)
+  })
+
+  it('lets the owner change the genre of a published track', async () => {
+    api.putTrackOverrides.mockResolvedValue({
+      data: { ...TRACK, effective: { ...TRACK.effective, genre: 'Rock' } },
+    })
+    wrap(<TrackEditDialog track={TRACK} onClose={vi.fn()} />)
+    const genre = screen.getByLabelText('Genre')
+    await screen.findByRole('option', { name: 'Rock' })
+    await userEvent.selectOptions(genre, 'Rock')
+    await userEvent.click(screen.getByRole('button', { name: 'Save corrections' }))
+    await waitFor(() => {
+      expect(api.putTrackOverrides).toHaveBeenCalledWith(
+        expect.objectContaining({ path: { track_id: 't1' }, body: { genre: 'Rock' } }),
+      )
+    })
+    expect(api.updateTrack).not.toHaveBeenCalled()
+  })
+
+  it('is not offered before the track is processed', () => {
+    wrap(<TrackEditDialog track={{ ...TRACK, status: 'draft' }} onClose={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Save corrections' })).not.toBeInTheDocument()
   })
 })
 

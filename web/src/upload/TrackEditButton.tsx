@@ -14,6 +14,7 @@ import { useCanEditTrack } from './can-edit'
 import { problemType } from './manager'
 import { myTracksKey, trackEditError } from './my-uploads'
 import { canChangeCover, CoverError, sendCoverChange, type CoverChange } from './track-manage'
+import { CorrectionForm } from './corrections'
 import { CoverEditor } from './TrackManage'
 
 export function TrackEditButton({ track }: { track: Track }) {
@@ -204,6 +205,17 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
           </Button>
         </div>
       </form>
+      {/* Its own form (forms cannot nest), saved on its own: the genre, style and BPM the
+          analysis found, corrected by the owner (D-055). */}
+      {canChangeCover(track.status) && (
+        <CorrectionForm
+          track={track}
+          onChanged={(updated) => {
+            queryClient.setQueryData(['track', track.id], updated)
+            void queryClient.invalidateQueries({ queryKey: myTracksKey(track.owner_id) })
+          }}
+        />
+      )}
     </Dialog>
   )
 }
