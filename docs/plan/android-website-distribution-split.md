@@ -1,7 +1,7 @@
-# Issue split: the Android app from the website (DRAFT, not published)
+# Issue split: the Android app from the website (tracked here, not on GitHub)
 
 - Plan: [Android app from the website](next/android-website-distribution.md), "the plan" below; decision D-096, [accepted on 2026-12-18](../adr/0096-android-distribution-from-the-website.md). Split with `split-plan` ([.agents/skills/split-plan/SKILL.md](../../.agents/skills/split-plan/SKILL.md)).
-- **DRAFT, 2026-12-18. Nothing is published.** The owner answered the plan's open points and accepted D-096 on 2026-12-18; the owner still reviews this split, and only after their yes are these issues published on `Gemmon/Watify`. A-numbers are placeholders until the issues exist; the Issue column stays empty until then.
+- **Tracked in this file, not on GitHub (owner, 2026-12-18).** The owner reviewed this split and chose not to publish these issues: they are done one after another from this file, and the Issue column stays empty. Only A4 lives on GitHub, as the new body of #48. Each row's state and closing note go in the Done section at the end.
 - A4 is not a new issue: it is the new body of #48 (the plan, § 10). The other rows are new issues.
 - Worker models as in [issues.md](issues.md): **claude-opus-5-5** for signing, the release workflow and the public API endpoint (mistakes there cost users their installs or leak a URL); **claude-sonnet-5-5** for screens, copy, tests and docs; **claude-haiku-5-5** for a mechanical file; **owner** for steps only the owner can do.
 
@@ -200,3 +200,7 @@ Google's developer verification does not yet apply to an APK installed from a we
 
 Decisions: D-096
 ```
+
+## Done
+
+One line per finished row, in the shape of the AGENTS.md closing comment (`done:` / `worker:` / `commit:`).
