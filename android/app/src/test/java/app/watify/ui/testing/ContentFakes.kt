@@ -28,10 +28,12 @@ import app.watify.data.users.ListedUser
 import app.watify.data.users.UserProfile
 import app.watify.data.users.UsersRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Every call lands in [calls] as text, for example `move(p1,3,0)`. */
 class FakePlaylistsRepository : PlaylistsRepository {
+    override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val calls = mutableListOf<String>()
     val mineResponses = Responses<ApiResult<Page<Playlist>>>()
     val ofUserResponses = Responses<ApiResult<Page<Playlist>>>()

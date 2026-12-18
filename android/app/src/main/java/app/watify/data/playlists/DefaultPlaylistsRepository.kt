@@ -1,6 +1,9 @@
 package app.watify.data.playlists
 
-import androidx.compose.foundation.lazy.items
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import app.watify.api.apis.PlaylistsApi
 import app.watify.api.models.AddTrack
 import app.watify.api.models.PagePlaylist
@@ -24,6 +27,12 @@ class DefaultPlaylistsRepository(
     private val api: PlaylistsApi,
     private val names: UserNames,
 ) : PlaylistsRepository {
+    // One waiting signal is enough: whoever collects reads the whole list again.
+    private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override val changes: Flow<Unit> = _changes.asSharedFlow()
+
+    private fun <T> ApiResult<T>.alsoChanged(): ApiResult<T> = also { if (it is ApiResult.Success) _changes.tryEmit(Unit) }
+
     override suspend fun mine(limit: Int, cursor: String?): ApiResult<Page<Playlist>> =
         apiCall { api.listMyPlaylists(cursor = cursor, limit = limit) }.map { it.toDomain() }
 
@@ -55,15 +64,16 @@ class DefaultPlaylistsRepository(
     override suspend fun create(title: String, visibility: PlaylistVisibility): ApiResult<Playlist> =
         apiCall { api.createPlaylist(PlaylistCreate(title = title, visibility = visibility.toApi())) }
             .map { it.toDomain() }
+            .alsoChanged()
 
     override suspend fun update(id: String, title: String?, visibility: PlaylistVisibility?): ApiResult<Playlist> =
         withUuid(id) { uuid ->
             apiCall { api.updatePlaylist(uuid, PlaylistUpdate(title = title, visibility = visibility?.toApi())) }
                 .map { it.toDomain() }
-        }
+        }.alsoChanged()
 
     override suspend fun delete(id: String): ApiResult<Unit> =
-        withUuid(id) { uuid -> apiCall { api.deletePlaylist(uuid) } }
+        withUuid(id) { uuid -> apiCall { api.deletePlaylist(uuid) } }.alsoChanged()
 
     override suspend fun addTrack(id: String, trackId: String): ApiResult<Int> = withUuid(id) { uuid ->
         withUuid(trackId) { track -> apiCall { api.addPlaylistTrack(uuid, AddTrack(track)) }.map { it.position } }

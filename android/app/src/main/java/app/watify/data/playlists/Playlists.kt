@@ -3,6 +3,7 @@ package app.watify.data.playlists
 import app.watify.core.ApiResult
 import app.watify.data.Page
 import app.watify.data.tracks.Track
+import kotlinx.coroutines.flow.Flow
 
 /** Who may open a playlist (D-087). [Unlisted] opens for anyone with its link and is listed nowhere. */
 enum class PlaylistVisibility { Public, Unlisted, Private }
@@ -25,6 +26,9 @@ data class Playlist(
 data class PlaylistEntry(val position: Int, val track: Track)
 
 interface PlaylistsRepository {
+    /** Says that one of the user's own playlists was made, changed or deleted in this app. */
+    val changes: Flow<Unit>
+
     suspend fun mine(limit: Int = 20, cursor: String? = null): ApiResult<Page<Playlist>>
     suspend fun ofUser(userId: String, limit: Int = 20, cursor: String? = null): ApiResult<Page<Playlist>>
     suspend fun get(id: String): ApiResult<Playlist>

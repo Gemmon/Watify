@@ -7,9 +7,11 @@ import app.watify.core.error.ErrorTranslator
 import app.watify.data.Page
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.SessionState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -24,6 +26,8 @@ class OwnListViewModel<T>(
     private val account: AccountRepository,
     translator: ErrorTranslator,
     key: (T) -> Any,
+    /** Every value reads the list again. */
+    changes: Flow<Unit> = emptyFlow(),
     fetch: suspend (cursor: String?) -> ApiResult<Page<T>>,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(OwnListUiState<T>())
@@ -39,6 +43,7 @@ class OwnListViewModel<T>(
 
     init {
         viewModelScope.launch { account.session.collect(::onSession) }
+        viewModelScope.launch { changes.collect { ifSignedIn { pager.reload() } } }
     }
 
     fun refresh() = ifSignedIn { pager.refresh() }

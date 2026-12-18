@@ -51,6 +51,9 @@ class Pager<T>(
         loadFirst(refreshing = true)
     }
 
+    /** Like [refresh], but drops an answer still on its way: it may be older than the change. */
+    fun reload() = loadFirst(refreshing = _state.value.items.isNotEmpty())
+
     fun retry() {
         if (busy()) return
         loadFirst(refreshing = false)
