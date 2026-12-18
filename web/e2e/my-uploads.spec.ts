@@ -35,8 +35,10 @@ test('publish from My uploads after leaving the upload form', async ({ page }) =
       .getByRole('link', { name: 'Browse' })
       .click()
     await expect(page).toHaveURL(/\/browse$/)
-    const indicator = page.getByRole('complementary', { name: 'Track upload' })
-    await indicator.getByRole('link', { name: 'My uploads' }).click()
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'My uploads' })
+      .click()
     await expect(page.getByRole('heading', { name: 'My uploads' })).toBeVisible()
     await expect(
       page.getByRole('listitem').filter({ hasText: title }).getByText('Sending audio…'),

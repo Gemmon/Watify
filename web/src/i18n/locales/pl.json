@@ -831,19 +831,16 @@
     "yourUpload": "Twój przesłany utwór"
   },
   "uploadIndicator": {
-    "filesLeft_few": "Pozostały {{number}} pliki",
-    "filesLeft_many": "Pozostało {{number}} plików",
-    "filesLeft_one": "Pozostał {{number}} plik",
-    "filesLeft_other": "Pozostało {{number}} pliku",
-    "myUploads": "Moje przesłane utwory",
-    "percentage": "Przesyłanie, {{value}} procent",
-    "savingUploadDetails": "Zapisywanie szczegółów…",
-    "trackUpload": "Przesyłanie utworu",
+    "filesTurnedDown_few": "Odrzucono {{number}} pliki",
+    "filesTurnedDown_many": "Odrzucono {{number}} plików",
+    "filesTurnedDown_one": "Plik został odrzucony",
+    "filesTurnedDown_other": "Odrzucono {{number}} pliku",
     "uploadNeedsAttention": "Przesyłanie wymaga uwagi",
-    "uploadProgress": "Przesyłanie: {{value}} z {{value2}}, {{value3}} %",
-    "uploadProgress2": "Postęp przesyłania",
-    "uploadSentViewTrackStatus": "Plik wysłany. Sprawdź stan utworu.",
-    "viewUploadStatus": "Sprawdź stan przesyłania"
+    "uploadStarted": "Rozpoczęto przesyłanie",
+    "uploadsSent_few": "Wysłano {{number}} pliki",
+    "uploadsSent_many": "Wysłano {{number}} plików",
+    "uploadsSent_one": "Plik wysłany",
+    "uploadsSent_other": "Wysłano {{number}} pliku"
   },
   "uploads": {
     "activeTransfers": "Trwające przesyłanie",

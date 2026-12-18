@@ -12,7 +12,6 @@ import { Player } from '../player/Player'
 import { StageLights } from '../player/StageLights'
 import { Sentry } from '../sentry'
 import { abandonUnsubmitted, monitorUploads } from '../upload/manager'
-import { UploadIndicator } from '../upload/UploadIndicator'
 
 export const Route = createRootRoute({
   // The silent refresh on load (D-022): every route waits for it once, so a signed-in
@@ -94,7 +93,6 @@ function RootLayout() {
         <Footer />
         {/* The persistent audio player (plan.md § 11): in the layout, so it outlives navigation. */}
         <div className="sticky bottom-0 z-20">
-          <UploadIndicator />
           <Player />
         </div>
       </div>

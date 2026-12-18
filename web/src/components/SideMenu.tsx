@@ -7,6 +7,7 @@ import { cn } from '../lib/utils'
 import { SidebarPlaylists } from '../playlists/SidebarPlaylists'
 import { stopPlayback } from '../player/controller'
 import { currentTrack, usePlayer } from '../player/store'
+import { announcement, useUploadSignal } from '../upload/upload-signal'
 import { Avatar } from './Avatar'
 import { Cover } from './Cover'
 import { Icon, type IconName } from './icons'
@@ -17,21 +18,30 @@ const ITEM =
 const ACTIVE =
   'data-[status=active]:bg-foreground data-[status=active]:text-background dark:data-[status=active]:bg-muted dark:data-[status=active]:text-foreground'
 const GROUP = 'space-y-1 border-t border-border pt-4'
+/**
+ * A light ring for a while after the uploads change (D-095). A box shadow: it does not move
+ * anything. It fades in and out, unless the system asks for less motion.
+ */
+const SIGNAL_RING = 'ring-2 ring-primary/40'
+const SIGNAL_FADE =
+  'motion-safe:transition-[color,background-color,box-shadow] motion-safe:duration-500 motion-reduce:transition-none'
 
 function MenuLink({
   to,
   icon,
   children,
+  className,
 }: {
   to: LinkProps['to']
   icon: IconName
   children: string
+  className?: string
 }) {
   return (
     <Link
       to={to}
       activeOptions={{ exact: to === '/', includeSearch: false }}
-      className={cn(ITEM, ACTIVE)}
+      className={cn(ITEM, ACTIVE, className)}
     >
       <Icon name={icon} className="group-data-[status=active]:text-action" />
       {children}
@@ -75,6 +85,8 @@ export function SideMenu() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const signedIn = useSignedIn()
+  const uploadSignal = useUploadSignal()
+  const ringed = signedIn && uploadSignal !== null
 
   // Following a link closes the phone menu; on wider screens `open` has no effect.
   function closeAfterLink(event: MouseEvent) {
@@ -96,10 +108,19 @@ export function SideMenu() {
           onClick={() => {
             setOpen((now) => !now)
           }}
-          className="-mr-2 rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+          className={cn(
+            '-mr-2 rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden',
+            SIGNAL_FADE,
+            // With the menu closed on a phone, the hint is on the button that opens it.
+            ringed && !open && SIGNAL_RING,
+          )}
         >
           <Icon name={open ? 'close' : 'menu'} className="size-6" />
         </button>
+      </div>
+      {/* The ring is not seen by a screen reader: the same change, in words (D-095). */}
+      <div role="status" className="sr-only">
+        {ringed && announcement(uploadSignal)}
       </div>
       <div
         id="side-menu"
@@ -122,7 +143,11 @@ export function SideMenu() {
           </div>
           {signedIn && (
             <div className={GROUP}>
-              <MenuLink to="/upload" icon="upload">
+              <MenuLink
+                to="/upload"
+                icon="upload"
+                className={cn(SIGNAL_FADE, ringed && SIGNAL_RING)}
+              >
                 {t('common.upload')}
               </MenuLink>
               <MenuLink to="/library" icon="library">
