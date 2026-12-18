@@ -572,6 +572,9 @@ jobs:
         run: sh scripts/check-literals.sh
       - name: The version-from-tag script passes its tests
         run: bash scripts/test-version-from-tag.sh
+      - name: The release checks pass their tests
+        # android/scripts/release.py, which android-release.yml runs on a tag (D-096).
+        run: python3 scripts/test_release.py
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: The generated client matches backend/openapi.json
         run: |
