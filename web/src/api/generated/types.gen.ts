@@ -210,6 +210,72 @@ export type AdminUserDetail = {
 export type AnalysisStatus = 'pending' | 'done' | 'failed';
 
 /**
+ * AndroidRelease
+ *
+ * The latest Android release and a link to download it.
+ */
+export type AndroidRelease = {
+    /**
+     * Download Expires At
+     *
+     * When `download_url` stops working
+     */
+    download_expires_at: string;
+    /**
+     * Download Url
+     *
+     * Presigned GET URL of the APK; a credential, do not store or share it
+     */
+    download_url: string;
+    /**
+     * Min Sdk
+     *
+     * The oldest Android API level it installs on
+     */
+    min_sdk: number;
+    /**
+     * Notes
+     *
+     * Release notes in English; may be empty
+     */
+    notes: string;
+    /**
+     * Released At
+     */
+    released_at: string;
+    /**
+     * Sha256
+     *
+     * SHA-256 of the APK, lowercase hex
+     */
+    sha256: string;
+    /**
+     * Signing Cert Sha256
+     *
+     * SHA-256 fingerprint of the signing certificate, colon-separated hex
+     */
+    signing_cert_sha256: string;
+    /**
+     * Size Bytes
+     *
+     * Size of the APK
+     */
+    size_bytes: number;
+    /**
+     * Version Code
+     *
+     * Compare with the installed app's versionCode
+     */
+    version_code: number;
+    /**
+     * Version Name
+     *
+     * As shown to people, for example 1.2.3
+     */
+    version_name: string;
+};
+
+/**
  * AvatarRequest
  */
 export type AvatarRequest = {
@@ -3238,6 +3304,63 @@ export type SetAdminUserRoleResponses = {
 };
 
 export type SetAdminUserRoleResponse = SetAdminUserRoleResponses[keyof SetAdminUserRoleResponses];
+
+export type GetAndroidReleaseData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/app/android';
+};
+
+export type GetAndroidReleaseErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type GetAndroidReleaseError = GetAndroidReleaseErrors[keyof GetAndroidReleaseErrors];
+
+export type GetAndroidReleaseResponses = {
+    /**
+     * Successful Response
+     */
+    200: AndroidRelease;
+};
+
+export type GetAndroidReleaseResponse = GetAndroidReleaseResponses[keyof GetAndroidReleaseResponses];
+
+export type DownloadAndroidApkData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/app/android/apk';
+};
+
+export type DownloadAndroidApkErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type DownloadAndroidApkError = DownloadAndroidApkErrors[keyof DownloadAndroidApkErrors];
 
 export type ConfirmEmailChangeData = {
     body: EmailTokenRequest;

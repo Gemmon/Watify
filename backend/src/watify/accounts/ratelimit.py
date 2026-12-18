@@ -55,6 +55,9 @@ EXPORT_PER_USER = Limit("export-user", 5, 3600)
 # Links for parts (D-076): each call asks storage what has arrived. An upload needs one call
 # per 15 minutes and one per retry, so this leaves room for a day's 20 uploads at once.
 UPLOAD_PARTS_PER_USER = Limit("upload-parts-user", 120, 900)
+# The latest Android release and its download (D-096), both public: the /download page asks
+# once per visit and the app at most once a day, so a household stays far below this.
+ANDROID_RELEASE_PER_IP = Limit("android-release-ip", 60, 3600)
 
 
 class RateLimiter:

@@ -60,6 +60,10 @@ found: curl at /usr/bin/curl
 - `.github/scripts/test-decide.sh` stops in Git Bash on Windows at its case with a newline in a file name (`fatal: pathspec 'web/src/line`); under WSL (`wsl.exe bash .github/scripts/test-decide.sh`) all 198 checks pass · source: .github/scripts/test-decide.sh:230 · how: ran
 - A release APK built without the four `ANDROID_RELEASE_*` variables is `app/build/outputs/apk/release/app-release-unsigned.apk`, which `apksigner verify` rejects (`DOES NOT VERIFY`, missing `META-INF/MANIFEST.MF`) · source: android/app/build.gradle.kts:signingConfigs · how: ran
 - On 2026-12-18 in a worktree of this Windows machine the same 12 DataStore and Uploads tests as on aa02f9e failed in three runs out of three, also with the base branch's `build.gradle.kts` (`--tests '*DataStore*' --tests '*UploadsTest'`: 40 tests, 12 failed), so here they can fail every time, not only now and then · source: android/app/src/test/java/app/watify/player/queue/DataStorePlayerStateStoreTest.kt:91 · how: ran
+- On this Windows machine there is no `uv` and no Python 3.14 (`py -0` lists 3.13, 3.12, 3.11; WSL has 3.10); Python 3.13 has FastAPI 0.115.12 and pydantic 2.11.4 but no boto3, so the backend's pytest, ruff, pyright and `export_openapi` cannot run here, and A3's `openapi.json` entries were rendered with that FastAPI from the router's own decorators and merged into it with a script; only CI's `export_openapi --check` proves them · source: backend/pyproject.toml:6 · how: ran
+- A git worktree has no `android/local.properties` (git-ignored), so Gradle stops with `SDK location not found` until the main checkout's file is copied in · source: android/.gitignore:3 · how: ran
+- On Windows `./gradlew.bat :api:generateApiClient` rewrites `models/Problem.kt` and `infrastructure/Serializer.kt` with CRLF line ends only (`git diff` shows no change), so `git checkout --` on those two leaves just the real changes · source: android/api/build.gradle.kts:79 · how: ran
+- `ListenSendingTest` "finish sends what is waiting" failed once in a full run on Windows with `NoSuchElementException` at its line 185 and passed when run alone right after, next to the 12 known DataStore and Uploads failures · source: android/app/src/test/java/app/watify/data/listens/ListenSendingTest.kt:185 · how: ran
 
 ## Receipts
 
@@ -235,4 +239,41 @@ BUILD FAILED in 7s
 ```
 40 tests completed, 12 failed
 BUILD FAILED in 7s
+```
+
+command: py -0; python -c "import fastapi, pydantic; print(fastapi.__version__, pydantic.__version__)"; python -c "import boto3, structlog, sqlalchemy; print('ok')" 2>&1 | tail -1
+```
+ -V:3.13 *        Python 3.13 (64-bit)
+ -V:3.12          Python 3.12 (64-bit)
+ -V:3.11          Python 3.11 (64-bit)
+```
+```
+0.115.12 2.11.4
+ModuleNotFoundError: No module named 'boto3'
+```
+
+command: ./gradlew.bat --continue :api:compileKotlin :app:testDebugUnitTest :app:lintDebug (in a worktree without local.properties, excerpt)
+```
+> SDK location not found. Define a valid SDK location with an ANDROID_HOME environment variable or by setting the sdk.dir path in your project's local properties file at 'C:\Users\Gekko\Documents\GitHub\Watify\.claude\worktrees\agent-aa0cbdcaefe027030\android\local.properties'.
+```
+
+command: ./gradlew.bat :api:generateApiClient; git status --short .; git diff --stat . (in android/, excerpt)
+```
+ M api/src/main/kotlin/app/watify/api/infrastructure/Serializer.kt
+ M api/src/main/kotlin/app/watify/api/models/Problem.kt
+?? api/src/main/kotlin/app/watify/api/apis/AppApi.kt
+?? api/src/main/kotlin/app/watify/api/models/AndroidRelease.kt
+warning: in the working copy of 'android/api/src/main/kotlin/app/watify/api/infrastructure/Serializer.kt', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'android/api/src/main/kotlin/app/watify/api/models/Problem.kt', CRLF will be replaced by LF the next time Git touches it
+```
+
+command: ./gradlew.bat --continue :api:compileKotlin :app:testDebugUnitTest :app:lintDebug (A3 branch, excerpt) and ./gradlew.bat :app:testDebugUnitTest --tests '*ListenSendingTest'
+```
+769 tests completed, 13 failed, 4 skipped
+ListenSendingTest > finish sends what is waiting FAILED
+    java.util.NoSuchElementException at ConcurrentHashMap.java:3476
+        Caused by: java.util.NoSuchElementException at ListenSendingTest.kt:185
+```
+```
+BUILD SUCCESSFUL in 14s
 ```

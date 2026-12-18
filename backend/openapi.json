@@ -356,6 +356,76 @@
         "title": "AnalysisStatus",
         "type": "string"
       },
+      "AndroidRelease": {
+        "description": "The latest Android release and a link to download it.",
+        "properties": {
+          "download_expires_at": {
+            "description": "When `download_url` stops working",
+            "format": "date-time",
+            "title": "Download Expires At",
+            "type": "string"
+          },
+          "download_url": {
+            "description": "Presigned GET URL of the APK; a credential, do not store or share it",
+            "title": "Download Url",
+            "type": "string"
+          },
+          "min_sdk": {
+            "description": "The oldest Android API level it installs on",
+            "title": "Min Sdk",
+            "type": "integer"
+          },
+          "notes": {
+            "description": "Release notes in English; may be empty",
+            "title": "Notes",
+            "type": "string"
+          },
+          "released_at": {
+            "format": "date-time",
+            "title": "Released At",
+            "type": "string"
+          },
+          "sha256": {
+            "description": "SHA-256 of the APK, lowercase hex",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "signing_cert_sha256": {
+            "description": "SHA-256 fingerprint of the signing certificate, colon-separated hex",
+            "title": "Signing Cert Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "description": "Size of the APK",
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "version_code": {
+            "description": "Compare with the installed app's versionCode",
+            "title": "Version Code",
+            "type": "integer"
+          },
+          "version_name": {
+            "description": "As shown to people, for example 1.2.3",
+            "title": "Version Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_code",
+          "version_name",
+          "min_sdk",
+          "size_bytes",
+          "sha256",
+          "signing_cert_sha256",
+          "released_at",
+          "notes",
+          "download_url",
+          "download_expires_at"
+        ],
+        "title": "AndroidRelease",
+        "type": "object"
+      },
       "AvatarRequest": {
         "properties": {
           "content_type": {
@@ -5644,6 +5714,103 @@
         "summary": "Promote or demote an administrator",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/app/android": {
+      "get": {
+        "description": "Public, no account needed. The version, size, SHA-256 and signing certificate fingerprint of the latest APK, with a presigned `download_url` valid for an hour. 404 `no-android-release` before the first release. The release information is cached for a minute; rate-limited per client address.",
+        "operationId": "getAndroidRelease",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AndroidRelease"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "The latest Android release",
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/app/android/apk": {
+      "get": {
+        "description": "Public, no account needed. Redirects (302) to a fresh presigned URL of the latest APK, so this path is a stable link to open in a browser or to share. 404 `no-android-release` before the first release; rate-limited per client address.",
+        "operationId": "downloadAndroidApk",
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Download the latest Android APK",
+        "tags": [
+          "app"
         ]
       }
     },
