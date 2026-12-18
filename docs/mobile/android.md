@@ -211,7 +211,7 @@ CI: job `android` in `ci.yml` checks the generated client, then lint, unit tests
 
 ## Release flow
 
-Since D-096 an Android release is a tag, and the app is downloaded from Watify's website. The runbook is `docs/operations/android-release.md` (how to release, a failed run, rolling forward, a lost or leaked key); the plan is [Android app from the website](../plan/next/android-website-distribution.md).
+Since D-096 an Android release is a tag, and the app is downloaded from Watify's website. The runbook is [docs/operations/android-release.md](../operations/android-release.md) (how to release, a failed run, rolling forward, a lost or leaked key); the plan is [Android app from the website](../plan/next/android-website-distribution.md).
 
 ```mermaid
 flowchart LR

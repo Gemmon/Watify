@@ -69,6 +69,11 @@ found: curl at /usr/bin/curl
 - Writing a repo file with Python's default text mode on Windows gives it CRLF line ends although `.gitattributes` keeps LF (`git diff` warns "CRLF will be replaced by LF"); open with `newline=''` or run `sed -i 's/\r$//'` on the file · source: .gitattributes:3 · how: ran
 - On Windows a test that writes twice to one DataStore file (`saveAnswer`, then `saveLater`) reads back only the first write after a reopen, without a thrown error, because the store swallows the `IOException` ("File rename failed") as its siblings do; `DataStoreUpdateStoreTest` writes once per file so it passes here · source: android/app/src/test/java/app/watify/data/update/DataStoreUpdateStoreTest.kt:42 · how: ran
 
+- Windows Python 3.13, 3.12 and 3.11 have no PyYAML; `C:/Users/Gekko/anaconda3/python.exe` (6.0.1) and WSL's `python3` (5.4.1) parse workflow files without installing anything · source: .pre-commit-config.yaml:18 · how: ran
+- WSL git cannot read a Claude worktree here (its `.git` file holds a Windows path); `GIT_DIR=/mnt/c/Users/Gekko/Documents/GitHub/Watify/.git/worktrees/<name>` makes it work · source: .git/worktrees/ · how: ran
+- `backend/src/watify/app_release.py` uses the Python 3.14 form `except IndexError, OSError:`, so the local Python 3.13 cannot import it; check its `Manifest` in CI or with uv's 3.14 · source: backend/src/watify/app_release.py:145 · how: ran
+- `ci.yml` runs on branch pushes only, so an `android-v*` tag starts no CI run; `android-release.yml` checks `ci-gate` of the tagged commit instead · source: .github/workflows/ci.yml:19 · how: read
+
 ## Receipts
 
 command: gh repo view Gemmon/Watify --json nameWithOwner,url
