@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { translate as t } from '../i18n'
 import { formatNumber } from '../lib/format'
 import { useUpload, type TaskView } from './manager'
@@ -19,8 +19,16 @@ export const SIGNAL_MS = 10_000
 const turnedDown = (row: TaskView) => Boolean(row.refusal) || Boolean(row.turnedDown)
 const sent = (row: TaskView) => Boolean(row.closed && row.resultId && !turnedDown(row))
 
-/** What changed between two states of the upload store, the most pressing first. */
-export function uploadChange(before: TaskView[], after: TaskView[]): UploadChange | null {
+/**
+ * What changed between two states of the upload store, the most pressing first. Closed rows stay
+ * in the store until a new upload clears them, so `announced` names the rows already said to be
+ * sent: "sent" counts only the batch that has just finished.
+ */
+export function uploadChange(
+  before: TaskView[],
+  after: TaskView[],
+  announced: ReadonlySet<string> = new Set(),
+): UploadChange | null {
   const previous = new Map(before.map((row) => [row.id, row]))
   // Rows that were open and are closed now. A file refused when picked arrives closed: the form
   // shows that one itself.
@@ -39,7 +47,10 @@ export function uploadChange(before: TaskView[], after: TaskView[]): UploadChang
   if (refusedNow) return { kind: 'turnedDown', count: refusedNow }
   const batchDone = after.every((row) => row.closed || Boolean(row.error) || !row.submitted)
   if (batchDone && closedNow.some(sent)) {
-    return { kind: 'sent', count: after.filter(sent).length }
+    return {
+      kind: 'sent',
+      count: after.filter((row) => sent(row) && !announced.has(row.id)).length,
+    }
   }
   if (after.some((row) => row.sending) && !before.some((row) => row.sending)) {
     return { kind: 'started' }
@@ -70,11 +81,15 @@ export function announcement(change: UploadChange) {
 /** The latest change for {@link SIGNAL_MS}, then null. A new change starts the time again. */
 export function useUploadSignal(): UploadChange | null {
   const [change, setChange] = useState<UploadChange | null>(null)
+  const announced = useRef(new Set<string>())
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const unsubscribe = useUpload.subscribe((state, previous) => {
-      const next = uploadChange(previous.tasks, state.tasks)
+      const next = uploadChange(previous.tasks, state.tasks, announced.current)
       if (!next) return
+      if (next.kind === 'sent') {
+        for (const row of state.tasks) if (sent(row)) announced.current.add(row.id)
+      }
       clearTimeout(timer)
       setChange(next)
       timer = setTimeout(() => {

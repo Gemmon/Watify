@@ -58,6 +58,13 @@ describe('what counts as a change of the uploads', () => {
     expect(uploadChange(one, both)).toEqual({ kind: 'sent', count: 2 })
   })
 
+  it('counts only the batch that has just finished as sent', () => {
+    const earlier = task('a', { closed: true, resultId: 't1' })
+    const before = [earlier, task('b', { sending: true })]
+    const after = [earlier, task('b', { closed: true, resultId: 't2' })]
+    expect(uploadChange(before, after, new Set(['a']))).toEqual({ kind: 'sent', count: 1 })
+  })
+
   it('needs attention on an error', () => {
     expect(
       uploadChange([task('a', { sending: true })], [task('a', { error: new Error('x') })]),
@@ -163,6 +170,40 @@ describe('how long the hint lasts', () => {
     expect(result.current).toEqual({ kind: 'sent', count: 1 })
     wait(2_000)
     expect(result.current).toBeNull()
+  })
+
+  it('does not count an earlier upload again when a later one is sent', () => {
+    useUpload.setState({ tasks: [task('a', { sending: true })] })
+    const { result } = renderHook(() => useUploadSignal())
+    const first = task('a', { closed: true, resultId: 't1' })
+    set([first])
+    expect(result.current).toEqual({ kind: 'sent', count: 1 })
+    wait(SIGNAL_MS)
+    // A second upload, without "new upload" clearing the first result.
+    set([first, task('b')])
+    set([first, task('b', { sending: true })])
+    set([first, task('b', { closed: true, resultId: 't2' })])
+    expect(result.current).toEqual({ kind: 'sent', count: 1 })
+  })
+
+  it('says how many of a batch were sent when the last one of three finishes', () => {
+    useUpload.setState({
+      tasks: [
+        task('a', { sending: true }),
+        task('b', { sending: true }),
+        task('c', { queued: true }),
+      ],
+    })
+    const { result } = renderHook(() => useUploadSignal())
+    const done = (id: string) => task(id, { closed: true, resultId: `t-${id}` })
+    set([done('a'), task('b', { sending: true }), task('c', { sending: true })])
+    expect(result.current).toBeNull()
+    wait(3_000)
+    set([done('a'), done('b'), task('c', { sending: true })])
+    expect(result.current).toBeNull()
+    wait(3_000)
+    set([done('a'), done('b'), done('c')])
+    expect(result.current).toEqual({ kind: 'sent', count: 3 })
   })
 
   it('turns on for each kind of change', () => {
