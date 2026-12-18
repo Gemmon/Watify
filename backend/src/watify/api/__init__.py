@@ -15,6 +15,7 @@ from watify.api.problems import Problem, install_problem_handlers
 from watify.api.routers import (
     admin,
     admin_users,
+    app_release,
     auth,
     browse,
     comments,
@@ -58,6 +59,7 @@ DOMAIN_ROUTERS = (
     admin,
     admin_users,
     internal,
+    app_release,
 )
 
 
@@ -92,6 +94,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.access_tokens = make_signer(settings)
     app.state.rate_limiter = RateLimiter()
     app.state.genres_cache = None  # (expires at, model version, genres); see routers/browse.py
+    app.state.android_release_cache = None  # (expires at, outcome); see routers/app_release.py
     app.state.mail_sender = make_mail_sender(settings)
     # boto3 connects on the first request, so creating the client here needs no network.
     app.state.storage = Storage(settings)

@@ -52,6 +52,27 @@ found: curl at /usr/bin/curl
 - On Windows 11 (native, JDK 24) `gradlew.bat :app:testDebugUnitTest` on clean main aa02f9e ran 732 tests and 12 failed, all with DataStore's `IOException: File rename failed` (DataStorePlaybackSpeedStoreTest 1, DataStoreSettingsStoreTest 1, DataStoreTempoTickStoreTest 1, UploadsTest 6, DataStorePlayerStateStoreTest 3); the same tests pass on Linux CI, and a later full run on this machine (757 tests, branch `hotfix/Android-functionality`) had none of them, so on Windows they fail now and then, not always, and are not regressions · source: android/app/src/test/java/app/watify/player/queue/DataStorePlayerStateStoreTest.kt:91 · how: ran
 - On this Windows machine `corepack pnpm` fails with `Cannot find module ...\corepack\v1\pnpm\12.26.0\bin\pnpm.cjs`; `npx -y pnpm@12.26.0` (the version pinned in `packageManager`) runs install, lint, typecheck and build · source: web/package.json:67 · how: ran
 - Vitest cannot start its workers on the local Node v22.14.0 (`Failed to start forks worker`, `TypeError: Cannot read properties of undefined (reading 'bind')`); `npx -y -p node@22.22.0 node node_modules/vitest/vitest.mjs run` runs all 272 web tests, without installing Node globally · source: web/package.json:67 · how: ran
+- `sh ./verify` check 3 accepts only `accepted` or `superseded by D-###` in the decisions log, so a branch that adds a `proposed` decision (D-096 on `plan/android-website-distribution`) passes 7 of 8 until the owner accepts it · source: verify:90 · how: ran
+- The Android app has no Sentry SDK yet (no `sentry` in `android/` Gradle or Kotlin files), although D-028 plans Sentry for Android · source: android/app/build.gradle.kts:1 · how: ran
+- On Windows (Node 22.14) `keep-check.mjs` always stops with `"KEEP.md" changed. Run this again.`: `lstat` gives `dev` 0 and `fstat` the real volume number for the same file, so its `dev` comparison never matches; the findings were checked by eye · source: .agents/skills/keep/scripts/keep-check.mjs:248 · how: ran
+- With D-096 `accepted` in the log, `sh ./verify` passes all 8 checks on `plan/android-website-distribution`, so the 7-of-8 finding above holds only while D-096 is `proposed` · source: verify:90 · how: ran
+- On this Windows machine the guardrail hook refuses a Bash command that writes a `.p12` keystore, even a throwaway one in the scratchpad, so an agent cannot prove the signed release path here; the human runs the README's keytool lines, or the release workflow proves it · source: android/README.md:Release build · how: ran
+- `.github/scripts/test-decide.sh` stops in Git Bash on Windows at its case with a newline in a file name (`fatal: pathspec 'web/src/line`); under WSL (`wsl.exe bash .github/scripts/test-decide.sh`) all 198 checks pass · source: .github/scripts/test-decide.sh:230 · how: ran
+- A release APK built without the four `ANDROID_RELEASE_*` variables is `app/build/outputs/apk/release/app-release-unsigned.apk`, which `apksigner verify` rejects (`DOES NOT VERIFY`, missing `META-INF/MANIFEST.MF`) · source: android/app/build.gradle.kts:signingConfigs · how: ran
+- On 2026-12-18 in a worktree of this Windows machine the same 12 DataStore and Uploads tests as on aa02f9e failed in three runs out of three, also with the base branch's `build.gradle.kts` (`--tests '*DataStore*' --tests '*UploadsTest'`: 40 tests, 12 failed), so here they can fail every time, not only now and then · source: android/app/src/test/java/app/watify/player/queue/DataStorePlayerStateStoreTest.kt:91 · how: ran
+- On this Windows machine there is no `uv` and no Python 3.14 (`py -0` lists 3.13, 3.12, 3.11; WSL has 3.10); Python 3.13 has FastAPI 0.115.12 and pydantic 2.11.4 but no boto3, so the backend's pytest, ruff, pyright and `export_openapi` cannot run here, and A3's `openapi.json` entries were rendered with that FastAPI from the router's own decorators and merged into it with a script; only CI's `export_openapi --check` proves them · source: backend/pyproject.toml:6 · how: ran
+- A git worktree has no `android/local.properties` (git-ignored), so Gradle stops with `SDK location not found` until the main checkout's file is copied in · source: android/.gitignore:3 · how: ran
+- On Windows `./gradlew.bat :api:generateApiClient` rewrites `models/Problem.kt` and `infrastructure/Serializer.kt` with CRLF line ends only (`git diff` shows no change), so `git checkout --` on those two leaves just the real changes · source: android/api/build.gradle.kts:79 · how: ran
+- `ListenSendingTest` "finish sends what is waiting" failed once in a full run on Windows with `NoSuchElementException` at its line 185 and passed when run alone right after, next to the 12 known DataStore and Uploads failures · source: android/app/src/test/java/app/watify/data/listens/ListenSendingTest.kt:185 · how: ran
+- Playwright's browsers are not installed on this Windows machine (no `%LOCALAPPDATA%\ms-playwright`), so `pnpm test:e2e` cannot run here; the new `web/e2e/android-download.spec.ts` was only type-checked and linted, and CI's web-e2e job is its first run · source: web/playwright.config.ts:1 · how: ran
+- A new file route in `web/src/routes` makes `pnpm lint` fail with `no-unsafe-assignment` on `createFileRoute('/new')` until `vite build` regenerates `src/routeTree.gen.ts`; run `pnpm exec vite build` once after adding a route · source: web/src/routeTree.gen.ts:1 · how: ran
+- Writing a repo file with Python's default text mode on Windows gives it CRLF line ends although `.gitattributes` keeps LF (`git diff` warns "CRLF will be replaced by LF"); open with `newline=''` or run `sed -i 's/\r$//'` on the file · source: .gitattributes:3 · how: ran
+- On Windows a test that writes twice to one DataStore file (`saveAnswer`, then `saveLater`) reads back only the first write after a reopen, without a thrown error, because the store swallows the `IOException` ("File rename failed") as its siblings do; `DataStoreUpdateStoreTest` writes once per file so it passes here · source: android/app/src/test/java/app/watify/data/update/DataStoreUpdateStoreTest.kt:42 · how: ran
+
+- Windows Python 3.13, 3.12 and 3.11 have no PyYAML; `C:/Users/Gekko/anaconda3/python.exe` (6.0.1) and WSL's `python3` (5.4.1) parse workflow files without installing anything · source: .pre-commit-config.yaml:18 · how: ran
+- WSL git cannot read a Claude worktree here (its `.git` file holds a Windows path); `GIT_DIR=/mnt/c/Users/Gekko/Documents/GitHub/Watify/.git/worktrees/<name>` makes it work · source: .git/worktrees/ · how: ran
+- `backend/src/watify/app_release.py` uses the Python 3.14 form `except IndexError, OSError:`, so the local Python 3.13 cannot import it; check its `Manifest` in CI or with uv's 3.14 · source: backend/src/watify/app_release.py:145 · how: ran
+- `ci.yml` runs on branch pushes only, so an `android-v*` tag starts no CI run; `android-release.yml` checks `ci-gate` of the tagged commit instead · source: .github/workflows/ci.yml:19 · how: read
 
 ## Receipts
 
@@ -175,4 +196,93 @@ command: npx -y -p node@22.22.0 node node_modules/vitest/vitest.mjs run (in web/
 ```
  Test Files  50 passed (50)
       Tests  272 passed (272)
+```
+
+command: sh ./verify (on plan/android-website-distribution with D-096 proposed, excerpt, lines copied as printed)
+```
+FAIL 3 decisions log rows have reasons, none pending, each links an ADR with Decision + Reason
+  - D-096: status "proposed" is not accepted or "superseded by D-###"
+```
+
+command: grep -n "Sentry" android -r --include=*.kts --include=*.toml --include=*.kt -l | head -2
+```
+```
+
+command: node -e "...lstatSync('KEEP.md',{bigint:true}) ... fstatSync(fd,{bigint:true}); console.log(s.ino,f.ino,s.dev,f.dev,s.nlink,f.nlink)"
+```
+1688849861929761n 1688849861929761n 0n 3836263179n 1n 1n
+```
+
+command: sh ./verify (on plan/android-website-distribution with D-096 accepted, excerpt, lines copied as printed)
+```
+PASS 3 decisions log rows have reasons, none pending, each links an ADR with Decision + Reason
+PASS 7 every relative Markdown link resolves
+verify: PASS (all 8 checks)
+```
+
+from: the Bash tool, keytool -genkeypair of a throwaway keystore into the scratchpad (the hook's answer)
+```
+PreToolUse:Bash hook error: [powershell -NoProfile -ExecutionPolicy Bypass -File "C:/Users/Gekko/.claude/hooks/guard.ps1"]: Blocked by guardrail (~/.claude/hooks/guard.ps1): secret file 'watify-test.p12'. This area is off-limits on this machine. Do not try another way around it. Tell the user what you needed and why.
+```
+
+command: bash .github/scripts/test-decide.sh (Git Bash on Windows, last lines) and wsl.exe bash -c '... bash .github/scripts/test-decide.sh 2>&1 | tail -3; ...'
+```
+fatal: pathspec 'web/src/line
+break.ts' did not match any files
+```
+```
+198 checks passed, 0 failed
+```
+
+command: apksigner verify app/build/outputs/apk/release/app-release-unsigned.apk (WARNING lines left out)
+```
+DOES NOT VERIFY
+ERROR: Missing META-INF/MANIFEST.MF
+```
+
+command: ./gradlew.bat :app:testDebugUnitTest --rerun --tests '*DataStore*' --tests '*UploadsTest' (with the A2 build file, then with the base branch's; grep of the summary lines)
+```
+40 tests completed, 12 failed
+BUILD FAILED in 7s
+```
+```
+40 tests completed, 12 failed
+BUILD FAILED in 7s
+```
+
+command: py -0; python -c "import fastapi, pydantic; print(fastapi.__version__, pydantic.__version__)"; python -c "import boto3, structlog, sqlalchemy; print('ok')" 2>&1 | tail -1
+```
+ -V:3.13 *        Python 3.13 (64-bit)
+ -V:3.12          Python 3.12 (64-bit)
+ -V:3.11          Python 3.11 (64-bit)
+```
+```
+0.115.12 2.11.4
+ModuleNotFoundError: No module named 'boto3'
+```
+
+command: ./gradlew.bat --continue :api:compileKotlin :app:testDebugUnitTest :app:lintDebug (in a worktree without local.properties, excerpt)
+```
+> SDK location not found. Define a valid SDK location with an ANDROID_HOME environment variable or by setting the sdk.dir path in your project's local properties file at 'C:\Users\Gekko\Documents\GitHub\Watify\.claude\worktrees\agent-aa0cbdcaefe027030\android\local.properties'.
+```
+
+command: ./gradlew.bat :api:generateApiClient; git status --short .; git diff --stat . (in android/, excerpt)
+```
+ M api/src/main/kotlin/app/watify/api/infrastructure/Serializer.kt
+ M api/src/main/kotlin/app/watify/api/models/Problem.kt
+?? api/src/main/kotlin/app/watify/api/apis/AppApi.kt
+?? api/src/main/kotlin/app/watify/api/models/AndroidRelease.kt
+warning: in the working copy of 'android/api/src/main/kotlin/app/watify/api/infrastructure/Serializer.kt', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'android/api/src/main/kotlin/app/watify/api/models/Problem.kt', CRLF will be replaced by LF the next time Git touches it
+```
+
+command: ./gradlew.bat --continue :api:compileKotlin :app:testDebugUnitTest :app:lintDebug (A3 branch, excerpt) and ./gradlew.bat :app:testDebugUnitTest --tests '*ListenSendingTest'
+```
+769 tests completed, 13 failed, 4 skipped
+ListenSendingTest > finish sends what is waiting FAILED
+    java.util.NoSuchElementException at ConcurrentHashMap.java:3476
+        Caused by: java.util.NoSuchElementException at ListenSendingTest.kt:185
+```
+```
+BUILD SUCCESSFUL in 14s
 ```

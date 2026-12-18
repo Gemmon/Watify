@@ -6,7 +6,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 
 ## S. Session
 
-- S1. Every API request carries `X-Client: android`. A request to `/auth/*` never carries `Authorization`; any other request carries `Authorization: Bearer <access>` when there is a session.
+- S1. Every API request carries `X-Client: android` and `X-Client-Version: <versionCode>`, the app's own `BuildConfig.VERSION_CODE` (so the API logs show which versions are still in use, D-096). A request to `/auth/*` never carries `Authorization`; any other request carries `Authorization: Bearer <access>` when there is a session.
 - S2. Both tokens and the last known user are stored together, encrypted with the Keystore key. If they cannot be decrypted they are removed and the user is a guest.
 - S3. A 401 on a request that carried an access token starts a refresh with `POST /auth/refresh` (`refresh_token` in the JSON body), then the request is repeated once with the new access token. This includes reads that guests may make: an expired token answers 401 there too.
 - S4. At most one refresh runs at a time. A request whose 401 belongs to an access token that has since been replaced is repeated with the current one, without another refresh. Ten parallel 401s make exactly one refresh.
@@ -46,7 +46,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 
 ## P. Playback
 
-- P1. The stream URL comes from `GET /tracks/{id}/stream`. The storage client sends no `Authorization` and no `X-Client`.
+- P1. The stream URL comes from `GET /tracks/{id}/stream`. The storage client sends no `Authorization`, no `X-Client` and no `X-Client-Version`.
 - P2. 403, 404, 409 and 422 for the stream skip the track as unavailable. Any other failure stops with a message.
 - P3. A playback error on a loaded track asks for a fresh URL once per 10 seconds and resumes at the same position.
 - P4. Played bytes are cached under the track id, at most 256 MB, least recently used first out.
@@ -104,3 +104,14 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - M2. A guest who starts something that needs an account goes to the login screen and returns to the same place.
 - M3. Interface text comes from string resources in English, Polish, French, German and Spanish (S15, D-091) and is never written in code; `android/scripts/check-literals.sh` checks it. Genre and style names stay English, and so do the terms of use, the privacy policy and the copyright and takedown policy.
 - M4. For a signed-in user the menu lists their 8 newest playlists from `GET /me/playlists`, in the order of the API, without those a moderator removed, and "All playlists (N)" when there are more; N counts at most the first 100. They are read after signing in, after a playlist is created, changed or deleted in the app, and when the menu opens. The first load shows nothing, a refresh keeps the old list, an error with no older list shows "Try again", and without playlists the section is not there (D-089).
+
+## V. Version and updates
+
+The app is installed from the website, not from a store (D-096), so it asks the API whether a newer release exists. Download goes through the phone's browser.
+
+- V1. At start and when the app comes to the foreground, if the last check was more than 24 hours ago, the app reads `GET /app/android`. A debug build never checks by itself.
+- V2. The check is silent: no network, a 429 or any other failure shows nothing. A 404 `no-android-release` is an answer (no release yet): nothing to offer. The time of the last answer is stored in DataStore (`update_last_check`); a failed try is not stored, the same process does not try again before 24 hours, never in a loop, and the next start tries again.
+- V3. When `version_code` is greater than the app's own `BuildConfig.VERSION_CODE` and the phone's SDK is at least `min_sdk`, the app shows a dialog "Update available", with the version name, the notes and two buttons, "Download" and "Later". It never blocks the app: back and "Later" close it.
+- V4. "Download" opens `/api/app/android/apk` on the web's address (`BuildConfig.WEB_BASE_URL`) in the phone's browser, which downloads and installs it as the first time. The app asks for no install permission of its own, and never calls that path through its own HTTP client (the 302 would be followed and the APK downloaded in the app). The `download_url` of the answer is not used or stored.
+- V5. "Later" stores that version code and the time (`update_later_code`, `update_later_at`); the dialog does not come back for that version for 7 days, and comes back at once for a newer one. Back closes the dialog without storing anything, and the next check is 24 hours away anyway (V1).
+- V6. Settings, signed in or not, shows the app's version (name and code) and "Check for updates", which checks at once, regardless of V1's 24 hours, V5's 7 days and a debug build. Its states: checking, "Watify is up to date" (also when there is no release yet), "Version X is available" with a "Download" button (V4) and the dialog of V3, and "Couldn't check for updates". Unlike V2, a failure is shown here, because the user asked.

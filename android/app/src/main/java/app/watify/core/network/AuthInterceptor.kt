@@ -7,10 +7,17 @@ import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 
-/** Marks every request as coming from the Android app, so refresh tokens travel in JSON (D-022). */
-object ClientHeaderInterceptor : Interceptor {
-    override fun intercept(chain: Interceptor.Chain): Response =
-        chain.proceed(chain.request().newBuilder().header("X-Client", "android").build())
+/**
+ * Marks every request as coming from the Android app, so refresh tokens travel in JSON (D-022), and
+ * says which version it is, so the API logs show which versions are still in use (S1).
+ */
+class ClientHeaderInterceptor(private val versionCode: Int) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response = chain.proceed(
+        chain.request().newBuilder()
+            .header("X-Client", "android")
+            .header("X-Client-Version", versionCode.toString())
+            .build(),
+    )
 }
 
 /**

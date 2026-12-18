@@ -119,6 +119,12 @@
     <string name="likes_like">Like</string>
     <string name="likes_log_in_to_see_the">Log in to see the tracks you like.</string>
     <string name="likes_unlike">Unlike</string>
+    <string name="settings_app_version">Version %1$s (%2$d)</string>
+    <string name="settings_check_for_updates">Check for updates</string>
+    <string name="settings_checking_for_updates">Checking for updates…</string>
+    <string name="settings_up_to_date">Watify is up to date</string>
+    <string name="settings_update_available">Version %1$s is available</string>
+    <string name="settings_update_check_failed">Couldn’t check for updates. Try again later.</string>
     <string name="track_counts_once_a_day">Counted once a day</string>
     <string name="track_counts_summary">%1$s · %2$s</string>
     <string name="track_counts_description">%1$s, %2$s</string>
@@ -357,6 +363,11 @@
     <string name="track_undo_corrections">Undo corrections</string>
     <string name="track_working_out_the_genre_and">Working out the genre and tempo…</string>
     <string name="track_your_track">Your track</string>
+    <string name="update_available_message">Watify %1$s is available. You have %2$s.</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+    <string name="update_whats_new">What’s new</string>
     <string name="upload_audio_file">Audio file</string>
     <string name="upload_cancel_upload">Cancel upload</string>
     <string name="upload_choose_audio">Choose audio</string>

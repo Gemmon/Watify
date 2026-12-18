@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.watify",
+      "sha256_cert_fingerprints": [
+        "6C:60:F5:C2:74:00:B1:8C:67:E2:99:28:31:BE:C0:05:47:79:FA:FE:16:C5:1B:CB:31:EC:38:0A:47:BD:BD:6F"
+      ]
+    }
+  }
+]

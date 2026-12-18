@@ -77,7 +77,7 @@ How well Watify must work: performance, availability on the free tier, security,
 | ID | Requirement | Priority | Acceptance criteria | Source |
 |---|---|---|---|---|
 | NFR-033 | The web app works in current Chrome, Firefox and Safari, including the refresh cookie and playback with seeking. | Must | The spike confirms the cookie in all three (#3, item 6) and Playwright projects for Chromium, Firefox and WebKit log in, play and seek a fixture stream. | D-018, D-023, #3, #31 |
-| NFR-034 | Android supports minSdk 26 and the target SDK Google Play requires at release time. | Must | The app's Gradle config sets `minSdk = 26` and the release AAB is accepted by the Play internal testing track. | D-025, #35, #48 |
+| NFR-034 | Android supports minSdk 26 and the newest stable target SDK at release time. | Must | The app's Gradle config sets `minSdk = 26` and the signed release APK installs from `/download` on a phone with Android 8.0. | D-025, D-096, #35, #48 |
 
 ## Maintainability
 
@@ -115,9 +115,9 @@ How well Watify must work: performance, availability on the free tier, security,
 
 | ID | Requirement | Priority | Acceptance criteria | Source |
 |---|---|---|---|---|
-| NFR-047 | Google Play UGC rules are met: terms accepted before posting, in-app report and block, and a staffed moderation queue. | Must | The #53 launch checklist is ticked, including a named moderator and a stated response time. | D-009, D-029, #26, #53 |
-| NFR-048 | Account deletion is available in the app and through a public web URL, and that URL is entered in Play Console. | Must | The owner confirms in #39 that the account-deletion URL from #34 is set in Play Console and the in-app path works on the internal-testing build. | D-029, #34, #39 |
-| NFR-049 | The playback foreground service is declared correctly and the Data safety form is complete. | Must | The manifest declares `foregroundServiceType="mediaPlayback"` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, and the owner confirms the Play Console foreground-service declaration and Data safety form in #39. | D-025, #36, #39 |
+| NFR-047 | Google Play's UGC rules, which Watify keeps as its own, are met: terms accepted before posting, in-app report and block, and a staffed moderation queue. | Must | The #53 launch checklist is ticked, including a named moderator and a stated response time. | D-009, D-029, #26, #53 |
+| NFR-048 | Account deletion is available in the app and through a public web URL, and that URL is linked from the app and the web. | Must | The account-deletion URL from #34 is linked from the app and the web, and the in-app path works on the build installed from `/download`. | D-029, D-096, #34 |
+| NFR-049 | The playback foreground service is declared correctly. | Must | The manifest declares `foregroundServiceType="mediaPlayback"` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. (The Play Console declaration and Data safety form went with Play, D-096.) | D-025, D-096, #36 |
 
 ## Derived values
 

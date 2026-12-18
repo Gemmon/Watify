@@ -14,6 +14,7 @@ import { Route as AccountDeletionRouteImport } from './routes/account-deletion'
 import { Route as BrowseRouteImport } from './routes/browse'
 import { Route as CheckEmailRouteImport } from './routes/check-email'
 import { Route as ConfirmEmailChangeRouteImport } from './routes/confirm-email-change'
+import { Route as DownloadRouteImport } from './routes/download'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LibraryRouteImport } from './routes/library'
@@ -57,6 +58,11 @@ const CheckEmailRoute = CheckEmailRouteImport.update({
 const ConfirmEmailChangeRoute = ConfirmEmailChangeRouteImport.update({
   id: '/confirm-email-change',
   path: '/confirm-email-change',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DownloadRoute = DownloadRouteImport.update({
+  id: '/download',
+  path: '/download',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/browse': typeof BrowseRoute
   '/check-email': typeof CheckEmailRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
+  '/download': typeof DownloadRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/history': typeof HistoryRoute
   '/library': typeof LibraryRoute
@@ -187,6 +194,7 @@ export interface FileRoutesByTo {
   '/browse': typeof BrowseRoute
   '/check-email': typeof CheckEmailRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
+  '/download': typeof DownloadRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/history': typeof HistoryRoute
   '/library': typeof LibraryRoute
@@ -214,6 +222,7 @@ export interface FileRoutesById {
   '/browse': typeof BrowseRoute
   '/check-email': typeof CheckEmailRoute
   '/confirm-email-change': typeof ConfirmEmailChangeRoute
+  '/download': typeof DownloadRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/history': typeof HistoryRoute
   '/library': typeof LibraryRoute
@@ -242,6 +251,7 @@ export interface FileRouteTypes {
     | '/browse'
     | '/check-email'
     | '/confirm-email-change'
+    | '/download'
     | '/forgot-password'
     | '/history'
     | '/library'
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/browse'
     | '/check-email'
     | '/confirm-email-change'
+    | '/download'
     | '/forgot-password'
     | '/history'
     | '/library'
@@ -294,6 +305,7 @@ export interface FileRouteTypes {
     | '/browse'
     | '/check-email'
     | '/confirm-email-change'
+    | '/download'
     | '/forgot-password'
     | '/history'
     | '/library'
@@ -321,6 +333,7 @@ export interface RootRouteChildren {
   BrowseRoute: typeof BrowseRoute
   CheckEmailRoute: typeof CheckEmailRoute
   ConfirmEmailChangeRoute: typeof ConfirmEmailChangeRoute
+  DownloadRoute: typeof DownloadRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HistoryRoute: typeof HistoryRoute
   LibraryRoute: typeof LibraryRoute
@@ -377,6 +390,13 @@ declare module '@tanstack/react-router' {
       path: '/confirm-email-change'
       fullPath: '/confirm-email-change'
       preLoaderRoute: typeof ConfirmEmailChangeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/download': {
+      id: '/download'
+      path: '/download'
+      fullPath: '/download'
+      preLoaderRoute: typeof DownloadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -521,6 +541,7 @@ const rootRouteChildren: RootRouteChildren = {
   BrowseRoute: BrowseRoute,
   CheckEmailRoute: CheckEmailRoute,
   ConfirmEmailChangeRoute: ConfirmEmailChangeRoute,
+  DownloadRoute: DownloadRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HistoryRoute: HistoryRoute,
   LibraryRoute: LibraryRoute,

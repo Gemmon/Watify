@@ -9,6 +9,7 @@ const titles: Record<string, string> = {
   '/browse': 'browse.browse',
   '/check-email': 'checkEmail.checkYourEmail',
   '/confirm-email-change': 'confirmEmailChange.confirmYourNewEmail',
+  '/download': 'download.pageTitle',
   '/forgot-password': 'common.forgotYourPassword',
   '/history': 'history.listeningHistory',
   '/library': 'library.library',

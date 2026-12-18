@@ -69,6 +69,7 @@ class OkHttpStoragePutTest {
         val request = server.seen.single()
         assertNull(request.headers["Authorization"])
         assertNull(request.headers["X-Client"])
+        assertNull(request.headers["X-Client-Version"])
     }
 
     @Test

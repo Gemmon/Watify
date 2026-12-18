@@ -1,6 +1,6 @@
 # Android app
 
-The native Android client: architecture, playback service, uploads, auth, the generated API client, the Google Play requirements, testing and the release flow. iOS comes later and is out of the MVP (D-004). Sources: [plan.md § 12](../../plan.md), D-004, D-022, D-025 and D-029 in [the decisions log](../decisions-log.md), issues #35 to #39, #43 and #48 in [the approved split](../plan/issues.md), and [the mobile research](../../results/mobile-researcher.md).
+The native Android client: architecture, playback service, uploads, auth, the generated API client, the store and safety checklist, testing and the release flow. iOS comes later and is out of the MVP (D-004). Sources: [plan.md § 12](../../plan.md), D-004, D-022, D-025 and D-029 in [the decisions log](../decisions-log.md), issues #35 to #39, #43 and #48 in [the approved split](../plan/issues.md), and [the mobile research](../../results/mobile-researcher.md).
 
 - Status: design of 2026-11-22, updated 2026-12-14 for the app that came from WatSound (D-068). What the app does against the API, rule by rule, is in [android-contract.md](android-contract.md).
 - Requirements: FR-095 to FR-102 in [functional.md](../requirements/functional.md) and NFR-034, NFR-048, NFR-049 in [non-functional.md](../requirements/non-functional.md).
@@ -17,11 +17,11 @@ The native Android client: architecture, playback service, uploads, auth, the ge
 | Background work | WorkManager: uploads as foreground work (service type `dataSync`, permission `FOREGROUND_SERVICE_DATA_SYNC`); listen events as ordinary, non-foreground work | D-025 |
 | Sign-in | Credential Manager for Google; email and password screens | D-025, D-010 |
 | Token storage | DataStore encrypted with a Keystore-backed key | D-022, D-025 |
-| SDK levels | `minSdk 26`; target SDK as Google Play requires at release time | D-025 |
+| SDK levels | `minSdk 26`; target SDK the newest stable one at release time | D-025, D-096 |
 | Static checks | Android lint; ktlint and detekt are not set up yet | #35 |
 | Tests | JUnit with hand-written fakes and MockWebServer, the same repositories against a running API, Maestro for E2E | D-026, D-068 |
 | Errors | Sentry Android SDK, release = commit SHA | D-028 |
-| Distribution | Google Play internal testing | D-025 |
+| Distribution | A signed APK downloaded from Watify's website (`/download`), kept in R2; Google Play is dropped for now | D-096 |
 
 Media3 versions seen in research: 1.11.1 stable (2026-09-10) and 1.12.0-beta01 (2026-11-11); 1.11.0 fixed `ForegroundServiceStartNotAllowedException` crashes in the notification manager.
 
@@ -57,7 +57,7 @@ flowchart TB
 | Layer | Responsibility | Source |
 |---|---|---|
 | UI | Compose Material 3 screens, ViewModels exposing state; mini and full player talk to the service through a `MediaController` | D-025, #36 |
-| Data | Repositories wrap the generated client; one OkHttp client adds the Bearer token and `X-Client: android` and refreshes on 401 | D-022, #35 |
+| Data | Repositories wrap the generated client; one OkHttp client adds the Bearer token, `X-Client: android` and `X-Client-Version` and refreshes on 401 | D-022, #35 |
 | Playback | `PlaybackService` owns ExoPlayer, the media session, the notification and the cache | D-025, #36 |
 | Background | WorkManager runs uploads (foreground, `dataSync`) and listen events (ordinary work with a network constraint) with retry and backoff | D-025, #36, #37 |
 
@@ -152,7 +152,7 @@ sequenceDiagram
 4. On failure WorkManager retries with backoff; the PUT restarts from zero, which D-017 accepts up to 200 MB.
 5. After the PUT the worker calls `POST /tracks/{id}/complete` and polls `GET /tracks/{id}` until `ready`, `rejected` or `held_for_review` (#37). If the app is gone by then, the server finishes the upload by itself (D-074).
 
-The `dataSync` foreground-service type also needs its own manifest permission and a Play Console declaration; #39 declares both `mediaPlayback` and `dataSync` in Play Console.
+The `dataSync` foreground-service type also needs its own manifest permission; Android enforces it on every install. (The Play Console declaration of #39 went with Play, D-096.)
 
 ## Auth and token storage
 
@@ -172,9 +172,9 @@ Implementation note: refresh tokens rotate and a replayed token revokes the whol
 - Every API change regenerates `backend/openapi.json` and both clients in the same pull request; generated code is never edited by hand ([AGENTS.md](../../AGENTS.md)).
 - CI checks the client against `backend/openapi.json` (#35, #45).
 
-## Google Play requirements checklist
+## Store and safety checklist
 
-From the store rules in [the mobile research](../../results/mobile-researcher.md) (section "Requirements the stores impose") and the owner steps in #39. iOS items apply only when iOS ships.
+Since D-096 the app is not in Google Play, so no store reviews it. The UGC rows below stay as Watify's own rules (D-029): they come from the Play and Apple policies in [the mobile research](../../results/mobile-researcher.md) (section "Requirements the stores impose"), and Watify keeps them for every client. The Play Console rows are not applicable while Play is dropped; a later decision that brings Play back makes them apply again. iOS items apply only when iOS ships.
 
 | Requirement | Rule | Where Watify meets it | Owner of the check |
 |---|---|---|---|
@@ -184,16 +184,19 @@ From the store rules in [the mobile research](../../results/mobile-researcher.md
 | Filter objectionable material | Apple 1.2; terms define it for Play UGC | Comment word filter (D-029), moderation | #21 |
 | Published contact information | Apple 1.2 | Takedown contact approved in #28 | #28 |
 | In-app account deletion of the whole record and its content | Play account deletion; Apple 5.1.1(v) | Settings, delete account (#38), `delete_account` job (#16) | #16, #38 |
-| Public web deletion URL and Data safety answers | Play account deletion | Public page (#34), entered in Play Console (#39) | #39 |
-| `mediaPlayback` foreground service type and permission, declared in Play Console | Android 14+ FGS types | Manifest (#36), Play Console declaration (#39) | #36, #39 |
+| Public web deletion URL | Play account deletion | Public page (#34), linked from the app and the web (NFR-048) | #34 |
+| Data safety form, account-deletion URL entered in Play Console | Play Console | Not applicable while Play is dropped (D-096) | n/a |
+| `mediaPlayback` foreground service type and permission | Android 14+ FGS types, enforced on every install | Manifest (#36); the Play Console declaration is not applicable (D-096) | #36 |
+| `dataSync` foreground service type and permission | Android 14+ FGS types, enforced on every install | Manifest (#37); the Play Console declaration is not applicable (D-096) | #37 |
 | `POST_NOTIFICATIONS` requested in context | Android 13+ | Asked when first needed (#36) | #36 |
 | Uploader holds rights; takedown process for infringement notices | Play IP policy; Apple 4.5.2 (the DMCA process requirement itself is **unconfirmed**) | Terms (#27), takedown policy, strikes (#26) | #27, #28 |
+| Install from outside a store: allow unknown apps once, Play Protect may warn | Android | The `/download` page says so (A5 of the D-096 plan); Google's developer verification is expected from 2027 and the plan's Risks track it | owner (plan section 12, deferred) |
 | Sign in with Apple next to Google | Apple 4.8 | iOS only, later (D-010) | n/a in MVP |
 | Revoke Sign in with Apple tokens at deletion | Apple deletion rules | iOS only, later | n/a in MVP |
 | iOS `audio` background mode | Apple (from general knowledge, **unconfirmed** in research) | iOS only, later | n/a in MVP |
 | Android Auto media app design requirements | Android for Cars | Not in the MVP | n/a in MVP |
 
-Owner steps in Play Console (#39): developer account (one-time fee; the fee amount was not researched, **unconfirmed**), the app, privacy-policy URL, Data safety form, content rating, UGC declaration, `mediaPlayback` declaration with justification, account-deletion URL, Play App Signing, upload key, service account for publishing, internal testing track with the team. Google Play rules for new personal developer accounts (closed testing before production) were not researched; internal testing is the MVP channel (plan.md, risks).
+The Play Console owner steps of #39 (developer account, Data safety form, content rating, declarations, Play App Signing, upload key, service account, internal testing track) are not planned: #39 is closed as not planned (D-096).
 
 ## Testing
 
@@ -208,23 +211,30 @@ CI: job `android` in `ci.yml` checks the generated client, then lint, unit tests
 
 ## Release flow
 
+Since D-096 an Android release is a tag, and the app is downloaded from Watify's website. The runbook is [docs/operations/android-release.md](../operations/android-release.md) (how to release, a failed run, rolling forward, a lost or leaked key); the plan is [Android app from the website](../plan/next/android-website-distribution.md).
+
 ```mermaid
 flowchart LR
-  T["git tag android-vX.Y.Z and push"] --> WF["Release workflow"]
-  WF --> K["Decode upload keystore from secrets"]
-  K --> B["bundleProdRelease, versionCode from the run number"]
-  B --> U["Upload AAB to the internal testing track (Gradle Play Publisher)"]
-  U --> S["Sentry release with the mapping file"]
-  S --> I["Internal testers install from Play"]
+  T["git tag android-vX.Y.Z on main, pushed by an admin"] --> WF["android-release workflow"]
+  WF --> G["Gate: tag format, commit on main, ci-gate green, secrets set"]
+  G --> B["assembleRelease, version from the tag, signed with the release key"]
+  B --> C["apksigner fingerprint equals android/release-cert.sha256"]
+  C --> R["APK and mapping.txt to R2 under app/android/, then latest.json last"]
+  R --> A["GET /app/android reads the manifest, presigned download URL"]
+  A --> D["/download page and footer link; Android phones sent there once"]
+  A --> U["App: Update available, Download opens the APK in the browser"]
 ```
 
-- Trigger: tags `android-v*`; #48 is done when `android-v0.1.0` appears in the internal testing track (D-025, D-027).
-- Secrets (names only): `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON` (#39).
-- Play App Signing holds the app signing key; CI only has the upload key (#39).
+- Trigger: tags `android-v*` only; no manual run. Only admins can create such tags (a tag ruleset). #48 is done when pushing `android-v1.0.0` puts a signed APK and `app/android/latest.json` in R2 (D-096, D-027).
+- Version: from the tag, `versionCode` `X*10000 + Y*100 + Z`, `versionName` `X.Y.Z` ([android/README.md](../../android/README.md#release-build-version-and-signing)).
+- Secrets (names only): `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`, `ANDROID_RELEASE_KEY_PASSWORD`, plus the existing `R2_*` secrets of the deploy. The release key is Watify's own: the owner and a second team member each keep an offline copy, and its certificate fingerprint is in `android/release-cert.sha256` and on `/download`. There is no Play App Signing and no upload key.
 - Before a release: run the Maestro flows (#43).
+- A bad release is rolled back by tagging a new, higher version from the older code, never by moving `latest.json` back.
+- Updates (D-096, V1 to V6 in the contract): at most every 24 hours at start and on foreground the app reads `GET /app/android`, shows "Update available" for a newer `version_code`, and "Download" opens `/api/app/android/apk` in the browser, so the app has no install permission; Settings shows the version and "Check for updates". Every API request carries `X-Client-Version` (S1), so the API logs answer open question 1 with data. Code: `data/update/`, `ui/update/`.
+- Sentry: the app has no Sentry SDK yet; R8's `mapping.txt` goes to R2 until it does.
 
 ## Open questions
 
-1. How long the API keeps fields that old app versions still read.
+1. How long the API keeps fields that old app versions still read. Updates are not automatic since D-096, so old versions stay in use longer; every request carries `X-Client-Version` (S1), and the logs show which versions are still around.
 
 Settled by D-068 and the contract: two modules; a 256 MB audio cache (P4); a retry after the PUT URL expired starts a new draft (U5; since D-075 the API can renew the same draft); the generated client is committed.

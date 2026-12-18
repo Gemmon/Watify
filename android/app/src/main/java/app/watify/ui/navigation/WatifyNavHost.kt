@@ -49,10 +49,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -67,6 +71,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.watify.AppContainer
+import app.watify.BuildConfig
 import app.watify.R
 import app.watify.core.session.User
 import app.watify.data.account.SessionState
@@ -129,6 +134,10 @@ import app.watify.ui.settings.MyReportsScreen
 import app.watify.ui.settings.MyReportsViewModel
 import app.watify.ui.settings.SettingsScreen
 import app.watify.ui.settings.SettingsViewModel
+import app.watify.ui.update.UpdateDialog
+import app.watify.ui.update.UpdateViewModel
+import app.watify.ui.update.apkDownloadUrl
+import app.watify.ui.update.openInBrowser
 import app.watify.ui.social.CommentsSection
 import app.watify.ui.social.CommentsViewModel
 import app.watify.ui.social.LikeButton
@@ -185,6 +194,19 @@ fun WatifyNavHost(
         val id = linkedPlaylist ?: return@LaunchedEffect
         playlistLinks.value = null
         navController.navigate(PlaylistRoute(id)) { launchSingleTop = true }
+    }
+
+    // The update check (V1): when the app starts and each time it comes back to the foreground.
+    val updateVm = vm { UpdateViewModel(container.updateChecker) }
+    val updateState by updateVm.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, updateVm) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { updateVm.onForeground() }
+    }
+    val uriHandler = LocalUriHandler.current
+    // V4: the browser downloads and installs it; the app has no install permission.
+    val downloadUpdate: () -> Unit = {
+        if (openInBrowser(uriHandler::openUri, apkDownloadUrl(BuildConfig.WEB_BASE_URL))) updateVm.dismiss()
     }
 
     val playerVm = vm { PlayerViewModel(container.musicPlayer) }
@@ -302,6 +324,8 @@ fun WatifyNavHost(
                         onAddToPlaylist = onAddToPlaylist,
                         onReport = onReport,
                         onRequireTerms = { then -> afterTerms = then },
+                        updateVm = updateVm,
+                        onDownloadUpdate = downloadUpdate,
                     )
                     SnackbarHost(
                         playerSnackbar,
@@ -347,6 +371,9 @@ fun WatifyNavHost(
             onDismiss = { afterTerms = null },
         )
     }
+    updateState.offer?.let { release ->
+        UpdateDialog(release, onDownload = downloadUpdate, onLater = updateVm::later, onDismiss = updateVm::dismiss)
+    }
 }
 
 @Composable
@@ -358,8 +385,11 @@ private fun Screens(
     onAddToPlaylist: ((String) -> Unit)?,
     onReport: ((ReportTarget, String) -> Unit)?,
     onRequireTerms: (then: () -> Unit) -> Unit,
+    updateVm: UpdateViewModel,
+    onDownloadUpdate: () -> Unit,
 ) {
     val translator = container.errorTranslator
+    val updateState by updateVm.uiState.collectAsStateWithLifecycle()
     val openTrack: (String) -> Unit = { id -> navController.navigate(TrackRoute(id)) }
     val openProfile: (String) -> Unit = { id -> navController.navigate(ProfileRoute(id)) }
     val openPlaylist: (String) -> Unit = { id -> navController.navigate(PlaylistRoute(id)) }
@@ -552,6 +582,9 @@ private fun Screens(
                 onOpenMyReports = { navController.navigate(MyReportsRoute) },
                 onOpenLegal = openLegal,
                 onForgotPassword = { navController.navigate(ForgotPasswordRoute) },
+                update = updateState,
+                onCheckUpdates = updateVm::checkNow,
+                onDownloadUpdate = onDownloadUpdate,
                 onBack = back,
             )
         }

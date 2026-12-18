@@ -113,6 +113,12 @@
     <string name="likes_like">Gefällt mir</string>
     <string name="likes_log_in_to_see_the">Melde dich an, um deine Lieblings-Tracks zu sehen.</string>
     <string name="likes_unlike">Gefällt mir nicht mehr</string>
+    <string name="settings_app_version">Version %1$s (%2$d)</string>
+    <string name="settings_check_for_updates">Nach Updates suchen</string>
+    <string name="settings_checking_for_updates">Suche nach Updates…</string>
+    <string name="settings_up_to_date">Watify ist auf dem neuesten Stand</string>
+    <string name="settings_update_available">Version %1$s ist verfügbar</string>
+    <string name="settings_update_check_failed">Die Suche nach Updates ist fehlgeschlagen. Versuche es später noch einmal.</string>
     <string name="track_counts_once_a_day">Einmal täglich gezählt</string>
     <string name="track_counts_summary">%1$s · %2$s</string>
     <string name="track_counts_description">%1$s, %2$s</string>
@@ -351,6 +357,11 @@
     <string name="track_undo_corrections">Korrekturen rückgängig</string>
     <string name="track_working_out_the_genre_and">Genre und Tempo werden ermittelt…</string>
     <string name="track_your_track">Dein Track</string>
+    <string name="update_available_message">Watify %1$s ist verfügbar. Du hast Version %2$s.</string>
+    <string name="update_available_title">Update verfügbar</string>
+    <string name="update_download">Herunterladen</string>
+    <string name="update_later">Später</string>
+    <string name="update_whats_new">Neu in dieser Version</string>
     <string name="upload_audio_file">Audiodatei</string>
     <string name="upload_cancel_upload">Upload abbrechen</string>
     <string name="upload_choose_audio">Audiodatei wählen</string>

@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint . && node scripts/check-i18n.mjs",
+    "lint": "eslint . && node scripts/check-i18n.mjs && node scripts/check-assetlinks.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
+    "check:assetlinks": "node scripts/check-assetlinks.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc -b",

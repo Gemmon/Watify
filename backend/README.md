@@ -18,6 +18,7 @@ The Watify API (FastAPI) and the audio analysis worker. They are one Python proj
 | `src/watify/visibility.py` | `track_visible(alias)`: the one SQL condition every track read uses (owner always; others only published and public) |
 | `src/watify/search_index.py` | keeps `tracks.search_document` current: refresh after writes, reindex after display-name changes and analyzer switches (D-020) |
 | `src/watify/seed.py` | development seed data, see [Seed data](#seed-data) |
+| `src/watify/app_release.py` | the Android release manifest `app/android/latest.json` that `GET /app/android` reads (D-096); `python -m watify.app_release seed <file>` writes a stand-in release to a local S3 (refuses R2 and production) |
 | `src/watify/export_openapi.py` | writes `openapi.json` |
 | `tests/` | pytest tests |
 | `Dockerfile.api` | API image (uvicorn) |

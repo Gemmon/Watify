@@ -140,6 +140,8 @@ Local runs use the real R2 bucket `watify-media` through the S3 API only (D-006,
 
 `watify.storage` (#8) reads these variables; the upload and stream endpoints come with #9 and #10. The storage integration tests run against SeaweedFS in CI, and locally only when `TEST_S3_ENDPOINT` points at an S3 endpoint.
 
+To show `/download` without a real release (D-096), `uv run python -m watify.app_release seed <any file>` stores that file as the APK and writes `app/android/latest.json` next to it; `GET /app/android` then answers it within a minute. It refuses R2 and `ENVIRONMENT=production` (a seeded manifest there would be offered to every phone), so run it against the Compose stack's SeaweedFS (D-056), not against the real bucket.
+
 ## Database tests
 
 ```sh

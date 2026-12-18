@@ -4,6 +4,7 @@ Only boto3's plain S3 client is used, so the same code talks to SeaweedFS (local
 Cloudflare R2 (production). Presigned URLs are credentials: never log them.
 """
 
+import io
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -231,6 +232,23 @@ class Storage:
         self._client.upload_file(
             str(path), self.bucket, key, ExtraArgs={"ContentType": content_type}
         )
+
+    def put_bytes(
+        self,
+        key: str,
+        body: bytes,
+        content_type: str,
+        *,
+        content_disposition: str | None = None,
+        cache_control: str | None = None,
+    ) -> None:
+        """Store a small object; the headers are kept and sent with every GET of it."""
+        extra = {"ContentType": content_type}
+        if content_disposition is not None:
+            extra["ContentDisposition"] = content_disposition
+        if cache_control is not None:
+            extra["CacheControl"] = cache_control
+        self._client.upload_fileobj(io.BytesIO(body), self.bucket, key, ExtraArgs=extra)
 
     def download_file(self, key: str, path: Path) -> bool:
         """Download an object to `path`; False when it does not exist."""

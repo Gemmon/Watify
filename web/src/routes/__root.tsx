@@ -1,9 +1,15 @@
 import { PageTitle } from '../i18n/PageTitle'
 import { useTranslation } from 'react-i18next'
 import { changeLanguage, preferredLanguage } from '../i18n'
+import {
+  decideRedirect,
+  readChoice,
+  readEnvironment,
+  redirectEnabled,
+} from '../lib/android-download'
 import { useMe } from '../lib/me'
 import { useEffect } from 'react'
-import { createRootRoute, Link, Outlet, useLocation } from '@tanstack/react-router'
+import { createRootRoute, Link, Outlet, redirect, useLocation } from '@tanstack/react-router'
 import { Footer } from '../components/Footer'
 import { SearchBox } from '../components/SearchBox'
 import { SideMenu } from '../components/SideMenu'
@@ -13,10 +19,27 @@ import { StageLights } from '../player/StageLights'
 import { Sentry } from '../sentry'
 import { abandonUnsubmitted, monitorUploads } from '../upload/manager'
 
+// The Android download redirect is for the first page load only, never for navigation inside the app.
+let firstLoad = true
+
 export const Route = createRootRoute({
-  // The silent refresh on load (D-022): every route waits for it once, so a signed-in
-  // visitor never sees the login form flash.
-  beforeLoad: () => restoreSession(),
+  beforeLoad: ({ location }) => {
+    if (firstLoad) {
+      firstLoad = false
+      // Before anything renders (plan android-website-distribution § 7): a phone is sent to
+      // /download once, and the build flag keeps this off until the first release exists.
+      const target = decideRedirect({
+        enabled: redirectEnabled(),
+        environment: readEnvironment(),
+        location,
+        choice: readChoice(),
+      })
+      if (target) redirect({ to: '/download', search: target, replace: true, throw: true })
+    }
+    // The silent refresh on load (D-022): every route waits for it once, so a signed-in
+    // visitor never sees the login form flash.
+    return restoreSession()
+  },
   component: RootLayout,
   errorComponent: ({ error }) => <CrashScreen error={error} />,
   notFoundComponent: NotFound,

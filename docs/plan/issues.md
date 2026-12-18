@@ -47,7 +47,7 @@
 | 36 | Android playback service with Media3 | plan.md § 12 | On an emulator, playback continues for 10 minutes with the screen off and the app in the background, notification and lock-screen controls work, headphone disconnect pauses, and the Maestro flow `playback.yaml` passes. | | | claude-opus-5-5 · high | [#36](https://github.com/Gemmon/Watify/issues/36) |
 | 37 | Android upload from device | plan.md § 12 | A Maestro or instrumented test picks a fixture audio file on the emulator, uploads it in the background with a progress notification until the track is ready, and a killed upload is retried. | | | claude-sonnet-5-5 · high | [#37](https://github.com/Gemmon/Watify/issues/37) |
 | 38 | Android discovery, library and safety screens | plan.md § 12 | A Maestro journey searches, filters by BPM, opens a track, sees More like this, likes it, adds it to a playlist, follows the uploader, reports and blocks a user and deletes the account in-app, on an emulator. | | | claude-sonnet-5-5 · medium | [#38](https://github.com/Gemmon/Watify/issues/38) |
-| 39 | Google Play Console app and internal testing track | plan.md § 12 | The owner confirms the Play Console app exists with the Data safety form, the UGC declaration, the `mediaPlayback` (playback) and `dataSync` (uploads) foreground-service declarations, privacy-policy and account-deletion URLs completed, and the team added as internal testers. | owner and Google | #28 | owner | [#39](https://github.com/Gemmon/Watify/issues/39) |
+| 39 | Google Play Console app and internal testing track (not planned, D-096) | plan.md § 12 | Not planned: D-096 drops Google Play for now; closed as not planned on GitHub. Its non-Play parts live in #34, #28, #36 and #37, and its key step is the owner's release-key issue (A1 of the [Android website distribution split](android-website-distribution-split.md)). | owner and Google | #28 | owner | [#39](https://github.com/Gemmon/Watify/issues/39) |
 | 40 | Test strategy and CI test layers | plan.md § 13 | pytest is split into `tests/unit` and `tests/integration` (integration needs `TEST_DATABASE_URL` and always runs in CI), CI reports coverage with an 80% gate on `watify/domain`, and `docs/testing/strategy.md` matches the layers in `.github/workflows/ci.yml`. | | | claude-sonnet-5-5 · medium | [#40](https://github.com/Gemmon/Watify/issues/40) |
 | 41 | API contract tests | plan.md § 13 | A CI job runs Schemathesis against the API container from `backend/openapi.json` with zero 5xx responses, and the oasdiff check fails a test PR that removes a response field. | | | claude-sonnet-5-5 · medium | [#41](https://github.com/Gemmon/Watify/issues/41) |
 | 42 | Web E2E suite in CI | plan.md § 13 | The Playwright suite runs in CI against the API and web started in the job (Postgres service container), on main and nightly, uploads traces on failure, and passes. | | | claude-sonnet-5-5 · medium | [#42](https://github.com/Gemmon/Watify/issues/42) |
@@ -56,7 +56,7 @@
 | 45 | Pull-request CI pipeline | plan.md § 14 | A PR touching only `web/` runs only web jobs plus ci-gate, a PR touching `backend/` runs backend jobs, ci-gate is green only when every triggered job passes, the openapi drift check fails on a stale `openapi.json`, and measured minutes per run are recorded in `docs/operations/ci-minutes.md`. | | | claude-sonnet-5-5 · medium | [#45](https://github.com/Gemmon/Watify/issues/45) |
 | 46 | Security scanning | plan.md § 14 | Dependabot opens update PRs for uv, npm, gradle, docker and actions, Semgrep, Trivy and gitleaks run on PRs, and a test branch with a fake key is flagged by gitleaks. | | | claude-haiku-5-5 · medium | [#46](https://github.com/Gemmon/Watify/issues/46) |
 | 47 | Continuous deployment to the free tier | plan.md § 14 | Merging to main deploys API, worker and web, runs migrations once, and `/api/healthz` on the Pages domain reports the merged commit SHA; redeploying the previous SHA rolls back. | | #49 | claude-opus-5-5 · high | [#47](https://github.com/Gemmon/Watify/issues/47) |
-| 48 | Android release pipeline | plan.md § 14 | Pushing the tag `android-v0.1.0` builds a signed AAB in CI and it appears in the Play internal testing track. | | #39 | claude-sonnet-5-5 · medium | [#48](https://github.com/Gemmon/Watify/issues/48) |
+| 48 | Android release to R2 from a tag (rewritten as A4, D-096) | plan.md § 14, [the website distribution plan](next/android-website-distribution.md) § 4 | Pushing `android-v1.0.0` builds an APK signed with the release key, whose fingerprint matches `android/release-cert.sha256`, and puts it and `app/android/latest.json` in R2; a run that fails before the end changes nothing in R2. | | the owner's release-key issue (A1) | claude-opus-5-5 · high | [#48](https://github.com/Gemmon/Watify/issues/48) |
 | 49 | External accounts and secrets | plan.md § 15 | The owner confirms in the issue that the Cloudflare, Neon, Fly.io, Sentry, email-provider and AcoustID accounts listed in the body exist and each named secret is set as a GitHub repository secret (D-031). | owner | | owner | [#49](https://github.com/Gemmon/Watify/issues/49) |
 | 50 | Observability and free-tier budget check | plan.md § 15 | A test error from API, worker, web and Android each shows in Sentry with release set to the commit SHA, and the weekly budget workflow prints Neon storage and compute-hours, R2 storage and Fly usage with warnings at the D-006 thresholds. | | #49 | claude-sonnet-5-5 · medium | [#50](https://github.com/Gemmon/Watify/issues/50) |
 | 51 | Nightly backups and restore drill | plan.md § 15 | The nightly workflow stores an age-encrypted pg_dump in R2 `backups/` with 14-day retention, and the documented restore of the latest dump into a fresh Neon branch succeeds with matching row counts. | | #49 | claude-sonnet-5-5 · medium | [#51](https://github.com/Gemmon/Watify/issues/51) |
@@ -753,6 +753,8 @@ Worker: claude-sonnet-5-5 · medium
 <!-- issue:39 -->
 ### 39. Google Play Console app and internal testing track
 
+**Not planned (D-096, 2026-12-18):** Google Play is dropped for now and #39 is closed as not planned on GitHub; a later decision can reopen it. The text below is kept as it was. Its key step moved to the owner's release-key issue (A1 of the [Android website distribution split](android-website-distribution-split.md)).
+
 Source: plan.md § 12
 Done when: The owner confirms the Play Console app exists with the Data safety form, the UGC declaration, the `mediaPlayback` (playback) and `dataSync` (uploads) foreground-service declarations, privacy-policy and account-deletion URLs completed, and the team added as internal testers.
 Waits on: owner and Google
@@ -896,18 +898,26 @@ Worker: claude-opus-5-5 · high
 <!-- /issue -->
 
 <!-- issue:48 -->
-### 48. Android release pipeline
+### 48. Android release to R2 from a tag
 
-Source: plan.md § 14
-Done when: Pushing the tag `android-v0.1.0` builds a signed AAB in CI and it appears in the Play internal testing track.
-Blocked by: #39
-Depends on: #35, #45
-Worker: claude-sonnet-5-5 · medium
+Rewritten in place on 2026-12-18 (D-096); it was "Android release pipeline", a signed AAB to the Play internal testing track, blocked by #39. The new body is A4 of the [Android website distribution split](android-website-distribution-split.md).
+
+Source: docs/plan/next/android-website-distribution.md § 4
+Done when: Pushing `android-v1.0.0` builds an APK signed with the release key, whose fingerprint matches `android/release-cert.sha256`, and puts it and `app/android/latest.json` in R2; a run that fails before the end changes nothing in R2.
+Blocked by: the owner's release-key issue (A1)
+Depends on: A2, #45
+Worker: claude-opus-5-5 · high
 
 **What to change**
-- Workflow on tags `android-v*`: decode the upload keystore from secrets, `bundleProdRelease`, version code from the run number, upload to the internal track (Gradle Play Publisher), Sentry release with mapping file.
+- `.github/workflows/android-release.yml` on push of tags `android-v*` only.
+- Gate: tag format; the commit is on `main`; `ci-gate` passed for it; every `ANDROID_RELEASE_*` and `R2_*` secret set, or fail with a clear error.
+- Build `:app:assembleRelease` with the version from the tag; `apksigner verify --print-certs` equals `android/release-cert.sha256`; badging shows the version and minSdk.
+- Refuse a `version_code` not above the current `latest.json`.
+- Upload with the AWS CLI to the S3 endpoint: the APK and `mapping.txt` under `app/android/<code>/`, then `app/android/latest.json` last.
+- Job summary: version, size, SHA-256, fingerprint.
+- `docs/operations/android-release.md`, linked from `docs/operations/ci-cd.md`.
 
-**Decisions:** D-025, D-027
+**Decisions:** D-096, D-027
 <!-- /issue -->
 
 <!-- issue:49 -->
@@ -998,7 +1008,7 @@ Worker: owner
 - [ ] Backups running and one restore drill done (#51).
 - [ ] Sentry receiving events; budget check running (#50).
 - [ ] Moderation queue has a named moderator and a response time.
-- [ ] Android internal testing build installable (#48).
+- [ ] Android app installs from `/download` on a phone and the update prompt works (A9 of the [Android website distribution split](android-website-distribution-split.md); Google Play is dropped, D-096).
 - [ ] Load test results acceptable (#44).
 
 **Decisions:** D-009, D-029
