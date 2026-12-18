@@ -42,6 +42,9 @@ interface Props {
   /** Rows can be dragged to another place (a playlist's owner, D-087); indexes in `tracks`.
    * Dragging needs a pointer, so the list should offer buttons for the same move. */
   onMove?: (from: number, to: number) => void
+  /** Mark the track that is playing. Off in the history, where one track can fill many rows:
+   * there every button just plays from its row. */
+  markCurrent?: boolean
 }
 
 /**
@@ -58,6 +61,7 @@ export function TrackList({
   canPlay,
   actions,
   onMove,
+  markCurrent = true,
 }: Props) {
   const { t } = useTranslation()
   const [dragged, setDragged] = useState<number | null>(null)
@@ -79,9 +83,9 @@ export function TrackList({
     >
       {tracks.map((track, index) => {
         const meta = trackMeta(track)
-        const isCurrent = track.id === currentId
+        const isCurrent = markCurrent && track.id === currentId
         const position = positions.get(index)
-        const isRow = position !== undefined && position === currentRow
+        const isRow = markCurrent && position !== undefined && position === currentRow
         const isPlaying = isRow && playing
         return (
           <li

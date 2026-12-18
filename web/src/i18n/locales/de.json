@@ -504,6 +504,8 @@
     "aModeratorRemovedThisPlaylist": "Die Moderation hat diese Playlist entfernt.",
     "browseMusic": "Musik entdecken",
     "copyLink": "Link kopieren",
+    "deletePlaylist": "Playlist löschen",
+    "deleteWarning": "Die Tracks bleiben auf Watify. Das lässt sich nicht rückgängig machen.",
     "empty": "Diese Playlist ist leer.",
     "factsTracks": "Tracks",
     "factsVisibility": "Sichtbarkeit",

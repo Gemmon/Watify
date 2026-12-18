@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import type { Playlist } from '../api/generated'
+import { visibilityLabel } from '../playlists/visibility'
 import { Icon } from './icons'
 import { PlaylistCover } from './PlaylistCover'
 
@@ -62,10 +63,13 @@ export function PlaylistGrid({
               count: playlist.track_count,
               number: formatNumber(playlist.track_count),
             })}
-            {playlist.visibility === 'private' && (
+            {playlist.visibility !== 'public' && (
               <>
-                <Icon name="lock" className="size-3.5" />
-                <span className="sr-only">{t('common.private')}</span>
+                <Icon
+                  name={playlist.visibility === 'private' ? 'lock' : 'link'}
+                  className="size-3.5"
+                />
+                <span className="sr-only">{visibilityLabel(playlist.visibility)}</span>
               </>
             )}
           </p>

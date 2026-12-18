@@ -504,6 +504,8 @@
     "aModeratorRemovedThisPlaylist": "A moderator removed this playlist.",
     "browseMusic": "Browse music",
     "copyLink": "Copy link",
+    "deletePlaylist": "Delete playlist",
+    "deleteWarning": "The tracks stay on Watify. This cannot be undone.",
     "empty": "This playlist is empty.",
     "factsTracks": "Tracks",
     "factsVisibility": "Visibility",

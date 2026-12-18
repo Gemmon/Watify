@@ -16,6 +16,7 @@ import { TrackList } from '../components/TrackList'
 import { Button } from '../components/ui/button'
 import { IconButton } from '../components/ui/icon-button'
 import { useCurrentUserId } from '../lib/current-user'
+import { DeletePlaylistButton } from '../playlists/DeletePlaylist'
 import { PlaylistBackdrop } from '../playlists/PlaylistBackdrop'
 import { PlaylistSettingsButton } from '../playlists/PlaylistSettings'
 import { moveEntry } from '../playlists/reorder'
@@ -152,6 +153,7 @@ function PlaylistPage() {
           <PlayAllButton tracks={tracks} source="playlist" loadAll={loadAll} />
           {data.visibility !== 'private' && !data.removed && <ShareButton playlistId={data.id} />}
           {owned && !data.removed && <PlaylistSettingsButton playlist={data} />}
+          {owned && !data.removed && <DeletePlaylistButton playlist={data} />}
           {me !== null && !owned && (
             <div className="ml-auto flex gap-2">
               <ReportButton targetType="playlist" targetId={data.id} />
