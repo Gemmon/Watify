@@ -17,7 +17,7 @@
 - `tracks.requeue_unanalysed` (periodic, D-051): a track with a stream and its original,
   but no analysis or recorded failure of the active version and no waiting or running
   `tracks.analyze_track` job, gets a new job.
-- `tracks.delete_expired_originals` backs up the sweeps at worker startup and idle exit
+- `tracks.delete_expired_originals` backs up the sweep the worker runs each time it starts
   (D-088). The sweeps keep the file row and clear its storage key.
 """
 

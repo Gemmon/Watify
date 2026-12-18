@@ -233,7 +233,7 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 | sha256 | text | yes | Lower-case hex SHA-256 of the file; no longer a duplicate key since D-062, and null on new `original` rows since D-081 |
 | fingerprint | integer[] | yes | Chromaprint raw fingerprint (`fpcalc -raw`, 32-bit values stored as signed integers); only on the `original` row (check constraint), kept across re-analysis; never written since D-062 (no duplicate check) |
 | object_deleted_at | timestamptz | yes | Set when the object is removed; the row stays with `sha256` |
-| delete_after | timestamptz | yes | Starts when analysis ends. Success sets one hour. Terminal failure sets seven days if unset. A later success takes the earlier of the existing deadline and one hour from success. The worker sweeps expired originals at startup and idle exit. `tracks.delete_expired_originals` is the daily backstop (D-088). |
+| delete_after | timestamptz | yes | Starts when analysis ends. Success sets one hour. Terminal failure sets seven days if unset. A later success takes the earlier of the existing deadline and one hour from success. The worker sweeps expired originals each time it starts, in the background once it serves wakes. `tracks.delete_expired_originals` is the daily backstop (D-088). |
 | created_at | timestamptz | no | |
 | loudness_lufs | real | yes | Only on the `original` row: integrated loudness of the whole original (pass 1, LUFS), stored when the track becomes ready; the analysis job records it in `track_analysis.loudness_lufs` (D-045, D-051, 0007) |
 

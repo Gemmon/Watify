@@ -190,8 +190,8 @@ change, a WAV upload held about 47 MB with its stream and derived files for seve
 
 These are decimal GB and assume four-minute tracks of one bitrate class. Add backups and
 originals awaiting processing, analysis or cleanup. Originals expire one hour after
-successful analysis or seven days after terminal failure. The worker sweeps at startup
-and idle exit, with a daily backstop. Above the 10 GB free tier,
+successful analysis or seven days after terminal failure. The worker sweeps each time it
+starts, in the background, with a daily backstop. Above the 10 GB free tier,
 R2 storage at $0.015 per GB-month puts 10,000 tracks at about $0.58/month for the 160 kbps
 example and $0.44/month for the 128 kbps example, for retained media alone.
 [D-016](../adr/0016-object-storage-r2.md) and [D-088](../adr/0088-temporary-originals-and-audio-compression.md)

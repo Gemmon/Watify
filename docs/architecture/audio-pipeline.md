@@ -38,7 +38,7 @@ flowchart TD
   J -- "out of retries" --> JF["track_analysis_failures row; track status unchanged"]
   JD --> X["Original expires after 1 hour"]
   JF --> Y["Original expires after 7 days"]
-  X --> Z["Worker sweeps expired originals at startup and idle exit, with a daily backstop"]
+  X --> Z["Worker sweeps expired originals each time it starts, with a daily backstop"]
   Y --> Z
 ```
 
@@ -53,7 +53,7 @@ flowchart TD
 | 7 | Analysis (own job `tracks.analyze_track`, after `ready`) | `Analyzer.analyze()` on the original; bounded windows on long tracks; loudness is stage 3's pass 1, kept on the original's row | `track_analysis` row and an embedding row, search document refreshed | Its own retries (30, 60, 120 s), then a `track_analysis_failures` row; the track's status never changes; `tracks.requeue_unanalysed` re-queues a lost job | D-005, #11, D-051 |
 | 8 | Duplicate detection | None: dropped by D-062 (supersedes D-019); copies are not checked | n/a | n/a | D-062 |
 | 9 | Publication | Track moves to `ready`. With `publish_when_ready` the worker publishes it in the same transaction, if the owner may still upload; otherwise the uploader calls `POST /tracks/{id}/publish`. A held, rejected or failed track is never published automatically, and one a moderator cleared waits for its owner | `published`, `published_at` | Illegal transitions are refused by the state machine | plan.md § 4, D-019, D-082, #9 |
-| after | Clean-up | Original expires one hour after successful analysis or seven days after terminal failure. A successful retry shortens a later deadline. The worker sweeps expired originals at startup and idle exit. The stream is kept for re-analysis. | Storage freed | Failed sweeps are logged. The daily cleanup is the backstop. | D-016, D-051, D-088 |
+| after | Clean-up | Original expires one hour after successful analysis or seven days after terminal failure. A successful retry shortens a later deadline. The worker sweeps expired originals each time it starts, in the background once it serves wakes. The stream is kept for re-analysis. | Storage freed | Failed sweeps are logged. The daily cleanup is the backstop. | D-016, D-051, D-088 |
 
 Lossless and PCM inputs, unknown input bitrates, and lossy sources at or above 160 kbps use
 the 160 kbps target. Lossy sources below 160 kbps use 128 kbps, including those below

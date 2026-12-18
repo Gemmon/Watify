@@ -149,7 +149,7 @@ def test_woken_worker_runs_jobs_retries_failures_and_exits_when_idle(
 
 
 @needs_database
-@pytest.mark.parametrize("when", ["startup", "idle exit", "later", "already missing"])
+@pytest.mark.parametrize("when", ["startup", "later", "already missing"])
 def test_worker_sweeps_due_originals_and_exits_idle(
     queue_database_url: str, tmp_path: Path, when: str
 ) -> None:
@@ -159,7 +159,7 @@ def test_worker_sweeps_due_originals_and_exits_idle(
     engine = create_engine(queue_database_url)
     try:
         owner = create_user(engine)
-        delay = timedelta(minutes=5) if when in {"idle exit", "later"} else timedelta(0)
+        delay = timedelta(minutes=5) if when == "later" else timedelta(0)
         with engine.begin() as connection:
             track_id = connection.execute(
                 text(
@@ -189,18 +189,7 @@ def test_worker_sweeps_due_originals_and_exits_idle(
             running = start(worker)
             try:
                 await asyncio.wait_for(worker.started.wait(), 30)
-                if when == "startup":
-                    assert storage.head(key) is None
-                if when == "idle exit":
-                    assert storage.head(key) == path.stat().st_size
-                    with engine.begin() as connection:
-                        connection.execute(
-                            text(
-                                "UPDATE track_files SET delete_after = now() "
-                                "WHERE track_id = :id AND kind = 'original'"
-                            ),
-                            {"id": track_id},
-                        )
+                # The sweep runs in the background; the worker exits idle only after it.
                 assert await asyncio.wait_for(running, 30) == "idle"
             finally:
                 worker.stop()
@@ -228,6 +217,42 @@ def test_worker_sweeps_due_originals_and_exits_idle(
                 connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": owner})
     finally:
         engine.dispose()
+
+
+@needs_database
+def test_wakes_are_answered_while_the_originals_sweep_runs(
+    queue_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A slow object store must not hold up wakes, and an idle exit waits for the sweep."""
+    release = asyncio.Event()
+    sweeping = asyncio.Event()
+
+    async def slow_sweep(session: AsyncSession, storage: object) -> int:
+        del session, storage
+        sweeping.set()
+        await release.wait()
+        return 0
+
+    monkeypatch.setattr("watify.worker.delete_expired_originals", slow_sweep)
+
+    async def check() -> None:
+        worker = local_worker(queue_database_url, worker_exit_when_idle_seconds=IDLE_SECONDS)
+        running = start(worker)
+        try:
+            await asyncio.wait_for(worker.started.wait(), 30)
+            await asyncio.wait_for(sweeping.wait(), 30)
+            wake_url = f"http://127.0.0.1:{worker.port}"
+            assert await queue.wake_worker(wake_url, retry_delays=()) is True
+            await asyncio.sleep(IDLE_SECONDS * 3)
+            assert not running.done()  # idle for long enough, but the sweep still runs
+            release.set()
+            assert await asyncio.wait_for(running, 30) == "idle"
+        finally:
+            release.set()
+            worker.stop()
+            await asyncio.wait([running], timeout=30)
+
+    run(check())
 
 
 async def stays_on(url: str) -> None:

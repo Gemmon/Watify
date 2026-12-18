@@ -10,8 +10,9 @@
 
 - Keep the original until one hour after successful analysis or seven days after the first
   terminal failure. A later success caps the deadline at one hour from that success.
-  An earlier deadline still applies. The worker sweeps expired originals at startup and
-  before an idle exit. The daily cleanup remains the backstop.
+  An earlier deadline still applies. The worker sweeps expired originals each time it starts,
+  in the background once it serves wakes, and does not exit idle while the sweep runs.
+  The daily cleanup remains the backstop.
 - Encode new streams as AAC-LC at 160 kbps for lossless audio, unknown bitrates and lossy
   audio at or above 160 kbps. Use 128 kbps for lossy audio below 160 kbps. Record the
   target on the stream's `track_files` row. Migration 0017 adds a nullable column.
