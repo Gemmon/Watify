@@ -1,8 +1,10 @@
-"""Seed development data: `uv run python -m watify.seed [--tracks N] [--force]`.
+"""Seed development data: `uv run python -m watify.seed [--tracks N] [--password P] [--force]`.
 
 Writes only rows of the migration-0001 schema, with plain SQL, and is idempotent: every row has
 a fixed id (UUIDv5) and is inserted with ON CONFLICT DO NOTHING, so a second run changes nothing.
-Seeded accounts have no password and cannot log in; they exist for data and queries.
+Seeded accounts have no password and cannot log in, unless `--password` (or SEED_PASSWORD) is
+given: then the five named users (`<key>@example.com`) get that password, a verified email and
+the current terms, so a developer can sign in as them. Bulk users never get a password.
 Every seeded track gets an analysis row of the active analyzer version (ACTIVE_ANALYZER_VERSION)
 and a search document, so search and browse find it (#22), and a synthetic clustered embedding
 of the same version, so more like this finds it (#24).
@@ -12,21 +14,32 @@ branch (`main`, `production`), unless `--force` is given.
 """
 
 import argparse
+import asyncio
 import os
 import random
 import sys
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import Connection, bindparam, create_engine, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
+from watify.accounts.passwords import hash_password, password_problems
 from watify.settings import Settings
 
 NAMESPACE = uuid.UUID("5a7e1f00-0000-4000-8000-000000000007")
 PRODUCTION_BRANCHES = {"main", "production"}
+# The named users' email domain: reserved for examples (RFC 2606), so no real person owns these
+# addresses, and unlike `.test` the login's email validator accepts it.
+EMAIL_DOMAIN = "example.com"
+# The newest published terms version: a copy of watify.accounts.service.CURRENT_TERMS_SQL,
+# because importing that module here would load the whole API; a unit test keeps them equal.
+CURRENT_TERMS_SQL: Final = (
+    "SELECT version FROM terms_versions WHERE published_at <= now() "
+    "ORDER BY published_at DESC, version DESC LIMIT 1"
+)
 # The analyzer version the analysis rows carry, so the active version finds them.
 MODEL_VERSION = str(Settings.model_fields["active_analyzer_version"].default)
 BULK_USERS = 200
@@ -116,8 +129,16 @@ def check_not_production(environment: str, neon_branch: str | None, force: bool)
         )
 
 
-def seed(connection: Connection, extra_tracks: int = 0, model_version: str = MODEL_VERSION) -> None:
-    """Insert the seed rows; `model_version` is the active analyzer version of the database."""
+def seed(
+    connection: Connection,
+    extra_tracks: int = 0,
+    model_version: str = MODEL_VERSION,
+    password_hash: str | None = None,
+) -> None:
+    """Insert the seed rows; `model_version` is the active analyzer version of the database.
+
+    With `password_hash`, the named users can sign in: see `set_logins`.
+    """
     now = datetime.now(UTC)
     for key, name, role in USERS:
         connection.execute(
@@ -127,7 +148,7 @@ def seed(connection: Connection, extra_tracks: int = 0, model_version: str = MOD
             ),
             {
                 "id": _id("user", key),
-                "email": f"{key}@seed.watify.test",
+                "email": seed_email(key),
                 "now": now,
                 "name": name,
                 "role": role,
@@ -225,6 +246,38 @@ def seed(connection: Connection, extra_tracks: int = 0, model_version: str = MOD
         ]
     seed_embeddings(connection, embeddings, model_version)
     _refresh_search_documents(connection, seeded, model_version)
+    if password_hash is not None:
+        set_logins(connection, password_hash)
+
+
+def seed_email(key: str) -> str:
+    return f"{key}@{EMAIL_DOMAIN}"
+
+
+def set_logins(connection: Connection, password_hash: str) -> None:
+    """Let the named users sign in: password, verified email, current terms accepted.
+
+    An UPDATE, not part of the INSERT, so a database seeded before (no password, or the old
+    `@seed.watify.test` addresses) gets the logins on the next run too.
+    """
+    for key, _, _ in USERS:
+        connection.execute(
+            text(
+                "UPDATE users SET email = :email, password_hash = :hash, "
+                "email_verified_at = coalesce(email_verified_at, now()) WHERE id = :id"
+            ),
+            {"id": _id("user", key), "email": seed_email(key), "hash": password_hash},
+        )
+        connection.execute(
+            # Only the constant CURRENT_TERMS_SQL is interpolated; every value is bound.
+            # nosemgrep: avoid-sqlalchemy-text
+            text(
+                "INSERT INTO terms_acceptances (user_id, terms_version) "
+                f"SELECT :id, version FROM ({CURRENT_TERMS_SQL}) AS current "
+                "ON CONFLICT DO NOTHING"
+            ),
+            {"id": _id("user", key)},
+        )
 
 
 def bulk_block(n: int) -> int:
@@ -409,13 +462,29 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m watify.seed")
     parser.add_argument("--tracks", type=int, default=0, help="also insert N bulk tracks")
     parser.add_argument("--force", action="store_true", help="skip the production check")
+    parser.add_argument(
+        "--password",
+        default=os.environ.get("SEED_PASSWORD") or None,
+        help="let the named users sign in with this password (default: SEED_PASSWORD)",
+    )
     args = parser.parse_args(argv)
+    # Checked before anything else, so a weak password writes nothing. The message names the
+    # rules it misses, never the password.
+    problems: list[str] = password_problems(args.password) if args.password is not None else []
+    if problems:
+        parser.error("the seed password needs " + ", ".join(problems))
     settings = Settings()
     check_not_production(settings.environment, os.environ.get("NEON_BRANCH"), args.force)
+    password_hash = asyncio.run(hash_password(args.password)) if args.password is not None else None
     engine = create_engine(settings.database_url.get_secret_value())
     with engine.begin() as connection:
-        seed(connection, args.tracks, settings.active_analyzer_version)
+        seed(connection, args.tracks, settings.active_analyzer_version, password_hash)
     print("seeded", file=sys.stderr)
+    if password_hash is not None:
+        print(
+            "sign in as " + ", ".join(seed_email(key) for key, _, _ in USERS),
+            file=sys.stderr,
+        )
 
 
 if __name__ == "__main__":
