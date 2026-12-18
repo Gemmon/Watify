@@ -1,11 +1,9 @@
 import { formatNumber } from '../lib/format'
 import { translate } from '../i18n'
-import { MAX_AUDIO_BYTES } from './limits'
+import { COVER_TYPES, MAX_AUDIO_BYTES, MAX_COVER_BYTES } from './limits'
 /** Client-side checks before an upload starts (D-017); the API checks again after the PUT. */
 
-export { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS } from './limits'
-export const MAX_COVER_BYTES = 10 * 1024 * 1024
-export const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+export { COVER_TYPES, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_COVER_BYTES } from './limits'
 
 /** The media types the API accepts for the original (D-037). */
 export function isAudioType(type: string): boolean {

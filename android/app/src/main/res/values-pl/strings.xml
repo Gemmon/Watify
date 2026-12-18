@@ -355,7 +355,9 @@
     <string name="upload_cancel_upload">Anuluj przesyłanie</string>
     <string name="upload_choose_audio">Wybierz plik audio</string>
     <string name="upload_choose_cover">Wybierz okładkę</string>
+    <string name="upload_cover_found">Okładka znaleziona w pliku</string>
     <string name="upload_cover_optional">Okładka (opcjonalna)</string>
+    <string name="upload_cover_preview">Podgląd okładki</string>
     <string name="upload_description_optional">Opis (opcjonalnie)</string>
     <string name="upload_file_lost">Nie można już odczytać pliku. Wybierz go ponownie.</string>
     <string name="upload_file_unreadable">Nie można odczytać pliku. Wybierz inny.</string>

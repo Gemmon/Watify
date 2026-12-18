@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -30,8 +31,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -53,6 +58,7 @@ import app.watify.ui.common.WatCard
 import app.watify.ui.common.codePointLength
 import app.watify.ui.common.formatSize
 import app.watify.ui.menu.BackButton
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -145,7 +151,7 @@ private fun Form(state: UploadUiState, viewModel: UploadViewModel, files: Conten
     FileField(stringResource(R.string.upload_cover_optional), stringResource(R.string.upload_jpeg_png_or_webp_up), state.cover, state.coverError, stringResource(R.string.upload_choose_cover)) {
         pickCover(UploadValidation.COVER_TYPES.toTypedArray())
     }
-    if (state.cover != null) LinkButton(onClick = viewModel::onCoverRemoved) { Text(stringResource(R.string.upload_remove_cover)) }
+    CoverPreview(state, viewModel::onCoverRemoved)
     OutlinedTextField(
         value = state.description,
         onValueChange = viewModel::onDescriptionChange,
@@ -170,7 +176,33 @@ private fun Form(state: UploadUiState, viewModel: UploadViewModel, files: Conten
         onSelect = viewModel::onVisibilityChange,
         privateHint = stringResource(R.string.upload_only_you_can_see_and),
     )
-    ActionButton(onClick = viewModel::submit, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.upload_title)) }
+    ActionButton(onClick = viewModel::submit, modifier = Modifier.fillMaxWidth(), enabled = !state.isFindingCover) { Text(stringResource(R.string.upload_title)) }
+}
+
+/** The cover the track will get: the picked one, or else the one found in the audio file (D-093). */
+@Composable
+private fun CoverPreview(state: UploadUiState, onRemove: () -> Unit) {
+    val cover = state.shownCover ?: return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (state.coverError == null) {
+            AsyncImage(
+                model = cover.uri,
+                contentDescription = stringResource(R.string.upload_cover_preview),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(72.dp).clip(MaterialTheme.shapes.small),
+            )
+        }
+        Column {
+            if (state.cover == null) {
+                Text(
+                    stringResource(R.string.upload_cover_found),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            LinkButton(onClick = onRemove) { Text(stringResource(R.string.upload_remove_cover)) }
+        }
+    }
 }
 
 @Composable

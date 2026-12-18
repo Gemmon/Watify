@@ -15,6 +15,7 @@ import { problemMessage } from '../lib/problem'
 import { accessTokenNow, subscribeSession, subscribeSignOut } from '../lib/session'
 import { listUploadParts, renew, sendMultipart, sendSingle, type UploadDraft } from './transfer'
 import { putFile } from './put'
+import { findEmbeddedCover } from './embedded-cover'
 import {
   canResumeUploads,
   hasUploadStorage,
@@ -64,6 +65,10 @@ export interface TaskView {
   saving: boolean
   preparing?: number
   percent: number
+  /** Found in the audio file (D-093), or the one picked in the form once it was submitted. */
+  cover?: { file: File; picked: boolean }
+  /** The file is still being looked through for a cover. */
+  findingCover?: boolean
   draftAt?: number
   resultId?: string
   error?: unknown
@@ -343,6 +348,7 @@ export function pickAudio(
   // A single replacement retains the original manager behavior. The multiple picker adds rows.
   if (!Array.isArray(files)) abandonUnsubmitted()
   let remaining = quota?.remaining ?? Infinity
+  const picked: Task[] = []
   const rows = (Array.isArray(files) ? files : [files]).map((selected) => {
     const file = withPcmType(selected)
     const view = newView(file.name, file.size)
@@ -351,11 +357,30 @@ export function pickAudio(
       (remaining <= 0 ? quotaRefusal(quota?.resets_at ?? null) : null)
     if (refusal) return { ...view, queued: false, closed: true, refusal }
     remaining--
-    tasks.set(view.id, newTask(view, file, owner, token))
-    return view
+    const looking = { ...view, findingCover: true }
+    const task = newTask(looking, file, owner, token)
+    tasks.set(view.id, task)
+    picked.push(task)
+    return looking
   })
   sync([...useUpload.getState().tasks, ...rows])
+  for (const task of picked) void findCover(task)
   pump()
+}
+
+/** Show the cover inside the file. Once submitted the row stays as it was: what it shows is sent. */
+async function findCover(current: Task) {
+  // The picked file: WAV and AIFF lose their tags when they become FLAC (D-090).
+  const cover = await findEmbeddedCover(current.file)
+  render(current, {
+    findingCover: undefined,
+    ...(cover && !current.submission ? { cover: { file: cover, picked: false } } : {}),
+  })
+}
+
+export function removeFoundCover(id: string) {
+  const task = tasks.get(id)
+  if (task && !task.submission) render(task, { cover: undefined })
 }
 
 export function setUploadTitle(id: string, title: string) {
@@ -494,11 +519,17 @@ export function submitUploads(submission: BatchSubmission) {
   const pending = [...tasks.values()].filter((current) => !current.submission)
   if (!pending.length || pending.some(({ view }) => !view.title.trim())) return
   for (const current of pending) {
+    const cover = submission.cover ? { file: submission.cover, picked: true } : current.view.cover
     current.submission = {
       details: { ...submission.details, title: current.view.title.trim() },
-      cover: submission.cover,
+      cover: cover?.file ?? null,
     }
-    render(current, { submitted: true, queued: !running.has(current), error: undefined })
+    render(current, {
+      cover,
+      submitted: true,
+      queued: !running.has(current),
+      error: undefined,
+    })
   }
   for (const current of pending) {
     writeWaiting(current.owner)

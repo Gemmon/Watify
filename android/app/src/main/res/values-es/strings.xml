@@ -355,7 +355,9 @@
     <string name="upload_cancel_upload">Cancelar subida</string>
     <string name="upload_choose_audio">Elegir audio</string>
     <string name="upload_choose_cover">Elegir portada</string>
+    <string name="upload_cover_found">Portada encontrada en el archivo</string>
     <string name="upload_cover_optional">Portada (opcional)</string>
+    <string name="upload_cover_preview">Vista previa de la portada</string>
     <string name="upload_description_optional">Descripción (opcional)</string>
     <string name="upload_file_lost">Ya no se puede leer el archivo. Vuelve a elegirlo.</string>
     <string name="upload_file_unreadable">No se puede leer el archivo. Elige otro.</string>

@@ -37,6 +37,7 @@ import {
   useUpload,
   type TaskView,
 } from '../upload/manager'
+import { RowCover } from '../upload/RowCover'
 import { checkCoverFile, formatBytes } from '../upload/validate'
 
 export const Route = createFileRoute('/upload')({
@@ -66,6 +67,8 @@ function UploadForm({ owner }: { owner: string | null }) {
   const tasks = useUpload((view) => view.tasks)
   const [autoPublish, setAutoPublish] = useState(true)
   const [cover, setCover] = useState<File | null>(null)
+  // A file input keeps what was picked; a new key empties it.
+  const [coverInput, setCoverInput] = useState(0)
   const [coverError, setCoverError] = useState<string | null>(null)
   const [description, setDescription] = useState('')
   const [tags, setTags] = useState('')
@@ -115,6 +118,12 @@ function UploadForm({ owner }: { owner: string | null }) {
     setCover(problem ? null : (candidate ?? null))
   }
 
+  const clearCover = () => {
+    setCover(null)
+    setCoverError(null)
+    setCoverInput((key) => key + 1)
+  }
+
   const onDrop = (event: DragEvent) => {
     event.preventDefault()
     setDragging(false)
@@ -123,7 +132,12 @@ function UploadForm({ owner }: { owner: string | null }) {
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault()
-    if (busy || !pending.length || pending.some(({ title }) => !title.trim())) return
+    if (
+      busy ||
+      !pending.length ||
+      pending.some(({ title, findingCover }) => !title.trim() || findingCover)
+    )
+      return
     const trackTags = parseTags(tags).slice(0, MAX_TAGS)
     if (trackTags.some((tag) => Array.from(tag).length > MAX_TAG_LENGTH)) {
       setTagsError(t('upload.tagLength', { value: formatNumber(MAX_TAG_LENGTH) }))
@@ -146,8 +160,7 @@ function UploadForm({ owner }: { owner: string | null }) {
     setTagsError(null)
     setAutoPublish(true)
     setVisibility('public')
-    setCover(null)
-    setCoverError(null)
+    clearCover()
     clearUploadResult()
     void quota.refetch()
   }
@@ -160,6 +173,7 @@ function UploadForm({ owner }: { owner: string | null }) {
             key={row.id}
             row={row}
             single={pending.length === 1}
+            picked={cover}
             onCancel={() => {
               void cancelUpload(row.id).then(() => quota.refetch())
             }}
@@ -295,15 +309,23 @@ function UploadForm({ owner }: { owner: string | null }) {
               </Select>
             </div>
             <Field
+              key={coverInput}
               label={t('upload.coverImageOptional')}
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              hint={t('upload.jpegPngOrWebpUpTo10')}
+              hint={
+                pending.length > 1 ? t('upload.coverForEveryFile') : t('upload.jpegPngOrWebpUpTo10')
+              }
               onChange={(event) => {
                 chooseCover(event.target.files?.[0])
               }}
             />
             <FormError message={coverError} />
+            {cover && (
+              <Button type="button" variant="outline" onClick={clearCover}>
+                {t('upload.removePickedCover')}
+              </Button>
+            )}
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -316,7 +338,10 @@ function UploadForm({ owner }: { owner: string | null }) {
             </label>
             <Button
               type="submit"
-              disabled={!pending.length || pending.some(({ title }) => !title.trim())}
+              disabled={
+                !pending.length ||
+                pending.some(({ title, findingCover }) => !title.trim() || findingCover)
+              }
             >
               {t('common.upload')}
             </Button>
@@ -330,10 +355,13 @@ function UploadForm({ owner }: { owner: string | null }) {
 function UploadRow({
   row,
   single,
+  picked,
   onCancel,
 }: {
   row: TaskView
   single: boolean
+  /** The cover picked in the form, for every file. */
+  picked: File | null
   onCancel: () => void
 }) {
   const { t } = useTranslation()
@@ -375,6 +403,7 @@ function UploadRow({
           />
         )}
         {!editable && !row.refusal && <p className="break-words">{row.title}</p>}
+        <RowCover row={row} picked={picked} />
       </div>
       <div className="min-w-0 space-y-2 text-sm">
         <p role="status">

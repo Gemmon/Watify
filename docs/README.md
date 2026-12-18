@@ -153,6 +153,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-090](adr/0090-temporary-originals-and-audio-compression.md) | Shorter original retention, source-aware stream bitrate and lossless web upload preparation |
 | [D-091](adr/0091-interface-languages.md) | Interface languages: English, Polish, French, German and Spanish on web, Android and emails |
 | [D-092](adr/0092-android-queue-order-like-playlists.md) | The Android queue is reordered like a playlist (amends D-086) |
+| [D-093](adr/0093-cover-from-the-audio-file.md) | The cover inside an audio file is found by the client and shown before the upload |
 | [D-094](adr/0094-moderation-tools-web-only.md) | Moderator and admin tools stay on the web; Android keeps reporting, blocking and what users see |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.

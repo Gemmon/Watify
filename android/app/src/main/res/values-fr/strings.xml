@@ -355,7 +355,9 @@
     <string name="upload_cancel_upload">Annuler l’import</string>
     <string name="upload_choose_audio">Choisir un fichier audio</string>
     <string name="upload_choose_cover">Choisir une pochette</string>
+    <string name="upload_cover_found">Pochette trouvée dans le fichier</string>
     <string name="upload_cover_optional">Pochette (facultatif)</string>
+    <string name="upload_cover_preview">Aperçu de la pochette</string>
     <string name="upload_description_optional">Description (facultatif)</string>
     <string name="upload_file_lost">Le fichier n’est plus lisible. Sélectionne-le à nouveau.</string>
     <string name="upload_file_unreadable">Impossible de lire ce fichier. Choisis-en un autre.</string>
