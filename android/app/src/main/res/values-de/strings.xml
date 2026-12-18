@@ -112,6 +112,9 @@
     <string name="likes_like">Gefällt mir</string>
     <string name="likes_log_in_to_see_the">Melde dich an, um deine Lieblings-Tracks zu sehen.</string>
     <string name="likes_unlike">Gefällt mir nicht mehr</string>
+    <string name="track_counts_once_a_day">Einmal täglich gezählt</string>
+    <string name="track_counts_summary">%1$s · %2$s</string>
+    <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">Dir gefällt noch kein Track.</string>
     <string name="login_forgot_password">Passwort vergessen?</string>
     <string name="login_signup_prompt">Noch kein Konto? Erstelle eins</string>
@@ -433,6 +436,14 @@
     <string name="track_edit_description">Beschreibung</string>
     <string name="track_edit_tags">Tags, durch Kommas getrennt</string>
     <string name="track_edit_save">Änderungen speichern</string>
+    <plurals name="track_plays">
+        <item quantity="one">%1$s Wiedergabe</item>
+        <item quantity="other">%1$s Wiedergaben</item>
+    </plurals>
+    <plurals name="track_likes">
+        <item quantity="one">%1$s Like</item>
+        <item quantity="other">%1$s Likes</item>
+    </plurals>
     <plurals name="common_track_count">
         <item quantity="one">%1$,d Track</item>
         <item quantity="other">%1$,d Tracks</item>

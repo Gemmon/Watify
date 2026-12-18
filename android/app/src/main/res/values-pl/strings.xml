@@ -112,6 +112,9 @@
     <string name="likes_like">Polub</string>
     <string name="likes_log_in_to_see_the">Zaloguj się, by zobaczyć polubione utwory.</string>
     <string name="likes_unlike">Cofnij polubienie</string>
+    <string name="track_counts_once_a_day">Liczone raz dziennie</string>
+    <string name="track_counts_summary">%1$s · %2$s</string>
+    <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">Nie masz jeszcze polubionych utworów.</string>
     <string name="login_forgot_password">Nie pamiętasz hasła?</string>
     <string name="login_signup_prompt">Nie masz konta? Załóż je</string>
@@ -433,6 +436,18 @@
     <string name="track_edit_description">Opis</string>
     <string name="track_edit_tags">Tagi, oddzielone przecinkami</string>
     <string name="track_edit_save">Zapisz zmiany</string>
+    <plurals name="track_plays">
+        <item quantity="one">%1$s odtworzenie</item>
+        <item quantity="few">%1$s odtworzenia</item>
+        <item quantity="many">%1$s odtworzeń</item>
+        <item quantity="other">%1$s odtworzenia</item>
+    </plurals>
+    <plurals name="track_likes">
+        <item quantity="one">%1$s polubienie</item>
+        <item quantity="few">%1$s polubienia</item>
+        <item quantity="many">%1$s polubień</item>
+        <item quantity="other">%1$s polubienia</item>
+    </plurals>
     <plurals name="common_track_count">
         <item quantity="one">%1$,d utwór</item>
         <item quantity="few">%1$,d utwory</item>

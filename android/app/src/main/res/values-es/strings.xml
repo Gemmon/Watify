@@ -112,6 +112,9 @@
     <string name="likes_like">Me gusta</string>
     <string name="likes_log_in_to_see_the">Inicia sesión para ver las pistas que te gustan.</string>
     <string name="likes_unlike">Quitar Me gusta</string>
+    <string name="track_counts_once_a_day">Se cuenta una vez al día</string>
+    <string name="track_counts_summary">%1$s · %2$s</string>
+    <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">Aún no has marcado ninguna pista con Me gusta.</string>
     <string name="login_forgot_password">¿Olvidaste tu contraseña?</string>
     <string name="login_signup_prompt">¿Aún no tienes cuenta? Crea una</string>
@@ -433,6 +436,16 @@
     <string name="track_edit_description">Descripción</string>
     <string name="track_edit_tags">Etiquetas, separadas por comas</string>
     <string name="track_edit_save">Guardar cambios</string>
+    <plurals name="track_plays">
+        <item quantity="one">%1$s reproducción</item>
+        <item quantity="many">%1$s de reproducciones</item>
+        <item quantity="other">%1$s reproducciones</item>
+    </plurals>
+    <plurals name="track_likes">
+        <item quantity="one">%1$s me gusta</item>
+        <item quantity="many">%1$s de me gusta</item>
+        <item quantity="other">%1$s me gusta</item>
+    </plurals>
     <plurals name="common_track_count">
         <item quantity="one">%1$,d pista</item>
         <item quantity="other">%1$,d pistas</item>

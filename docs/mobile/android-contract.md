@@ -41,7 +41,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - T2. Liked state comes from reading all pages of `GET /me/likes` once per session (100 per page, at most 20 pages). Guests have no liked state.
 - T3. Like and unlike change the heart at once and put it back if the request fails.
 - T4. A cover uses `cover_256_url` in lists and `cover_512_url` on the track screen. Its cache key is the track id and the variant, never the URL. Without one, the cover generated from the id is shown.
-- T5. The app has no ratings and shows no play or like counts (the API returns `stats` since #121; the app does not read them yet). The owner edits a track's details, changes its cover and deletes it (D-075, D-088).
+- T5. The app has no ratings. It shows each track's play and like counts (D-084, `stats` since #121): shortened in list rows (`1.2k plays · 34 likes`, `k` and `M` in every language, zero shown as zero), in full under the creator on the track screen, where a tap on the plays says they are counted once a day. TalkBack reads the full numbers. The like count on the track screen follows T3: a like or unlike changes it at once, and a failed request puts it back. Rows keep the count they were loaded with until the list is loaded again. The owner edits a track's details, changes its cover and deletes it (D-075, D-088).
 - T6. A track can be played before its analysis ends. While `analysis_status` is `pending` on a `ready` or `published` track, the track screen says so and reads the track again until it is `done` or `failed`.
 
 ## P. Playback

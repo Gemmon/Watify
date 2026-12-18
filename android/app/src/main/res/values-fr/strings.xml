@@ -112,6 +112,9 @@
     <string name="likes_like">J’aime</string>
     <string name="likes_log_in_to_see_the">Connecte-toi pour voir tes titres aimés.</string>
     <string name="likes_unlike">Retirer le j’aime</string>
+    <string name="track_counts_once_a_day">Compté une fois par jour</string>
+    <string name="track_counts_summary">%1$s · %2$s</string>
+    <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">Tu n’as encore aimé aucun titre.</string>
     <string name="login_forgot_password">Mot de passe oublié ?</string>
     <string name="login_signup_prompt">Pas encore de compte ? Crées-en un</string>
@@ -433,6 +436,16 @@
     <string name="track_edit_description">Description</string>
     <string name="track_edit_tags">Tags, séparés par des virgules</string>
     <string name="track_edit_save">Enregistrer</string>
+    <plurals name="track_plays">
+        <item quantity="one">%1$s écoute</item>
+        <item quantity="many">%1$s d’écoutes</item>
+        <item quantity="other">%1$s écoutes</item>
+    </plurals>
+    <plurals name="track_likes">
+        <item quantity="one">%1$s j’aime</item>
+        <item quantity="many">%1$s de j’aime</item>
+        <item quantity="other">%1$s j’aime</item>
+    </plurals>
     <plurals name="common_track_count">
         <item quantity="one">%1$,d titre</item>
         <item quantity="other">%1$,d titres</item>

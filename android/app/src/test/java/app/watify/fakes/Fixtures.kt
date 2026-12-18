@@ -23,11 +23,12 @@ object Fixtures {
         visibility: String = "public",
         durationMs: Int? = 125_500,
         effective: String = """{"bpm":120.0,"genre":"Electronic","style":"House"}""",
+        stats: String = """{"likes":0,"plays":0,"updated_at":null}""",
         /** More members, for example `"media":{…}`. */
         extra: String? = null,
     ) = """{"analysis_status":"done","created_at":"$AT","description":null,"duration_ms":$durationMs,""" +
         """"effective":$effective,"id":"$id","owner_id":"$ownerId","published_at":"$AT","status":"$status",""" +
-        """"stats":{"likes":0,"plays":0,"updated_at":null},"status_reason":null,"tags":[],"title":"$title",""" +
+        """"stats":$stats,"status_reason":null,"tags":[],"title":"$title",""" +
         """"updated_at":"$AT","visibility":"$visibility"""" +
         (if (extra != null) ",$extra" else "") + "}"
 

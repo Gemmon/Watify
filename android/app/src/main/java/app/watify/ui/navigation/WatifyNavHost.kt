@@ -719,6 +719,8 @@ private fun TrackDestination(
         merge(likeVm.effects, commentsVm.effects).collect { navController.navigate(LoginRoute()) }
     }
     val track = trackVm.uiState.collectAsStateWithLifecycle().value.track
+    val likeState by likeVm.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(likeVm, track?.likes) { track?.let { likeVm.onLikesRead(it.likes) } }
     // Following and blocking the uploader, for someone else's track.
     val uploaderId = track?.ownerId?.takeIf { userId != null && it.isNotEmpty() && it != userId }
     val uploaderVm = uploaderId?.let { id ->
@@ -794,6 +796,7 @@ private fun TrackDestination(
             },
         ),
         like = { LikeButton(likeVm) },
+        likeCount = likeState.likes,
         manage = { shown ->
             if (shown.ownerId == userId) TrackOwnerSection(ownerVm)
             AddToPlaylistSheet(addVm)

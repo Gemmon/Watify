@@ -72,6 +72,19 @@ class DefaultTracksRepositoryTest {
     }
 
     @Test
+    fun `the like and play counts are mapped, and a track without a count shows zero`() = net {
+        answerTrack(Fixtures.track(stats = """{"likes":12,"plays":3400,"updated_at":"${Fixtures.AT}"}"""))
+        val counted = read()
+        assertEquals(12, counted.likes)
+        assertEquals(3400, counted.plays)
+        answerTrack(Fixtures.track())
+        assertEquals(0, read().likes)
+        assertEquals(0, read().plays)
+        assertEquals(0, Track(id = "t", title = "T").likes)
+        assertEquals(0, Track(id = "t", title = "T").plays)
+    }
+
+    @Test
     fun `a correction is shown in place of the analysis and the key comes from the analysis`() = net {
         answerTrack(
             Fixtures.track(

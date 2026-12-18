@@ -116,6 +116,7 @@ import app.watify.ui.common.visibilityLabel
 import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.player.SpeedButton
 import app.watify.ui.player.tempoDetail
+import app.watify.ui.common.TrackCountsFull
 import app.watify.ui.social.LikeToggle
 import app.watify.ui.theme.Ink950
 import app.watify.ui.theme.TABULAR_NUMS
@@ -153,6 +154,8 @@ fun TrackScreen(
     /** After "Add to queue" in the menu. */
     menuActions: List<PlayerMenuAction> = emptyList(),
     like: @Composable (Track) -> Unit = {},
+    /** The like count with the user's own change in it; null shows the count the track came with (D-084). */
+    likeCount: Int? = null,
     /** The owner's section and sheets, first under the player. */
     manage: @Composable (Track) -> Unit = {},
     /** Comments. */
@@ -189,6 +192,7 @@ fun TrackScreen(
                 },
             ) + menuActions,
             like = like,
+            likeCount = likeCount,
             manage = manage,
             social = social,
             peaks = state.peaks,
@@ -256,6 +260,7 @@ private fun PlayerContent(
     like: @Composable (Track) -> Unit,
     manage: @Composable (Track) -> Unit,
     social: @Composable (Track) -> Unit,
+    likeCount: Int? = null,
     peaks: List<Float>? = null,
     similar: List<Track> = emptyList(),
     onPlaySimilar: (List<Track>, Int) -> Unit = { _, _ -> },
@@ -308,7 +313,7 @@ private fun PlayerContent(
                             )
                         }
                         Spacer(Modifier.height(12.dp))
-                        TitleBlock(track, onOpenProfile)
+                        TitleBlock(track, likeCount ?: track.likes, onOpenProfile)
                         ActionRow(
                             speed = { onSpeedChange?.let { SpeedButton(speed, track.bpm, it) } },
                             like = { like(track) },
@@ -431,7 +436,7 @@ private fun MoreMenu(actions: List<PlayerMenuAction>) {
 
 /** The title and the creator, who leads to the profile. */
 @Composable
-private fun TitleBlock(track: Track, onOpenProfile: (String) -> Unit) {
+private fun TitleBlock(track: Track, likes: Int, onOpenProfile: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
         Text(
@@ -460,6 +465,7 @@ private fun TitleBlock(track: Track, onOpenProfile: (String) -> Unit) {
                 ) { onOpenProfile(track.ownerId) }
                 .padding(vertical = 4.dp),
         )
+        TrackCountsFull(track.plays, likes)
     }
 }
 

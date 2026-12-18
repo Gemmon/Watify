@@ -118,6 +118,9 @@
     <string name="likes_like">Like</string>
     <string name="likes_log_in_to_see_the">Log in to see the tracks you like.</string>
     <string name="likes_unlike">Unlike</string>
+    <string name="track_counts_once_a_day">Counted once a day</string>
+    <string name="track_counts_summary">%1$s · %2$s</string>
+    <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">You have not liked any tracks yet.</string>
     <string name="login_forgot_password">Forgot password?</string>
     <string name="login_signup_prompt">No account yet? Create one</string>
@@ -440,6 +443,14 @@
     <string name="track_edit_description">Description</string>
     <string name="track_edit_tags">Tags, separated by commas</string>
     <string name="track_edit_save">Save changes</string>
+    <plurals name="track_plays">
+        <item quantity="one">%1$s play</item>
+        <item quantity="other">%1$s plays</item>
+    </plurals>
+    <plurals name="track_likes">
+        <item quantity="one">%1$s like</item>
+        <item quantity="other">%1$s likes</item>
+    </plurals>
     <plurals name="common_track_count">
         <item quantity="one">%1$,d track</item>
         <item quantity="other">%1$,d tracks</item>
