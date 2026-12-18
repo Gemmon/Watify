@@ -884,5 +884,8 @@
   "waveform": {
     "position": "{{value}} z {{value2}}",
     "seek": "Przewiń"
+  },
+  "dialog": {
+    "close": "Zamknij okno"
   }
 }

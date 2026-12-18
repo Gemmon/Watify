@@ -148,6 +148,45 @@ describe('the genre in the track editor', () => {
     expect(api.updateTrack).not.toHaveBeenCalled()
   })
 
+  it('closes after a saved correction, with Cancel at the end or the close button', async () => {
+    api.putTrackOverrides.mockResolvedValue({
+      data: { ...TRACK, effective: { ...TRACK.effective, genre: 'Rock' } },
+    })
+    const onClose = vi.fn()
+    wrap(<TrackEditDialog track={TRACK} onClose={onClose} />)
+    await screen.findByRole('option', { name: 'Rock' })
+    await userEvent.selectOptions(screen.getByLabelText('Genre'), 'Rock')
+    await userEvent.click(screen.getByRole('button', { name: 'Save corrections' }))
+    await waitFor(() => {
+      expect(api.putTrackOverrides).toHaveBeenCalled()
+    })
+    // Save and Cancel come after the corrections, so they are the last buttons.
+    const buttons = screen.getAllByRole('button')
+    expect(buttons.at(-1)).toHaveTextContent('Cancel')
+    expect(buttons.at(-2)).toHaveTextContent('Save changes')
+    await userEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('saves the details with Save changes below the corrections', async () => {
+    api.updateTrack.mockResolvedValue({ data: { ...TRACK, title: 'Day tram' } })
+    const onClose = vi.fn()
+    wrap(<TrackEditDialog track={TRACK} onClose={onClose} />)
+    const title = screen.getByLabelText('Title')
+    await userEvent.clear(title)
+    await userEvent.type(title, 'Day tram')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled()
+    })
+    expect(api.updateTrack).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { title: 'Day tram' } }),
+    )
+    expect(api.putTrackOverrides).not.toHaveBeenCalled()
+  })
+
   it('is not offered before the track is processed', () => {
     wrap(<TrackEditDialog track={{ ...TRACK, status: 'draft' }} onClose={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Save corrections' })).not.toBeInTheDocument()

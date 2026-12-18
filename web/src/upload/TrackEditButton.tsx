@@ -91,6 +91,7 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
   return (
     <Dialog title={t('trackEditButton.editTrack')} onClose={cancel}>
       <form
+        id={`${id}-details`}
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault()
@@ -193,17 +194,6 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
             }
           />
         )}
-        <div className="flex gap-2">
-          <Button
-            type="submit"
-            disabled={!title.trim() || save.isPending || problemType(save.error, 'upload-banned')}
-          >
-            {save.isPending ? t('common.saving') : t('trackEditButton.saveChanges')}
-          </Button>
-          <Button type="button" variant="outline" onClick={cancel}>
-            {t('common.cancel')}
-          </Button>
-        </div>
       </form>
       {/* Its own form (forms cannot nest), saved on its own: the genre, style and BPM the
           analysis found, corrected by the owner (D-055). */}
@@ -216,6 +206,20 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
           }}
         />
       )}
+      {/* Last, below the corrections too, so the way out is at the end of the dialog. The
+          buttons belong to the details form through the `form` attribute. */}
+      <div className="flex gap-2 pt-1">
+        <Button
+          type="submit"
+          form={`${id}-details`}
+          disabled={!title.trim() || save.isPending || problemType(save.error, 'upload-banned')}
+        >
+          {save.isPending ? t('common.saving') : t('trackEditButton.saveChanges')}
+        </Button>
+        <Button type="button" variant="outline" onClick={cancel}>
+          {t('common.cancel')}
+        </Button>
+      </div>
     </Dialog>
   )
 }

@@ -870,5 +870,8 @@
   "waveform": {
     "position": "{{value}} von {{value2}}",
     "seek": "Wiedergabeposition"
+  },
+  "dialog": {
+    "close": "Fenster schließen"
   }
 }

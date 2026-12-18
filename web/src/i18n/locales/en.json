@@ -870,5 +870,8 @@
   "waveform": {
     "position": "{{value}} of {{value2}}",
     "seek": "Seek"
+  },
+  "dialog": {
+    "close": "Close dialog"
   }
 }
