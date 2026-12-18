@@ -47,6 +47,7 @@ class ContentRulesTest {
         assertTrue(canEditComment(JAN, jans))
         assertFalse(canEditComment(BOB, jans))
         assertFalse(canEditComment(null, jans))
+        assertFalse(canEditComment(JAN, comment("c2", authorId = JAN.id, removed = true)))
     }
 
     @Test

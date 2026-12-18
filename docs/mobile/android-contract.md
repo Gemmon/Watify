@@ -41,7 +41,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - T2. Liked state comes from reading all pages of `GET /me/likes` once per session (100 per page, at most 20 pages). Guests have no liked state.
 - T3. Like and unlike change the heart at once and put it back if the request fails.
 - T4. A cover uses `cover_256_url` in lists and `cover_512_url` on the track screen. Its cache key is the track id and the variant, never the URL. Without one, the cover generated from the id is shown.
-- T5. The app has no ratings and shows no play or like counts (the API returns `stats` since #121; the app does not read them yet). The owner edits a track's details, changes its cover and deletes it (D-075, D-088).
+- T5. The app has no ratings. It shows each track's play and like counts (D-084, `stats` since #121): shortened in list rows (`1.2k plays · 34 likes`, `k` and `M` in every language, zero shown as zero), in full under the creator on the track screen, where a tap on the plays says they are counted once a day. TalkBack reads the full numbers. The like count on the track screen follows T3: a like or unlike changes it at once, and a failed request puts it back. Rows keep the count they were loaded with until the list is loaded again. The owner edits a track's details, changes its cover and deletes it (D-075, D-088).
 - T6. A track can be played before its analysis ends. While `analysis_status` is `pending` on a `ready` or `published` track, the track screen says so and reads the track again until it is `done` or `failed`.
 
 ## P. Playback
@@ -51,6 +51,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - P3. A playback error on a loaded track asks for a fresh URL once per 10 seconds and resumes at the same position.
 - P4. Played bytes are cached under the track id, at most 256 MB, least recently used first out.
 - P5. Debug builds resolve `localhost` and every `*.localhost` name to 127.0.0.1. The host name in the URL does not change, because it is signed. Cleartext is allowed in debug builds only.
+- P6. On the track screen, dragging on the waveform seeks (#127). The waveform is the track of the seek slider, so a tap, a drag and TalkBack all work as on any slider. While the finger moves, the bar and the time follow it and the player does not move. One seek is sent when the finger lifts, to the dragged position. Only the current track can be sought: when it cannot (another track is current), the slider is disabled and a drag in progress is dropped without a seek. Without peaks the slider draws a plain bar.
 
 ## E. Listen events
 
@@ -68,7 +69,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - U2. Title 1 to 200 characters, description up to 5000, at most 10 tags of 1 to 40 characters.
 - U3. Steps: `POST /tracks`, PUT the cover if there is one, PUT the audio, `POST /tracks/{id}/complete`, then read `GET /tracks/{id}` until it settles. If the app is closed after the last byte, the server finishes the upload without `complete` (D-074).
 - U4. A PUT sends exactly the headers from the answer and a `Content-Length`. It never sends `Authorization`.
-- U5. A retry after the PUT URL expired, or after 410 `upload-url-expired`, gets new URLs for the same draft with `POST /tracks/{id}/renew-upload`, which costs no quota (D-075). Only after 410 `upload-draft-expired` (24 hours) does it start a new draft. The Kotlin app still starts a new draft each time.
+- U5. A retry after the PUT URL expired, or after 410 `upload-url-expired`, gets new URLs for the same draft with `POST /tracks/{id}/renew-upload`, which costs no quota (D-075). Only after 410 `upload-draft-expired` (24 hours) does it start a new draft.
 - U6. No network, 408, 429 without `upload-quota-exceeded`, and 5xx are retried with backoff. Every other 4xx ends the upload with its message.
 - U7. 403 `terms-not-accepted` shows the terms; accepting them (`POST /me/terms`) goes on with the same form. Anything else the API refuses that way (a comment, a change of a playlist) shows the terms too, and the user sends it again.
 - U8. Status is read after 1 s, growing by half each time up to 5 s, for at most 10 minutes. `ready`, `published`, `rejected`, `failed`, `held_for_review` and `removed` are settled.
@@ -94,10 +95,12 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - C4. Blocking a user asks first, then leaves their screen and removes their tracks and comments from what is shown.
 - C5. Sending `null` clears a bio, an avatar or a correction. A field that did not change is left out.
 - C6. Deleting the account needs the password and a confirmation, then ends the session.
+- C7. Settings, next to the blocked people, has "My reports" for a signed-in user (D-083): a screen of its own with a back arrow (M1), read from `GET /me/reports` by `cursor` (L1 to L3). Each report shows the type of its target and its label, or "Content unavailable" when the caller may no longer see the target, the date it was filed, and a coarse status: open, resolved with action taken, or resolved with no action (a resolved report without an outcome reads as no action, as on the web). Nothing else about the report is shown.
+- C8. A comment a moderator removed reaches only its author, with `removed` set. It shows a note in the error colour, "A moderator removed this comment. Only you can see it.", has no Reply and no Edit, and can still be deleted.
 
 ## M. Navigation
 
 - M1. The menu and its swipe gesture exist only on main screens: Home, Search, Browse, Library, Liked tracks and History. A main screen has the menu button only, no back arrow: back from it always leads Home, which the system back and the menu already do. Detail and form screens, profiles among them (the user's own too), have a back arrow only.
 - M2. A guest who starts something that needs an account goes to the login screen and returns to the same place.
-- M3. Interface text is English.
+- M3. Interface text comes from string resources in English, Polish, French, German and Spanish (S15, D-091) and is never written in code; `android/scripts/check-literals.sh` checks it. Genre and style names stay English, and so do the terms of use, the privacy policy and the copyright and takedown policy.
 - M4. For a signed-in user the menu lists their 8 newest playlists from `GET /me/playlists`, in the order of the API, without those a moderator removed, and "All playlists (N)" when there are more; N counts at most the first 100. They are read after signing in, after a playlist is created, changed or deleted in the app, and when the menu opens. The first load shows nothing, a refresh keeps the old list, an error with no older list shows "Try again", and without playlists the section is not there (D-089).

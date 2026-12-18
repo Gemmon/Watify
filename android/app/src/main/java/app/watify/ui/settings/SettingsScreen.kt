@@ -122,6 +122,7 @@ fun SettingsScreen(
     translator: ErrorTranslator,
     files: ContentResolverFiles,
     onOpenBlocked: () -> Unit,
+    onOpenMyReports: () -> Unit,
     onOpenLegal: (LegalDoc) -> Unit,
     onForgotPassword: () -> Unit,
     onBack: () -> Unit,
@@ -147,6 +148,7 @@ fun SettingsScreen(
                     PasswordSection(state, profile, viewModel, onForgotPassword)
                     Section(stringResource(R.string.settings_privacy)) {
                         SecondaryButton(onClick = onOpenBlocked) { Text(stringResource(R.string.navigation_blocked_people)) }
+                        SecondaryButton(onClick = onOpenMyReports) { Text(stringResource(R.string.settings_my_reports)) }
                     }
                     ExportSection(state, viewModel)
                     DeleteSection(state, profile, viewModel, onForgotPassword)

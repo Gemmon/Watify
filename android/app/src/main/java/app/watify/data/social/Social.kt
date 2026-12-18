@@ -13,6 +13,8 @@ data class Comment(
     val content: String,
     val createdAtMillis: Long,
     val isEdited: Boolean = false,
+    /** A moderator removed it; the API sends such a comment to its author only (C8). */
+    val isRemoved: Boolean = false,
     /** The first-level comment this one answers; null on the first level. */
     val parentId: String? = null,
     /** Oldest first; always empty on a reply (C1). */

@@ -332,6 +332,19 @@ describe('web upload manager', () => {
     expect(api.completeTrackUpload).toHaveBeenCalledTimes(2)
   })
 
+  it('marks a file the server turns down after sending as turned down, not sent (#158)', async () => {
+    api.completeTrackUpload.mockRejectedValueOnce({
+      type: 'https://watify.app/problems/upload-too-large',
+      detail: 'The file is too large.',
+    })
+    pickAudio(file())
+    submitSingle()
+    await vi.waitFor(() => {
+      expect(first()?.closed).toBe(true)
+    })
+    expect(first()).toMatchObject({ resultId: 'draft', turnedDown: true })
+  })
+
   it('preserves the form and does not complete when PATCH fails offline', async () => {
     api.updateTrack.mockRejectedValueOnce(new Error('Offline'))
     pickAudio(file())

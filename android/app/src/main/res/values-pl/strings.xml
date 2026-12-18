@@ -35,6 +35,7 @@
     <string name="browse_tempo">Tempo</string>
     <string name="browse_title">Przeglądaj</string>
     <string name="comments_add_comment">Dodaj komentarz</string>
+    <string name="comments_a_moderator_removed_this_comment">Moderator usunął ten komentarz. Tylko Ty go widzisz.</string>
     <string name="comments_comment_by">Komentarz: %1$s</string>
     <string name="comments_comments">Komentarze</string>
     <string name="comments_delete_this_comment">Usunąć ten komentarz</string>
@@ -112,6 +113,9 @@
     <string name="likes_like">Polub</string>
     <string name="likes_log_in_to_see_the">Zaloguj się, by zobaczyć polubione utwory.</string>
     <string name="likes_unlike">Cofnij polubienie</string>
+    <string name="track_counts_once_a_day">Liczone raz dziennie</string>
+    <string name="track_counts_summary">%1$s · %2$s</string>
+    <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">Nie masz jeszcze polubionych utworów.</string>
     <string name="login_forgot_password">Nie pamiętasz hasła?</string>
     <string name="login_signup_prompt">Nie masz konta? Załóż je</string>
@@ -288,7 +292,18 @@
     <string name="settings_password_changed_you_were_signed_out_of">Hasło zmienione. Wylogowano Cię z pozostałych urządzeń.</string>
     <string name="settings_password_to_confirm_deleting">Hasło do potwierdzenia usunięcia</string>
     <string name="settings_password_to_confirm_the_change">Hasło do potwierdzenia zmiany</string>
+    <string name="settings_my_reports">Moje zgłoszenia</string>
+    <string name="settings_no_reports">Nie masz żadnych zgłoszeń.</string>
     <string name="settings_privacy">Prywatność</string>
+    <string name="settings_report_action_taken">Zamknięte · Podjęto działanie</string>
+    <string name="settings_report_content_unavailable">Treść niedostępna</string>
+    <string name="settings_report_no_action">Zamknięte · Bez działania</string>
+    <string name="settings_report_open">Otwarte</string>
+    <string name="settings_report_target">%1$s · %2$s</string>
+    <string name="settings_report_target_comment">Komentarz</string>
+    <string name="settings_report_target_playlist">Playlista</string>
+    <string name="settings_report_target_profile">Profil</string>
+    <string name="settings_report_target_track">Utwór</string>
     <string name="settings_profile_saved">Profil zapisany.</string>
     <string name="settings_remove_avatar">Usuń awatar</string>
     <string name="settings_save_a_copy_of_everything">Zapisz w pliku JSON kopię wszystkich danych, które Watify przechowuje o Tobie.</string>
@@ -436,6 +451,18 @@
     <string name="track_edit_description">Opis</string>
     <string name="track_edit_tags">Tagi, oddzielone przecinkami</string>
     <string name="track_edit_save">Zapisz zmiany</string>
+    <plurals name="track_plays">
+        <item quantity="one">%1$s odtworzenie</item>
+        <item quantity="few">%1$s odtworzenia</item>
+        <item quantity="many">%1$s odtworzeń</item>
+        <item quantity="other">%1$s odtworzenia</item>
+    </plurals>
+    <plurals name="track_likes">
+        <item quantity="one">%1$s polubienie</item>
+        <item quantity="few">%1$s polubienia</item>
+        <item quantity="many">%1$s polubień</item>
+        <item quantity="other">%1$s polubienia</item>
+    </plurals>
     <plurals name="common_track_count">
         <item quantity="one">%1$,d utwór</item>
         <item quantity="few">%1$,d utwory</item>

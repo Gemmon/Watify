@@ -34,10 +34,10 @@ class DefaultCommentsRepositoryTest {
     @After
     fun tearDown() = server.stop()
 
-    private fun comment(id: String, body: String, parent: String? = null, edited: Boolean = false, replies: String? = null) =
+    private fun comment(id: String, body: String, parent: String? = null, edited: Boolean = false, replies: String? = null, removed: Boolean = false) =
         """{"author_display_name":"Ola","author_id":"${Fixtures.OWNER_ID}","body":"$body","created_at":"${Fixtures.AT}",""" +
             """"edited_at":${if (edited) "\"${Fixtures.AT}\"" else "null"},"id":"$id",""" +
-            """"parent_id":${parent?.let { "\"$it\"" }},"removed":false,"track_id":"${Fixtures.TRACK_ID}"""" +
+            """"parent_id":${parent?.let { "\"$it\"" }},"removed":$removed,"track_id":"${Fixtures.TRACK_ID}"""" +
             (replies?.let { ""","replies":[$it]""" } ?: "") + "}"
 
     @Test
@@ -64,6 +64,17 @@ class DefaultCommentsRepositoryTest {
         val call = server.calls("GET", "/tracks/${Fixtures.TRACK_ID}/comments").single()
         assertEquals("7", call.url.queryParameter("limit"))
         assertEquals("here", call.url.queryParameter("cursor"))
+    }
+
+    @Test
+    fun `a removed thread and a removed reply carry the flag`() = net {
+        val reply = comment(R1, "Gone", parent = Fixtures.COMMENT_ID, removed = true) + "," + comment(R2, "Fine", parent = Fixtures.COMMENT_ID)
+        server.answer = {
+            Fixtures.json(200, Fixtures.page(listOf(comment(Fixtures.COMMENT_ID, "Gone", removed = true, replies = reply)), null))
+        }
+        val thread = (comments.list(Fixtures.TRACK_ID, limit = 7, cursor = null) as ApiResult.Success).value.items.single()
+        assertTrue(thread.isRemoved)
+        assertEquals(listOf(true, false), thread.replies.map { it.isRemoved })
     }
 
     @Test

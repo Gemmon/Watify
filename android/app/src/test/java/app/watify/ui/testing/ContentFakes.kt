@@ -15,6 +15,7 @@ import app.watify.data.playlists.PlaylistsRepository
 import app.watify.data.safety.ReportReason
 import app.watify.data.safety.ReportTarget
 import app.watify.data.safety.SafetyRepository
+import app.watify.data.safety.SubmittedReport
 import app.watify.data.social.Comment
 import app.watify.data.social.CommentsRepository
 import app.watify.data.social.LikesRepository
@@ -135,7 +136,8 @@ fun comment(
     content: String = "Comment $id",
     parentId: String? = null,
     replies: List<Comment> = emptyList(),
-) = Comment(id, "t1", authorId, "Author $authorId", content, 0, parentId = parentId, replies = replies)
+    removed: Boolean = false,
+) = Comment(id, "t1", authorId, "Author $authorId", content, 0, parentId = parentId, isRemoved = removed, replies = replies)
 
 class FakeUsersRepository : UsersRepository {
     val calls = mutableListOf<String>()
@@ -177,6 +179,7 @@ class FakeSafetyRepository : SafetyRepository {
     val blockResponses = Responses<ApiResult<Unit>>()
     val unblockResponses = Responses<ApiResult<Unit>>()
     val blockedResponses = Responses<ApiResult<Page<ListedUser>>>()
+    val myReportsResponses = Responses<ApiResult<Page<SubmittedReport>>>()
 
     override suspend fun report(
         target: ReportTarget, id: String, reason: ReportReason, details: String?,
@@ -198,6 +201,11 @@ class FakeSafetyRepository : SafetyRepository {
     override suspend fun blocked(limit: Int, cursor: String?): ApiResult<Page<ListedUser>> {
         calls += "blocked($cursor)"
         return blockedResponses.next()
+    }
+
+    override suspend fun myReports(limit: Int, cursor: String?): ApiResult<Page<SubmittedReport>> {
+        calls += "myReports($cursor)"
+        return myReportsResponses.next()
     }
 }
 

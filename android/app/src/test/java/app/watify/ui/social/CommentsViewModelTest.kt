@@ -172,6 +172,20 @@ class CommentsViewModelTest {
     }
 
     @Test
+    fun `a removed comment has no reply and no edit but can be deleted`() = runTest {
+        val removed = comment("c9", authorId = "u1", removed = true)
+        val vm = vm()
+        val state = vm.uiState.value
+        assertFalse(state.canReply(removed))
+        assertTrue(state.canReply(own))
+        assertFalse(state.canEdit(removed))
+        assertTrue(state.canDelete(removed))
+        vm.startReply(removed)
+        vm.startEdit(removed)
+        assertEquals(CommentTarget.NewThread, vm.uiState.value.draft.target)
+    }
+
+    @Test
     fun `deleting asks first`() = runTest {
         comments.deleteResponses.succeed(Unit)
         val vm = vm()

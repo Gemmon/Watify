@@ -55,6 +55,10 @@ data class Track(
     val peaksUrl: String? = null,
     /** A new cover is being resized; the cover links still show the previous one (owner only, #122). */
     val isCoverProcessing: Boolean = false,
+    /** Public like count (D-084); zero while nothing is counted. */
+    val likes: Int = 0,
+    /** Public play count (D-084), recounted once a day. */
+    val plays: Int = 0,
 ) {
     /** It can be played, but its genre and tempo are still being worked out (T6). */
     val isAnalysing: Boolean
@@ -184,6 +188,8 @@ internal fun ApiTrack.toDomain(authorName: String = ""): Track = Track(
     coverVersion = media?.coverVersion,
     peaksUrl = media?.peaksUrl,
     isCoverProcessing = coverProcessing == true,
+    likes = stats.likes.coerceAtLeast(0),
+    plays = stats.plays.coerceAtLeast(0),
 )
 
 /** Maps API tracks and fills in their owners' names in one go. */

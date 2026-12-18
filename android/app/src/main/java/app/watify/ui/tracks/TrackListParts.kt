@@ -73,6 +73,7 @@ import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.PlayingMarker
 import app.watify.ui.common.SecondaryButton
+import app.watify.ui.common.TrackCountsCompact
 import app.watify.ui.common.TrackCover
 import app.watify.ui.common.VisibilityIcon
 import app.watify.ui.common.WatIcons
@@ -292,6 +293,7 @@ internal fun TrackListItem(
                             modifier = Modifier.padding(vertical = 4.dp),
                         )
                     }
+                    TrackCountsCompact(track.plays, track.likes)
                     if (track.visibility == Visibility.Private) {
                         VisibilityIcon(PlaylistVisibility.Private, tint = colors.onSurfaceVariant)
                     }

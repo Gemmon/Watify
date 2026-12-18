@@ -125,6 +125,8 @@ import app.watify.ui.safety.ReportSubject
 import app.watify.ui.safety.ReportViewModel
 import app.watify.ui.search.SearchScreen
 import app.watify.ui.search.SearchViewModel
+import app.watify.ui.settings.MyReportsScreen
+import app.watify.ui.settings.MyReportsViewModel
 import app.watify.ui.settings.SettingsScreen
 import app.watify.ui.settings.SettingsViewModel
 import app.watify.ui.social.CommentsSection
@@ -483,6 +485,13 @@ private fun Screens(
                 canUnblock = true,
             )
         }
+        composable<MyReportsRoute> {
+            SignedInOnly(session, back)
+            MyReportsScreen(
+                viewModel = vm { MyReportsViewModel(translator) { cursor -> container.safetyRepository.myReports(cursor = cursor) } },
+                onBack = back,
+            )
+        }
         composable<NewPlaylistRoute> {
             val newVm = vm { NewPlaylistViewModel(container.playlistsRepository, container.accountRepository, translator) }
             NewPlaylistScreen(
@@ -540,6 +549,7 @@ private fun Screens(
                 translator = translator,
                 files = container.files,
                 onOpenBlocked = { navController.navigate(BlockedRoute) },
+                onOpenMyReports = { navController.navigate(MyReportsRoute) },
                 onOpenLegal = openLegal,
                 onForgotPassword = { navController.navigate(ForgotPasswordRoute) },
                 onBack = back,
@@ -725,6 +735,8 @@ private fun TrackDestination(
         merge(likeVm.effects, commentsVm.effects).collect { navController.navigate(LoginRoute()) }
     }
     val track = trackVm.uiState.collectAsStateWithLifecycle().value.track
+    val likeState by likeVm.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(likeVm, track?.likes) { track?.let { likeVm.onLikesRead(it.likes) } }
     // Following and blocking the uploader, for someone else's track.
     val uploaderId = track?.ownerId?.takeIf { userId != null && it.isNotEmpty() && it != userId }
     val uploaderVm = uploaderId?.let { id ->
@@ -800,6 +812,7 @@ private fun TrackDestination(
             },
         ),
         like = { LikeButton(likeVm) },
+        likeCount = likeState.likes,
         manage = { shown ->
             if (shown.ownerId == userId) TrackOwnerSection(ownerVm)
             AddToPlaylistSheet(addVm)

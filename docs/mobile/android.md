@@ -178,7 +178,7 @@ From the store rules in [the mobile research](../../results/mobile-researcher.md
 
 | Requirement | Rule | Where Watify meets it | Owner of the check |
 |---|---|---|---|
-| Report tracks and users in the app, with timely responses | Play UGC; Apple 1.2 | Report dialogs (#38), moderation queue (#26), named moderator and response time (#53) | #26, #38, #53 |
+| Report tracks and users in the app, with timely responses | Play UGC; Apple 1.2 | Report dialogs (#38), moderation queue (#26, web only, D-094), named moderator and response time (#53) | #26, #38, #53 |
 | Block users | Play UGC; Apple 1.2 | Block flow (#38), hidden both ways (#26) | #26, #38 |
 | Terms accepted before upload | Play UGC | Terms gate on upload and comment (#27, #37) | #27 |
 | Filter objectionable material | Apple 1.2; terms define it for Play UGC | Comment word filter (D-029), moderation | #21 |

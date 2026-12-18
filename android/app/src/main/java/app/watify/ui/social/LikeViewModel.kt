@@ -24,6 +24,8 @@ data class LikeUiState(
     val liked: Boolean = false,
     /** False while the liked tracks are not known yet, or a change is on its way. */
     val isEnabled: Boolean = false,
+    /** The track's like count with the user's own change in it; null until the track is read (D-084). */
+    val likes: Int? = null,
     val error: String? = null,
 )
 
@@ -41,10 +43,17 @@ class LikeViewModel(
     /** The track; the mini player's heart follows the current one (D-086). */
     private val track = MutableStateFlow(trackId)
 
-    val uiState: StateFlow<LikeUiState> = combine(track, likes.likedIds, account.session, change) { trackId, ids, session, change ->
+    /** The count the server gave, and whether the heart was on when it did; null until known. */
+    private data class Read(val count: Int, val likedWhenRead: Boolean? = null)
+
+    private val read = MutableStateFlow<Read?>(null)
+
+    val uiState: StateFlow<LikeUiState> = combine(track, likes.likedIds, account.session, change, read) { trackId, ids, session, change, read ->
         val signedIn = session is SessionState.LoggedIn
+        val liked = signedIn && ids != null && trackId in ids
         LikeUiState(
-            liked = signedIn && ids != null && trackId in ids,
+            liked = liked,
+            likes = read?.let { adjustedLikes(it.count, it.likedWhenRead ?: liked, liked) },
             // A guest may tap: it leads to the login screen.
             isEnabled = !change.isPending && (session is SessionState.Guest || (signedIn && ids != null)),
             error = change.error,
@@ -55,6 +64,15 @@ class LikeViewModel(
     val effects: Flow<SocialEffect> = _effects.receiveAsFlow()
 
     init {
+        // The heart is first known after the count was read: it tells whether the count has the user's like.
+        viewModelScope.launch {
+            uiState.collect { state ->
+                val pending = read.value
+                if (pending != null && pending.likedWhenRead == null && (state.isEnabled || state.liked)) {
+                    read.compareAndSet(pending, pending.copy(likedWhenRead = state.liked))
+                }
+            }
+        }
         viewModelScope.launch {
             account.session.collectLatest { if (it is SessionState.LoggedIn) likes.ensureLoaded() }
         }
@@ -65,6 +83,12 @@ class LikeViewModel(
         if (track.value == trackId) return
         track.value = trackId
         change.value = Change()
+        read.value = null
+    }
+
+    /** The like count the server gave for the track; a later one replaces it, and the user's change with it. */
+    fun onLikesRead(count: Int) {
+        if (read.value?.count != count) read.value = Read(count)
     }
 
     fun toggle() {
@@ -84,3 +108,10 @@ class LikeViewModel(
 
     fun onErrorShown() = change.update { it.copy(error = null) }
 }
+
+/**
+ * The count of [readCount] likes, read while the heart was [likedWhenRead], now that it is [liked]: the
+ * user's own like or unlike is in it at once, and out again when it is put back (T3).
+ */
+internal fun adjustedLikes(readCount: Int, likedWhenRead: Boolean, liked: Boolean): Int =
+    (readCount + (if (liked) 1 else 0) - (if (likedWhenRead) 1 else 0)).coerceAtLeast(0)

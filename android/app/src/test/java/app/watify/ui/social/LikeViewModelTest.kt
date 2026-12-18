@@ -93,6 +93,78 @@ class LikeViewModelTest {
     }
 
     @Test
+    fun `the count follows a like and an unlike`() = runTest {
+        val likes = known("t1")
+        val vm = vm(likes)
+        assertNull(vm.uiState.value.likes)
+        vm.onLikesRead(5)
+        assertEquals(5, vm.uiState.value.likes)
+        likes.setLikedResponses.succeed(Unit)
+        vm.toggle()
+        assertEquals(4, vm.uiState.value.likes)
+        likes.setLikedResponses.succeed(Unit)
+        vm.toggle()
+        assertEquals(5, vm.uiState.value.likes)
+    }
+
+    @Test
+    fun `the count takes the like in at once and takes it out when the request fails`() = runTest {
+        val likes = known()
+        val gate = likes.setLikedResponses.enqueueGate()
+        val vm = vm(likes)
+        vm.onLikesRead(7)
+        assertEquals(7, vm.uiState.value.likes)
+        vm.toggle()
+        assertEquals(8, vm.uiState.value.likes)
+        gate.complete(ApiResult.Failure(ApiFailure.Network))
+        assertFalse(vm.uiState.value.liked)
+        assertEquals(7, vm.uiState.value.likes)
+    }
+
+    @Test
+    fun `a failed unlike gives the count back`() = runTest {
+        val likes = known("t1")
+        val gate = likes.setLikedResponses.enqueueGate()
+        val vm = vm(likes)
+        vm.onLikesRead(3)
+        vm.toggle()
+        assertEquals(2, vm.uiState.value.likes)
+        gate.complete(ApiResult.Failure(ApiFailure.Network))
+        assertEquals(3, vm.uiState.value.likes)
+    }
+
+    @Test
+    fun `a count read before the liked tracks are known is not changed by them`() = runTest {
+        val likes = FakeLikesRepository()
+        val loaded = likes.ensureLoadedResponses.enqueueGate()
+        val vm = vm(likes)
+        vm.onLikesRead(4)
+        assertEquals(4, vm.uiState.value.likes)
+        likes.likedIds.value = setOf("t1")
+        loaded.complete(ApiResult.Success(Unit))
+        assertTrue(vm.uiState.value.liked)
+        assertEquals(4, vm.uiState.value.likes)
+    }
+
+    @Test
+    fun `a new count from the server replaces the old one`() = runTest {
+        val likes = known()
+        val vm = vm(likes)
+        vm.onLikesRead(2)
+        likes.setLikedResponses.succeed(Unit)
+        vm.toggle()
+        assertEquals(3, vm.uiState.value.likes)
+        vm.onLikesRead(3)
+        assertEquals(3, vm.uiState.value.likes)
+    }
+
+    @Test
+    fun `the count never goes below zero`() {
+        assertEquals(0, adjustedLikes(0, likedWhenRead = true, liked = false))
+        assertEquals(1, adjustedLikes(0, likedWhenRead = false, liked = true))
+    }
+
+    @Test
     fun `a guest goes to the login screen`() = runTest {
         val likes = FakeLikesRepository()
         val vm = vm(likes, FakeAccountRepository())

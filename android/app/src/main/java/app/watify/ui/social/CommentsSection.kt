@@ -176,7 +176,14 @@ private fun CommentItem(
             DraftForm(state.draft, stringResource(R.string.comments_edit_your_comment), stringResource(R.string.playlist_save), viewModel)
         } else {
             Text(comment.content, style = MaterialTheme.typography.bodyMedium)
-            if (state.viewer != null) {
+            if (comment.isRemoved) {
+                Text(
+                    stringResource(R.string.comments_a_moderator_removed_this_comment),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (state.canReply(comment)) {
                 LinkButton(onClick = { viewModel.startReply(comment) }) { Text(stringResource(R.string.comments_reply)) }
             }
         }

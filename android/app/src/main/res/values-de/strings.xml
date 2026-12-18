@@ -35,6 +35,7 @@
     <string name="browse_tempo">Tempo</string>
     <string name="browse_title">Entdecken</string>
     <string name="comments_add_comment">Kommentieren</string>
+    <string name="comments_a_moderator_removed_this_comment">Die Moderation hat diesen Kommentar entfernt. Nur du kannst ihn sehen.</string>
     <string name="comments_comment_by">Kommentar von %1$s</string>
     <string name="comments_comments">Kommentare</string>
     <string name="comments_delete_this_comment">Diesen Kommentar löschen</string>
@@ -112,6 +113,9 @@
     <string name="likes_like">Gefällt mir</string>
     <string name="likes_log_in_to_see_the">Melde dich an, um deine Lieblings-Tracks zu sehen.</string>
     <string name="likes_unlike">Gefällt mir nicht mehr</string>
+    <string name="track_counts_once_a_day">Einmal täglich gezählt</string>
+    <string name="track_counts_summary">%1$s · %2$s</string>
+    <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">Dir gefällt noch kein Track.</string>
     <string name="login_forgot_password">Passwort vergessen?</string>
     <string name="login_signup_prompt">Noch kein Konto? Erstelle eins</string>
@@ -288,7 +292,18 @@
     <string name="settings_password_changed_you_were_signed_out_of">Passwort geändert. Du wurdest auf deinen anderen Geräten abgemeldet.</string>
     <string name="settings_password_to_confirm_deleting">Passwort zum Bestätigen</string>
     <string name="settings_password_to_confirm_the_change">Passwort zur Bestätigung</string>
+    <string name="settings_my_reports">Meine Meldungen</string>
+    <string name="settings_no_reports">Du hast noch nichts gemeldet.</string>
     <string name="settings_privacy">Datenschutz</string>
+    <string name="settings_report_action_taken">Erledigt · Maßnahme ergriffen</string>
+    <string name="settings_report_content_unavailable">Inhalt nicht verfügbar</string>
+    <string name="settings_report_no_action">Erledigt · Keine Maßnahme</string>
+    <string name="settings_report_open">Offen</string>
+    <string name="settings_report_target">%1$s · %2$s</string>
+    <string name="settings_report_target_comment">Kommentar</string>
+    <string name="settings_report_target_playlist">Playlist</string>
+    <string name="settings_report_target_profile">Profil</string>
+    <string name="settings_report_target_track">Track</string>
     <string name="settings_profile_saved">Profil gespeichert.</string>
     <string name="settings_remove_avatar">Profilbild entfernen</string>
     <string name="settings_save_a_copy_of_everything">Speichere eine Kopie deiner bei Watify gespeicherten Daten als JSON-Datei.</string>
@@ -436,6 +451,14 @@
     <string name="track_edit_description">Beschreibung</string>
     <string name="track_edit_tags">Tags, durch Kommas getrennt</string>
     <string name="track_edit_save">Änderungen speichern</string>
+    <plurals name="track_plays">
+        <item quantity="one">%1$s Wiedergabe</item>
+        <item quantity="other">%1$s Wiedergaben</item>
+    </plurals>
+    <plurals name="track_likes">
+        <item quantity="one">%1$s Like</item>
+        <item quantity="other">%1$s Likes</item>
+    </plurals>
     <plurals name="common_track_count">
         <item quantity="one">%1$,d Track</item>
         <item quantity="other">%1$,d Tracks</item>

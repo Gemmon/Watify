@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-16
 - Decided by: implementation choice for local delivery, for owner review
+- Amended by: [D-095](0095-upload-state-on-the-menu-entry.md): no progress above the player; a change in the uploads rings the "Upload" menu entry
 - Log: [decisions log](../decisions-log.md)
 
 ## Decision

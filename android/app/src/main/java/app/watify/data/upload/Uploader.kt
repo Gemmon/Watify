@@ -2,6 +2,7 @@ package app.watify.data.upload
 
 import app.watify.R
 import app.watify.api.models.NewTrack
+import app.watify.api.models.UploadRenewal
 import app.watify.api.models.UploadTarget
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
@@ -46,11 +47,32 @@ class Uploader(
         data class Stop(val outcome: Outcome) : Step<Nothing>
     }
 
+    /** What renewing a draft's URLs gave (U5). */
+    private sealed interface Renewal {
+        data class Renewed(val draft: Draft) : Renewal
+
+        /** The draft is older than 24 hours or gone: only now does a new draft start. */
+        data object NewDraft : Renewal
+
+        /** The upload has already ended, e.g. the server finished it after the last byte (D-074). */
+        data object Ended : Renewal
+    }
+
     suspend fun run(id: String): Outcome {
         val job = store.get(id) ?: return Outcome.Finished
         if (job.stage == UploadStage.Ready || job.stage == UploadStage.Published) return Outcome.Finished
 
-        var draft = job.draft?.takeIf { it.audioSent || !it.isExpired() }
+        var draft = job.draft
+        if (draft != null && !draft.audioSent && draft.isExpired()) {
+            draft = when (val step = renew(job, draft)) {
+                is Step.Stop -> return step.outcome
+                is Step.Done -> when (val renewal = step.value) {
+                    is Renewal.Renewed -> renewal.draft
+                    Renewal.NewDraft -> null
+                    Renewal.Ended -> return awaitReady(id, draft.trackId)
+                }
+            }
+        }
         if (draft == null) {
             draft = when (val step = createDraft(job)) {
                 is Step.Stop -> return step.outcome
@@ -103,6 +125,51 @@ class Uploader(
 
     private fun UploadTarget.toPut() = PresignedPut(url, headers)
 
+    /** U5: new URLs for the same draft, which costs no quota (D-075). */
+    private suspend fun renew(job: UploadJob, old: Draft): Step<Renewal> {
+        val uuid = parseUuid(old.trackId) ?: return dropDraft(job.id)
+        val audio = files.open(job.form.audio) ?: return unreadable(job.id)
+        // A cover that was already sent stays; ask for a new cover URL only while it still has to go.
+        val cover = job.form.cover?.takeUnless { old.coverSent }?.let { files.open(it) ?: return unreadable(job.id) }
+        val body = UploadRenewal(
+            contentType = audio.contentType,
+            coverContentType = cover?.let { c -> UploadRenewal.CoverContentType.entries.firstOrNull { it.value == c.contentType } },
+        )
+        return when (val result = apiCall { api.uploads.renewTrackUpload(uuid, body) }) {
+            is ApiResult.Success -> {
+                // Null only for an upload in parts, which this app never makes.
+                val upload = result.value.upload ?: return dropDraft(job.id)
+                val draft = old.copy(
+                    audio = upload.toPut(),
+                    cover = if (body.coverContentType != null) result.value.coverUpload?.toPut() else old.cover,
+                    expiresAtMillis = upload.expiresAt.toInstant().toEpochMilli(),
+                    audioSent = false,
+                )
+                store.update(job.id) { it.copy(draft = draft, stage = UploadStage.Sending, percent = 0, message = null) }
+                    ?: return Step.Stop(Outcome.Finished)
+                Step.Done(Renewal.Renewed(draft))
+            }
+            is ApiResult.Failure -> {
+                val failure = result.failure
+                val status = (failure as? ApiFailure.Http)?.status
+                when {
+                    failure.problemType() == "upload-draft-expired" || status == 404 -> dropDraft(job.id)
+                    failure.problemType() == "illegal-transition" -> {
+                        store.update(job.id) { it.copy(stage = UploadStage.Processing, message = null) }
+                            ?: return Step.Stop(Outcome.Finished)
+                        Step.Done(Renewal.Ended)
+                    }
+                    else -> failed(job.id, failure)
+                }
+            }
+        }
+    }
+
+    private suspend fun dropDraft(id: String): Step<Renewal> {
+        store.update(id) { it.copy(draft = null) } ?: return Step.Stop(Outcome.Finished)
+        return Step.Done(Renewal.NewDraft)
+    }
+
     private suspend fun send(job: UploadJob, start: Draft): Step<Draft> {
         var draft = start
         val coverTarget = draft.cover
@@ -139,11 +206,8 @@ class Uploader(
                 Step.Done(Unit)
             }
             is ApiResult.Failure -> when (result.failure.problemType()) {
-                // The file never arrived in time: the next run starts with a new draft (U5).
-                "upload-url-expired", "upload-not-found" -> {
-                    store.update(id) { it.copy(draft = null, stage = UploadStage.Waiting) }
-                    Step.Stop(Outcome.Retry)
-                }
+                // The file never arrived (in time): the next run renews the URLs of the same draft (U5).
+                "upload-url-expired", "upload-not-found" -> renewLater(id)
                 else -> failed(id, result.failure)
             }
         }
@@ -188,14 +252,19 @@ class Uploader(
         return Step.Stop(Outcome.Finished)
     }
 
-    /** Storage answers 403 for an expired or used link: that needs a new draft, not a message. */
+    /** Storage answers 403 for an expired or used link: that needs new URLs, not a message. */
     private suspend fun putFailed(id: String, failure: ApiFailure): Step.Stop {
-        if (failure is ApiFailure.Http && failure.status == 403) {
-            store.update(id) { it.copy(draft = null, stage = UploadStage.Waiting) }
-            return Step.Stop(Outcome.Retry)
-        }
+        if (failure is ApiFailure.Http && failure.status == 403) return renewLater(id)
         if (failure is ApiFailure.Unexpected) return unreadable(id)
         return failed(id, failure)
+    }
+
+    /** Keeps the draft but treats its URLs as expired, so the next run renews them (U5). */
+    private suspend fun renewLater(id: String): Step.Stop {
+        store.update(id) { job ->
+            job.copy(draft = job.draft?.copy(audioSent = false, expiresAtMillis = 0), stage = UploadStage.Waiting)
+        }
+        return Step.Stop(Outcome.Retry)
     }
 
     private suspend fun failed(id: String, failure: ApiFailure): Step.Stop {

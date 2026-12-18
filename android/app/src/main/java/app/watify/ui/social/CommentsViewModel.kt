@@ -57,6 +57,7 @@ data class CommentsUiState(
 ) {
     fun canEdit(comment: Comment): Boolean = canEditComment(viewer, comment)
     fun canDelete(comment: Comment): Boolean = canDeleteComment(viewer, comment, trackOwnerId)
+    fun canReply(comment: Comment): Boolean = viewer != null && !comment.isRemoved
     fun canReport(comment: Comment): Boolean = viewer != null && viewer.id != comment.authorId
 }
 
@@ -110,7 +111,7 @@ class CommentsViewModel(
     fun onDraftChange(text: String) = editDraft { it.copy(text = text, error = null) }
 
     fun startReply(comment: Comment) {
-        if (_uiState.value.draft.isSending) return
+        if (_uiState.value.draft.isSending || !_uiState.value.canReply(comment)) return
         // A reply to a reply goes to its thread.
         editDraft { CommentDraft(CommentTarget.Reply(comment.parentId ?: comment.id, comment.authorName)) }
     }

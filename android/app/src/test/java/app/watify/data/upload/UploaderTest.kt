@@ -53,6 +53,7 @@ class UploaderTest {
     /** Steps in the order they were made, from the server, the storage and the status reads. */
     private val steps = CopyOnWriteArrayList<String>()
     private val drafts = AtomicInteger()
+    private val renewals = AtomicInteger()
     private var clockShift = 0L
 
     @After
@@ -99,6 +100,20 @@ class UploaderTest {
         )
     }
 
+    /** New URLs for the same track; a cover URL only when it is asked for. */
+    private fun renewed(request: RecordedRequest): MockResponse {
+        val n = drafts.get()
+        val r = renewals.incrementAndGet()
+        val wantsCover = request.json().str("cover_content_type") != null
+        val cover = """{"expires_at":"$RENEWED_EXPIRES","headers":{"Content-Type":"image/png"},"method":"PUT","url":"http://storage/cover$n-r$r"}"""
+        return Fixtures.json(
+            200,
+            """{"cover_upload":${if (wantsCover) cover else "null"},"track":${track(n, "draft")},""" +
+                """"upload":{"expires_at":"$RENEWED_EXPIRES","headers":{"Content-Type":"audio/mpeg"},""" +
+                """"method":"PUT","url":"http://storage/audio$n-r$r"}}""",
+        )
+    }
+
     private fun trackId(n: Int) = "33333333-3333-4333-8333-00000000000$n"
 
     private fun track(n: Int, status: String) =
@@ -110,6 +125,7 @@ class UploaderTest {
             steps += request.route
             instead(request) ?: when {
                 request.route == "POST /tracks" -> draft(request)
+                request.url.encodedPath.endsWith("/renew-upload") -> renewed(request)
                 request.url.encodedPath.endsWith("/complete") -> Fixtures.json(200, track(drafts.get(), "uploaded"))
                 else -> Fixtures.empty(404)
             }
@@ -117,6 +133,8 @@ class UploaderTest {
     }
 
     private fun draftCalls() = server.calls("POST", "/tracks").size
+
+    private fun renewCalls(n: Int = 1) = server.calls("POST", "/tracks/${trackId(n)}/renew-upload")
 
     private suspend fun retryable(id: String = "job1") = store.update(id) { it.copy(stage = UploadStage.Waiting, message = null) }
 
@@ -278,7 +296,7 @@ class UploaderTest {
     }
 
     @Test
-    fun `a retry after the end of the URL starts with a new draft`() = runTest {
+    fun `a retry after the end of the URL renews it for the same draft`() = runTest {
         api()
         store.put(job())
         storage.failOnce = "http://storage/audio1" to ApiFailure.Network
@@ -287,25 +305,128 @@ class UploaderTest {
         clockShift = 2 * 60 * 60 * 1000L
         retryable()
         assertEquals(Uploader.Outcome.Finished, uploader.run("job1"))
-        assertEquals(2, draftCalls())
-        assertEquals(listOf("http://storage/audio1", "http://storage/audio2"), storage.targets.map { it.url })
-        assertEquals(trackId(2), store.get("job1")?.trackId)
+        assertEquals(1, draftCalls())
+        assertEquals("audio/mpeg", renewCalls().single().json().str("content_type"))
+        assertEquals(listOf("http://storage/audio1", "http://storage/audio1-r1"), storage.targets.map { it.url })
+        assertEquals(trackId(1), store.get("job1")?.trackId)
+        assertEquals(UploadStage.Ready, store.get("job1")?.stage)
     }
 
     @Test
-    fun `an expired upload starts with a new draft`() = runTest {
-        api { if (it.url.encodedPath == "/tracks/${trackId(1)}/complete") Fixtures.problem(410, "upload-url-expired") else null }
-        store.put(job())
+    fun `a renewal asks for a cover URL only while the cover is not sent`() = runTest {
+        api()
+        store.put(job(cover = COVER))
+        storage.failOnce = "http://storage/cover1" to ApiFailure.Network
         val uploader = uploader()
         uploader.run("job1")
-        // The contract leaves open whether the retry is made here or by the next run.
-        if (store.get("job1")?.stage != UploadStage.Ready) {
+        clockShift = 2 * 60 * 60 * 1000L
+        retryable()
+        assertEquals(Uploader.Outcome.Finished, uploader.run("job1"))
+        assertEquals("image/png", renewCalls().single().json().str("cover_content_type"))
+        assertEquals(
+            listOf("http://storage/cover1", "http://storage/cover1-r1", "http://storage/audio1-r1"),
+            storage.targets.map { it.url },
+        )
+
+        steps.clear()
+        storage.targets.clear()
+        store.put(job(cover = COVER))
+        storage.failOnce = "http://storage/audio2" to ApiFailure.Network
+        uploader.run("job1")
+        clockShift = 4 * 60 * 60 * 1000L
+        retryable()
+        assertEquals(Uploader.Outcome.Finished, uploader.run("job1"))
+        assertNull(renewCalls(2).single().json().str("cover_content_type"))
+        assertEquals(
+            listOf("http://storage/cover2", "http://storage/audio2", "http://storage/audio2-r2"),
+            storage.targets.map { it.url },
+        )
+        assertEquals(2, draftCalls())
+    }
+
+    @Test
+    fun `a used or expired link at the storage is renewed on the next run`() = runTest {
+        api()
+        store.put(job())
+        storage.failOnce = "http://storage/audio1" to ApiFailure.Http(403, null)
+        val uploader = uploader()
+        assertEquals(Uploader.Outcome.Retry, uploader.run("job1"))
+        assertEquals(UploadStage.Waiting, store.get("job1")?.stage)
+        assertEquals(trackId(1), store.get("job1")?.trackId)
+        assertEquals(Uploader.Outcome.Finished, uploader.run("job1"))
+        assertEquals(1, draftCalls())
+        assertEquals(1, renewCalls().size)
+        assertEquals("http://storage/audio1-r1", storage.targets.last().url)
+        assertEquals(UploadStage.Ready, store.get("job1")?.stage)
+    }
+
+    @Test
+    fun `an expired or missing upload is renewed for the same draft`() = runTest {
+        for (problem in listOf(410 to "upload-url-expired", 409 to "upload-not-found")) {
+            var refuse = true
+            api {
+                if (refuse && it.url.encodedPath.endsWith("/complete")) {
+                    refuse = false
+                    Fixtures.problem(problem.first, problem.second)
+                } else {
+                    null
+                }
+            }
+            store.put(job())
+            val uploader = uploader()
+            assertEquals("$problem", Uploader.Outcome.Retry, uploader.run("job1"))
+            steps.clear()
+            storage.targets.clear()
             retryable()
-            uploader.run("job1")
+            assertEquals("$problem", Uploader.Outcome.Finished, uploader.run("job1"))
+            assertEquals("$problem", "POST /tracks/${trackId(drafts.get())}/renew-upload", steps.first())
+            assertEquals("$problem", 1, storage.targets.size)
+            assertEquals("$problem", UploadStage.Ready, store.get("job1")?.stage)
         }
         assertEquals(2, draftCalls())
-        assertEquals("http://storage/audio2", storage.targets.last().url)
+    }
+
+    @Test
+    fun `a draft that is too old or gone is replaced by a new one`() = runTest {
+        for (refusal in listOf(Fixtures.problem(410, "upload-draft-expired"), Fixtures.empty(404))) {
+            api { if (it.url.encodedPath.endsWith("/renew-upload")) refusal else null }
+            store.put(job())
+            storage.failOnce = "http://storage/audio${drafts.get() + 1}" to ApiFailure.Http(403, null)
+            val uploader = uploader()
+            val before = draftCalls()
+            uploader.run("job1")
+            assertEquals(Uploader.Outcome.Finished, uploader.run("job1"))
+            assertEquals(before + 2, draftCalls())
+            assertEquals(trackId(drafts.get()), store.get("job1")?.trackId)
+            assertEquals("http://storage/audio${drafts.get()}", storage.targets.last().url)
+            assertEquals(UploadStage.Ready, store.get("job1")?.stage)
+        }
+    }
+
+    @Test
+    fun `an upload that has already ended is not started again`() = runTest {
+        api { if (it.url.encodedPath.endsWith("/renew-upload")) Fixtures.problem(409, "illegal-transition") else null }
+        store.put(job())
+        storage.failOnce = "http://storage/audio1" to ApiFailure.Http(403, null)
+        val uploader = uploader()
+        uploader.run("job1")
+        steps.clear()
+        assertEquals(Uploader.Outcome.Finished, uploader.run("job1"))
+        assertEquals(listOf("POST /tracks/${trackId(1)}/renew-upload", "GET"), steps.toList())
+        assertEquals(1, draftCalls())
         assertEquals(UploadStage.Ready, store.get("job1")?.stage)
+    }
+
+    @Test
+    fun `a temporary failure of the renewal is tried again later`() = runTest {
+        api { if (it.url.encodedPath.endsWith("/renew-upload")) Fixtures.empty(503) else null }
+        store.put(job())
+        storage.failOnce = "http://storage/audio1" to ApiFailure.Http(403, null)
+        val uploader = uploader()
+        uploader.run("job1")
+        assertEquals(Uploader.Outcome.Retry, uploader.run("job1"))
+        assertEquals(trackId(1), store.get("job1")?.trackId)
+        assertEquals(1, draftCalls())
     }
 
     @Test
@@ -379,6 +500,7 @@ class UploaderTest {
     private companion object {
         val NOW = Instant.parse("2026-11-20T10:00:00Z").toEpochMilli()
         const val EXPIRES = "2026-11-20T11:00:00Z"
+        const val RENEWED_EXPIRES = "2026-11-20T23:00:00Z"
         val AUDIO = PickedFile("content://a", "night.mp3", 1_000, "audio/mpeg")
         val COVER = PickedFile("content://c", "night.png", 100, "image/png")
     }
