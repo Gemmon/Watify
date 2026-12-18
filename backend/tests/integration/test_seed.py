@@ -4,7 +4,7 @@ from sqlalchemy import create_engine, text
 
 from tests.database import needs_database
 from watify.accounts.passwords import hash_password, verify_password
-from watify.seed import CURRENT_TERMS_SQL, TRACKS, USERS, _id, seed, seed_email
+from watify.seed import CURRENT_TERMS_SQL, TRACKS, USERS, seed, seed_email, seed_user_id
 
 
 @needs_database
@@ -56,7 +56,7 @@ def test_seed_creates_the_rows_and_is_idempotent(migrated_database_url: str) -> 
 def test_a_password_lets_the_named_users_sign_in(migrated_database_url: str) -> None:
     engine = create_engine(migrated_database_url)
     # The test database is shared by the session: look only at the seeded users.
-    ids = [str(_id("user", key)) for key, _, _ in USERS]
+    ids = [str(seed_user_id(key)) for key, _, _ in USERS]
     with engine.begin() as connection:
         seed(connection, extra_tracks=1)
         # A database seeded before the logins existed: the old addresses, no password, no
@@ -109,7 +109,7 @@ def test_a_password_lets_the_named_users_sign_in(migrated_database_url: str) -> 
 @needs_database
 def test_the_seed_without_a_password_leaves_logins_alone(migrated_database_url: str) -> None:
     engine = create_engine(migrated_database_url)
-    admin = str(_id("user", "admin"))
+    admin = str(seed_user_id("admin"))
     with engine.begin() as connection:
         seed(connection)
         connection.execute(

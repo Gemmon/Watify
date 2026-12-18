@@ -254,6 +254,11 @@ def seed_email(key: str) -> str:
     return f"{key}@{EMAIL_DOMAIN}"
 
 
+def seed_user_id(key: str) -> uuid.UUID:
+    """The fixed id of the named user `key` (one of USERS)."""
+    return _id("user", key)
+
+
 def set_logins(connection: Connection, password_hash: str) -> None:
     """Let the named users sign in: password, verified email, current terms accepted.
 
@@ -266,7 +271,7 @@ def set_logins(connection: Connection, password_hash: str) -> None:
                 "UPDATE users SET email = :email, password_hash = :hash, "
                 "email_verified_at = coalesce(email_verified_at, now()) WHERE id = :id"
             ),
-            {"id": _id("user", key), "email": seed_email(key), "hash": password_hash},
+            {"id": seed_user_id(key), "email": seed_email(key), "hash": password_hash},
         )
         connection.execute(
             # Only the constant CURRENT_TERMS_SQL is interpolated; every value is bound.
@@ -276,7 +281,7 @@ def set_logins(connection: Connection, password_hash: str) -> None:
                 f"SELECT :id, version FROM ({CURRENT_TERMS_SQL}) AS current "
                 "ON CONFLICT DO NOTHING"
             ),
-            {"id": _id("user", key)},
+            {"id": seed_user_id(key)},
         )
 
 
