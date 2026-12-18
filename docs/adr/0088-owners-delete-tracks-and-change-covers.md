@@ -1,8 +1,8 @@
 # D-088. Owners delete tracks and change covers after upload
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-17
-- Decided by: the assignee of #122, waiting for the review of the pull request
+- Decided by: the assignee of #122 (accepted 2026-12-18)
 - Log: [decisions log](../decisions-log.md)
 
 ## Context
