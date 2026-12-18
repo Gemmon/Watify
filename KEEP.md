@@ -52,6 +52,9 @@ found: curl at /usr/bin/curl
 - On Windows 11 (native, JDK 24) `gradlew.bat :app:testDebugUnitTest` on clean main aa02f9e ran 732 tests and 12 failed, all with DataStore's `IOException: File rename failed` (DataStorePlaybackSpeedStoreTest 1, DataStoreSettingsStoreTest 1, DataStoreTempoTickStoreTest 1, UploadsTest 6, DataStorePlayerStateStoreTest 3); the same tests pass on Linux CI, and a later full run on this machine (757 tests, branch `hotfix/Android-functionality`) had none of them, so on Windows they fail now and then, not always, and are not regressions · source: android/app/src/test/java/app/watify/player/queue/DataStorePlayerStateStoreTest.kt:91 · how: ran
 - On this Windows machine `corepack pnpm` fails with `Cannot find module ...\corepack\v1\pnpm\12.26.0\bin\pnpm.cjs`; `npx -y pnpm@12.26.0` (the version pinned in `packageManager`) runs install, lint, typecheck and build · source: web/package.json:67 · how: ran
 - Vitest cannot start its workers on the local Node v22.14.0 (`Failed to start forks worker`, `TypeError: Cannot read properties of undefined (reading 'bind')`); `npx -y -p node@22.22.0 node node_modules/vitest/vitest.mjs run` runs all 272 web tests, without installing Node globally · source: web/package.json:67 · how: ran
+- `sh ./verify` check 3 accepts only `accepted` or `superseded by D-###` in the decisions log, so a branch that adds a `proposed` decision (D-096 on `plan/android-website-distribution`) passes 7 of 8 until the owner accepts it · source: verify:90 · how: ran
+- The Android app has no Sentry SDK yet (no `sentry` in `android/` Gradle or Kotlin files), although D-028 plans Sentry for Android · source: android/app/build.gradle.kts:1 · how: ran
+- On Windows (Node 22.14) `keep-check.mjs` always stops with `"KEEP.md" changed. Run this again.`: `lstat` gives `dev` 0 and `fstat` the real volume number for the same file, so its `dev` comparison never matches; the findings were checked by eye · source: .agents/skills/keep/scripts/keep-check.mjs:248 · how: ran
 
 ## Receipts
 
@@ -175,4 +178,19 @@ command: npx -y -p node@22.22.0 node node_modules/vitest/vitest.mjs run (in web/
 ```
  Test Files  50 passed (50)
       Tests  272 passed (272)
+```
+
+command: sh ./verify (on plan/android-website-distribution with D-096 proposed, excerpt, lines copied as printed)
+```
+FAIL 3 decisions log rows have reasons, none pending, each links an ADR with Decision + Reason
+  - D-096: status "proposed" is not accepted or "superseded by D-###"
+```
+
+command: grep -n "Sentry" android -r --include=*.kts --include=*.toml --include=*.kt -l | head -2
+```
+```
+
+command: node -e "...lstatSync('KEEP.md',{bigint:true}) ... fstatSync(fd,{bigint:true}); console.log(s.ino,f.ino,s.dev,f.dev,s.nlink,f.nlink)"
+```
+1688849861929761n 1688849861929761n 0n 3836263179n 1n 1n
 ```
