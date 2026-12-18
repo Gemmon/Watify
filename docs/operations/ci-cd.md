@@ -9,6 +9,7 @@ How code gets from a push to the hosted app (D-027, D-031), and the one-time own
 | Push to a branch | [CI](../../.github/workflows/ci.yml) | `prepare` compares the commit with its merge base on `origin/main`. It selects the jobs below and runs the security scans due for that push. When the branch changes `backend/openapi.json`, oasdiff checks for breaking changes against `origin/main` (D-063). A newer push can cancel a superseded branch run. |
 | Push to `main` | CI, then [Deploy](../../.github/workflows/deploy.yml) after green CI | `prepare` compares with the latest successful CI commit on `main` that is an ancestor. Changes from a failed run remain in scope on the next push. Verified merges can reuse passing results for the same tree. A force push, an unavailable comparison or a change to `ci.yml` runs every part. A running CI job on `main` is allowed to finish, and a newer push can replace a pending run. |
 | Monday, 02:17 UTC | CI | Every part runs. If this commit already passed weekly CI, only the three security scans run in `prepare`, followed by `ci-gate`. |
+| Push of a tag `android-vX.Y.Z` (admins only) | [Android release](../../.github/workflows/android-release.yml) | Checks that the tagged commit is on `main` and its `ci-gate` passed, builds the APK signed with the release key, and uploads it, its R8 mapping and then `app/android/latest.json` to R2 (D-096). It runs no tests. Runbook: [android-release.md](android-release.md). |
 | Daily, 03:17 UTC, or Actions → Cron → Run workflow | [Cron](../../.github/workflows/cron.yml) | Sends `POST /internal/cron` to the Fly API with `X-Cron-Secret` to enqueue periodic jobs and wake the worker (D-035, D-047, D-079). If `CRON_SHARED_SECRET` is missing, the job reports a skip. |
 
 `ci-gate` is the required verdict. It checks that `prepare` succeeded and that every selected job succeeded. Jobs that the decision intentionally skips are allowed. Actions → CI → Run workflow runs every part. Only successful push runs on `main` trigger automatic deployment.
@@ -19,7 +20,7 @@ How code gets from a push to the hosted app (D-027, D-031), and the one-time own
 | `web` | Web or API contract changes run lint, types, unit tests, the generated client drift check and the build. |
 | `web-e2e` | Backend or web changes run Playwright with two workers against the API, worker and SeaweedFS. Chromium runs the browser tests except for playback, which uses Google Chrome for AAC (D-046). Schemathesis checks the API contract afterwards (D-063). The `playwright-report` artifact includes the HTML report, traces and videos on failure. |
 | `images` | Changes to Dockerfiles, dependency locks or the Compose setup select the image builds and a Compose smoke test that uploads a track and waits for analysis (D-056). |
-| `android` | Android or API contract changes run the generated client drift check, lint, JVM tests and the debug APK build. |
+| `android` | Android or API contract changes run the generated client drift check, lint, JVM tests, the debug APK build and the tests of the release scripts in `android/scripts`. |
 
 The working flow: commit on a branch such as `skeleton_development`, push, wait for a green `ci-gate`, merge into `main`, push `main`. The deploy follows by itself.
 
@@ -130,7 +131,8 @@ Optional: `SENTRY_DSN_API` and `SENTRY_DSN_WORKER` turn on error reporting. `DAT
 | `DATABASE_URL` | Neon, direct connection string | API and worker on Fly (staged as a Fly secret at each deploy) |
 | `DATABASE_URL_UNPOOLED` (optional) | Neon, direct connection string | Worker's queue connection (LISTEN/NOTIFY); falls back to `DATABASE_URL` |
 | `FLY_API_TOKEN` | An org token (section 2b); a deploy token for `watify-api` deploys only the API | deploy jobs `api` and `worker` (the worker job creates its app with it) |
-| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Cloudflare R2 API token for `watify-media` (section 3b) | API and worker on Fly (staged at each deploy; the worker job skips without them); `R2_ADDRESSING_STYLE=virtual` is set in both `fly.*.toml` |
+| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Cloudflare R2 API token for `watify-media` (section 3b) | API and worker on Fly (staged at each deploy; the worker job skips without them); `R2_ADDRESSING_STYLE=virtual` is set in both `fly.*.toml`. Also `android-release.yml`, which writes `app/android/` with the AWS CLI |
+| `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`, `ANDROID_RELEASE_KEY_PASSWORD` | The owner's release keystore (D-096, [android-release.md](android-release.md)) | `android-release.yml` only: its secrets gate checks they are set, its build step uses them; a missing one fails the release |
 | `CRON_SHARED_SECRET` | A random value you generate | The `cron.yml` workflow; set the same value on `watify-api` by hand (not staged) |
 | `SENTRY_DSN_WORKER` (optional) | Sentry project `worker` | Worker on Fly |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare token with Pages edit | deploy job `web` |
@@ -173,5 +175,4 @@ Not done yet: while Gemmon/Watify is private on GitHub Free, rulesets answer HTT
 | What | Arrives with |
 |---|---|
 | Sentry release in the deploy, rollback runbook | #47 |
-| Android build in CI | #48, when Android is back in scope |
 | Trivy on the built images (the filesystem scan covers the lockfiles today) | Deferred, D-044 |

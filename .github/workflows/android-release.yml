@@ -1,0 +1,383 @@
+# Android release (D-096): a tag android-vX.Y.Z on a commit of main whose ci-gate passed builds
+# the APK signed with Watify's release key and puts it, its R8 mapping and then the version
+# manifest app/android/latest.json into R2 through the S3 API (D-006). The API reads that
+# manifest (backend/src/watify/app_release.py) and hands the APK to /download and to the app.
+#
+# Only a tag starts it, never a branch or a button: a tag is the wish to publish, and only
+# admins may create android-v* tags (repository ruleset). Every check comes before the first
+# upload, and the manifest is written last, so a run that fails or is cancelled earlier
+# changes nothing users see; the APK and mapping of such a run are deleted again. No tests
+# run here (D-057, D-079): ci-gate already passed for the commit. How to release, and what to
+# do after a failed run or with a lost or leaked key: docs/operations/android-release.md.
+#
+# Secrets go into the environment of the steps that need them, never onto a command line,
+# and nothing prints them. The checks are android/scripts/release.py (tested in CI's android
+# job by android/scripts/test_release.py).
+name: Android release
+
+on:
+  push:
+    tags: ["android-v*"]
+
+# One release at a time, never cancelled half-way: the step-back check reads the published
+# manifest and the run writes it, so two tags must not interleave. A later tag waits.
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      # The checkout and the annotated tag's message.
+      contents: read
+      # ci-gate's check runs for the tagged commit.
+      checks: read
+    env:
+      TAG: ${{ github.ref_name }}
+      R2_BUCKET: watify-media
+      MANIFEST_KEY: app/android/latest.json
+      APK: android/app/build/outputs/apk/release/app-release.apk
+      MAPPING: android/app/build/outputs/mapping/release/mapping.txt
+      # The AWS CLI on the runner, against R2's S3 endpoint (set per step from the secrets).
+      AWS_DEFAULT_REGION: auto
+      AWS_EC2_METADATA_DISABLED: "true"
+      # Plain requests, as watify.storage sends: R2 needs no streamed checksums.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The full history, so the tagged commit can be found on main.
+          fetch-depth: 0
+          # No token left in .git/config for the build's plugins to read.
+          persist-credentials: false
+
+      - name: "Gate: the tag is android-vX.Y.Z"
+        id: version
+        run: |
+          if ! version=$(bash android/scripts/version-from-tag.sh "$TAG"); then
+            echo "::error title=Not a release tag::$TAG is not android-vX.Y.Z (Y and Z below 100); nothing was built or uploaded."
+            exit 1
+          fi
+          echo "$version"
+          echo "$version" >> "$GITHUB_OUTPUT"
+
+      - name: "Gate: every release secret is set"
+        # Unlike the deploy's skip with a notice, a pushed tag asks to publish: a missing
+        # secret fails the run. Only emptiness is tested; no value is printed.
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          missing=""
+          for name in ANDROID_RELEASE_KEYSTORE_BASE64 ANDROID_RELEASE_KEYSTORE_PASSWORD \
+            ANDROID_RELEASE_KEY_ALIAS ANDROID_RELEASE_KEY_PASSWORD \
+            R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=Missing repository secrets::Not set:$missing. See docs/operations/android-release.md; nothing was built or uploaded."
+            exit 1
+          fi
+          echo "All seven release secrets are set."
+
+      - name: "Gate: the tagged commit is on main"
+        run: |
+          if ! git rev-parse --verify --quiet refs/remotes/origin/main > /dev/null; then
+            echo "::error title=No main::The checkout has no origin/main to compare with."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            echo "::error title=Not on main::$TAG points at $GITHUB_SHA, which is not on main. Tag a commit of main."
+            exit 1
+          fi
+          echo "$GITHUB_SHA is on main."
+
+      - name: "Gate: ci-gate passed for the commit"
+        # The newest ci-gate check run of the commit, from GitHub Actions; no tests run here.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=ci-gate&filter=all&per_page=100" \
+            > "$RUNNER_TEMP/check-runs.json"; then
+            echo "::error title=ci-gate unknown::Could not read the check runs of $GITHUB_SHA."
+            exit 1
+          fi
+          if ! python3 android/scripts/release.py ci-gate --check-runs "$RUNNER_TEMP/check-runs.json"; then
+            echo "::error title=ci-gate not green::See the line above; nothing was built or uploaded."
+            exit 1
+          fi
+
+      - name: "Gate: the release notes, from the annotated tag's message"
+        # English only, at most 500 characters (the owner, 2026-12-18). Read through the API,
+        # not from the checkout, where the tag may have lost its message.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          unknown() {
+            echo "::error title=Tag unknown::Could not read $TAG at $GITHUB_SHA."
+            exit 1
+          }
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '"\(.object.type) \(.object.sha)"') || unknown
+          read -r type object <<< "$ref"
+          if [ "$type" = tag ]; then
+            target=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$object" --jq '"\(.object.type) \(.object.sha)"') || unknown
+            if [ "$target" != "commit $GITHUB_SHA" ]; then
+              echo "::error title=Tag moved::$TAG now points at $target, not at the commit $GITHUB_SHA this run builds."
+              exit 1
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$object" --jq .message > "$RUNNER_TEMP/tag-message.txt" || unknown
+          elif [ "$ref" = "commit $GITHUB_SHA" ]; then
+            echo "::warning title=No release notes::$TAG is a lightweight tag; the release has no notes. Next time: git tag -a $TAG -m \"...\"."
+            : > "$RUNNER_TEMP/tag-message.txt"
+          else
+            unknown
+          fi
+          if ! python3 android/scripts/release.py notes --raw "$RUNNER_TEMP/tag-message.txt" --out "$RUNNER_TEMP/notes.txt"; then
+            echo "::error title=Release notes::See the line above. Delete the tag and push it again with a shorter message."
+            exit 1
+          fi
+          echo "Release notes:"
+          cat "$RUNNER_TEMP/notes.txt"; echo
+
+      - name: "Gate: the version is above the published one"
+        # A rollback is a new, higher tag from older code, never a lower version_code: installed
+        # apps would not take it. Missing manifest = first release; any other error stops.
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          aws --version
+          published="$RUNNER_TEMP/published-latest.json"
+          if aws s3api get-object --bucket "$R2_BUCKET" --key "$MANIFEST_KEY" "$published" \
+            > /dev/null 2> "$RUNNER_TEMP/get-object.err"; then
+            current=(--current "$published")
+          elif grep -q "NoSuchKey" "$RUNNER_TEMP/get-object.err"; then
+            current=()
+          else
+            cat "$RUNNER_TEMP/get-object.err" >&2
+            echo "::error title=R2 unreadable::Could not read $MANIFEST_KEY from R2 (above); nothing was built or uploaded."
+            exit 1
+          fi
+          if ! python3 android/scripts/release.py newer "${current[@]}" --version-code "$VERSION_CODE"; then
+            echo "::error title=Not a step forward::See the line above; nothing was built or uploaded."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # Reads main's Gradle cache, writes none: a release leaves nothing behind.
+          cache-read-only: true
+          add-job-summary: on-failure
+
+      - name: Build the signed release APK
+        # The keystore is decoded to the runner's temp folder, outside the checkout, and the
+        # four ANDROID_RELEASE_* variables exist for this step only (android/README.md).
+        # No configuration cache and no daemon: neither keeps the signing values afterwards.
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          umask 077
+          export ANDROID_RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/watify-release.keystore"
+          if ! printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_RELEASE_KEYSTORE_FILE" 2> /dev/null; then
+            echo "::error title=Keystore::ANDROID_RELEASE_KEYSTORE_BASE64 is not valid base64 of the keystore file."
+            exit 1
+          fi
+          unset KEYSTORE_BASE64
+          ./gradlew --no-daemon --no-configuration-cache :app:assembleRelease \
+            -Pwatify.versionCode="$VERSION_CODE" -Pwatify.versionName="$VERSION_NAME"
+
+      - name: Delete the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/watify-release.keystore"
+
+      - name: "Check: signed by the release key, version and minSdk"
+        id: apk
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          if [ -e "${APK%.apk}-unsigned.apk" ] || [ ! -f "$APK" ]; then
+            echo "::error title=Unsigned APK::Gradle built no signed app-release.apk: the ANDROID_RELEASE_* variables did not reach it."
+            exit 1
+          fi
+          if [ ! -s "$MAPPING" ]; then
+            echo "::error title=No mapping::R8 left no $MAPPING."
+            exit 1
+          fi
+          # The newest build-tools on the runner that has both tools.
+          tools=""
+          for dir in $(ls -d "${ANDROID_HOME:?}"/build-tools/*/ | sort -V); do
+            if [ -x "$dir/apksigner" ] && [ -x "$dir/aapt2" ]; then tools=${dir%/}; fi
+          done
+          [ -n "$tools" ] || { echo "::error::No build-tools with apksigner and aapt2 in $ANDROID_HOME."; exit 1; }
+          echo "build-tools: $tools"
+          if ! "$tools/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apksigner.txt"; then
+            cat "$RUNNER_TEMP/apksigner.txt"
+            echo "::error title=Signature::apksigner does not verify the APK."
+            exit 1
+          fi
+          if ! fingerprint=$(python3 android/scripts/release.py fingerprint \
+            --apksigner "$RUNNER_TEMP/apksigner.txt" --expected android/release-cert.sha256); then
+            echo "::error title=Wrong signing key::See the line above; nothing was uploaded."
+            exit 1
+          fi
+          "$tools/aapt2" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
+          if ! min_sdk=$(python3 android/scripts/release.py badging --aapt2 "$RUNNER_TEMP/badging.txt" \
+            --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" --gradle android/app/build.gradle.kts); then
+            echo "::error title=Badging::See the line above; nothing was uploaded."
+            exit 1
+          fi
+          echo "Signed by $fingerprint; $min_sdk"
+          {
+            echo "fingerprint=$fingerprint"
+            echo "$min_sdk"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # Like the Gradle cache: a release leaves nothing behind.
+          enable-cache: false
+
+      - name: Write the manifest and read it with the API's own model
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          MIN_SDK: ${{ steps.apk.outputs.min_sdk }}
+          FINGERPRINT: ${{ steps.apk.outputs.fingerprint }}
+        run: |
+          python3 android/scripts/release.py manifest --apk "$APK" \
+            --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" --min-sdk "$MIN_SDK" \
+            --fingerprint "$FINGERPRINT" --commit "$GITHUB_SHA" --notes "$RUNNER_TEMP/notes.txt" \
+            --out "$RUNNER_TEMP/latest.json"
+          cat "$RUNNER_TEMP/latest.json"
+          # The API answers 503 for a manifest it cannot read: check it with the same code.
+          uv run --locked --no-dev --project backend python - "$RUNNER_TEMP/latest.json" <<'EOF'
+          import sys
+          from pathlib import Path
+
+          from watify.app_release import apk_key, parse_manifest
+
+          manifest = parse_manifest(Path(sys.argv[1]).read_bytes())
+          assert manifest.apk_key == apk_key(manifest.version_code, manifest.version_name)
+          print(f"The API reads it: {manifest.version_name} ({manifest.version_code})")
+          EOF
+
+      - name: Upload the APK and the mapping
+        id: upload
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          key="app/android/$VERSION_CODE/watify-$VERSION_NAME.apk"
+          manifest_key=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["apk_key"])' "$RUNNER_TEMP/latest.json")
+          [ "$key" = "$manifest_key" ] || { echo "::error::The manifest names $manifest_key, not $key."; exit 1; }
+          # Type and file name are stored on the object, so every download gets them.
+          aws s3api put-object --bucket "$R2_BUCKET" --key "$key" --body "$APK" \
+            --content-type application/vnd.android.package-archive \
+            --content-disposition "attachment; filename=\"watify-$VERSION_NAME.apk\"" > /dev/null
+          # R8's map for reading crash stacks; private, never linked.
+          aws s3api put-object --bucket "$R2_BUCKET" --key "app/android/$VERSION_CODE/mapping.txt" \
+            --body "$MAPPING" --content-type "text/plain; charset=utf-8" > /dev/null
+          stored=$(aws s3api head-object --bucket "$R2_BUCKET" --key "$key" --query ContentLength --output text)
+          if [ "$stored" != "$(stat -c %s "$APK")" ]; then
+            echo "::error title=Upload::R2 holds $stored bytes for $key, not $(stat -c %s "$APK")."
+            exit 1
+          fi
+          echo "Uploaded $key ($stored bytes) and its mapping."
+
+      - name: Publish the manifest (last)
+        id: publish
+        env:
+          AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          aws s3api put-object --bucket "$R2_BUCKET" --key "$MANIFEST_KEY" --body "$RUNNER_TEMP/latest.json" \
+            --content-type application/json --cache-control no-cache > /dev/null
+          aws s3api get-object --bucket "$R2_BUCKET" --key "$MANIFEST_KEY" "$RUNNER_TEMP/stored-latest.json" > /dev/null
+          if ! cmp -s "$RUNNER_TEMP/latest.json" "$RUNNER_TEMP/stored-latest.json"; then
+            echo "::error title=Manifest::The stored $MANIFEST_KEY differs from the one written."
+            exit 1
+          fi
+          echo "Published $MANIFEST_KEY."
+
+      - name: Delete the uploads of a release that was not published
+        # Only when the upload ran and the manifest step did not succeed, and only while the
+        # published manifest does not point at this version: then nothing links to them.
+        if: >-
+          ${{ (failure() || cancelled())
+          && contains(fromJSON('["success", "failure", "cancelled"]'), steps.upload.outcome)
+          && steps.publish.outcome != 'success' }}
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          after="$RUNNER_TEMP/after-latest.json"
+          if aws s3api get-object --bucket "$R2_BUCKET" --key "$MANIFEST_KEY" "$after" \
+            > /dev/null 2> "$RUNNER_TEMP/after.err"; then
+            published=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version_code"])' "$after" 2> /dev/null) \
+              || published=unknown
+          elif grep -q "NoSuchKey" "$RUNNER_TEMP/after.err"; then
+            published=none
+          else
+            published=unknown
+          fi
+          if [ "$published" = "$VERSION_CODE" ] || [ "$published" = unknown ]; then
+            echo "::warning title=Uploads kept::The published manifest is '$published'; app/android/$VERSION_CODE/ was left as it is. See docs/operations/android-release.md."
+            exit 0
+          fi
+          aws s3api delete-object --bucket "$R2_BUCKET" --key "app/android/$VERSION_CODE/watify-$VERSION_NAME.apk" > /dev/null
+          aws s3api delete-object --bucket "$R2_BUCKET" --key "app/android/$VERSION_CODE/mapping.txt" > /dev/null
+          echo "::notice title=Nothing published::Deleted app/android/$VERSION_CODE/ again; R2 is as before the run."
+
+      - name: Summary
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          python3 - "$RUNNER_TEMP/latest.json" >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import json
+          import sys
+
+          m = json.load(open(sys.argv[1], encoding="utf-8"))
+          print(f"### Android {m['version_name']} released\n")
+          print("| Field | Value |")
+          print("|---|---|")
+          print(f"| Version | {m['version_name']} (versionCode {m['version_code']}, minSdk {m['min_sdk']}) |")
+          print(f"| Size | {m['size_bytes']:,} bytes ({m['size_bytes'] / 1_000_000:.1f} MB) |")
+          print(f"| SHA-256 | `{m['sha256']}` |")
+          print(f"| Signing certificate SHA-256 | `{m['signing_cert_sha256']}` |")
+          print(f"| Commit | `{m['commit']}` |")
+          print(f"| APK | `{m['apk_key']}` |")
+          print(f"| Released | {m['released_at']} |")
+          print(f"\nNotes:\n\n```\n{m['notes'] or '(none)'}\n```")
+          EOF
+          echo "Android $VERSION_NAME is live: see the job summary."
