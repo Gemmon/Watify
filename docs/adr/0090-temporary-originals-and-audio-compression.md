@@ -43,4 +43,4 @@ keep their original encode and have a null target bitrate.
 
 ## Source
 
-- [Issue #120 plan and measurements](../plan/next/120-compression.md)
+- [Issue #120 plan and measurements](../plan/done/120-compression.md)

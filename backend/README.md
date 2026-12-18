@@ -77,7 +77,7 @@ The project-wide commands run through Docker; see the root [README](../README.md
 
 `uv run python -m watify.seed` (against `DATABASE_URL`: a Neon dev branch locally, the Postgres service in CI) inserts, idempotently (fixed UUIDv5 ids, `ON CONFLICT DO NOTHING`):
 
-- users `admin`, `uploader1`, `uploader2`, `listener1`, `listener2` (`<key>@seed.watify.test`, no password, so they cannot log in; `admin` has role `admin`);
+- users `admin`, `uploader1`, `uploader2`, `listener1`, `listener2` (`<key>@example.com`; `admin` has role `admin`). They have no password and cannot log in, unless `--password P` or `SEED_PASSWORD` is given: then they get that password (checked against the password rules, hashed like a registration), a verified email and the current terms, so a developer can sign in as them ([local dev](../docs/operations/local-dev.md#5-seed-data-you-can-sign-in-with)). A database seeded before, with `@seed.watify.test` addresses, is moved to the new ones on that run;
 - five published tracks with analysis rows (BPM 128, 120, 90, 174, 120; genres Electronic, Hip Hop, Rock), `track_stats`, follows, likes, one playlist (`listener1`) and listen events.
 
 Every seeded track gets a synthetic 1280-d embedding (clustered: cluster centre, uploader offset and noise), written with the same `model_version` as its analysis row, the active analyzer version (`ACTIVE_ANALYZER_VERSION`), so more like this reads them (D-050).

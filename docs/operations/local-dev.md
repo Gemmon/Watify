@@ -97,6 +97,32 @@ uv run --env-file ../.env.local python -m watify.worker    # /wake and /healthz 
 
 With `WORKER_EXIT_WHEN_IDLE_SECONDS` unset it stays on; on Fly the same variable makes it exit when idle. It needs the database migrated (`uv run --env-file ../.env.local alembic upgrade head`). The tasks that need ffmpeg and the analyzer arrive with #10 and #11 and run only on Linux (D-031); the reindex jobs run anywhere.
 
+## 5. Seed data you can sign in with
+
+The seed (`backend/src/watify/seed.py`) fills the database with five named users, their tracks, likes, follows and a playlist. With a password, those five users can sign in, so you can try the app as an uploader, a listener or an admin without registering. In `backend/`, with the database migrated and the same `--env-file` as the API in section 2:
+
+```sh
+SEED_PASSWORD='<choose one>' uv run --env-file <your env file> python -m watify.seed
+```
+
+`--password '<choose one>'` works too, but the environment variable keeps the password out of your shell history. It must meet the app's password rules (at least 8 characters, with a lowercase letter, an uppercase letter, a digit and a symbol); a weak one stops the command before it writes anything. In PowerShell, set it first: `$env:SEED_PASSWORD = '<choose one>'`.
+
+Then sign in with that password as:
+
+| Email | Role |
+|---|---|
+| `admin@example.com` | admin |
+| `uploader1@example.com`, `uploader2@example.com` | user with tracks |
+| `listener1@example.com`, `listener2@example.com` | user with likes, follows and a playlist |
+
+Their emails are verified and the current terms accepted. Re-running is safe: nothing is duplicated, and a database seeded before (with the old `@seed.watify.test` addresses) gets the new addresses and the password. Without a password the seed leaves logins as they are. Bulk users (`--tracks N`) never get a password. The seed refuses to run against production (`ENVIRONMENT=production`, or `NEON_BRANCH` `main` or `production`).
+
+With Docker Compose (D-056), the same from the repo root:
+
+```sh
+docker compose exec -e SEED_PASSWORD='<choose one>' api python -m watify.seed
+```
+
 ## Email: the console mailer
 
 `MAIL_BACKEND=console` (the default) does not send anything. Each email is written to the API log with its recipient, subject, body and a `links` list, so you open the verification or reset link straight from the terminal. Set `LOG_FORMAT=console` to read it comfortably. The links point at the web app (`PUBLIC_WEB_URL`): `/verify-email?token=...` and `/reset-password?token=...`; until those pages exist, post the token yourself, for example `curl -X POST localhost:8000/auth/verify -H 'content-type: application/json' -d '{"token":"..."}'`.
