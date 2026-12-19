@@ -1160,6 +1160,68 @@ export type Genres = {
 };
 
 /**
+ * GoogleConfig
+ */
+export type GoogleConfig = {
+    /**
+     * Enabled
+     *
+     * Whether this server offers Google sign-in
+     */
+    enabled: boolean;
+    /**
+     * Server Client Id
+     *
+     * The web client id: Android passes it to Credential Manager as the server client id. Null when Google sign-in is off.
+     */
+    server_client_id: string | null;
+};
+
+/**
+ * GoogleTokenRequest
+ */
+export type GoogleTokenRequest = {
+    /**
+     * Id Token
+     *
+     * The Google ID token from Credential Manager
+     */
+    id_token: string;
+};
+
+/**
+ * GoogleTokens
+ */
+export type GoogleTokens = {
+    /**
+     * Access Token
+     */
+    access_token: string;
+    /**
+     * Expires In
+     *
+     * Seconds until the access token expires
+     */
+    expires_in: number;
+    /**
+     * New Account
+     *
+     * True when this sign-in created the account: show the terms step, since posting needs the current terms accepted (`POST /me/terms`).
+     */
+    new_account: boolean;
+    /**
+     * Refresh Token
+     *
+     * Android only. The web gets it as an HttpOnly cookie and never here.
+     */
+    refresh_token?: string | null;
+    /**
+     * Token Type
+     */
+    token_type?: string;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -3448,6 +3510,129 @@ export type ConfirmEmailChangeResponses = {
 };
 
 export type ConfirmEmailChangeResponse = ConfirmEmailChangeResponses[keyof ConfirmEmailChangeResponses];
+
+export type GoogleConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/auth/google';
+};
+
+export type GoogleConfigResponses = {
+    /**
+     * Successful Response
+     */
+    200: GoogleConfig;
+};
+
+export type GoogleConfigResponse = GoogleConfigResponses[keyof GoogleConfigResponses];
+
+export type GoogleCallbackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Code
+         *
+         * Google's authorization code
+         */
+        code?: string | null;
+        /**
+         * State
+         *
+         * The state sent from start
+         */
+        state?: string | null;
+        /**
+         * Error
+         *
+         * Google's error code, if any
+         */
+        error?: string | null;
+    };
+    url: '/auth/google/callback';
+};
+
+export type GoogleCallbackErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type GoogleCallbackError = GoogleCallbackErrors[keyof GoogleCallbackErrors];
+
+export type GoogleStartData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Next
+         *
+         * Path to return to after signing in
+         */
+        next?: string | null;
+    };
+    url: '/auth/google/start';
+};
+
+export type GoogleStartErrors = {
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type GoogleStartError = GoogleStartErrors[keyof GoogleStartErrors];
+
+export type GoogleTokenData = {
+    body: GoogleTokenRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/google/token';
+};
+
+export type GoogleTokenErrors = {
+    /**
+     * Bad Request
+     */
+    400: Problem;
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Too Many Requests
+     */
+    429: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
+};
+
+export type GoogleTokenError = GoogleTokenErrors[keyof GoogleTokenErrors];
+
+export type GoogleTokenResponses = {
+    /**
+     * Successful Response
+     */
+    200: GoogleTokens;
+};
+
+export type GoogleTokenResponse = GoogleTokenResponses[keyof GoogleTokenResponses];
 
 export type LoginData = {
     body: LoginRequest;
