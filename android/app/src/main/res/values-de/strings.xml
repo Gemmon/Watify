@@ -277,6 +277,8 @@
     <string name="search_type_a_title_a_tag">Gib einen Titel, Tag oder Namen ein oder wähle Filter.</string>
     <string name="settings_validation_bio_too_long">Die Bio darf höchstens %1$d Zeichen haben.</string>
     <string name="settings_about">Über Watify</string>
+    <string name="settings_licenses">Lizenzen</string>
+    <string name="settings_source_code">Quellcode</string>
     <string name="settings_avatar_removed">Profilbild entfernt.</string>
     <string name="settings_avatar_saved">Profilbild gespeichert.</string>
     <string name="settings_bio">Bio</string>

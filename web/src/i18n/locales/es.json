@@ -354,7 +354,9 @@
     "androidApp": "App para Android",
     "copyright": "Derechos de autor",
     "legal": "Información legal",
+    "licenses": "Licencias",
     "privacy": "Privacidad",
+    "sourceCode": "Código fuente",
     "terms": "Condiciones"
   },
   "forgotPassword": {

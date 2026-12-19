@@ -277,6 +277,8 @@
     <string name="search_type_a_title_a_tag">Wpisz tytuł, tag lub nazwę albo wybierz filtry.</string>
     <string name="settings_validation_bio_too_long">Biogram może mieć najwyżej %1$d znaków.</string>
     <string name="settings_about">Informacje</string>
+    <string name="settings_licenses">Licencje</string>
+    <string name="settings_source_code">Kod źródłowy</string>
     <string name="settings_avatar_removed">Usunięto awatar.</string>
     <string name="settings_avatar_saved">Zapisano awatar.</string>
     <string name="settings_bio">O mnie</string>

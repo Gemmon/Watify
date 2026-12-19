@@ -29,6 +29,7 @@ import { Route as UploadsRouteImport } from './routes/uploads'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AdminModerationRouteImport } from './routes/admin.moderation'
 import { Route as LegalDocRouteImport } from './routes/legal.$doc'
+import { Route as LegalLicensesRouteImport } from './routes/legal.licenses'
 import { Route as PlaylistsPlaylistIdRouteImport } from './routes/playlists.$playlistId'
 import { Route as TracksTrackIdRouteImport } from './routes/tracks.$trackId'
 import { Route as UsersUserIdRouteImport } from './routes/users.$userId'
@@ -135,6 +136,11 @@ const LegalDocRoute = LegalDocRouteImport.update({
   path: '/legal/$doc',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LegalLicensesRoute = LegalLicensesRouteImport.update({
+  id: '/legal/licenses',
+  path: '/legal/licenses',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlaylistsPlaylistIdRoute = PlaylistsPlaylistIdRouteImport.update({
   id: '/playlists/$playlistId',
   path: '/playlists/$playlistId',
@@ -182,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof VerifyEmailRoute
   '/admin/moderation': typeof AdminModerationRoute
   '/legal/$doc': typeof LegalDocRoute
+  '/legal/licenses': typeof LegalLicensesRoute
   '/playlists/$playlistId': typeof PlaylistsPlaylistIdRoute
   '/tracks/$trackId': typeof TracksTrackIdRoute
   '/users/$userId': typeof UsersUserIdRoute
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/admin/moderation': typeof AdminModerationRoute
   '/legal/$doc': typeof LegalDocRoute
+  '/legal/licenses': typeof LegalLicensesRoute
   '/playlists/$playlistId': typeof PlaylistsPlaylistIdRoute
   '/tracks/$trackId': typeof TracksTrackIdRoute
   '/users/$userId': typeof UsersUserIdRoute
@@ -237,6 +245,7 @@ export interface FileRoutesById {
   '/verify-email': typeof VerifyEmailRoute
   '/admin/moderation': typeof AdminModerationRoute
   '/legal/$doc': typeof LegalDocRoute
+  '/legal/licenses': typeof LegalLicensesRoute
   '/playlists/$playlistId': typeof PlaylistsPlaylistIdRoute
   '/tracks/$trackId': typeof TracksTrackIdRoute
   '/users/$userId': typeof UsersUserIdRoute
@@ -266,6 +275,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/admin/moderation'
     | '/legal/$doc'
+    | '/legal/licenses'
     | '/playlists/$playlistId'
     | '/tracks/$trackId'
     | '/users/$userId'
@@ -293,6 +303,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/admin/moderation'
     | '/legal/$doc'
+    | '/legal/licenses'
     | '/playlists/$playlistId'
     | '/tracks/$trackId'
     | '/users/$userId'
@@ -320,6 +331,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/admin/moderation'
     | '/legal/$doc'
+    | '/legal/licenses'
     | '/playlists/$playlistId'
     | '/tracks/$trackId'
     | '/users/$userId'
@@ -348,6 +360,7 @@ export interface RootRouteChildren {
   VerifyEmailRoute: typeof VerifyEmailRoute
   AdminModerationRoute: typeof AdminModerationRoute
   LegalDocRoute: typeof LegalDocRoute
+  LegalLicensesRoute: typeof LegalLicensesRoute
   PlaylistsPlaylistIdRoute: typeof PlaylistsPlaylistIdRoute
   TracksTrackIdRoute: typeof TracksTrackIdRoute
   UsersUserIdRoute: typeof UsersUserIdRoute
@@ -497,6 +510,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LegalDocRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/legal/licenses': {
+      id: '/legal/licenses'
+      path: '/legal/licenses'
+      fullPath: '/legal/licenses'
+      preLoaderRoute: typeof LegalLicensesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/playlists/$playlistId': {
       id: '/playlists/$playlistId'
       path: '/playlists/$playlistId'
@@ -556,6 +576,7 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyEmailRoute: VerifyEmailRoute,
   AdminModerationRoute: AdminModerationRoute,
   LegalDocRoute: LegalDocRoute,
+  LegalLicensesRoute: LegalLicensesRoute,
   PlaylistsPlaylistIdRoute: PlaylistsPlaylistIdRoute,
   TracksTrackIdRoute: TracksTrackIdRoute,
   UsersUserIdRoute: UsersUserIdRoute,

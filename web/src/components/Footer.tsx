@@ -1,4 +1,5 @@
 import { LanguagePicker } from '../i18n/LanguagePicker'
+import { SOURCE_CODE_URL } from '../lib/links'
 import { useSignedIn } from '../lib/session'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, type LinkProps } from '@tanstack/react-router'
@@ -33,6 +34,14 @@ export function Footer() {
         <LegalLink to="/legal/$doc" params={{ doc: 'copyright' }}>
           {t('footer.copyright')}
         </LegalLink>
+        <LegalLink to="/legal/licenses">{t('footer.licenses')}</LegalLink>
+        <a
+          href={SOURCE_CODE_URL}
+          rel="noopener noreferrer"
+          className="underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {t('footer.sourceCode')}
+        </a>
         <LegalLink to="/account-deletion">{t('common.deleteYourAccount')}</LegalLink>
         <LegalLink to="/download">{t('footer.androidApp')}</LegalLink>
       </nav>

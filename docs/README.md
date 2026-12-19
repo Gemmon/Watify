@@ -45,7 +45,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-101 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-103 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [Upload split](plan/uploads-split.md) | Faster uploads that continue away from the upload page (D-081, D-082), approved for local implementation. |
@@ -161,6 +161,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-099](adr/0099-track-edit-panel-and-no-style.md) | Track editing on the web is a right-hand panel, and "no style" is a correction |
 | [D-100](adr/0100-google-sign-in-rollout.md) | Google sign-in: consent screen in Testing until the beta, one Android client per developer debug keystore, takeover as D-010 |
 | [D-101](adr/0101-google-email-authority.md) | Google sign-in matches by email only when Google runs the mailbox (Gmail, or a Workspace `hd` equal to the email's domain); otherwise 403 unless the identity is already linked |
+| [D-103](adr/0103-agpl-and-third-party-notices.md) | Licensing review (#29): non-commercial, whole repository AGPL-3.0-or-later, Essentia models stay non-commercial; source link and Licenses page in the apps |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 

@@ -277,6 +277,8 @@
     <string name="search_type_a_title_a_tag">Escribe un título, una etiqueta o un nombre, o elige filtros.</string>
     <string name="settings_validation_bio_too_long">La biografía admite hasta %1$d caracteres.</string>
     <string name="settings_about">Información</string>
+    <string name="settings_licenses">Licencias</string>
+    <string name="settings_source_code">Código fuente</string>
     <string name="settings_avatar_removed">Avatar eliminado.</string>
     <string name="settings_avatar_saved">Avatar guardado.</string>
     <string name="settings_bio">Biografía</string>
