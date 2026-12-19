@@ -59,6 +59,16 @@ class Pager<T>(
         loadFirst(refreshing = false)
     }
 
+    /**
+     * Loads the first page of another list (a new search), dropping answers still on their way.
+     * The items shown stay until the new ones arrive; they do not page on meanwhile.
+     */
+    fun restart() {
+        cursor = null
+        set { it.copy(endReached = true) }
+        loadFirst(refreshing = false)
+    }
+
     /** Forgets everything, also answers still on their way (another user signed in). */
     fun reset() {
         firstJob?.cancel()

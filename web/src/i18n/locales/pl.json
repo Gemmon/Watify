@@ -645,8 +645,12 @@
     "tracksShown_other": "Wyświetlono {{number}} utworu."
   },
   "searchBox": {
+    "bestMatches": "Najlepsze wyniki",
+    "couldNotSearch": "Wyszukiwanie nie powiodło się. Spróbuj ponownie za chwilę.",
+    "noMatches": "Brak pasujących utworów i osób.",
     "quickSearch": "Szybkie wyszukiwanie",
-    "searchForTracksAndPeople": "Szukaj utworów i osób"
+    "searchForTracksAndPeople": "Szukaj utworów i osób",
+    "seeAllResults": "Zobacz wszystkie wyniki"
   },
   "searchForm": {
     "activeFilters": "Aktywne filtry",

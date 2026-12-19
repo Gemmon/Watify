@@ -4,7 +4,7 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addPlaylistTrack, type Playlist, type Track } from '../api/generated'
 import { Cover } from '../components/Cover'
@@ -18,10 +18,10 @@ import { problemMessage } from '../lib/problem'
 import { searchQuery } from '../lib/search-query'
 import { isTermsProblem } from '../lib/terms'
 import { trackMeta } from '../lib/tracks'
+import { useSettled } from '../lib/typing'
 
 /** The server's limit (409 above it). */
 const MAX_TRACKS = 500
-const TYPING_PAUSE_MS = 300
 
 interface Props {
   playlist: Playlist
@@ -39,20 +39,6 @@ export function AddTracksDialog(props: Props) {
       <AddTracks {...props} />
     </Dialog>
   )
-}
-
-/** The text once typing pauses, so a search is not sent for every letter. */
-function useSettled(text: string): string {
-  const [settled, setSettled] = useState(text)
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setSettled(text)
-    }, TYPING_PAUSE_MS)
-    return () => {
-      window.clearTimeout(timer)
-    }
-  }, [text])
-  return settled
 }
 
 function AddTracks({ playlist, presentIds, onClose }: Props) {
