@@ -3,6 +3,8 @@
 The analysis rows are never changed: a correction is one `track_overrides` row per track, kept
 as labelled data (what the analyzer said and what the uploader says it should be). Everywhere
 a genre, style or BPM is shown or filtered, the override wins where it is set (`watify.search`).
+`style_cleared` (`no_style` in the API, #166) says the track has no style: the effective style
+is then null, whatever the analysis found.
 Each write refreshes the track's search document, since it holds the effective genre and style.
 """
 
@@ -32,6 +34,7 @@ class Overrides:
     genre: str | None
     style: str | None
     bpm: float | None
+    no_style: bool = False
 
 
 @dataclass(frozen=True)
@@ -39,7 +42,7 @@ class Changes:
     """What a request sets. A key in `values` replaces that field (None clears it); a field
     that is not a key stays as it is."""
 
-    values: dict[str, str | float | None]
+    values: dict[str, str | float | bool | None]
     bpm_action: BpmAction | None = None
 
 
@@ -64,11 +67,13 @@ def clean_style(style: str) -> str:
 async def get_overrides(session: AsyncSession, track_id: UUID) -> Overrides | None:
     row = (
         await session.execute(
-            text("SELECT genre, style, bpm FROM track_overrides WHERE track_id = :id"),
+            text(
+                "SELECT genre, style, bpm, style_cleared FROM track_overrides WHERE track_id = :id"
+            ),
             {"id": track_id},
         )
     ).first()
-    return None if row is None else Overrides(row.genre, row.style, row.bpm)
+    return None if row is None else Overrides(row.genre, row.style, row.bpm, row.style_cleared)
 
 
 async def apply_changes(
@@ -86,10 +91,11 @@ async def apply_changes(
     """
     await service.owned_track_for_update(session, track_id, owner_id)
     current = await get_overrides(session, track_id) or Overrides(None, None, None)
-    merged: dict[str, str | float | None] = {
+    merged: dict[str, str | float | bool | None] = {
         "genre": current.genre,
         "style": current.style,
         "bpm": current.bpm,
+        "no_style": current.no_style,
     }
     merged.update(changes.values)
     if changes.bpm_action is not None:
@@ -103,17 +109,18 @@ async def apply_changes(
         if not 1 <= result <= MAX_BPM:
             raise ProblemError(422, f"A BPM must be between 1 and {MAX_BPM:g}.")
         merged["bpm"] = result
-    if all(value is None for value in merged.values()):
+    if not merged["no_style"] and all(merged[field] is None for field in ("genre", "style", "bpm")):
         await session.execute(
             text("DELETE FROM track_overrides WHERE track_id = :id"), {"id": track_id}
         )
     else:
         await session.execute(
             text(
-                "INSERT INTO track_overrides (track_id, genre, style, bpm) "
-                "VALUES (:id, :genre, :style, :bpm) "
+                "INSERT INTO track_overrides (track_id, genre, style, bpm, style_cleared) "
+                "VALUES (:id, :genre, :style, :bpm, :no_style) "
                 "ON CONFLICT (track_id) DO UPDATE SET genre = excluded.genre, "
-                "style = excluded.style, bpm = excluded.bpm, updated_at = now()"
+                "style = excluded.style, bpm = excluded.bpm, "
+                "style_cleared = excluded.style_cleared, updated_at = now()"
             ),
             {"id": track_id, **merged},
         )

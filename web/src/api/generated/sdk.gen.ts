@@ -840,7 +840,7 @@ export const deleteTrackOverrides = <ThrowOnError extends boolean = false>(optio
 /**
  * Correct a track's genre, style or BPM
  *
- * Owner only (404 for anyone else). The correction is shown, searched and browsed instead of the analysis, which stays stored as it was. Send the fields to change (`null` clears one); `bpm_action` `double` or `half` starts from the effective BPM and answers 422 while there is none. `genre` must be one of the 15 top-level genres. Returns the track.
+ * Owner only (404 for anyone else). The correction is shown, searched and browsed instead of the analysis, which stays stored as it was. Send the fields to change (`null` clears one); `bpm_action` `double` or `half` starts from the effective BPM and answers 422 while there is none. `genre` must be one of the 15 top-level genres. `no_style: true` says the track has no style, so neither a corrected nor the analysed style is shown or matched (422 with a `style` string); sending `style` or `no_style: false` takes it back. Returns the track.
  */
 export const putTrackOverrides = <ThrowOnError extends boolean = false>(options: Options<PutTrackOverridesData, ThrowOnError>): RequestResult<PutTrackOverridesResponses, PutTrackOverridesErrors, ThrowOnError> => (options.client ?? client).put<PutTrackOverridesResponses, PutTrackOverridesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

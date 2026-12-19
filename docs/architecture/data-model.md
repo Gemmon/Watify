@@ -303,10 +303,11 @@ One row per multipart draft (0013, D-076). Received parts come from object stora
 | genre | text | yes | |
 | style | text | yes | |
 | bpm | real | yes | Positive; includes the result of the ×2 and ÷2 actions |
+| style_cleared | boolean | no | Default false; true when the uploader says the track has no style (`no_style` in the API, #166); `style` is then null |
 | created_at | timestamptz | no | |
 | updated_at | timestamptz | no | |
 
-- Effective genre, style and BPM = this row's value where it is set, else the active analysis (plan.md § 8). Kept as labelled data for a future classifier (plan.md § 5).
+- Effective genre, style and BPM = this row's value where it is set, else the active analysis (plan.md § 8). The effective style is null when `style_cleared` is true, whatever the analysis found (#166, D-099). Kept as labelled data for a future classifier (plan.md § 5).
 
 ## Social
 
@@ -617,7 +618,7 @@ Running workers and their heartbeats (every 10 s).
 | A | `tracks.title` |
 | B | `users.display_name` of the owner |
 | C | `tracks.tags` |
-| C | Effective genre and style: `track_overrides.genre` / `style` where set, else `top_genre` / `top_style` of the newest `track_analysis` row whose `model_version` is the active one |
+| C | Effective genre and style: `track_overrides.genre` / `style` where set, else `top_genre` / `top_style` of the newest `track_analysis` row whose `model_version` is the active one; no style when `track_overrides.style_cleared` is true |
 
 - It is not a GENERATED column, because it reads other tables. One SQL function, `refresh_search_document(track_ids uuid[], active_model_version text) RETURNS integer`, recomputes it for the given tracks and returns how many rows it updated. Write paths (track edits, analysis results, overrides) call it in their own transaction through `watify.search_index.refresh_search_documents`.
 - Reindex task (`watify.search_index`, registered with the queue in #5): `reindex_owner_tracks` after a display-name change, `reindex_all_tracks` in keyset batches after an analyzer switch.

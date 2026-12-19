@@ -125,7 +125,7 @@ def test_override_is_shown_instead_of_the_analysis(world: World) -> None:
     response = put(world, owner, track, {"genre": "jazz", "bpm": 85})
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["overrides"] == {"genre": "Jazz", "style": None, "bpm": 85.0}
+    assert body["overrides"] == {"genre": "Jazz", "style": None, "bpm": 85.0, "no_style": False}
     assert body["effective"] == {"genre": "Jazz", "style": "Punk", "bpm": 85.0}
     assert body["analysis"]["top_genre"] == "Rock"
     assert body["analysis"]["bpm"] == 170.0
@@ -189,6 +189,63 @@ def test_correction_clears_the_genres_cache(world: World) -> None:
     before = latin()
     assert put(world, owner, track, {"genre": "Blues"}).status_code == 200
     assert latin() == before - 1
+
+
+def style_count(world: World, genre: str, style: str) -> int:
+    world.app.state.genres_cache = None
+    genres = world.client.get("/genres").json()["genres"]
+    styles = next(g for g in genres if g["genre"] == genre)["styles"]
+    return int(next((s["track_count"] for s in styles if s["style"] == style), 0))
+
+
+def test_no_style_hides_the_analysed_style(world: World) -> None:
+    owner = new_user(world.db, "Browse No Style")
+    track = add_track(world.db, owner, "Not K-pop", genre="Pop", style="NoStyle K-pop", bpm=110.0)
+    assert track in browse_ids(world, genre="Pop", style="NoStyle K-pop")
+    before = style_count(world, "Pop", "NoStyle K-pop")
+
+    response = put(world, owner, track, {"no_style": True})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["overrides"] == {"genre": None, "style": None, "bpm": None, "no_style": True}
+    assert body["effective"] == {"genre": "Pop", "style": None, "bpm": 110.0}
+    assert body["analysis"]["top_style"] == "NoStyle K-pop"
+    assert world.client.get(f"/tracks/{track}").json()["effective"]["style"] is None
+    assert track not in browse_ids(world, genre="Pop", style="NoStyle K-pop")
+    assert track in browse_ids(world, genre="Pop", bpm_min=110, bpm_max=110)
+    assert style_count(world, "Pop", "NoStyle K-pop") == before - 1
+    search = world.client.get("/search", params={"q": "Not K-pop", "style": "NoStyle K-pop"})
+    assert str(track) not in [item["id"] for item in search.json()["tracks"]["items"]]
+
+    # Other fields leave it as it is; a style string or null takes it back.
+    kept = put(world, owner, track, {"bpm": 120}).json()
+    assert kept["overrides"]["no_style"] is True
+    assert kept["effective"]["style"] is None
+    house = put(world, owner, track, {"style": "House"}).json()
+    assert house["overrides"]["no_style"] is False
+    assert house["effective"]["style"] == "House"
+    assert put(world, owner, track, {"no_style": True}).json()["effective"]["style"] is None
+    back = put(world, owner, track, {"style": None, "bpm": None}).json()
+    assert back["overrides"] is None
+    assert back["effective"]["style"] == "NoStyle K-pop"
+    assert put(world, owner, track, {"no_style": True}).json()["effective"]["style"] is None
+    assert put(world, owner, track, {"no_style": False}).json()["overrides"] is None
+
+
+def test_no_style_with_a_style_or_by_another_user_is_refused(world: World) -> None:
+    owner = new_user(world.db, "Browse No Style Owner")
+    other = new_user(world.db, "Browse No Style Other")
+    track = add_track(world.db, owner, "Styled", genre="Pop", style="NoStyle Ballad", bpm=90.0)
+    assert put(world, owner, track, {"no_style": True, "style": "House"}).status_code == 422
+    assert put(world, other, track, {"no_style": True}).status_code == 404
+    assert world.client.get(f"/tracks/{track}").json()["overrides"] is None
+    assert put(world, owner, track, {"no_style": True, "style": None}).status_code == 200
+    delete = world.client.delete(f"/tracks/{track}/overrides", headers=bearer(world.app, owner))
+    assert delete.status_code == 204
+    after = world.client.get(f"/tracks/{track}").json()
+    assert after["overrides"] is None
+    assert after["effective"]["style"] == "NoStyle Ballad"
+    assert track in browse_ids(world, genre="Pop", style="NoStyle Ballad")
 
 
 def test_bpm_buckets_count_the_effective_bpm(world: World) -> None:

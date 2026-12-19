@@ -45,7 +45,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 |---|---|
 | [plan.md](../plan.md) | The MVP plan, sections § 1 to § 15, milestones M0 to M4, risks. |
 | [AGENTS.md](../AGENTS.md) | Repository rules for people and agents: commands, how work moves, portability, licensing, UGC and migration rules. |
-| [Decisions log](decisions-log.md) | Every decision D-001 to D-096 with date, reason, alternatives, who decided and status. |
+| [Decisions log](decisions-log.md) | Every decision D-001 to D-099 with date, reason, alternatives, who decided and status. |
 | [ADR template](adr/0000-template.md) | The shape of a new decision record. |
 | [Issue split](plan/issues.md) | The 53 issues approved for publishing on GitHub, with `Done when`, dependencies and worker suggestions. |
 | [Upload split](plan/uploads-split.md) | Faster uploads that continue away from the upload page (D-081, D-082), approved for local implementation. |
@@ -158,6 +158,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-095](adr/0095-upload-state-on-the-menu-entry.md) | A change in the web uploads rings the "Upload" menu entry; no bar above the player (amends D-077) |
 | [D-096](adr/0096-android-distribution-from-the-website.md) | The Android app is downloaded from the website, not from Google Play (supersedes the distribution part of D-025 and D-027) |
 | [D-098](adr/0098-search-as-you-type.md) | Search shows results while the user types, on the web and on Android |
+| [D-099](adr/0099-track-edit-panel-and-no-style.md) | Track editing on the web is a right-hand panel, and "no style" is a correction |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 

@@ -57,11 +57,17 @@ class TrackOverrides(BaseModel):
     genre: str | None
     style: str | None
     bpm: float | None
+    no_style: bool = Field(
+        default=False,
+        description="The uploader says the track has no style: the effective style is null, "
+        "whatever the analysis found (`style` is then null)",
+    )
 
 
 class TrackEffective(BaseModel):
     """What is shown, searched and browsed: the correction where there is one, else the
-    analysis (null until one of them exists)."""
+    analysis (null until one of them exists). The style is null when the uploader said the
+    track has none (`overrides.no_style`)."""
 
     genre: str | None
     style: str | None
@@ -134,7 +140,9 @@ class Track(BaseModel):
 class OverridesRequest(BaseModel):
     """Corrections of the analysis. A field you send replaces the stored correction and `null`
     clears it; a field you leave out stays as it is. `bpm_action` sets the BPM to double or
-    half of the effective one, and cannot be sent with `bpm`."""
+    half of the effective one, and cannot be sent with `bpm`. `no_style: true` says the track
+    has no style (the analysed style is not shown either) and cannot be sent with a `style`;
+    sending `style` (a string or `null`) or `no_style: false` takes it back."""
 
     genre: str | None = Field(
         default=None, max_length=100, description="One of the 15 top-level genres, any case"
@@ -142,6 +150,11 @@ class OverridesRequest(BaseModel):
     style: str | None = Field(default=None, max_length=200)
     bpm: float | None = Field(default=None, ge=1, le=corrections.MAX_BPM)
     bpm_action: corrections.BpmAction | None = None
+    no_style: bool | None = Field(
+        default=None,
+        description="`true`: the track has no style, whatever the analysis found. `false` or "
+        "`null`: it has the corrected or analysed style again",
+    )
 
 
 class TrackStream(BaseModel):
@@ -186,7 +199,8 @@ def _track_details_query() -> TextClause:
         LEFT JOIN track_stats s ON s.track_id = ids.id
         LEFT JOIN LATERAL ({service.ACTIVE_ANALYSIS_SQL.replace(":id", "ids.id")}) a ON true
         LEFT JOIN LATERAL (
-          SELECT genre, style, bpm FROM track_overrides WHERE track_id = ids.id
+          SELECT genre, style, bpm, style_cleared AS no_style
+          FROM track_overrides WHERE track_id = ids.id
         ) o ON true
         LEFT JOIN LATERAL (
           SELECT json_agg(json_build_object(
@@ -263,7 +277,9 @@ def _track_answer(
     answer.effective = TrackEffective(
         genre=(found.genre if found else None)
         or (answer.analysis.top_genre if answer.analysis else None),
-        style=(found.style if found else None)
+        style=None
+        if found and found.no_style
+        else (found.style if found else None)
         or (answer.analysis.top_style if answer.analysis else None),
         bpm=(found.bpm if found else None) or (answer.analysis.bpm if answer.analysis else None),
     )
@@ -415,7 +431,9 @@ async def publish_track(
     "browsed instead of the analysis, which stays stored as it was. Send the fields to "
     "change (`null` clears one); `bpm_action` `double` or `half` starts from the effective "
     "BPM and answers 422 while there is none. `genre` must be one of the 15 top-level "
-    "genres. Returns the track.",
+    "genres. `no_style: true` says the track has no style, so neither a corrected nor the "
+    "analysed style is shown or matched (422 with a `style` string); sending `style` or "
+    "`no_style: false` takes it back. Returns the track.",
     operation_id="putTrackOverrides",
     responses=problem_responses(401, 403, 404, 422),
 )
@@ -428,7 +446,7 @@ async def put_track_overrides(
     storage: AppStorage,
     settings: AppSettings,
 ) -> Track:
-    values: dict[str, str | float | None] = {}
+    values: dict[str, str | float | bool | None] = {}
     sent = body.model_fields_set
     if "genre" in sent:
         values["genre"] = None if body.genre is None else corrections.canonical_genre(body.genre)
@@ -436,6 +454,13 @@ async def put_track_overrides(
         values["style"] = None if body.style is None else corrections.clean_style(body.style)
     if "bpm" in sent:
         values["bpm"] = None if body.bpm is None else round(body.bpm, 1)
+    if body.no_style and body.style is not None:
+        raise ProblemError(422, "Send either style or no_style, not both.")
+    if body.no_style:
+        values["style"] = None
+        values["no_style"] = True
+    elif "style" in sent or "no_style" in sent:
+        values["no_style"] = False
     if body.bpm_action is not None and values.get("bpm") is not None:
         raise ProblemError(422, "Send either bpm or bpm_action, not both.")
     if body.bpm_action is not None:
@@ -471,7 +496,7 @@ async def delete_track_overrides(
         session,
         track_id,
         user.id,
-        corrections.Changes({"genre": None, "style": None, "bpm": None}),
+        corrections.Changes({"genre": None, "style": None, "bpm": None, "no_style": False}),
         settings.active_analyzer_version,
     )
     request.app.state.genres_cache = None

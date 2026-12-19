@@ -90,6 +90,8 @@ describe('the cover in the track editor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove cover' }))
     expect(screen.getByText('The cover goes when you save.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
     expect(onClose).toHaveBeenCalled()
     expect(api.createTrackCoverUpload).not.toHaveBeenCalled()
     expect(api.deleteTrackCover).not.toHaveBeenCalled()

@@ -29,7 +29,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * What is shown, searched and browsed: the correction where there is one, else the analysis (null until one of them exists).
+ * What is shown, searched and browsed: the correction where there is one, else the analysis (null until one of them exists). The style is null when the uploader said the track has none (`overrides.no_style`).
  *
  * @param bpm
  * @param genre

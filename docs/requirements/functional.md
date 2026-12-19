@@ -104,6 +104,7 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 | FR-047 | Browse groups tracks into BPM buckets: under 80, 80-99, 100-119, 120-139, 140-159 and 160+. | Must | The browse page shows the six buckets with counts equal to the number of seeded published tracks in each range. | plan.md § 8, #23 |
 | FR-048 | Tracks with the octave flag show both BPM values. | Should | A seeded track analysed at 87 BPM with the octave flag set shows 87 and 174 on its track page and in browse lists. | plan.md § 8 |
 | FR-049 | Effective genre and BPM are the uploader override when present, otherwise the active analysis. | Must | A track whose BPM was overridden from 87 to 174 is counted in the 160+ bucket and matches a search filter of 170-180 BPM. | plan.md § 8, #22, #23 |
+| FR-125 | The uploader can say a track has no style, so neither a corrected nor the analysed style is shown, searched or browsed, and can take that back. | Should | After `PUT /tracks/{id}/overrides` with `no_style: true` a track analysed as K-pop has a null effective style, keeps `analysis.top_style`, no longer matches `style=K-pop` in browse or search and leaves that style's count on `GET /genres`; sending a `style` afterwards shows that style again, and `no_style` together with a `style` string answers 422. | #166, D-099 |
 
 ## Search
 

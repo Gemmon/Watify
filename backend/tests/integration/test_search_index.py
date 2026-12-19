@@ -86,6 +86,22 @@ def test_refresh_indexes_title_uploader_tags_and_effective_genre(
             assert matches(connection, track, "downtempo")
             assert not matches(connection, track, "ambient")
             assert matches(connection, track, "electronic")
+
+            # "No style" (#166): neither the corrected nor the analysed style is indexed.
+            connection.execute(
+                text(
+                    "UPDATE track_overrides SET style = NULL, style_cleared = true"
+                    " WHERE track_id = :track"
+                ),
+                {"track": track},
+            )
+            connection.execute(
+                text("SELECT refresh_search_document(ARRAY[CAST(:track AS uuid)], :active)"),
+                {"track": track, "active": ACTIVE},
+            )
+            assert not matches(connection, track, "downtempo")
+            assert not matches(connection, track, "ambient")
+            assert matches(connection, track, "electronic")
     finally:
         engine.dispose()
 
