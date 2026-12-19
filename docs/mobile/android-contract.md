@@ -43,6 +43,8 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - T4. A cover uses `cover_256_url` in lists and `cover_512_url` on the track screen. Its cache key is the track id and the variant, never the URL. Without one, the cover generated from the id is shown.
 - T5. The app has no ratings. It shows each track's play and like counts (D-084, `stats` since #121): shortened in list rows (`1.2k plays · 34 likes`, `k` and `M` in every language, zero shown as zero), in full under the creator on the track screen, where a tap on the plays says they are counted once a day. TalkBack reads the full numbers. The like count on the track screen follows T3: a like or unlike changes it at once, and a failed request puts it back. Rows keep the count they were loaded with until the list is loaded again. The owner edits a track's details, changes its cover and deletes it (D-075, D-088).
 - T6. A track can be played before its analysis ends. While `analysis_status` is `pending` on a `ready` or `published` track, the track screen says so and reads the track again until it is `done` or `failed`.
+- T7. Only a `ready` or `published` track can be played. On any other, the track screen turns Play off, shows the state under the seek bar and has no "Add to queue". While the track is `uploaded` or `processing` it is read again as in T6, and Play turns on once it is ready.
+- T8. "Edit details" holds two forms with their own save buttons, as on the web: the details with the cover, and below them the corrections of genre, style and BPM (D-055), for a `ready`, `published` or `held_for_review` track. Only changed fields are sent, and an emptied field brings the analysis back (C5). "Correct" under the player opens the same sheet; half tempo, double tempo and "Undo corrections" stay there.
 
 ## P. Playback
 
@@ -74,7 +76,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - U7. 403 `terms-not-accepted` shows the terms; accepting them (`POST /me/terms`) goes on with the same form. Anything else the API refuses that way (a comment, a change of a playlist) shows the terms too, and the user sends it again.
 - U8. Status is read after 1 s, growing by half each time up to 5 s, for at most 10 minutes. `ready`, `published`, `rejected`, `failed`, `held_for_review` and `removed` are settled.
 - U9. A track created with `publish_when_ready` is published by the server once it is ready (D-082); the API default is `false`. The upload form asks for it with a checkbox that is on at first. A `ready` track has a Publish button: it was created without it, its owner could not upload at that moment, or a moderator cleared it.
-- U10. The Kotlin app remembers uploads made on this device until dismissed or published by hand; one the server published says so and opens its track. The web My uploads page uses `GET /me/tracks` to list drafts and other retained tracks from any device (#108).
+- U10. The Kotlin app remembers uploads made on this device until dismissed or published by hand; one the server published says so and opens its track. My uploads lists drafts and other retained tracks from any device with `GET /me/tracks`, on the web (#108) and in the app (#161). In the app it is a main screen: each track shows its state and, when it stopped, the reason; a `ready` one has Publish, a draft has Discard after a confirmation, which first stops this device's upload of it. Uploads of this device without a track in the list stand above it and lead to the upload screen. Tracks being processed are read again as in U8 while the screen is in front.
 - U11. A draft made before the user has pressed Upload is created with `details_pending`; `PATCH /tracks/{id}` sends the final details and clears it. If the user picks another file, the PUT is stopped and the draft discarded with `DELETE /tracks/{id}` (D-075).
 - U12. The form shows the cover found inside the picked audio file (D-093, #154) and sends it as a picked one. A picked cover wins; the remove button takes away the picked cover first, then the found one. The found cover is a file in the app's no-backup folder until no upload needs it.
 
@@ -85,7 +87,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - Y3. Moving up or down swaps with the neighbouring visible entry: `from` is its position, `to` is the neighbour's position.
 - Y4. A playlist has a title (1 to 100 characters) and a visibility: public, link only (`unlisted`) or private (D-087). Link only shows a link icon and private a lock, both named for TalkBack; public shows nothing. There is no description.
 - Y5. `removed = true` (by a moderator) shows a notice to the owner and turns every change off.
-- Y6. The round button of a playlist plays it from the start. While that playlist is what the player plays, the button pauses and resumes it.
+- Y6. The round button of a playlist plays it from the start. While that playlist is what the player plays, the button pauses and resumes it. Liked tracks has the same button; it plays the loaded part of the list (#161).
 
 ## C. Comments, safety and profile
 
@@ -100,7 +102,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 
 ## M. Navigation
 
-- M1. The menu and its swipe gesture exist only on main screens: Home, Search, Browse, Library, Liked tracks and History. A main screen has the menu button only, no back arrow: back from it always leads Home, which the system back and the menu already do. Detail and form screens, profiles among them (the user's own too), have a back arrow only.
+- M1. The menu and its swipe gesture exist only on main screens: Home, Search, Browse, Library, My uploads, Liked tracks and History. A main screen has the menu button only, no back arrow: back from it always leads Home, which the system back and the menu already do. Detail and form screens, profiles among them (the user's own too), have a back arrow only.
 - M2. A guest who starts something that needs an account goes to the login screen and returns to the same place.
 - M3. Interface text comes from string resources in English, Polish, French, German and Spanish (S15, D-091) and is never written in code; `android/scripts/check-literals.sh` checks it. Genre and style names stay English, and so do the terms of use, the privacy policy and the copyright and takedown policy.
 - M4. For a signed-in user the menu lists their 8 newest playlists from `GET /me/playlists`, in the order of the API, without those a moderator removed, and "All playlists (N)" when there are more; N counts at most the first 100. They are read after signing in, after a playlist is created, changed or deleted in the app, and when the menu opens. The first load shows nothing, a refresh keeps the old list, an error with no older list shows "Try again", and without playlists the section is not there (D-089).

@@ -1,7 +1,10 @@
 package app.watify.ui.profile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +21,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -35,14 +44,17 @@ import app.watify.player.queue.ListenSource
 import app.watify.ui.common.ActionButton
 import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.ConfirmDialog
+import app.watify.ui.common.coverPalette
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.ErrorScreen
 import app.watify.ui.common.exceptBottom
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.listPadding
 import app.watify.ui.common.LoadingBox
+import app.watify.ui.common.oklchToSrgb
 import app.watify.ui.common.PlaylistListItem
 import app.watify.ui.common.SecondaryButton
+import app.watify.ui.common.UserAvatar
 import app.watify.ui.common.WatIcons
 import app.watify.ui.menu.BackButton
 import app.watify.ui.player.currentTrack
@@ -166,6 +178,12 @@ private fun LazyListScope.playlistsSection(
     }
 }
 
+private val HeaderAvatarSize = 96.dp
+
+/** From this font scale on the name gets the whole width, under the picture, as on a playlist. */
+private const val LARGE_FONT = 1.3f
+
+/** A panel in the user's colour with a large picture: the own one, or the initial of anybody else. */
 @Composable
 private fun ProfileHeader(
     state: ProfileUiState,
@@ -173,23 +191,30 @@ private fun ProfileHeader(
     onToggleFollow: () -> Unit,
     onOpenFollows: (FollowList) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            profile.displayName,
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        Row {
-            LinkButton(onClick = { onOpenFollows(FollowList.Followers) }) {
-                Text(pluralStringResource(R.plurals.profile_follower_count, profile.followers, profile.followers))
+    val color = remember(profile.id) { Color(0xFF000000.toInt() or oklchToSrgb(coverPalette(profile.id).band)) }
+    Column(
+        Modifier
+            .padding(bottom = 8.dp)
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.45f), color.copy(alpha = 0f))))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (LocalDensity.current.fontScale >= LARGE_FONT) {
+            UserAvatar(profile.displayName, state.avatarUrl, HeaderAvatarSize)
+            ProfileFacts(profile, onOpenFollows)
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                UserAvatar(profile.displayName, state.avatarUrl, HeaderAvatarSize)
+                ProfileFacts(profile, onOpenFollows, Modifier.weight(1f))
             }
-            LinkButton(onClick = { onOpenFollows(FollowList.Following) }) { Text(stringResource(R.string.profile_following_count, profile.following)) }
         }
         if (state.isOwn) {
             Text(
                 stringResource(R.string.profile_private_content_hint),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.secondary,
             )
         } else if (profile.followedByMe) {
             SecondaryButton(onClick = onToggleFollow, enabled = !state.isBusy) { Text(stringResource(R.string.profile_unfollow)) }
@@ -197,5 +222,24 @@ private fun ProfileHeader(
             ActionButton(onClick = onToggleFollow, enabled = !state.isBusy) { Text(stringResource(R.string.profile_follow)) }
         }
         (state.actionError ?: state.error)?.let { ErrorMessage(it) }
+    }
+}
+
+/** The name, and who follows and is followed. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProfileFacts(profile: UserProfile, onOpenFollows: (FollowList) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            profile.displayName,
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        FlowRow {
+            LinkButton(onClick = { onOpenFollows(FollowList.Followers) }) {
+                Text(pluralStringResource(R.plurals.profile_follower_count, profile.followers, profile.followers))
+            }
+            LinkButton(onClick = { onOpenFollows(FollowList.Following) }) { Text(stringResource(R.string.profile_following_count, profile.following)) }
+        }
     }
 }

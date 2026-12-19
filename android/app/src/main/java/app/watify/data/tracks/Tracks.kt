@@ -62,7 +62,14 @@ data class Track(
 ) {
     /** It can be played, but its genre and tempo are still being worked out (T6). */
     val isAnalysing: Boolean
-        get() = analysisStatus == AnalysisStatus.Pending && (status == TrackStatus.Ready || status == TrackStatus.Published)
+        get() = analysisStatus == AnalysisStatus.Pending && isPlayable
+
+    /** Its audio is there: it is published, or only waits for that. */
+    val isPlayable: Boolean get() = status == TrackStatus.Ready || status == TrackStatus.Published
+
+    /** The server is still working on it, so it changes by itself. */
+    val isInProgress: Boolean
+        get() = isAnalysing || status == TrackStatus.Uploaded || status == TrackStatus.Processing
 }
 
 /** A short-lived presigned link to the audio. */
@@ -117,6 +124,9 @@ interface TracksRepository {
         limit: Int = PAGE_SIZE,
         cursor: String? = null,
     ): ApiResult<SearchPage>
+
+    /** The signed-in user's own tracks in every state, newest first (U10). */
+    suspend fun mine(limit: Int = PAGE_SIZE, cursor: String? = null): ApiResult<Page<Track>>
 
     suspend fun get(id: String): ApiResult<Track>
     suspend fun streamLink(id: String): ApiResult<StreamLink>

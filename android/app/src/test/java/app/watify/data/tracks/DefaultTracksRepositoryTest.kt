@@ -147,6 +147,24 @@ class DefaultTracksRepositoryTest {
     }
 
     @Test
+    fun `the own tracks come in every state`() = net {
+        server.answer = {
+            Fixtures.json(
+                200,
+                Fixtures.page(listOf(Fixtures.track(status = "draft"), Fixtures.track(id = Fixtures.TRACK_ID_2, status = "held_for_review")), "next"),
+            )
+        }
+        val page = (tracks.mine(limit = 30, cursor = "here") as ApiResult.Success).value
+        assertEquals(listOf(TrackStatus.Draft, TrackStatus.HeldForReview), page.items.map { it.status })
+        assertEquals("next", page.next)
+
+        val url = server.calls("GET", "/me/tracks").single().url
+        assertNull(url.queryParameter("status"))
+        assertEquals("30", url.queryParameter("limit"))
+        assertEquals("here", url.queryParameter("cursor"))
+    }
+
+    @Test
     fun `search sends the words, the key and the sort and returns users too`() = net {
         server.answer = {
             Fixtures.json(

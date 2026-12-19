@@ -4,7 +4,7 @@ The audit for [#144](https://github.com/Gemmon/Watify/issues/144), made on 2026-
 
 **Status: approved by the owner on 2026-12-18, every disputed row as proposed, and applied with [D-089](../adr/0089-shared-visual-language.md).** The "Android" column and its line numbers describe the app before the change.
 
-**Status of the fixes: complete as of [PR #147](https://github.com/Gemmon/Watify/pull/147) (2026-12-18); every remaining row is `kept`, `fixed (web)` or `web, later`.**
+**Status of the fixes: complete as of [PR #147](https://github.com/Gemmon/Watify/pull/147) (2026-12-18); the rows left for later followed in #160 and #161.**
 
 How to read it:
 
@@ -48,7 +48,7 @@ How to read it:
 | D4 | Entry names | "Liked tracks", "Create account" | "Likes", "Sign up" | fixed (#147) | One name for one place. The title of the likes screen changes too. | P3 |
 | D5 ⚖ | Theme choice | in the settings, `account/Personalisation.tsx:31` | in the drawer, `menu/AppMenu.kt:292` | kept | Guests reach it without a settings entry in their drawer, and moving it changes where people look for it. | – |
 | D6 | "New playlist" entry | form in the library | entry in the drawer | kept | A shortcut where the web has an inline form. | – |
-| D7 | Profile entry | picture and name | initial, name under the logo, `menu/AppMenu.kt:211` | web, later | The session does not hold the picture's address on Android; a separate issue. | – |
+| D7 | Profile entry | picture and name | initial, name under the logo, `menu/AppMenu.kt:211` | fixed (#161) | The session keeps the link of the picture now. The entry shows the picture, "My profile" and the name; the name under the logo is gone. | – |
 | D8 | Where the menu is | every page | main screens only | kept | D-070. | – |
 | D9 | Cover of the current track at the bottom | `components/SideMenu.tsx:214-233` | mini player | kept | The web hides it on a phone as well. | – |
 
@@ -61,7 +61,7 @@ How to read it:
 | H3 | Home: welcome for guests | large panel with the logo's waves, `routes/index.tsx:42-78` | plain card, `home/HomeScreen.kt:161` | fixed (#147) | First screen a guest sees: radius 24 and the waves. | P3 |
 | H4 | Home, browse: choice chips | pills, `routes/browse.tsx:16-17` | Material chips, radius 8, `browse/Browse.kt:219-236`, `home/HomeScreen.kt:259` | fixed (#147) | Colours of the selected chip match; the shape does not. | P3 |
 | B1 | Browse: chip rows | wrap to more lines | scroll sideways | kept | All genres wrapped would push the tracks off a phone screen. | – |
-| B2 | Search: active filters | removable chips and "Clear all", `components/SearchForm.tsx:126-274` | number on the button, `search/SearchScreen.kt:80-249` | web, later | New behaviour, not only a look; a separate issue. | – |
+| B2 | Search: active filters | removable chips and "Clear all", `components/SearchForm.tsx:126-274` | number on the button, `search/SearchScreen.kt:80-249` | fixed (#161) | Removing a chip, or "Clear all", searches again at once, as on the web. | – |
 | B3 | Search: sort order | next to the filters | inside the filter card | kept | Saves a row on a phone. | – |
 | PL1 | Library: form of the list | tiles, 2 columns on a phone, `components/PlaylistGrid.tsx:13-71` | text cards, `common/PlaylistComponents.kt:23-58` | fixed (#147) | Covers are named in #144. ⚖ Now rows with a 56 dp cover, not tiles: long titles and large font need the width, and the drawer and "Add to playlist" use the same row. | P1 |
 | PL2 | Library: "Liked tracks" tile | first tile | drawer entry only | kept | Likes are one tap away in the drawer. | – |
@@ -82,14 +82,14 @@ How to read it:
 | TR5 | Queue: text buttons | – | "Show played" at 3.33:1, `player/QueueSection.kt:163-169` | fixed (#147) | Solved by S2. | P1 |
 | MP1 | Mini player | bar with waveform, `player/Player.tsx:94-225` | bar with a progress line, `player/MiniPlayer.kt:66-182` | kept | The whole player is one tap away. Cover size and radius match already. | – |
 | MP2 | Mini player: hard-coded track colour | – | `player/MiniPlayer.kt:170`, `track/TrackScreen.kt:601` | fixed (#147) | Use the tokens. | P3 |
-| L1 | Likes: play all | `routes/likes.tsx:30-58` | none, `tracks/LikesScreen.kt:42-57` | web, later | A new function on Android; a separate issue. | – |
+| L1 | Likes: play all | `routes/likes.tsx:30-58` | none, `tracks/LikesScreen.kt:42-57` | fixed (#161) | The round button of a playlist, for the loaded part of the list (Y6 of the contract). | – |
 | L2 ⚖ | History: playing marker | shown, `routes/history.tsx:38-99` | dropped on purpose in #143, `history/HistoryScreen.kt:110-111` | fixed (web) | The same track can be in the history many times, and every row would light up. The web no longer marks it either. | – |
 | U1 | Upload | one page, dashed drop area, `routes/upload.tsx:192-304` | file picker and cards, `upload/UploadScreen.kt:63-255` | kept | A phone has nothing to drop. | – |
-| U2 | My uploads | `routes/uploads.tsx:150-201` | only uploads from this device, on the upload screen | web, later | Rule U10 of the contract; a screen of its own is a feature. | – |
+| U2 | My uploads | `routes/uploads.tsx:150-201` | only uploads from this device, on the upload screen | fixed (#161) | A main screen of its own, next to Library in the menu (U10 of the contract). Details are edited on the track's screen. | – |
 | G1 | Settings: sections | radius 16, border, padding 20, `account/sections.tsx:29-33` | the same, `settings/SettingsScreen.kt:64-301` | kept | Already match. | – |
 | G2 | Settings: avatar without a picture | initial on `action`, `components/Avatar.tsx` | nothing, `settings/SettingsScreen.kt:145` | fixed (#147) | The drawer already draws the initial. | P3 |
 | G3 | Settings: lights and wave | `account/Personalisation.tsx` | none | kept | Effects of the web page only. | – |
-| G4 | Profile header | panel with a large avatar, `routes/users.$userId.tsx:43-75` | text, `profile/ProfileScreen.kt:170-201` | web, later | Not in the list of screens of #144, and needs the picture's address. | – |
+| G4 | Profile header | panel with a large avatar, `routes/users.$userId.tsx:43-75` | text, `profile/ProfileScreen.kt:170-201` | fixed (#161) | A panel in the user's colour. The picture shows on the own profile only: the API gives nobody else's, so others have the initial, as on the web. **Open decision:** the follower links measure 3.6:1 to 4.1:1 on the panel's colour in the light theme, below WCAG AA (4.5:1); left as they are for now. | – |
 
 ## Review with the two Android skills
 

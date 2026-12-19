@@ -32,11 +32,9 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -91,6 +89,7 @@ import app.watify.ui.common.WatIcons
 import app.watify.ui.common.coverPalette
 import app.watify.ui.common.formatDuration
 import app.watify.ui.common.oklchToSrgb
+import app.watify.ui.common.PlayAllButton
 import app.watify.ui.common.playlistVisibilityLabel
 import app.watify.ui.common.tracksLabel
 import app.watify.ui.menu.BackButton
@@ -99,8 +98,6 @@ import app.watify.ui.player.PlayerViewModel
 import app.watify.ui.player.currentTrack
 import app.watify.ui.player.rememberPlaylistPlayback
 import app.watify.ui.theme.TABULAR_NUMS
-import app.watify.ui.theme.action
-import app.watify.ui.theme.onAction
 import app.watify.ui.tracks.LocalBlockedUsers
 import app.watify.ui.tracks.RowCover
 import app.watify.ui.tracks.RowMenuItem
@@ -422,25 +419,6 @@ private fun PlaylistFacts(
                 )
             }
         }
-    }
-}
-
-/** Plays the playlist from its start; while it is in the player, pauses and resumes it (Y6). */
-@Composable
-private fun PlayAllButton(isPlaying: Boolean, onClick: () -> Unit) {
-    FilledIconButton(
-        onClick = onClick,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.action,
-            contentColor = MaterialTheme.colorScheme.onAction,
-        ),
-        modifier = Modifier.size(56.dp),
-    ) {
-        Icon(
-            if (isPlaying) WatIcons.Pause else WatIcons.Play,
-            contentDescription = stringResource(if (isPlaying) R.string.player_pause else R.string.playlist_play_all),
-            modifier = Modifier.size(28.dp),
-        )
     }
 }
 

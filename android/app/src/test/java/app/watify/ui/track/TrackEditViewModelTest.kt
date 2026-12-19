@@ -28,7 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-private class FakeTrackEditing : TrackEditingRepository {
+class FakeTrackEditing : TrackEditingRepository {
     val calls = mutableListOf<String>()
     val details = mutableListOf<TrackDetails>()
     val updateResponses = Responses<ApiResult<Track>>()

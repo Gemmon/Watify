@@ -67,6 +67,10 @@ class DefaultTracksRepository(
         )
     }
 
+    override suspend fun mine(limit: Int, cursor: String?): ApiResult<Page<Track>> =
+        apiCall { api.tracks.listMyTracks(cursor = cursor, limit = limit) }
+            .mapAsync { Page(names.named(it.items), it.nextCursor) }
+
     override suspend fun get(id: String): ApiResult<Track> = withUuid(id) { uuid ->
         apiCall { api.tracks.getTrack(uuid) }.mapAsync { names.named(it) }
     }

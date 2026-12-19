@@ -126,6 +126,7 @@ import app.watify.ui.theme.isDark
 import app.watify.ui.theme.onAction
 import app.watify.ui.tracks.TrackListItem
 import app.watify.ui.tracks.rowTapLabel
+import app.watify.ui.upload.trackStatusLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -185,11 +186,11 @@ fun TrackScreen(
             onNext = viewModel::onNext,
             onMinimize = onMinimize,
             onOpenProfile = onOpenProfile,
-            menuActions = listOf(
+            menuActions = listOfNotNull(
                 PlayerMenuAction(stringResource(R.string.track_add_to_queue), WatIcons.QueueAdd) {
                     viewModel.onEnqueue()
                     showMessage(enqueuedMessage)
-                },
+                }.takeIf { track.isPlayable },
             ) + menuActions,
             like = like,
             likeCount = likeCount,
@@ -318,7 +319,11 @@ private fun PlayerContent(
                             speed = { onSpeedChange?.let { SpeedButton(speed, track.bpm, it) } },
                             like = { like(track) },
                         )
-                        NowPlayingControls(playback, onPlayPause, onSeek, onPrevious, onNext, peaks = peaks)
+                        NowPlayingControls(
+                            playback, onPlayPause, onSeek, onPrevious, onNext,
+                            peaks = peaks,
+                            unplayableLabel = stringResource(trackStatusLabel(track.status)),
+                        )
                         Spacer(Modifier.height(12.dp))
                     }
                     Column(
@@ -492,6 +497,8 @@ fun NowPlayingControls(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
     peaks: List<Float>? = null,
+    /** Shown while the track cannot be played: its state, such as "Rejected". */
+    unplayableLabel: String = "",
 ) {
     val durationMs = (playback.durationMs ?: 0L).coerceAtLeast(0)
     // While dragging, the bar and the time follow the finger and not the player.
@@ -527,7 +534,11 @@ fun NowPlayingControls(
             Text(position, style = style, color = color)
             // Between the times, so the layout does not jump.
             Text(
-                if (playback.isPreparing) stringResource(R.string.track_getting_the_track) else "",
+                when {
+                    playback.isPreparing -> stringResource(R.string.track_getting_the_track)
+                    !playback.canPlay -> unplayableLabel
+                    else -> ""
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = color,
                 textAlign = TextAlign.Center,
@@ -548,7 +559,7 @@ fun NowPlayingControls(
             PlayPauseButton(
                 active = playback.isActive,
                 loading = loading,
-                enabled = !playback.isPreparing,
+                enabled = playback.canPlay && !playback.isPreparing,
                 onClick = onPlayPause,
             )
             IconButton(onClick = onNext, enabled = playback.canNext, modifier = Modifier.size(56.dp)) {
@@ -570,7 +581,8 @@ private fun PlayPauseButton(active: Boolean, loading: Boolean, enabled: Boolean,
             shape = CircleShape,
             color = MaterialTheme.colorScheme.action,
             contentColor = MaterialTheme.colorScheme.onAction,
-            shadowElevation = 6.dp,
+            // Under a see-through button the shadow shows as a grey square.
+            shadowElevation = if (enabled) 6.dp else 0.dp,
             modifier = Modifier
                 .size(68.dp)
                 .alpha(if (enabled) 1f else 0.6f)

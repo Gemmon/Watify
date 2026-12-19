@@ -8,6 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import app.watify.player.PlayerUiState
+import app.watify.data.tracks.TracksRepository
 import app.watify.player.queue.QueueSource
 
 // Parts of the player that several screens share.
@@ -39,6 +40,30 @@ private fun currentTrackOf(state: PlayerUiState): CurrentTrack? = state.current?
 /** Whether the playlist is what the player plays (true) or has paused (false); null when it is neither. */
 fun playlistPlayback(state: PlayerUiState, playlistId: String): Boolean? =
     if (state.current != null && state.source == QueueSource.Playlist(playlistId)) state.isActive else null
+
+/**
+ * Like [playlistPlayback] for a list without an id, such as the likes: it is in the player when the queue
+ * holds its tracks from the first one on, not counting those added by hand. The queue may be shorter than
+ * a list that has loaded more since, but not than its first page, or one track would count as the list.
+ */
+fun listPlayback(state: PlayerUiState, trackIds: List<String>): Boolean? {
+    if (state.current == null || state.source != null) return null
+    val queued = state.queue.items.filter { it.uid !in state.manual }.map { it.id }
+    val firstPage = minOf(trackIds.size, TracksRepository.PAGE_SIZE)
+    val isList = queued.isNotEmpty() && queued.size >= firstPage && queued == trackIds.take(queued.size)
+    return if (isList) state.isActive else null
+}
+
+/** [listPlayback] as state, again without the position. */
+@Composable
+fun rememberListPlayback(player: PlayerViewModel, trackIds: List<String>): Boolean? {
+    val flow = remember(player, trackIds) {
+        player.state.map { listPlayback(it, trackIds) }.distinctUntilChanged()
+    }
+    val initial = remember(player, trackIds) { listPlayback(player.state.value, trackIds) }
+    val playback by flow.collectAsStateWithLifecycle(initialValue = initial)
+    return playback
+}
 
 /** [playlistPlayback] as state, again without the position. */
 @Composable

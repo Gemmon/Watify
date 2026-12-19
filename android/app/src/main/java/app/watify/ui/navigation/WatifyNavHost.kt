@@ -164,6 +164,8 @@ import app.watify.ui.tracks.LocalBlockedUsers
 import app.watify.ui.tracks.LocalTrackReport
 import app.watify.ui.tracks.LocalUserId
 import app.watify.ui.tracks.RowActions
+import app.watify.ui.upload.MyUploadsScreen
+import app.watify.ui.upload.MyUploadsViewModel
 import app.watify.ui.upload.UploadScreen
 import app.watify.ui.upload.UploadViewModel
 import app.watify.ui.users.UserListScreen
@@ -450,6 +452,19 @@ private fun Screens(
                 }
             }
             LikesScreen(listVm, actions, onLogin = openLogin)
+        }
+        composable<MyUploadsRoute> {
+            MyUploadsScreen(
+                viewModel = vm {
+                    MyUploadsViewModel(
+                        container.accountRepository, container.tracksRepository, container.trackEditingRepository,
+                        container.uploadsRepository, translator,
+                    )
+                },
+                actions = actions,
+                onUpload = { navController.navigate(UploadRoute) },
+                onLogin = openLogin,
+            )
         }
         composable<HistoryRoute> {
             val listVm = vm {
@@ -755,6 +770,12 @@ private fun TrackDestination(
         }
     }
     val editState by editVm.uiState.collectAsStateWithLifecycle()
+    // The sheet holds both forms: the details, and the corrections of the analysis.
+    val openEdit = {
+        ownerVm.startEdit()
+        editVm.open()
+    }
+    LaunchedEffect(ownerVm, editState.isOpen) { if (!editState.isOpen) ownerVm.cancelEdit() }
     LaunchedEffect(editVm) {
         editVm.effects.collect { effect ->
             if (effect == TrackEditEffect.Deleted) {
@@ -806,7 +827,7 @@ private fun TrackDestination(
         menuActions = listOfNotNull(
             PlayerMenuAction(stringResource(R.string.navigation_add_to_playlist), WatIcons.Playlists) { addVm.open() }.takeIf { userId != null },
             editState.takeIf { track != null && track.ownerId == userId && it.canEdit }?.let { edit ->
-                PlayerMenuAction(stringResource(R.string.track_edit_details), WatIcons.Edit, enabled = !edit.isBusy, onClick = editVm::open)
+                PlayerMenuAction(stringResource(R.string.track_edit_details), WatIcons.Edit, enabled = !edit.isBusy, onClick = openEdit)
             },
             editState.takeIf { track != null && track.ownerId == userId && it.canDelete }?.let { edit ->
                 PlayerMenuAction(
@@ -847,7 +868,7 @@ private fun TrackDestination(
         like = { LikeButton(likeVm) },
         likeCount = likeState.likes,
         manage = { shown ->
-            if (shown.ownerId == userId) TrackOwnerSection(ownerVm)
+            if (shown.ownerId == userId) TrackOwnerSection(ownerVm, onCorrect = openEdit)
             AddToPlaylistSheet(addVm)
         },
         social = { shown ->
@@ -865,7 +886,7 @@ private fun TrackDestination(
         },
     )
     if (uploaderVm != null && uploader != null) UploaderDialogs(uploaderVm, uploader)
-    if (track != null && track.ownerId == userId) TrackEditDialogs(editVm, container.files)
+    if (track != null && track.ownerId == userId) TrackEditDialogs(editVm, ownerVm, container.files)
 }
 
 /** Asks before blocking the uploader, and says why following or blocking failed. */
@@ -958,6 +979,7 @@ private fun NavHostController.navigateFromMenu(destination: MenuDestination, use
         MenuDestination.Browse -> BrowseRoute
         MenuDestination.Upload -> UploadRoute
         MenuDestination.Library -> LibraryRoute
+        MenuDestination.MyUploads -> MyUploadsRoute
         MenuDestination.Likes -> LikesRoute
         MenuDestination.History -> HistoryRoute
         MenuDestination.NewPlaylist -> NewPlaylistRoute
@@ -988,6 +1010,7 @@ private fun menuDestinationOf(entry: NavBackStackEntry, userId: String?): MenuDe
         d.hasRoute<SearchRoute>() -> MenuDestination.Search
         d.hasRoute<BrowseRoute>() -> MenuDestination.Browse
         d.hasRoute<LibraryRoute>() -> MenuDestination.Library
+        d.hasRoute<MyUploadsRoute>() -> MenuDestination.MyUploads
         d.hasRoute<LikesRoute>() -> MenuDestination.Likes
         d.hasRoute<HistoryRoute>() -> MenuDestination.History
         d.hasRoute<ProfileRoute>() ->
@@ -999,4 +1022,5 @@ private fun menuDestinationOf(entry: NavBackStackEntry, userId: String?): MenuDe
 /** M1: only these have the menu and its gesture. */
 private fun isMainScreen(d: NavDestination): Boolean =
     d.hasRoute<HomeRoute>() || d.hasRoute<SearchRoute>() || d.hasRoute<BrowseRoute>() ||
-        d.hasRoute<LibraryRoute>() || d.hasRoute<LikesRoute>() || d.hasRoute<HistoryRoute>()
+        d.hasRoute<LibraryRoute>() || d.hasRoute<MyUploadsRoute>() || d.hasRoute<LikesRoute>() ||
+        d.hasRoute<HistoryRoute>()
