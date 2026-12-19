@@ -283,6 +283,9 @@
     "taste": "Tu perfil de gustos y el historial de recomendaciones",
     "tracks": "Tus pistas y sus archivos (audio, portadas y formas de onda), junto con los resultados del análisis"
   },
+  "dialog": {
+    "closeWindow": "Cerrar ventana"
+  },
   "download": {
     "apkSha256": "SHA-256 del APK",
     "certificateSha256": "SHA-256 del certificado de firma",

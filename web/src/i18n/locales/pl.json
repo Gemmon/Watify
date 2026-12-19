@@ -283,6 +283,9 @@
     "taste": "Twój profil gustu muzycznego i historia rekomendacji",
     "tracks": "Twoje utwory i ich pliki (audio, okładki, przebiegi) oraz wyniki analizy"
   },
+  "dialog": {
+    "closeWindow": "Zamknij okno"
+  },
   "download": {
     "apkSha256": "SHA-256 pliku APK",
     "certificateSha256": "SHA-256 certyfikatu podpisu",
