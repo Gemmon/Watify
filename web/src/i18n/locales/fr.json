@@ -640,8 +640,12 @@
     "tracksShown_other": "{{number}} titres affichés."
   },
   "searchBox": {
+    "bestMatches": "Meilleurs résultats",
+    "couldNotSearch": "La recherche a échoué. Réessaie dans un instant.",
+    "noMatches": "Aucun titre ni personne ne correspond.",
     "quickSearch": "Recherche rapide",
-    "searchForTracksAndPeople": "Cherche des titres et des personnes"
+    "searchForTracksAndPeople": "Cherche des titres et des personnes",
+    "seeAllResults": "Voir tous les résultats"
   },
   "searchForm": {
     "activeFilters": "Filtres actifs",

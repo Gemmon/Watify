@@ -638,8 +638,12 @@
     "tracksShown_other": "{{number}} tracks shown."
   },
   "searchBox": {
+    "bestMatches": "Best matches",
+    "couldNotSearch": "Search failed. Try again in a moment.",
+    "noMatches": "No tracks or people match.",
     "quickSearch": "Quick search",
-    "searchForTracksAndPeople": "Search for tracks and people"
+    "searchForTracksAndPeople": "Search for tracks and people",
+    "seeAllResults": "See all results"
   },
   "searchForm": {
     "activeFilters": "Active filters",

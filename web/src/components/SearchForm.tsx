@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { translate } from '../i18n'
-import { useId, useRef, useState, type SyntheticEvent } from 'react'
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react'
 import { rangeAround, rangeLabel, tempoOf } from '../lib/bpm-range'
 import { SEARCH_SORTS, type SearchParams } from '../lib/search-params'
+import { TYPING_PAUSE_MS } from '../lib/typing'
 import { cn } from '../lib/utils'
 import { SelectField, TempoField } from './filters'
 import { Icon } from './icons'
@@ -13,7 +14,7 @@ import { Select } from './ui/select'
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
-/** What the fields show; it becomes the address only on submit. */
+/** What the fields show. The words become the address once typing pauses, the rest on submit. */
 interface Draft {
   q: string
   genre: string
@@ -73,9 +74,13 @@ function without(params: SearchParams, names: (keyof SearchParams)[]): SearchPar
   return rest
 }
 
+/** How the form asks for a search: typing replaces the address entry instead of adding one. */
+export type OnSearch = (params: SearchParams, options?: { replace?: boolean }) => void
+
 /**
  * The search field, the sort order and the filters, which are folded until asked for (D-066).
- * Filters in the panel wait for "Show results"; removing one and sorting work at once.
+ * The words search once typing pauses (#167). Filters in the panel wait for "Show results";
+ * removing one and sorting work at once.
  */
 export function SearchForm({
   params,
@@ -84,7 +89,7 @@ export function SearchForm({
 }: {
   params: SearchParams
   genres: string[]
-  onSearch: (params: SearchParams) => void
+  onSearch: OnSearch
 }) {
   const { t } = useTranslation()
   const panelId = useId()
@@ -93,15 +98,30 @@ export function SearchForm({
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(() => toDraft(params))
   const [applied, setApplied] = useState(params)
+  /** The words typing last put in the address, so their arrival does not undo later typing. */
+  const [sent, setSent] = useState<string | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const latest = useRef({ params, onSearch })
+  useEffect(() => {
+    latest.current = { params, onSearch }
+  })
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current)
+    },
+    [],
+  )
 
   // The address changed: the fields it changed follow it, what is being typed elsewhere stays.
   // A remount would do, but it would drop the keyboard focus.
   if (applied !== params) {
     const before = toDraft(applied)
     const after = toDraft(params)
+    const typed = after.q === sent
     setApplied(params)
+    if (typed) setSent(null)
     setDraft({
-      q: before.q === after.q ? draft.q : after.q,
+      q: before.q === after.q || typed ? draft.q : after.q,
       genre: before.genre === after.genre ? draft.genre : after.genre,
       note: before.note === after.note ? draft.note : after.note,
       scale: before.scale === after.scale ? draft.scale : after.scale,
@@ -115,6 +135,19 @@ export function SearchForm({
     setDraft((now) => ({ ...now, ...part }))
   }
 
+  /** One search per pause in typing, with the filters as they are applied, not as drafted. */
+  function type(q: string) {
+    change({ q })
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      const { params: now, onSearch: search } = latest.current
+      const words = q.trim()
+      if (words === (now.q ?? '')) return
+      setSent(words)
+      search(words ? { ...now, q: words } : without(now, ['q']), { replace: true })
+    }, TYPING_PAUSE_MS)
+  }
+
   function toggle() {
     // Folding without "Show results" forgets the changes, so no hidden filter is applied later.
     if (open) setDraft({ ...toDraft(params), q: draft.q })
@@ -123,6 +156,7 @@ export function SearchForm({
 
   function submit(event: SyntheticEvent) {
     event.preventDefault()
+    window.clearTimeout(timer.current)
     // "Show results" disappears with the panel: keep the keyboard focus in the form.
     const panel = document.getElementById(panelId)
     if (panel?.contains(document.activeElement)) toggleRef.current?.focus()
@@ -154,7 +188,7 @@ export function SearchForm({
             placeholder={t('searchForm.titleArtistOrTag')}
             value={draft.q}
             onChange={(event) => {
-              change({ q: event.target.value })
+              type(event.target.value)
             }}
             className="rounded-full pl-10 placeholder:text-muted-foreground"
           />
