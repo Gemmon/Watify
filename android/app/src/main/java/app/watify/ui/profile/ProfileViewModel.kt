@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
+import app.watify.core.session.User
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.SessionState
 import app.watify.data.playlists.Playlist
@@ -32,6 +33,8 @@ data class ProfileUiState(
     val notFound: Boolean = false,
     val error: String? = null,
     val isOwn: Boolean = false,
+    /** The picture of the own profile; the API gives nobody else's. */
+    val avatarUrl: String? = null,
     val tracks: PagedState<Track> = PagedState(isLoading = true),
     val playlists: PagedState<Playlist> = PagedState(isLoading = true),
     /** Following, unfollowing or blocking is on its way. */
@@ -74,7 +77,7 @@ class ProfileViewModel(
 
     private var profileJob: Job? = null
     private var sessionKnown = false
-    private var viewer: String? = null
+    private var lastViewer: String? = null
     private var wasResumed = false
 
     init {
@@ -108,14 +111,17 @@ class ProfileViewModel(
     fun retryPlaylists() = playlistsPager.retry()
     fun loadMorePlaylists() = playlistsPager.loadMore()
 
-    private fun viewerId(): String? = (account.session.value as? SessionState.LoggedIn)?.user?.id
+    private fun viewer(): User? = (account.session.value as? SessionState.LoggedIn)?.user
+
+    private fun viewerId(): String? = viewer()?.id
 
     private fun onSession(session: SessionState) {
-        _uiState.update { it.copy(isOwn = viewerId() == userId) }
+        val isOwn = viewerId() == userId
+        _uiState.update { it.copy(isOwn = isOwn, avatarUrl = viewer()?.avatarUrl.takeIf { isOwn }) }
         if (session is SessionState.Loading) return
-        val changed = sessionKnown && viewerId() != viewer
+        val changed = sessionKnown && viewerId() != lastViewer
         sessionKnown = true
-        viewer = viewerId()
+        lastViewer = viewerId()
         // The owner sees private tracks and playlists too, and "followed" depends on the viewer.
         if (changed) refresh()
     }

@@ -220,7 +220,7 @@ class SearchViewModelTest {
         vm.onFormChange { it.copy(query = "house", genre = "Rock", note = "F", scale = "minor") }
         vm.clearFilters()
         assertEquals("house", vm.uiState.value.form.query)
-        assertEquals(0, vm.uiState.value.form.filterCount)
+        assertEquals(0, vm.uiState.value.form.activeFilters.size)
         assertEquals(TrackFilters(), vm.uiState.value.form.filters)
     }
 
@@ -243,7 +243,7 @@ class SearchViewModelTest {
     fun `turning any BPM off by hand takes the tempo the slider rests on`() {
         val off = SearchForm(tempo = 96).copy(anyBpm = false)
         assertEquals(TrackFilters(bpmMin = 86.0, bpmMax = 106.0), off.filters)
-        assertEquals(1, off.filterCount)
+        assertEquals(1, off.activeFilters.size)
         val backOn = off.copy(anyBpm = true)
         assertEquals(TrackFilters(), backOn.filters)
         assertEquals("the slider stays where it was", 96, backOn.tempo)
@@ -285,7 +285,49 @@ class SearchViewModelTest {
 
     @Test
     fun `the phrase and the order are not counted as filters`() {
-        assertEquals(0, SearchForm(query = "house", sort = SearchSort.New).filterCount)
-        assertEquals(1, SearchForm(genre = "Rock").filterCount)
+        assertEquals(0, SearchForm(query = "house", sort = SearchSort.New).activeFilters.size)
+        assertEquals(1, SearchForm(genre = "Rock").activeFilters.size)
+    }
+
+    @Test
+    fun `the note and the scale are one filter`() {
+        val form = SearchForm(genre = "Rock", note = "F", scale = MINOR).withTempo(100)
+        assertEquals(listOf(SearchFilter.Genre, SearchFilter.Tempo, SearchFilter.Key), form.activeFilters)
+        assertEquals(TrackFilters(genre = "Rock", bpmMin = 90.0, bpmMax = 110.0), form.without(SearchFilter.Key).filters)
+        assertEquals(100, form.without(SearchFilter.Tempo).tempo)
+    }
+
+    @Test
+    fun `taking a filter away searches again at once`() = runTest {
+        tracks.searchResponses.succeed(found("a"))
+        tracks.searchResponses.succeed(found("a", "b"))
+        val vm = vm()
+        vm.onFormChange { it.copy(query = "house", genre = "Rock", note = "F") }
+        vm.submit()
+        vm.removeFilter(SearchFilter.Genre)
+        assertEquals(listOf(TrackFilters(genre = "Rock", key = "F"), TrackFilters(key = "F")), tracks.searchCalls.map { it.filters })
+        assertEquals("house", tracks.searchCalls.last().query)
+        assertEquals(listOf("a", "b"), vm.ids)
+    }
+
+    @Test
+    fun `clearing every filter of a search without a phrase ends it`() = runTest {
+        tracks.searchResponses.succeed(found("a"))
+        val vm = vm()
+        vm.onFormChange { it.copy(genre = "Rock") }
+        vm.submit()
+        vm.clearFilters()
+        assertEquals(1, tracks.searchCalls.size)
+        assertNull(vm.uiState.value.submitted)
+        assertTrue(vm.ids.isEmpty())
+    }
+
+    @Test
+    fun `a filter taken away before the first search does not start one`() = runTest {
+        val vm = vm()
+        vm.onFormChange { it.copy(genre = "Rock") }
+        vm.removeFilter(SearchFilter.Genre)
+        assertNull(vm.uiState.value.form.genre)
+        assertEquals(0, tracks.searchCalls.size)
     }
 }

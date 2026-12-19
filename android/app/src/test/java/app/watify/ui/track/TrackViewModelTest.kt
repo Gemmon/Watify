@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.data.tracks.PeaksRepository
+import app.watify.data.tracks.TrackStatus
 import app.watify.player.PlaybackStatus
 import app.watify.player.PlayerUiState
 import app.watify.player.queue.QueueState
@@ -503,5 +504,34 @@ class TrackViewModelTest {
         vm.onNext()
         advanceUntilIdle()
         assertTrue(player.calls.isEmpty())
+    }
+
+    // --- T7: a track without audio to play ---
+
+    @Test
+    fun `T7 a rejected track cannot be played or queued`() = runTest {
+        repo.getResponses.enqueue(ApiResult.Success(track.copy(status = TrackStatus.Rejected)))
+        val vm = create()
+        assertFalse(vm.uiState.value.playback.canPlay)
+        vm.onPlayPause()
+        vm.onEnqueue()
+        advanceUntilIdle()
+        assertTrue(player.calls.isEmpty())
+    }
+
+    @Test
+    fun `T7 a ready track can be played`() = runTest {
+        repo.getResponses.enqueue(ApiResult.Success(track.copy(status = TrackStatus.Ready)))
+        assertTrue(create().uiState.value.playback.canPlay)
+    }
+
+    @Test
+    fun `T7 a track in processing is read again until it can be played`() = runTest {
+        repo.getResponses.enqueue(ApiResult.Success(track.copy(status = TrackStatus.Processing)))
+        repo.getResponses.enqueue(ApiResult.Success(track.copy(status = TrackStatus.Processing)))
+        repo.getResponses.enqueue(ApiResult.Success(track.copy(status = TrackStatus.Ready)))
+        val vm = create()
+        assertEquals(3, repo.getCalls.size)
+        assertTrue(vm.uiState.value.playback.canPlay)
     }
 }

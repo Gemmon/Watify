@@ -95,6 +95,7 @@ class FakeTracksRepository : TracksRepository {
 
     val listCalls = mutableListOf<ListCall>()
     val searchCalls = mutableListOf<SearchCall>()
+    val mineCalls = mutableListOf<String?>()
     val getCalls = mutableListOf<String>()
     val streamLinkCalls = mutableListOf<String>()
     val similarCalls = mutableListOf<String>()
@@ -105,6 +106,7 @@ class FakeTracksRepository : TracksRepository {
 
     val listResponses = Responses<ApiResult<Page<Track>>>()
     val searchResponses = Responses<ApiResult<SearchPage>>()
+    val mineResponses = Responses<ApiResult<Page<Track>>>()
     val getResponses = Responses<ApiResult<Track>>()
     val streamLinkResponses = Responses<ApiResult<StreamLink>>()
     val similarResponses = Responses<ApiResult<List<Track>>>()
@@ -125,6 +127,11 @@ class FakeTracksRepository : TracksRepository {
     ): ApiResult<SearchPage> {
         searchCalls += SearchCall(query, filters, sort, limit, cursor)
         return searchResponses.next()
+    }
+
+    override suspend fun mine(limit: Int, cursor: String?): ApiResult<Page<Track>> {
+        mineCalls += cursor
+        return mineResponses.next()
     }
 
     override suspend fun get(id: String): ApiResult<Track> {

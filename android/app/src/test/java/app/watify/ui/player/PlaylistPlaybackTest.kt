@@ -32,4 +32,31 @@ class PlaylistPlaybackTest {
         assertNull(playlistPlayback(state(PlaybackStatus.Playing, source = null), "p1"))
         assertNull(playlistPlayback(PlayerUiState(source = QueueSource.Playlist("p1")), "p1"))
     }
+
+    private fun queued(vararg ids: String, manual: Set<String> = emptySet()) = PlayerUiState(
+        QueueState(ids.map { trackFrom(track.copy(id = it), uid = "q-$it") }, 0),
+        manual = manual,
+        status = PlaybackStatus.Playing,
+    )
+
+    @Test
+    fun `a list without an id is told by its tracks`() {
+        assertEquals(true, listPlayback(queued("a", "b"), listOf("a", "b")))
+        assertEquals(false, listPlayback(queued("a", "b").copy(status = PlaybackStatus.Paused), listOf("a", "b")))
+        assertNull(listPlayback(queued("b", "a"), listOf("a", "b")))
+        assertNull(listPlayback(queued("a", "b").copy(source = QueueSource.Playlist("p1")), listOf("a", "b")))
+        assertNull(listPlayback(PlayerUiState(), emptyList()))
+    }
+
+    @Test
+    fun `tracks added by hand do not make it another list`() {
+        assertEquals(true, listPlayback(queued("a", "x", "b", manual = setOf("q-x")), listOf("a", "b")))
+    }
+
+    @Test
+    fun `one track is not the list, and a list may load more while it plays`() {
+        val ids = List(40) { "t$it" }
+        assertNull(listPlayback(queued("t0"), ids))
+        assertEquals(true, listPlayback(queued(*ids.take(20).toTypedArray()), ids))
+    }
 }

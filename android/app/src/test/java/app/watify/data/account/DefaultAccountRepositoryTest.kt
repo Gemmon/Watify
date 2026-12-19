@@ -71,7 +71,7 @@ class DefaultAccountRepositoryTest {
         val letMeGo = CountDownLatch(1)
         server.answer = {
             letMeGo.await(10, TimeUnit.SECONDS)
-            Fixtures.json(200, me(name = "Jan Renamed"))
+            Fixtures.json(200, me(name = "Jan Renamed", avatar = "http://s/av"))
         }
         val store = FakeSessionStore(STORED, loaded = false)
         val repository = repository(store)
@@ -81,6 +81,7 @@ class DefaultAccountRepositoryTest {
         restoring.join()
         assertEquals("Jan Renamed", repository.awaitUser { it.displayName == "Jan Renamed" }.displayName)
         assertEquals("Jan Renamed", store.persisted?.user?.displayName)
+        assertEquals("http://s/av", store.persisted?.user?.avatarUrl)
         assertEquals("Bearer a1", server.calls("GET", "/me").first().headers["Authorization"])
     }
 
@@ -200,8 +201,8 @@ class DefaultAccountRepositoryTest {
         return repository to store
     }
 
-    private fun me(name: String = "Jan", role: String = "user", termsAccepted: Boolean = true) =
-        """{"avatar_url":null,"avatar_url_expires_at":null,"bio":null,"created_at":"${Fixtures.AT}",""" +
+    private fun me(name: String = "Jan", role: String = "user", termsAccepted: Boolean = true, avatar: String? = null) =
+        """{"avatar_url":${avatar?.let { "\"$it\"" }},"avatar_url_expires_at":null,"bio":null,"created_at":"${Fixtures.AT}",""" +
             """"display_name":"$name","email":"jan@example.com","email_verified":true,"has_password":true,""" +
             """"id":"${Fixtures.USER_ID}","role":"$role","locale":null,"terms_accepted":$termsAccepted,"upload_banned":false}"""
 

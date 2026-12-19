@@ -24,6 +24,10 @@ data object LibraryRoute
 @Serializable
 data object LikesRoute
 
+/** Everything the signed-in user has uploaded, from any device (U10). */
+@Serializable
+data object MyUploadsRoute
+
 /** The signed-in user's listening history (#112). */
 @Serializable
 data object HistoryRoute

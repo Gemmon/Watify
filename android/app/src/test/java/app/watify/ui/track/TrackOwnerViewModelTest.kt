@@ -18,7 +18,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -82,7 +81,7 @@ class TrackOwnerViewModelTest {
         vm.save()
         assertEquals(listOf("t1" to Corrections(bpm = Change(130.0))), tracks.correctCalls)
         assertEquals(listOf(corrected), changed)
-        assertFalse(vm.uiState.value.isEditing)
+        assertEquals("130", vm.uiState.value.bpm)
     }
 
     @Test
@@ -91,7 +90,7 @@ class TrackOwnerViewModelTest {
         val vm = vm(track.copy(bpm = 127.9637))
         vm.startEdit()
         vm.save()
-        assertTrue(tracks.correctCalls.all { it.second.isEmpty })
+        assertTrue(tracks.correctCalls.isEmpty())
     }
 
     @Test
@@ -99,7 +98,7 @@ class TrackOwnerViewModelTest {
         val vm = vm()
         vm.startEdit()
         vm.onGenreChange("Rock")
-        assertNull(vm.uiState.value.style)
+        assertEquals("", vm.uiState.value.style)
         vm.save()
         assertEquals(Corrections(genre = Change("Rock"), style = Change(null)), tracks.correctCalls.single().second)
     }
@@ -123,7 +122,7 @@ class TrackOwnerViewModelTest {
             assertEquals(text, "Enter a tempo from 1 to 400 BPM.", vm.uiState.value.bpmError)
         }
         assertTrue(tracks.correctCalls.isEmpty())
-        assertTrue(vm.uiState.value.isEditing)
+        assertEquals("NaN", vm.uiState.value.bpm)
     }
 
     @Test
@@ -145,7 +144,6 @@ class TrackOwnerViewModelTest {
         vm.onBpmChange("130")
         vm.save()
         assertEquals(t(ApiFailure.Network), vm.uiState.value.error)
-        assertTrue(vm.uiState.value.isEditing)
         assertEquals("130", vm.uiState.value.bpm)
         assertTrue(changed.isEmpty())
     }
@@ -156,8 +154,9 @@ class TrackOwnerViewModelTest {
         vm.startEdit()
         vm.onBpmChange("130")
         vm.cancelEdit()
-        assertFalse(vm.uiState.value.isEditing)
         assertTrue(tracks.correctCalls.isEmpty())
+        vm.startEdit()
+        assertEquals("120", vm.uiState.value.bpm)
     }
 
     @Test
@@ -177,5 +176,20 @@ class TrackOwnerViewModelTest {
         vm(track.copy(isCorrected = true)).reset()
         assertEquals(listOf("t1"), tracks.clearCorrectionsCalls)
         assertEquals(listOf(analysed), changed)
+    }
+
+    @Test
+    fun `a style of the owner's own is sent trimmed`() = runTest {
+        val vm = vm()
+        vm.startEdit()
+        vm.onStyleChange("  Deep House ")
+        vm.save()
+        assertEquals(Corrections(style = Change("Deep House")), tracks.correctCalls.single().second)
+    }
+
+    @Test
+    fun `only an analysed track can be corrected`() = runTest {
+        val states = TrackStatus.entries.filter { vm(track.copy(status = it)).uiState.value.canCorrect }
+        assertEquals(listOf(TrackStatus.Ready, TrackStatus.Published, TrackStatus.HeldForReview), states)
     }
 }

@@ -39,6 +39,13 @@ const val TYPING_PAUSE_MS = 300L
 /** Where the slider rests until a tempo is chosen. */
 const val DEFAULT_TEMPO = 120
 
+/** The scales of a key, as the API names them. */
+const val MAJOR = "major"
+const val MINOR = "minor"
+
+/** A filter that can be taken away on its own; the note and the scale are one. */
+enum class SearchFilter { Genre, Tempo, Key }
+
 data class SearchForm(
     val query: String = "",
     val genre: String? = null,
@@ -46,7 +53,7 @@ data class SearchForm(
     val tempo: Int = DEFAULT_TEMPO,
     val anyBpm: Boolean = true,
     val note: String? = null,
-    /** "major" or "minor"; only together with [note]. */
+    /** [MAJOR] or [MINOR]; only together with [note]. */
     val scale: String? = null,
     val sort: SearchSort = SearchSort.Relevance,
 ) {
@@ -64,8 +71,20 @@ data class SearchForm(
             key = note?.let { listOfNotNull(it, scale).joinToString(" ") },
         )
 
-    val filterCount: Int
-        get() = filters.let { f -> listOf(f.genre, chosenTempo, f.key).count { it != null } }
+    /** The filters that are set, in the order they are shown. */
+    val activeFilters: List<SearchFilter>
+        get() = listOfNotNull(
+            SearchFilter.Genre.takeIf { genre != null },
+            SearchFilter.Tempo.takeIf { !anyBpm },
+            SearchFilter.Key.takeIf { note != null },
+        )
+
+    /** Without [filter]; the slider stays where it rests. */
+    fun without(filter: SearchFilter): SearchForm = when (filter) {
+        SearchFilter.Genre -> copy(genre = null)
+        SearchFilter.Tempo -> copy(anyBpm = true)
+        SearchFilter.Key -> copy(note = null, scale = null)
+    }
 }
 
 data class SearchUiState(
@@ -126,8 +145,16 @@ class SearchViewModel(
         }
     }
 
-    /** Clears the filters; the slider stays where it rests, as "Any BPM" turns on. */
-    fun clearFilters() = onFormChange { SearchForm(query = it.query, sort = it.sort, tempo = it.tempo) }
+    /** Takes one filter away and, when there are results, searches again at once. */
+    fun removeFilter(filter: SearchFilter) = changeFilters { it.without(filter) }
+
+    /** Clears the filters like [removeFilter]; the slider stays where it rests, as "Any BPM" turns on. */
+    fun clearFilters() = changeFilters { SearchForm(query = it.query, sort = it.sort, tempo = it.tempo) }
+
+    private fun changeFilters(change: (SearchForm) -> SearchForm) {
+        onFormChange(change)
+        ifSearched(::submit)
+    }
 
     fun setTick(on: Boolean) {
         viewModelScope.launch { tickStore.set(on) }
@@ -150,7 +177,7 @@ class SearchViewModel(
         val searched = form.copy(query = query.orEmpty())
         // A pause that changed nothing searched (a space typed at the end) sends nothing.
         if (typed && _uiState.value.submitted == searched) return
-        if (query == null && form.filterCount == 0) {
+        if (query == null && form.activeFilters.isEmpty()) {
             pager.reset()
             _uiState.update { it.copy(submitted = null, users = emptyList()) }
             return

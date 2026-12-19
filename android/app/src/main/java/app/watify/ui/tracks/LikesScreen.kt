@@ -24,9 +24,11 @@ import app.watify.ui.common.CenteredMessage
 import app.watify.ui.common.exceptBottom
 import app.watify.ui.common.listPadding
 import app.watify.ui.common.OwnListViewModel
+import app.watify.ui.common.PlayAllButton
 import app.watify.ui.common.WatIcons
 import app.watify.ui.menu.MenuButton
 import app.watify.ui.player.currentTrack
+import app.watify.ui.player.rememberListPlayback
 
 /** The tracks the signed-in user likes. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +63,20 @@ internal fun LikesScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = listPadding(padding),
             ) {
+                val player = actions.player
+                if (player != null && list.items.isNotEmpty()) {
+                    item(key = "playAll") {
+                        val playback = rememberListPlayback(player, list.items.map { it.id })
+                        PlayAllButton(
+                            isPlaying = playback == true,
+                            onClick = {
+                                if (playback == null) player.playFromList(list.items, 0, ListenSource.TRACK)
+                                else player.togglePlayPause()
+                            },
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    }
+                }
                 trackItems(
                     list, current, actions,
                     emptyText = emptyTracksText,

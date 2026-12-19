@@ -38,6 +38,8 @@ data class PlaybackUi(
     /** isCurrent && player.state.isActive. */
     val isActive: Boolean = false,
     val isPreparing: Boolean = false,
+    /** False for a track without audio to play, such as a draft or a rejected one (T7). */
+    val canPlay: Boolean = true,
     /** Only the current track can be sought. */
     val canSeek: Boolean = false,
     /** Previous always works for the current track: it goes to its start or to the one before. */
@@ -97,7 +99,7 @@ class TrackViewModel(
         val track = _uiState.value.track ?: return
         if (isCurrent(player.state.value)) {
             player.togglePlayPause()
-        } else {
+        } else if (track.isPlayable) {
             player.playNow(trackFrom(track))
         }
     }
@@ -119,7 +121,7 @@ class TrackViewModel(
     }
 
     fun onEnqueue() {
-        val track = _uiState.value.track ?: return
+        val track = _uiState.value.track?.takeIf { it.isPlayable } ?: return
         player.enqueue(trackFrom(track))
     }
 
@@ -139,7 +141,10 @@ class TrackViewModel(
                 canNext = state.hasNext,
             )
         } else {
-            PlaybackUi(durationMs = track?.durationSeconds?.let { (it * 1000).toLong() })
+            PlaybackUi(
+                durationMs = track?.durationSeconds?.let { (it * 1000).toLong() },
+                canPlay = track?.isPlayable != false,
+            )
         }
 
     /** Reads the track again without showing it, for example after a login. */
@@ -186,18 +191,24 @@ class TrackViewModel(
         }
     }
 
-    /** Genre and tempo come a few seconds after the track can be played, so it is read again until then (T6). */
+    /**
+     * Genre and tempo come a few seconds after the track can be played, so it is read again until then (T6),
+     * and so is a track that cannot be played yet (T7).
+     */
     private fun awaitAnalysis() {
         if (analysisJob?.isActive == true) return
         analysisJob = viewModelScope.launch {
             var wait = FIRST_ANALYSIS_POLL_MS
             var waited = 0L
-            while (_uiState.value.track?.isAnalysing == true && waited < ANALYSIS_POLL_LIMIT_MS) {
+            while (_uiState.value.track?.isInProgress == true && waited < ANALYSIS_POLL_LIMIT_MS) {
                 delay(wait)
                 waited += wait
                 wait = (wait * 3 / 2).coerceAtMost(LONGEST_ANALYSIS_POLL_MS)
                 val track = (tracks.get(trackId) as? ApiResult.Success)?.value ?: continue
-                if (!track.isAnalysing) _uiState.update { it.copy(track = track) }
+                val before = _uiState.value.track
+                if (track.isInProgress && track.status == before?.status) continue
+                _uiState.update { it.copy(track = track) }
+                if (track.isPlayable && before?.isPlayable == false) loadExtras(track)
             }
         }
     }
