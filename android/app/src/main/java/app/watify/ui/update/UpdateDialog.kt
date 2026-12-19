@@ -21,6 +21,12 @@ import app.watify.ui.common.LinkButton
 /** V4: the stable link that `/download` and the app open; the API answers it with a 302 to the APK. */
 fun apkDownloadUrl(webBaseUrl: String): String = webBaseUrl.trimEnd('/') + "/api/app/android/apk"
 
+/** D-103: where the source code is published (AGPL-3.0-or-later). */
+const val SOURCE_CODE_URL: String = "https://github.com/Gemmon/Watify"
+
+/** D-103: the web page with the licence and the third-party notices. */
+fun licensesUrl(webBaseUrl: String): String = webBaseUrl.trimEnd('/') + "/legal/licenses"
+
 /** Opens [url] in the phone's browser; false when nothing on the phone can (V4). */
 fun openInBrowser(open: (String) -> Unit, url: String): Boolean = try {
     open(url)

@@ -283,6 +283,8 @@
     <string name="search_type_a_title_a_tag">Type a title, a tag or a name, or pick filters.</string>
     <string name="settings_validation_bio_too_long">A bio has at most %1$d characters.</string>
     <string name="settings_about">About</string>
+    <string name="settings_licenses">Licenses</string>
+    <string name="settings_source_code">Source code</string>
     <string name="settings_avatar_removed">Avatar removed.</string>
     <string name="settings_avatar_saved">Avatar saved.</string>
     <string name="settings_bio">Bio</string>

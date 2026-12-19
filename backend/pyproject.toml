@@ -3,6 +3,7 @@ name = "watify"
 version = "0.1.0"
 description = "Watify API and audio analysis worker"
 readme = "README.md"
+license = "AGPL-3.0-or-later"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",

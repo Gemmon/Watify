@@ -162,6 +162,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-100](adr/0100-google-sign-in-rollout.md) | Google sign-in: consent screen in Testing until the beta, one Android client per developer debug keystore, takeover as D-010 |
 | [D-101](adr/0101-google-email-authority.md) | Google sign-in matches by email only when Google runs the mailbox (Gmail, or a Workspace `hd` equal to the email's domain); otherwise 403 unless the identity is already linked |
 | [D-102](adr/0102-approved-legal-texts.md) | The owner approved the legal texts without a lawyer's review; they ship as terms version `2026-12-19` |
+| [D-103](adr/0103-agpl-and-third-party-notices.md) | Licensing review (#29): non-commercial, whole repository AGPL-3.0-or-later, Essentia models stay non-commercial; source link and Licenses page in the apps |
 | [D-104](adr/0104-google-sign-in-production.md) | Google sign-in opens to every Google account: consent screen In production, ahead of the beta (amends D-100) |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.

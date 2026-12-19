@@ -277,6 +277,8 @@
     <string name="search_type_a_title_a_tag">Saisis un titre, un tag ou un nom, ou choisis des filtres.</string>
     <string name="settings_validation_bio_too_long">La bio peut contenir au plus %1$d caractères.</string>
     <string name="settings_about">À propos</string>
+    <string name="settings_licenses">Licences</string>
+    <string name="settings_source_code">Code source</string>
     <string name="settings_avatar_removed">Avatar retiré.</string>
     <string name="settings_avatar_saved">Avatar enregistré.</string>
     <string name="settings_bio">Bio</string>

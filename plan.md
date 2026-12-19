@@ -160,6 +160,7 @@ Goal: meet Google Play's UGC and account-deletion rules and handle infringing up
 - The first admin is made with a CLI command, `python -m watify.admin promote <email>`, run against the database and logged; no endpoint grants the admin role.
 - Legal texts are drafted by a worker and approved by the owner (waiting issue). Not legal advice.
 - Licensing review before opening beyond the team or earning money: AGPL (Essentia, worker source), CC BY-NC-SA model weights, Discogs taxonomy terms (D-005, D-007).
+  - Done (D-103, #29): non-commercial; the whole repository under AGPL-3.0-or-later; models stay CC BY-NC-SA; `LICENSE`, `docs/third-party-licenses.md`, a Licenses page and a Source code link on the web and in the Android settings. Monetising needs a new decision first.
 
 ## 11. Web frontend
 

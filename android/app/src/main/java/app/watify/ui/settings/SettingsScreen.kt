@@ -127,6 +127,8 @@ fun SettingsScreen(
     onOpenBlocked: () -> Unit,
     onOpenMyReports: () -> Unit,
     onOpenLegal: (LegalDoc) -> Unit,
+    onOpenSourceCode: () -> Unit,
+    onOpenLicenses: () -> Unit,
     onForgotPassword: () -> Unit,
     update: UpdateUiState,
     onCheckUpdates: () -> Unit,
@@ -163,6 +165,9 @@ fun SettingsScreen(
             Section(stringResource(R.string.settings_about)) {
                 UpdateRow(update, onCheckUpdates, onDownloadUpdate)
                 LegalDoc.entries.forEach { doc -> LinkButton(onClick = { onOpenLegal(doc) }) { Text(stringResource(doc.titleRes)) } }
+                // D-103: the code is AGPL-3.0-or-later; both links open in the browser.
+                LinkButton(onClick = onOpenLicenses) { Text(stringResource(R.string.settings_licenses)) }
+                LinkButton(onClick = onOpenSourceCode) { Text(stringResource(R.string.settings_source_code)) }
             }
         }
     }

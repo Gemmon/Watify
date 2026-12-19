@@ -137,6 +137,8 @@ import app.watify.ui.settings.SettingsViewModel
 import app.watify.ui.update.UpdateDialog
 import app.watify.ui.update.UpdateViewModel
 import app.watify.ui.update.apkDownloadUrl
+import app.watify.ui.update.SOURCE_CODE_URL
+import app.watify.ui.update.licensesUrl
 import app.watify.ui.update.openInBrowser
 import app.watify.ui.social.CommentsSection
 import app.watify.ui.social.CommentsViewModel
@@ -397,6 +399,7 @@ private fun Screens(
     val openPlaylist: (String) -> Unit = { id -> navController.navigate(PlaylistRoute(id)) }
     val openLogin: () -> Unit = { navController.navigate(LoginRoute()) }
     val openLegal: (LegalDoc) -> Unit = { doc -> navController.navigate(LegalRoute(doc)) }
+    val uriHandler = LocalUriHandler.current
     val back: () -> Unit = { navController.popBackStack() }
     val actions = RowActions(playerVm, openTrack, openProfile, onAddToPlaylist)
 
@@ -596,6 +599,8 @@ private fun Screens(
                 onOpenBlocked = { navController.navigate(BlockedRoute) },
                 onOpenMyReports = { navController.navigate(MyReportsRoute) },
                 onOpenLegal = openLegal,
+                onOpenSourceCode = { openInBrowser(uriHandler::openUri, SOURCE_CODE_URL) },
+                onOpenLicenses = { openInBrowser(uriHandler::openUri, licensesUrl(BuildConfig.WEB_BASE_URL)) },
                 onForgotPassword = { navController.navigate(ForgotPasswordRoute) },
                 update = updateState,
                 onCheckUpdates = updateVm::checkNow,
