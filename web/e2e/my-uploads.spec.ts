@@ -77,7 +77,7 @@ test('the owner can edit a title from My uploads and the track page', async ({ p
     .getByRole('listitem')
     .filter({ has: page.getByRole('link', { name: title, exact: true }) })
   await row.getByRole('button', { name: 'Edit', exact: true }).click()
-  const form = page.getByRole('dialog', { name: 'Edit track' })
+  const form = page.getByRole('dialog', { name: 'Edit details' })
   await expect(form.getByLabel('Title')).toHaveValue(title)
   const renamed = `${title} from uploads`
   await form.getByLabel('Title').fill(renamed)

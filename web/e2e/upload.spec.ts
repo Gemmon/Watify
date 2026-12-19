@@ -114,7 +114,8 @@ test('upload a track with a cover, publish it, then see it analysed', async ({ p
 
   // The form corrects genre, style and BPM; what is saved replaces the analysis on screen.
   await analysis.getByRole('combobox', { name: 'Genre' }).selectOption('Jazz')
-  await analysis.getByRole('textbox', { name: 'Style' }).fill('Bebop')
+  await analysis.getByRole('combobox', { name: 'Style' }).selectOption('own')
+  await analysis.getByRole('combobox', { name: 'My own style' }).fill('Bebop')
   await analysis.getByRole('spinbutton', { name: 'BPM' }).fill('90')
   await analysis.getByRole('button', { name: 'Save corrections' }).click()
   await expect(analysis.getByTestId('result-genre')).toHaveText('Jazz')
