@@ -61,6 +61,7 @@
     <string name="common_visibility">Sichtbarkeit</string>
     <string name="errors_account_banned">Dieses Konto ist eingeschränkt.</string>
     <string name="errors_email_not_verified">Bestätige zuerst deine E-Mail-Adresse.</string>
+    <string name="errors_google_email_not_authoritative">Google kann nicht bestätigen, dass diese E-Mail-Adresse noch dir gehört. Registriere dich oder melde dich mit E-Mail und Passwort an.</string>
     <string name="errors_generic">Etwas ist schiefgelaufen. Versuch es gleich noch mal.</string>
     <string name="errors_illegal_transition">Diese Aktion ist im aktuellen Trackstatus nicht verfügbar.</string>
     <string name="errors_invalid_token">Dieser Link ist ungültig oder abgelaufen.</string>
@@ -123,7 +124,9 @@
     <string name="track_counts_summary">%1$s · %2$s</string>
     <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">Dir gefällt noch kein Track.</string>
+    <string name="login_continue_with_google">Weiter mit Google</string>
     <string name="login_forgot_password">Passwort vergessen?</string>
+    <string name="login_google_failed">Die Anmeldung mit Google hat nicht geklappt. Versuch es noch einmal oder melde dich mit E-Mail und Passwort an.</string>
     <string name="login_signup_prompt">Noch kein Konto? Erstelle eins</string>
     <string name="login_submitting">Anmeldung läuft…</string>
     <string name="login_title">Anmelden</string>

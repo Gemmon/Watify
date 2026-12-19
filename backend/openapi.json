@@ -1871,6 +1871,91 @@
         "title": "Genres",
         "type": "object"
       },
+      "GoogleConfig": {
+        "properties": {
+          "enabled": {
+            "description": "Whether this server offers Google sign-in",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "server_client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The web client id: Android passes it to Credential Manager as the server client id. Null when Google sign-in is off.",
+            "title": "Server Client Id"
+          }
+        },
+        "required": [
+          "enabled",
+          "server_client_id"
+        ],
+        "title": "GoogleConfig",
+        "type": "object"
+      },
+      "GoogleTokenRequest": {
+        "properties": {
+          "id_token": {
+            "description": "The Google ID token from Credential Manager",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Id Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id_token"
+        ],
+        "title": "GoogleTokenRequest",
+        "type": "object"
+      },
+      "GoogleTokens": {
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_in": {
+            "description": "Seconds until the access token expires",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "new_account": {
+            "description": "True when this sign-in created the account: show the terms step, since posting needs the current terms accepted (`POST /me/terms`).",
+            "title": "New Account",
+            "type": "boolean"
+          },
+          "refresh_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Android only. The web gets it as an HttpOnly cookie and never here.",
+            "title": "Refresh Token"
+          },
+          "token_type": {
+            "default": "bearer",
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_in",
+          "new_account"
+        ],
+        "title": "GoogleTokens",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5946,6 +6031,256 @@
           }
         },
         "summary": "Confirm a new email address with the token from the link sent to it",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/google": {
+      "get": {
+        "description": "Public. The web shows its Google button only when `enabled`; Android passes `server_client_id` to Credential Manager. Cacheable for five minutes.",
+        "operationId": "googleConfig",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Whether Google sign-in is offered, and Android's server client id",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/google/callback": {
+      "get": {
+        "description": "Checks the `watify_google` cookie against `state`, swaps `code` for Google's ID token, signs in (linking an account with the same verified email, taking over one whose email was never confirmed, or creating one; matching by email only when Google runs the mailbox: Gmail, or a Workspace `hd` equal to the email's domain), sets the refresh cookie and redirects (302) to the page from `start` with `google=signed-in` or `google=new-account`. Failures redirect to `/login?google_error=` `cancelled`, `expired`, `failed`, `email_not_verified`, `email_not_authoritative`, `banned`, `unavailable` or `rate_limited`. The flow cookie is always cleared.",
+        "operationId": "googleCallback",
+        "parameters": [
+          {
+            "description": "Google's authorization code",
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Google's authorization code",
+              "title": "Code"
+            }
+          },
+          {
+            "description": "The state sent from start",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The state sent from start",
+              "title": "State"
+            }
+          },
+          {
+            "description": "Google's error code, if any",
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Google's error code, if any",
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Google's redirect back after consent (a browser navigation)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/google/start": {
+      "get": {
+        "description": "Redirects (302) to Google's consent page and sets the short-lived `watify_google` cookie (state, nonce, PKCE verifier). `next` is the page to return to: a path on this site, anything else means `/`. When Google sign-in is off or the client address is rate-limited, redirects to `/login?google_error=unavailable` or `rate_limited` instead.",
+        "operationId": "googleStart",
+        "parameters": [
+          {
+            "description": "Path to return to after signing in",
+            "in": "query",
+            "name": "next",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Path to return to after signing in",
+              "title": "Next"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Start signing in with Google (a browser navigation)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/google/token": {
+      "post": {
+        "description": "Needs `X-Client: android` (400 otherwise). The ID token must be Google's, for the web or the Android client id, with a verified email. Answers like login does for Android, plus `new_account`. Problems: 401 `google-token-invalid`, 403 `google-email-not-verified`, 403 `google-email-not-authoritative` (a Google identity not yet linked whose email Google does not run: not Gmail, and no Workspace `hd` equal to its domain; sign up or sign in with email and password), 403 `account-banned` (with `banned_until` and `reason`, as login), 409 while the account is being deleted, 429, 503 `google-unavailable` when Google sign-in is off or Google cannot be reached.",
+        "operationId": "googleToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleTokens"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Android: sign in with a Google ID token from Credential Manager",
         "tags": [
           "auth"
         ]

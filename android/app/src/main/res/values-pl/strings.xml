@@ -61,6 +61,7 @@
     <string name="common_visibility">Widoczność</string>
     <string name="errors_account_banned">To konto ma ograniczenia.</string>
     <string name="errors_email_not_verified">Najpierw potwierdź swój e-mail.</string>
+    <string name="errors_google_email_not_authoritative">Google nie może potwierdzić, że ten adres e-mail nadal należy do Ciebie. Zarejestruj się lub zaloguj e-mailem i hasłem.</string>
     <string name="errors_generic">Coś poszło nie tak. Spróbuj ponownie za chwilę.</string>
     <string name="errors_illegal_transition">Nie można wykonać tej czynności w obecnym stanie utworu.</string>
     <string name="errors_invalid_token">Link jest nieprawidłowy lub wygasł.</string>
@@ -123,7 +124,9 @@
     <string name="track_counts_summary">%1$s · %2$s</string>
     <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">Nie masz jeszcze polubionych utworów.</string>
+    <string name="login_continue_with_google">Kontynuuj z Google</string>
     <string name="login_forgot_password">Nie pamiętasz hasła?</string>
+    <string name="login_google_failed">Logowanie przez Google się nie udało. Spróbuj ponownie albo zaloguj się e-mailem i hasłem.</string>
     <string name="login_signup_prompt">Nie masz konta? Załóż je</string>
     <string name="login_submitting">Logowanie…</string>
     <string name="login_title">Zaloguj się</string>

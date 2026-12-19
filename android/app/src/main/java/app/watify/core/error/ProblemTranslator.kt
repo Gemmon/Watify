@@ -52,6 +52,7 @@ class ProblemTranslator(private val lookup: (Int, Array<out Any>) -> String) : E
         val BY_TYPE: Map<String, Int> = mapOf(
             "account-banned" to R.string.errors_account_banned,
             "email-not-verified" to R.string.errors_email_not_verified,
+            "google-email-not-authoritative" to R.string.errors_google_email_not_authoritative,
             "illegal-transition" to R.string.errors_illegal_transition,
             "invalid-token" to R.string.errors_invalid_token,
             "password-required" to R.string.errors_password_required,

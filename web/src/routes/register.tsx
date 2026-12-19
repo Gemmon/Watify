@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
 import { useState, type SubmitEvent } from 'react'
 import { currentTerms, register } from '../api/generated'
+import { GoogleButton } from '../auth/GoogleButton'
 import { Field, FormError, PasswordRules } from '../components/form'
 import { Button } from '../components/ui/button'
 import { MAX_PASSWORD_LENGTH, passwordIsValid } from '../lib/password'
@@ -119,6 +120,7 @@ function Register() {
           {signUp.isPending ? t('register.creatingAccount') : t('common.createAccount')}
         </Button>
       </form>
+      <GoogleButton />
       <p className="mt-6 text-sm">
         {t('register.alreadyHaveAnAccount')}{' '}
         <Link to="/login" className="text-primary underline">

@@ -34,10 +34,10 @@ import kotlinx.serialization.Contextual
  *
  * @param status HTTP status code
  * @param title Short summary of the problem type
- * @param detail CRON_SHARED_SECRET
+ * @param detail Google's authorization code
  * @param errors Validation problems (422 only)
- * @param instance CRON_SHARED_SECRET
- * @param requestId CRON_SHARED_SECRET
+ * @param instance Google's authorization code
+ * @param requestId Google's authorization code
  * @param type URI identifying the problem type
  */
 @Serializable
@@ -52,7 +52,7 @@ data class Problem (
     @SerialName(value = "title")
     val title: kotlin.String,
 
-    /* CRON_SHARED_SECRET */
+    /* Google's authorization code */
     @SerialName(value = "detail")
     val detail: kotlin.String? = null,
 
@@ -60,11 +60,11 @@ data class Problem (
     @SerialName(value = "errors")
     val errors: kotlin.collections.List<ValidationIssue>? = null,
 
-    /* CRON_SHARED_SECRET */
+    /* Google's authorization code */
     @SerialName(value = "instance")
     val instance: kotlin.String? = null,
 
-    /* CRON_SHARED_SECRET */
+    /* Google's authorization code */
     @SerialName(value = "request_id")
     val requestId: kotlin.String? = null,
 

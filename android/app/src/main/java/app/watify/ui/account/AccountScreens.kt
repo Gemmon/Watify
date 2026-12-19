@@ -24,11 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -40,20 +42,20 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watify.R
+import app.watify.data.account.CredentialManagerGoogleIdTokens
 import app.watify.data.legal.LegalDoc
 import app.watify.ui.common.ActionButton
 import app.watify.ui.common.ErrorMessage
 import app.watify.ui.common.LinkButton
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.menu.BackButton
-import app.watify.ui.navigation.ReturnTarget
 import kotlinx.coroutines.flow.Flow
 
 /** Logging in; the Done effect goes to [onDone]. */
 @Composable
 fun LoginScreen(
     viewModel: LoginViewModel,
-    onDone: (ReturnTarget) -> Unit,
+    onDone: (AuthEffect.Done) -> Unit,
     onRegister: () -> Unit,
     onForgotPassword: () -> Unit,
     onBack: () -> Unit,
@@ -61,6 +63,9 @@ fun LoginScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     CollectAuthEffects(viewModel.effects, onDone)
     val enabled = !state.isSubmitting
+    // Credential Manager shows Google's account picker over the activity, so it needs the activity's context.
+    val context = LocalContext.current
+    val googleIdTokens = remember(context) { CredentialManagerGoogleIdTokens(context) }
 
     AuthScaffold(title = stringResource(R.string.login_title), onBack = onBack) {
         EmailField(state.email, viewModel::onEmailChange, state.emailError, enabled)
@@ -74,6 +79,15 @@ fun LoginScreen(
         state.error?.let { ErrorMessage(it) }
         ActionButton(onClick = viewModel::submit, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
             Text(if (state.isSubmitting) stringResource(R.string.login_submitting) else stringResource(R.string.login_title))
+        }
+        if (state.googleClientId != null) {
+            SecondaryButton(
+                onClick = { viewModel.continueWithGoogle(googleIdTokens) },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.login_continue_with_google))
+            }
         }
         LinkButton(onClick = onForgotPassword, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text(stringResource(R.string.login_forgot_password))
@@ -210,12 +224,12 @@ internal fun PasswordRules(password: String) {
 }
 
 @Composable
-private fun CollectAuthEffects(effects: Flow<AuthEffect>, onDone: (ReturnTarget) -> Unit) {
+private fun CollectAuthEffects(effects: Flow<AuthEffect>, onDone: (AuthEffect.Done) -> Unit) {
     val currentOnDone by rememberUpdatedState(onDone)
     LaunchedEffect(effects) {
         effects.collect { effect ->
             when (effect) {
-                is AuthEffect.Done -> currentOnDone(effect.returnTo)
+                is AuthEffect.Done -> currentOnDone(effect)
             }
         }
     }

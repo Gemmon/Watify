@@ -4,6 +4,8 @@ import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
 import { useState, type SubmitEvent } from 'react'
 import { login } from '../api/generated'
+import { GoogleButton } from '../auth/GoogleButton'
+import { googleErrorKey } from '../lib/google'
 import { Field, FormError } from '../components/form'
 import { Button } from '../components/ui/button'
 import { accountRestriction, problemMessage } from '../lib/problem'
@@ -13,12 +15,15 @@ export const Route = createFileRoute('/login')({
   beforeLoad: () => {
     if (isSignedIn()) redirect({ to: '/', throw: true })
   },
+  validateSearch: (search: Record<string, unknown>): { google_error?: string } =>
+    typeof search.google_error === 'string' ? { google_error: search.google_error } : {},
   component: Login,
 })
 
 function Login() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { google_error: googleError } = Route.useSearch()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
@@ -96,12 +101,21 @@ function Login() {
             </p>
           </div>
         ) : (
-          <FormError message={signIn.isError ? problemMessage(signIn.error) : null} />
+          <FormError
+            message={
+              signIn.isError
+                ? problemMessage(signIn.error)
+                : googleError
+                  ? t(googleErrorKey(googleError))
+                  : null
+            }
+          />
         )}
         <Button type="submit" className="w-full" disabled={signIn.isPending}>
           {signIn.isPending ? t('login.loggingIn') : t('common.logIn')}
         </Button>
       </form>
+      <GoogleButton />
       <p className="mt-6 space-y-1 text-sm">
         <Link to="/forgot-password" className="text-primary underline">
           {t('common.forgotYourPassword')}

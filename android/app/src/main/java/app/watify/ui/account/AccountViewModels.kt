@@ -2,10 +2,13 @@ package app.watify.ui.account
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.watify.R
 import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.core.error.problemType
 import app.watify.data.account.AccountRepository
+import app.watify.data.account.GoogleIdTokenResult
+import app.watify.data.account.GoogleIdTokens
 import app.watify.data.account.SessionState
 import app.watify.ui.navigation.ReturnTarget
 import kotlinx.coroutines.channels.Channel
@@ -18,7 +21,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface AuthEffect {
-    data class Done(val returnTo: ReturnTarget) : AuthEffect
+    /** [needsTerms]: a new Google account has accepted no terms yet, so the terms step follows at once (S16). */
+    data class Done(val returnTo: ReturnTarget, val needsTerms: Boolean = false) : AuthEffect
 }
 
 data class LoginUiState(
@@ -28,6 +32,8 @@ data class LoginUiState(
     val passwordError: String? = null,
     val error: String? = null,
     val isSubmitting: Boolean = false,
+    /** Credential Manager's server client id; null hides "Continue with Google" (S16). */
+    val googleClientId: String? = null,
 )
 
 class LoginViewModel(
@@ -43,6 +49,14 @@ class LoginViewModel(
 
     // Field errors show after the first submit, and follow the typing from then on.
     private var submitted = false
+
+    init {
+        // Without an answer the button stays hidden: email and password still work.
+        viewModelScope.launch {
+            val clientId = account.googleServerClientId()
+            if (clientId is ApiResult.Success) _uiState.update { it.copy(googleClientId = clientId.value) }
+        }
+    }
 
     fun onEmailChange(v: String) = edit { it.copy(email = v) }
     fun onPasswordChange(v: String) = edit { it.copy(password = v) }
@@ -62,6 +76,38 @@ class LoginViewModel(
                 is ApiResult.Success -> {
                     _uiState.update { it.copy(isSubmitting = false) }
                     _effects.send(AuthEffect.Done(returnTo))
+                }
+                is ApiResult.Failure -> _uiState.update {
+                    it.copy(isSubmitting = false, error = translator.translate(result.failure))
+                }
+            }
+        }
+    }
+
+    /** "Continue with Google": [tokens] opens the account picker (S16). */
+    fun continueWithGoogle(tokens: GoogleIdTokens) {
+        val state = _uiState.value
+        val clientId = state.googleClientId
+        if (state.isSubmitting || clientId == null) return
+        _uiState.value = state.copy(error = null, isSubmitting = true)
+        viewModelScope.launch {
+            val idToken = when (val result = tokens.request(clientId)) {
+                is GoogleIdTokenResult.Token -> result.idToken
+                GoogleIdTokenResult.Cancelled -> {
+                    _uiState.update { it.copy(isSubmitting = false) }
+                    return@launch
+                }
+                GoogleIdTokenResult.Failed -> {
+                    _uiState.update {
+                        it.copy(isSubmitting = false, error = translator.string(R.string.login_google_failed))
+                    }
+                    return@launch
+                }
+            }
+            when (val result = account.loginWithGoogle(idToken)) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(isSubmitting = false) }
+                    _effects.send(AuthEffect.Done(returnTo, needsTerms = !result.value.termsAccepted))
                 }
                 is ApiResult.Failure -> _uiState.update {
                     it.copy(isSubmitting = false, error = translator.translate(result.failure))

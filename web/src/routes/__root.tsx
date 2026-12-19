@@ -10,6 +10,7 @@ import {
 import { useMe } from '../lib/me'
 import { useEffect } from 'react'
 import { createRootRoute, Link, Outlet, redirect, useLocation } from '@tanstack/react-router'
+import { GoogleReturn } from '../auth/GoogleReturn'
 import { Footer } from '../components/Footer'
 import { SearchBox } from '../components/SearchBox'
 import { SideMenu } from '../components/SideMenu'
@@ -97,6 +98,7 @@ function RootLayout() {
       >
         {t('layout.skipToContent')}
       </a>
+      <GoogleReturn />
       <SideMenu />
       <div className="isolate flex min-w-0 flex-1 flex-col">
         <StageLights />

@@ -20,6 +20,15 @@ interface AccountRepository {
 
     suspend fun login(email: String, password: String): ApiResult<User>
 
+    /**
+     * Credential Manager's server client id when this server offers Google sign-in
+     * (`GET /auth/google`), null when it does not (S16).
+     */
+    suspend fun googleServerClientId(): ApiResult<String?>
+
+    /** Signs in with a Google ID token from Credential Manager (`POST /auth/google/token`, S16). */
+    suspend fun loginWithGoogle(idToken: String): ApiResult<User>
+
     /** The version a new account has to accept (`GET /auth/terms`). */
     suspend fun currentTermsVersion(): ApiResult<String>
 

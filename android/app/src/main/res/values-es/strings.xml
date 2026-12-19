@@ -61,6 +61,7 @@
     <string name="common_visibility">Visibilidad</string>
     <string name="errors_account_banned">Esta cuenta tiene restricciones.</string>
     <string name="errors_email_not_verified">Confirma primero tu correo electrónico.</string>
+    <string name="errors_google_email_not_authoritative">Google no puede confirmar que este correo siga siendo tuyo. Regístrate o inicia sesión con tu correo y contraseña.</string>
     <string name="errors_generic">Algo ha salido mal. Inténtalo de nuevo en un momento.</string>
     <string name="errors_illegal_transition">Esta acción no está disponible en el estado actual de la pista.</string>
     <string name="errors_invalid_token">Este enlace no es válido o ha caducado.</string>
@@ -123,7 +124,9 @@
     <string name="track_counts_summary">%1$s · %2$s</string>
     <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">Aún no has marcado ninguna pista con Me gusta.</string>
+    <string name="login_continue_with_google">Continuar con Google</string>
     <string name="login_forgot_password">¿Olvidaste tu contraseña?</string>
+    <string name="login_google_failed">No se pudo iniciar sesión con Google. Inténtalo de nuevo o inicia sesión con tu correo y contraseña.</string>
     <string name="login_signup_prompt">¿Aún no tienes cuenta? Crea una</string>
     <string name="login_submitting">Iniciando sesión…</string>
     <string name="login_title">Inicia sesión</string>

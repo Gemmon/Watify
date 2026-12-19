@@ -48,6 +48,10 @@ REFRESH_PER_IP = Limit("refresh-ip", 120, 900)
 FORGOT_PER_IP = Limit("forgot-ip", 5, 3600)
 FORGOT_PER_EMAIL = Limit("forgot-email", 3, 3600)
 RESET_PER_IP = Limit("reset-ip", 10, 3600)
+# Google sign-in (#15): each step costs a call to Google, so the same room as login.
+GOOGLE_START_PER_IP = Limit("google-start-ip", 30, 900)
+GOOGLE_CALLBACK_PER_IP = Limit("google-callback-ip", 30, 900)
+GOOGLE_TOKEN_PER_IP = Limit("google-token-ip", 30, 900)
 # Per signed-in user (#16): guessing the password through a stolen access token, and the
 # export, which reads many tables.
 SENSITIVE_PER_USER = Limit("sensitive-user", 10, 900)

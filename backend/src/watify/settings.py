@@ -60,7 +60,14 @@ class Settings(BaseSettings):
     # browser test that signs up also verifies from that one address.
     verify_per_ip_per_hour: int = Field(default=20, ge=1)
     # Where links in emails point: the web app serves /verify-email and /reset-password.
+    # Google's web redirect URI is {PUBLIC_WEB_URL}/api/auth/google/callback.
     public_web_url: str = "http://localhost:5173"
+    # Google sign-in (#15, D-010): on only when the web client id and secret are both set. The
+    # Android app asks Credential Manager for an ID token with the web client id as its server
+    # client id, so its tokens carry `aud` = the web client id and `azp` = the Android one.
+    google_web_client_id: str | None = None
+    google_web_client_secret: SecretStr | None = None
+    google_android_client_id: str | None = None
 
     mail_backend: Literal["console", "smtp"] = "console"
     mail_from: str = "Watify <noreply@watify.local>"
@@ -144,6 +151,9 @@ class Settings(BaseSettings):
         "smtp_host",
         "smtp_user",
         "smtp_password",
+        "google_web_client_id",
+        "google_web_client_secret",
+        "google_android_client_id",
         mode="before",
     )
     @classmethod
@@ -171,6 +181,11 @@ class Settings(BaseSettings):
         if self.mail_backend == "smtp" and not self.smtp_host:
             raise ValueError("MAIL_BACKEND=smtp needs SMTP_HOST")
         return self
+
+    @property
+    def google_enabled(self) -> bool:
+        """Whether Google sign-in is configured: the web client id and its secret."""
+        return self.google_web_client_id is not None and self.google_web_client_secret is not None
 
     @property
     def worker_database_url(self) -> SecretStr:

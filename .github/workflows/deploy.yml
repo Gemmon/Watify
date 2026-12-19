@@ -144,15 +144,19 @@ jobs:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          GOOGLE_WEB_CLIENT_SECRET: ${{ secrets.GOOGLE_WEB_CLIENT_SECRET }}
+          GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.GOOGLE_ANDROID_CLIENT_ID }}
         run: |
           # Values go through stdin, never the command line. Optional ones only when set,
           # so a value set with `fly secrets set` stays until the repository secret exists.
           # The API presigns uploads and stream URLs, so it needs the same R2 values as the
-          # worker.
+          # worker. Google sign-in (#15) is on once the web client id and secret are set.
           {
             printf 'DATABASE_URL=%s\n' "$DATABASE_URL"
             if [ -n "$SENTRY_DSN" ]; then printf 'SENTRY_DSN=%s\n' "$SENTRY_DSN"; fi
-            for name in R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            for name in R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY \
+              GOOGLE_WEB_CLIENT_ID GOOGLE_WEB_CLIENT_SECRET GOOGLE_ANDROID_CLIENT_ID; do
               if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
             done
           } | flyctl secrets import --stage --config infra/fly.api.toml
