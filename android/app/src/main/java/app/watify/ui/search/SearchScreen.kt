@@ -113,7 +113,7 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                 title = {
                     TextField(
                         value = state.form.query,
-                        onValueChange = { text -> viewModel.onFormChange { it.copy(query = text) } },
+                        onValueChange = viewModel::onQueryChange,
                         placeholder = { Text(stringResource(R.string.search_tracks_or_people)) },
                         singleLine = true,
                         isError = state.queryError != null,

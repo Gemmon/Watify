@@ -157,6 +157,7 @@ Documents that later issues create (not there yet): `docs/operations/backups.md`
 | [D-094](adr/0094-moderation-tools-web-only.md) | Moderator and admin tools stay on the web; Android keeps reporting, blocking and what users see |
 | [D-095](adr/0095-upload-state-on-the-menu-entry.md) | A change in the web uploads rings the "Upload" menu entry; no bar above the player (amends D-077) |
 | [D-096](adr/0096-android-distribution-from-the-website.md) | The Android app is downloaded from the website, not from Google Play (supersedes the distribution part of D-025 and D-027) |
+| [D-098](adr/0098-search-as-you-type.md) | Search shows results while the user types, on the web and on Android |
 
 Superseded: D-019 by D-062, D-030 by D-031. D-071 (Expo) was withdrawn on 2026-12-16; the Android app stays Kotlin.
 
