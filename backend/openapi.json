@@ -3048,6 +3048,15 @@
       },
       "Playlist": {
         "properties": {
+          "covers": {
+            "description": "The first three tracks the caller may see, in order, for the playlist's cover; fewer when the playlist has fewer",
+            "items": {
+              "$ref": "#/components/schemas/PlaylistCoverTrack"
+            },
+            "maxItems": 3,
+            "title": "Covers",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3097,6 +3106,55 @@
           "updated_at"
         ],
         "title": "Playlist",
+        "type": "object"
+      },
+      "PlaylistCoverTrack": {
+        "description": "One track on a playlist's cover. The URLs are presigned, and null when the track has no\npicture: clients then draw the art they generate from the track's id.",
+        "properties": {
+          "cover_256_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover 256 Url"
+          },
+          "cover_512_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover 512 Url"
+          },
+          "cover_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in a track's `media`: clients cache covers by it",
+            "title": "Cover Version"
+          },
+          "track_id": {
+            "format": "uuid",
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track_id"
+        ],
+        "title": "PlaylistCoverTrack",
         "type": "object"
       },
       "PlaylistCreate": {

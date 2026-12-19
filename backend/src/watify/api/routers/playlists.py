@@ -6,6 +6,7 @@ playlists needs accepted terms (D-009). Reports and blocks apply as for other co
 (`watify.visibility`, D-029).
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
@@ -16,9 +17,17 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from watify.accounts.deps import CurrentUser, current_user, optional_user, require_current_terms
 from watify.api.pagination import Page, PageParams, build_page, decode_cursor, page_params
 from watify.api.problems import problem_responses
-from watify.api.routers.tracks import AppSettings, AppStorage, Session, Track, track_answers
+from watify.api.routers.tracks import (
+    MEDIA_URL_SECONDS,
+    AppSettings,
+    AppStorage,
+    Session,
+    Track,
+    track_answers,
+)
 from watify.domain.playlists import PlaylistVisibility
 from watify.playlists import service
+from watify.storage import Storage
 
 router = APIRouter(tags=["playlists"])
 
@@ -31,6 +40,18 @@ Title = Annotated[
 ]
 
 
+class PlaylistCoverTrack(BaseModel):
+    """One track on a playlist's cover. The URLs are presigned, and null when the track has no
+    picture: clients then draw the art they generate from the track's id."""
+
+    track_id: UUID
+    cover_512_url: str | None = None
+    cover_256_url: str | None = None
+    cover_version: str | None = Field(
+        default=None, description="As in a track's `media`: clients cache covers by it"
+    )
+
+
 class Playlist(BaseModel):
     id: UUID
     owner_id: UUID
@@ -40,6 +61,12 @@ class Playlist(BaseModel):
         description="A moderator removed it; only the owner still sees it, and cannot change it"
     )
     track_count: int = Field(description="Entries stored, including tracks the caller cannot see")
+    covers: list[PlaylistCoverTrack] = Field(
+        default_factory=list[PlaylistCoverTrack],
+        max_length=service.COVER_TRACKS,
+        description="The first three tracks the caller may see, in order, for the playlist's "
+        "cover; fewer when the playlist has fewer",
+    )
     created_at: datetime
     updated_at: datetime
 
@@ -75,17 +102,46 @@ class Reorder(BaseModel):
     to: int = Field(ge=0, description="Position it takes; entries between shift by one")
 
 
-def _answer(playlist: service.Playlist) -> Playlist:
-    return Playlist(
-        id=playlist.id,
-        owner_id=playlist.owner_id,
-        title=playlist.title,
-        visibility=playlist.visibility,
-        removed=playlist.removed,
-        track_count=playlist.track_count,
-        created_at=playlist.created_at,
-        updated_at=playlist.updated_at,
-    )
+async def _answers(
+    session: Session,
+    storage: Storage,
+    playlists: Sequence[service.Playlist],
+    viewer_id: UUID | None,
+) -> list[Playlist]:
+    """Already-authorized playlists with their covers, which take one query for all of them."""
+    covers = await service.cover_tracks(session, [item.id for item in playlists], viewer_id)
+
+    def url(key: str | None) -> str | None:
+        return storage.presign_get(key, expires=MEDIA_URL_SECONDS) if key else None
+
+    return [
+        Playlist(
+            id=playlist.id,
+            owner_id=playlist.owner_id,
+            title=playlist.title,
+            visibility=playlist.visibility,
+            removed=playlist.removed,
+            track_count=playlist.track_count,
+            covers=[
+                PlaylistCoverTrack(
+                    track_id=cover.track_id,
+                    cover_512_url=url(cover.key_512),
+                    cover_256_url=url(cover.key_256),
+                    cover_version=cover.version,
+                )
+                for cover in covers.get(playlist.id, [])
+            ],
+            created_at=playlist.created_at,
+            updated_at=playlist.updated_at,
+        )
+        for playlist in playlists
+    ]
+
+
+async def _answer(
+    session: Session, storage: Storage, playlist: service.Playlist, viewer_id: UUID | None
+) -> Playlist:
+    return (await _answers(session, storage, [playlist], viewer_id))[0]
 
 
 @router.post(
@@ -96,14 +152,21 @@ def _answer(playlist: service.Playlist) -> Playlist:
     operation_id="createPlaylist",
     responses=problem_responses(401, 403, 422),
 )
-async def create_playlist(body: PlaylistCreate, session: Session, user: Poster) -> Playlist:
+async def create_playlist(
+    body: PlaylistCreate, session: Session, storage: AppStorage, user: Poster
+) -> Playlist:
     playlist = await service.create(session, user.id, body.title, body.visibility)
+    answer = await _answer(session, storage, playlist, user.id)
     await session.commit()
-    return _answer(playlist)
+    return answer
 
 
 async def _page(
-    session: Session, owner_id: UUID, viewer_id: UUID | None, params: PageParams
+    session: Session,
+    storage: Storage,
+    owner_id: UUID,
+    viewer_id: UUID | None,
+    params: PageParams,
 ) -> Page[Playlist]:
     after = decode_cursor(params.cursor, [datetime, UUID]) if params.cursor else None
     rows = await service.list_owned(
@@ -113,8 +176,10 @@ async def _page(
         limit=params.limit + 1,
         after=(after[0], after[1]) if after else None,
     )
-    return build_page(
-        [_answer(row) for row in rows], params.limit, key=lambda item: (item.created_at, item.id)
+    page = build_page(rows, params.limit, key=lambda row: (row.created_at, row.id))
+    return Page(
+        items=await _answers(session, storage, page.items, viewer_id),
+        next_cursor=page.next_cursor,
     )
 
 
@@ -125,9 +190,12 @@ async def _page(
     responses=problem_responses(400, 401),
 )
 async def list_my_playlists(
-    session: Session, user: User, params: Annotated[PageParams, Depends(page_params)]
+    session: Session,
+    storage: AppStorage,
+    user: User,
+    params: Annotated[PageParams, Depends(page_params)],
 ) -> Page[Playlist]:
-    return await _page(session, user.id, user.id, params)
+    return await _page(session, storage, user.id, user.id, params)
 
 
 @router.get(
@@ -141,10 +209,11 @@ async def list_my_playlists(
 async def list_user_playlists(
     user_id: UUID,
     session: Session,
+    storage: AppStorage,
     viewer: Viewer,
     params: Annotated[PageParams, Depends(page_params)],
 ) -> Page[Playlist]:
-    return await _page(session, user_id, viewer.id if viewer else None, params)
+    return await _page(session, storage, user_id, viewer.id if viewer else None, params)
 
 
 @router.get(
@@ -155,8 +224,12 @@ async def list_user_playlists(
     operation_id="getPlaylist",
     responses=problem_responses(404),
 )
-async def get_playlist(playlist_id: UUID, session: Session, viewer: Viewer) -> Playlist:
-    return _answer(await service.visible(session, playlist_id, viewer.id if viewer else None))
+async def get_playlist(
+    playlist_id: UUID, session: Session, storage: AppStorage, viewer: Viewer
+) -> Playlist:
+    viewer_id = viewer.id if viewer else None
+    playlist = await service.visible(session, playlist_id, viewer_id)
+    return await _answer(session, storage, playlist, viewer_id)
 
 
 @router.get(
@@ -208,13 +281,18 @@ async def list_playlist_tracks(
     responses=problem_responses(401, 403, 404, 422),
 )
 async def update_playlist(
-    playlist_id: UUID, body: PlaylistUpdate, session: Session, user: Poster
+    playlist_id: UUID,
+    body: PlaylistUpdate,
+    session: Session,
+    storage: AppStorage,
+    user: Poster,
 ) -> Playlist:
     playlist = await service.update(
         session, playlist_id, user.id, title=body.title, visibility=body.visibility
     )
+    answer = await _answer(session, storage, playlist, user.id)
     await session.commit()
-    return _answer(playlist)
+    return answer
 
 
 @router.delete(

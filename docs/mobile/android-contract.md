@@ -88,6 +88,7 @@ Words: **access** and **refresh** are the two tokens of `POST /auth/login`; **AP
 - Y4. A playlist has a title (1 to 100 characters) and a visibility: public, link only (`unlisted`) or private (D-087). Link only shows a link icon and private a lock, both named for TalkBack; public shows nothing. There is no description.
 - Y5. `removed = true` (by a moderator) shows a notice to the owner and turns every change off.
 - Y6. The round button of a playlist plays it from the start. While that playlist is what the player plays, the button pauses and resumes it. Liked tracks has the same button; it plays the loaded part of the list (#161).
+- Y7. A playlist's cover shows its `covers`: the first track in front (`cover_512_url` from 120 dp, else `cover_256_url`, cached as in T4) and strips of the second and the third behind it. A track without a picture shows the cover generated from its id, a sheet without a track the art of the playlist's id (D-097).
 
 ## C. Comments, safety and profile
 

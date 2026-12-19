@@ -43,7 +43,7 @@ fun PlaylistListItem(playlist: Playlist, onClick: () -> Unit, modifier: Modifier
 fun PlaylistSummary(playlist: Playlist, coverSize: Dp, modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PlaylistCover(playlist.id, coverSize)
+        PlaylistCover(playlist.id, playlist.covers, coverSize)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 playlist.title,

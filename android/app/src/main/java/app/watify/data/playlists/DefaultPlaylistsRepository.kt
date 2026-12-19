@@ -101,6 +101,7 @@ private fun ApiPlaylist.toDomain() = Playlist(
     isRemoved = removed,
     createdAtMillis = createdAt.toInstant().toEpochMilli(),
     updatedAtMillis = updatedAt.toInstant().toEpochMilli(),
+    covers = covers.orEmpty().map { PlaylistCoverTrack(it.trackId.toString(), it.cover256Url, it.cover512Url, it.coverVersion) },
 )
 
 private fun ApiPlaylistVisibility.toDomain(): PlaylistVisibility = when (this) {

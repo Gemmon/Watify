@@ -60,6 +60,20 @@ class DefaultPlaylistsRepositoryTest {
     }
 
     @Test
+    fun `the first tracks of the cover are mapped in order, also one without a picture`() = net {
+        val covers = """[{"track_id":"${Fixtures.TRACK_ID}","cover_256_url":"https://s/256","cover_512_url":"https://s/512",""" +
+            """"cover_version":"v1"},{"track_id":"${Fixtures.OWNER_ID}","cover_256_url":null,"cover_512_url":null,"cover_version":null}]"""
+        server.answer = { Fixtures.json(200, playlist().dropLast(1) + ",\"covers\":$covers}") }
+        assertEquals(
+            listOf(
+                PlaylistCoverTrack(Fixtures.TRACK_ID, "https://s/256", "https://s/512", "v1"),
+                PlaylistCoverTrack(Fixtures.OWNER_ID),
+            ),
+            (playlists.get(Fixtures.PLAYLIST_ID) as ApiResult.Success).value.covers,
+        )
+    }
+
+    @Test
     fun `an unlisted playlist keeps its level both ways`() = net {
         server.answer = { Fixtures.json(200, playlist(visibility = "unlisted")) }
         assertEquals(PlaylistVisibility.Unlisted, (playlists.get(Fixtures.PLAYLIST_ID) as ApiResult.Success).value.visibility)

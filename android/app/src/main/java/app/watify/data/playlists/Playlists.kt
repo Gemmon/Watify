@@ -8,6 +8,15 @@ import kotlinx.coroutines.flow.Flow
 /** Who may open a playlist (D-087). [Unlisted] opens for anyone with its link and is listed nowhere. */
 enum class PlaylistVisibility { Public, Unlisted, Private }
 
+/** A track on a playlist's cover (D-097); without links its cover is the one generated from its id. */
+data class PlaylistCoverTrack(
+    val trackId: String,
+    val smallUrl: String? = null,
+    val largeUrl: String? = null,
+    /** See [Track.coverVersion]. */
+    val version: String? = null,
+)
+
 /** Rules Y in docs/mobile/android-contract.md. */
 data class Playlist(
     val id: String,
@@ -20,6 +29,8 @@ data class Playlist(
     val isRemoved: Boolean = false,
     val createdAtMillis: Long = 0,
     val updatedAtMillis: Long = 0,
+    /** The first three tracks this viewer may see, or fewer. */
+    val covers: List<PlaylistCoverTrack> = emptyList(),
 )
 
 /** [position] is the API's address of this entry. It can skip numbers, so it is not a list index (Y1). */

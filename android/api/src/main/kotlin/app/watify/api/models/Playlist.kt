@@ -23,6 +23,7 @@
 
 package app.watify.api.models
 
+import app.watify.api.models.PlaylistCoverTrack
 import app.watify.api.models.PlaylistVisibility
 
 import kotlinx.serialization.Serializable
@@ -42,6 +43,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param trackCount Entries stored, including tracks the caller cannot see
  * @param updatedAt
  * @param visibility
+ * @param covers The first three tracks the caller may see, in order, for the playlist's cover; fewer when the playlist has fewer
  */
 @Serializable
 
@@ -71,7 +73,11 @@ data class Playlist (
     val updatedAt: java.time.OffsetDateTime,
 
     @Contextual @SerialName(value = "visibility")
-    val visibility: PlaylistVisibility
+    val visibility: PlaylistVisibility,
+
+    /* The first three tracks the caller may see, in order, for the playlist's cover; fewer when the playlist has fewer */
+    @SerialName(value = "covers")
+    val covers: kotlin.collections.List<PlaylistCoverTrack>? = null
 
 ) {
 

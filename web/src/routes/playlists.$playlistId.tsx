@@ -96,7 +96,9 @@ function PlaylistPage() {
       if (context?.before) queryClient.setQueryData(entriesKey, context.before)
     },
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: entriesKey })
+      // The cover shows the first tracks, here and in the side menu.
+      await queryClient.invalidateQueries({ queryKey: ['playlist', playlistId] })
+      await queryClient.invalidateQueries({ queryKey: ['me', 'playlists'] })
     },
   })
 
@@ -139,7 +141,12 @@ function PlaylistPage() {
         title={data.title}
         byline={<Owner userId={data.owner_id} />}
         cover={
-          <PlaylistCover playlistId={data.id} className="w-40 shrink-0 drop-shadow-xl sm:w-52" />
+          <PlaylistCover
+            playlistId={data.id}
+            covers={data.covers}
+            large
+            className="w-40 shrink-0 drop-shadow-xl sm:w-52"
+          />
         }
         backdrop={<PlaylistBackdrop playlistId={data.id} tracks={tracks} />}
         facts={

@@ -1864,6 +1864,12 @@ export type PasswordChangeRequest = {
  */
 export type Playlist = {
     /**
+     * Covers
+     *
+     * The first three tracks the caller may see, in order, for the playlist's cover; fewer when the playlist has fewer
+     */
+    covers?: Array<PlaylistCoverTrack>;
+    /**
      * Created At
      */
     created_at: string;
@@ -1896,6 +1902,33 @@ export type Playlist = {
      */
     updated_at: string;
     visibility: PlaylistVisibility;
+};
+
+/**
+ * PlaylistCoverTrack
+ *
+ * One track on a playlist's cover. The URLs are presigned, and null when the track has no
+ * picture: clients then draw the art they generate from the track's id.
+ */
+export type PlaylistCoverTrack = {
+    /**
+     * Cover 256 Url
+     */
+    cover_256_url?: string | null;
+    /**
+     * Cover 512 Url
+     */
+    cover_512_url?: string | null;
+    /**
+     * Cover Version
+     *
+     * As in a track's `media`: clients cache covers by it
+     */
+    cover_version?: string | null;
+    /**
+     * Track Id
+     */
+    track_id: string;
 };
 
 /**
