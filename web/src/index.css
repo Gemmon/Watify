@@ -159,3 +159,18 @@
     animation: none;
   }
 }
+
+/* The edit panel slides in from the right (components/ui/side-panel.tsx). */
+@keyframes side-panel-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+.side-panel[open] {
+  animation: side-panel-in 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-panel[open] {
+    animation: none;
+  }
+}

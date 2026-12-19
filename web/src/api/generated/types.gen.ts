@@ -1088,6 +1088,12 @@ export type ExportTrackCorrections = {
      */
     genre: string | null;
     /**
+     * No Style
+     *
+     * You said the track has no style
+     */
+    no_style?: boolean;
+    /**
      * Style
      */
     style: string | null;
@@ -1590,7 +1596,9 @@ export type OnboardingGenres = {
  *
  * Corrections of the analysis. A field you send replaces the stored correction and `null`
  * clears it; a field you leave out stays as it is. `bpm_action` sets the BPM to double or
- * half of the effective one, and cannot be sent with `bpm`.
+ * half of the effective one, and cannot be sent with `bpm`. `no_style: true` says the track
+ * has no style (the analysed style is not shown either) and cannot be sent with a `style`;
+ * sending `style` (a string or `null`) or `no_style: false` takes it back.
  */
 export type OverridesRequest = {
     /**
@@ -1604,6 +1612,12 @@ export type OverridesRequest = {
      * One of the 15 top-level genres, any case
      */
     genre?: string | null;
+    /**
+     * No Style
+     *
+     * `true`: the track has no style, whatever the analysis found. `false` or `null`: it has the corrected or analysed style again
+     */
+    no_style?: boolean | null;
     /**
      * Style
      */
@@ -2678,7 +2692,8 @@ export type TrackDraft = {
  * TrackEffective
  *
  * What is shown, searched and browsed: the correction where there is one, else the
- * analysis (null until one of them exists).
+ * analysis (null until one of them exists). The style is null when the uploader said the
+ * track has none (`overrides.no_style`).
  */
 export type TrackEffective = {
     /**
@@ -2741,6 +2756,12 @@ export type TrackOverrides = {
      * Genre
      */
     genre: string | null;
+    /**
+     * No Style
+     *
+     * The uploader says the track has no style: the effective style is null, whatever the analysis found (`style` is then null)
+     */
+    no_style?: boolean;
     /**
      * Style
      */

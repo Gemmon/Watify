@@ -5,7 +5,7 @@ import { updateTrack, type Track, type TrackChanges, type Visibility } from '../
 import { Field, FormError } from '../components/form'
 import { TermsPrompt } from '../components/TermsPrompt'
 import { Button } from '../components/ui/button'
-import { Dialog } from '../components/ui/dialog'
+import { SidePanel } from '../components/ui/side-panel'
 import { Label } from '../components/ui/label'
 import { Select } from '../components/ui/select'
 import { Textarea } from '../components/ui/textarea'
@@ -63,6 +63,15 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
     if (cover?.kind === 'replace') URL.revokeObjectURL(cover.preview)
     setCover(next)
   }
+  const [correctionsDirty, setCorrectionsDirty] = useState(false)
+  const dirty =
+    correctionsDirty ||
+    title !== original.title ||
+    description !== (original.description ?? '') ||
+    tags.length !== original.tags.length ||
+    tags.some((tag, index) => tag !== original.tags[index]) ||
+    visibility !== original.visibility ||
+    cover !== null
   const cancel = () => {
     pickCover(null)
     onClose()
@@ -89,8 +98,33 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
   })
 
   return (
-    <Dialog title={t('trackEditButton.editTrack')} onClose={cancel}>
+    <SidePanel
+      title={t('trackEditButton.editDetails')}
+      onClose={cancel}
+      dirty={dirty}
+      busy={save.isPending}
+      discardCopy={{
+        title: t('trackEditButton.discardChanges'),
+        discard: t('trackEditButton.discard'),
+        keep: t('trackEditButton.keepEditing'),
+      }}
+      footer={(requestClose) => (
+        <>
+          <Button
+            type="submit"
+            form={`${id}-form`}
+            disabled={!title.trim() || save.isPending || problemType(save.error, 'upload-banned')}
+          >
+            {save.isPending ? t('common.saving') : t('trackEditButton.saveChanges')}
+          </Button>
+          <Button type="button" variant="outline" onClick={requestClose}>
+            {t('common.cancel')}
+          </Button>
+        </>
+      )}
+    >
       <form
+        id={`${id}-form`}
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault()
@@ -193,29 +227,24 @@ export function TrackEditDialog({ track, onClose }: { track: Track; onClose: () 
             }
           />
         )}
-        <div className="flex gap-2">
-          <Button
-            type="submit"
-            disabled={!title.trim() || save.isPending || problemType(save.error, 'upload-banned')}
-          >
-            {save.isPending ? t('common.saving') : t('trackEditButton.saveChanges')}
-          </Button>
-          <Button type="button" variant="outline" onClick={cancel}>
-            {t('common.cancel')}
-          </Button>
-        </div>
       </form>
       {/* Its own form (forms cannot nest), saved on its own: the genre, style and BPM the
           analysis found, corrected by the owner (D-055). */}
       {canChangeCover(track.status) && (
-        <CorrectionForm
-          track={track}
-          onChanged={(updated) => {
-            queryClient.setQueryData(['track', track.id], updated)
-            void queryClient.invalidateQueries({ queryKey: myTracksKey(track.owner_id) })
-          }}
-        />
+        <section aria-labelledby={`${id}-corrections`} className="border-t border-border pt-4">
+          <h3 id={`${id}-corrections`} className="text-base font-semibold">
+            {t('trackEditButton.genreStyleBpm')}
+          </h3>
+          <CorrectionForm
+            track={track}
+            onDirtyChange={setCorrectionsDirty}
+            onChanged={(updated) => {
+              queryClient.setQueryData(['track', track.id], updated)
+              void queryClient.invalidateQueries({ queryKey: myTracksKey(track.owner_id) })
+            }}
+          />
+        </section>
       )}
-    </Dialog>
+    </SidePanel>
   )
 }

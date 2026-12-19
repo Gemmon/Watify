@@ -251,10 +251,14 @@
     "correctGenreAndBpm": "Genre und BPM korrigieren",
     "doubleBpm": "BPM verdoppeln",
     "halfBpm": "BPM halbieren",
+    "noStyle": "Kein Stil",
+    "noStyleFound": "keiner",
     "notRightCorrectIt": "Stimmt etwas nicht? Korrigiere es.",
     "notSet": "Nicht festgelegt",
+    "ownStyle": "Eigener Stil",
     "saveCorrections": "Korrekturen speichern",
-    "style": "Stil"
+    "style": "Stil",
+    "styleAsFound": "Wie von der Analyse gefunden ({{value}})"
   },
   "deleteAccount": {
     "confirmDescription": "Dein Profil, deine Tracks, Playlists, Kommentare und Likes werden endgültig gelöscht. Gib zur Bestätigung dein Passwort ein.",
@@ -768,7 +772,12 @@
   "trackEditButton": {
     "addTag": "Tag hinzufügen",
     "description": "Beschreibung",
+    "discard": "Verwerfen",
+    "discardChanges": "Änderungen verwerfen?",
+    "editDetails": "Details bearbeiten",
     "editTrack": "Track bearbeiten",
+    "genreStyleBpm": "Genre, Stil und BPM",
+    "keepEditing": "Weiter bearbeiten",
     "saveChanges": "Änderungen speichern",
     "tag": "Tag {{value}}",
     "tags": "Tags"

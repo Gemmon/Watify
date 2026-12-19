@@ -143,7 +143,7 @@ _RELEVANCE: Final = (
 )
 
 _GENRE: Final = "coalesce(o.genre, a.top_genre)"
-_STYLE: Final = "coalesce(o.style, a.top_style)"
+_STYLE: Final = "CASE WHEN o.style_cleared THEN NULL ELSE coalesce(o.style, a.top_style) END"
 _BPM: Final = "coalesce(o.bpm, a.bpm)"
 
 _JOINS: Final = (

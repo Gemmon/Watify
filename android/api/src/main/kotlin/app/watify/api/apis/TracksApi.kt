@@ -119,7 +119,7 @@ interface TracksApi {
     /**
      * PUT tracks/{track_id}/overrides
      * Correct a track&#39;s genre, style or BPM
-     * Owner only (404 for anyone else). The correction is shown, searched and browsed instead of the analysis, which stays stored as it was. Send the fields to change (&#x60;null&#x60; clears one); &#x60;bpm_action&#x60; &#x60;double&#x60; or &#x60;half&#x60; starts from the effective BPM and answers 422 while there is none. &#x60;genre&#x60; must be one of the 15 top-level genres. Returns the track.
+     * Owner only (404 for anyone else). The correction is shown, searched and browsed instead of the analysis, which stays stored as it was. Send the fields to change (&#x60;null&#x60; clears one); &#x60;bpm_action&#x60; &#x60;double&#x60; or &#x60;half&#x60; starts from the effective BPM and answers 422 while there is none. &#x60;genre&#x60; must be one of the 15 top-level genres. &#x60;no_style: true&#x60; says the track has no style, so neither a corrected nor the analysed style is shown or matched (422 with a &#x60;style&#x60; string); sending &#x60;style&#x60; or &#x60;no_style: false&#x60; takes it back. Returns the track.
      * Responses:
      *  - 200: Successful Response
      *  - 401: Unauthorized

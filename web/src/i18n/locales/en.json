@@ -251,10 +251,14 @@
     "correctGenreAndBpm": "Correct genre and BPM",
     "doubleBpm": "Double BPM",
     "halfBpm": "Half BPM",
+    "noStyle": "No style",
+    "noStyleFound": "none",
     "notRightCorrectIt": "Not right? Correct it.",
     "notSet": "Not set",
+    "ownStyle": "My own style",
     "saveCorrections": "Save corrections",
-    "style": "Style"
+    "style": "Style",
+    "styleAsFound": "As found by the analysis ({{value}})"
   },
   "deleteAccount": {
     "confirmDescription": "This deletes your profile, tracks, playlists, comments and likes. It cannot be undone. Enter your password to confirm.",
@@ -768,7 +772,12 @@
   "trackEditButton": {
     "addTag": "Add tag",
     "description": "Description",
+    "discard": "Discard",
+    "discardChanges": "Discard changes?",
+    "editDetails": "Edit details",
     "editTrack": "Edit track",
+    "genreStyleBpm": "Genre, style and BPM",
+    "keepEditing": "Keep editing",
     "saveChanges": "Save changes",
     "tag": "Tag {{value}}",
     "tags": "Tags"

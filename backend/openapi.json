@@ -1762,6 +1762,12 @@
             ],
             "title": "Genre"
           },
+          "no_style": {
+            "default": false,
+            "description": "You said the track has no style",
+            "title": "No Style",
+            "type": "boolean"
+          },
           "style": {
             "anyOf": [
               {
@@ -2577,7 +2583,7 @@
         "type": "object"
       },
       "OverridesRequest": {
-        "description": "Corrections of the analysis. A field you send replaces the stored correction and `null`\nclears it; a field you leave out stays as it is. `bpm_action` sets the BPM to double or\nhalf of the effective one, and cannot be sent with `bpm`.",
+        "description": "Corrections of the analysis. A field you send replaces the stored correction and `null`\nclears it; a field you leave out stays as it is. `bpm_action` sets the BPM to double or\nhalf of the effective one, and cannot be sent with `bpm`. `no_style: true` says the track\nhas no style (the analysed style is not shown either) and cannot be sent with a `style`;\nsending `style` (a string or `null`) or `no_style: false` takes it back.",
         "properties": {
           "bpm": {
             "anyOf": [
@@ -2614,6 +2620,18 @@
             ],
             "description": "One of the 15 top-level genres, any case",
             "title": "Genre"
+          },
+          "no_style": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`true`: the track has no style, whatever the analysis found. `false` or `null`: it has the corrected or analysed style again",
+            "title": "No Style"
           },
           "style": {
             "anyOf": [
@@ -4487,7 +4505,7 @@
         "type": "object"
       },
       "TrackEffective": {
-        "description": "What is shown, searched and browsed: the correction where there is one, else the\nanalysis (null until one of them exists).",
+        "description": "What is shown, searched and browsed: the correction where there is one, else the\nanalysis (null until one of them exists). The style is null when the uploader said the\ntrack has none (`overrides.no_style`).",
         "properties": {
           "bpm": {
             "anyOf": [
@@ -4620,6 +4638,12 @@
               }
             ],
             "title": "Genre"
+          },
+          "no_style": {
+            "default": false,
+            "description": "The uploader says the track has no style: the effective style is null, whatever the analysis found (`style` is then null)",
+            "title": "No Style",
+            "type": "boolean"
           },
           "style": {
             "anyOf": [
@@ -10810,7 +10834,7 @@
         ]
       },
       "put": {
-        "description": "Owner only (404 for anyone else). The correction is shown, searched and browsed instead of the analysis, which stays stored as it was. Send the fields to change (`null` clears one); `bpm_action` `double` or `half` starts from the effective BPM and answers 422 while there is none. `genre` must be one of the 15 top-level genres. Returns the track.",
+        "description": "Owner only (404 for anyone else). The correction is shown, searched and browsed instead of the analysis, which stays stored as it was. Send the fields to change (`null` clears one); `bpm_action` `double` or `half` starts from the effective BPM and answers 422 while there is none. `genre` must be one of the 15 top-level genres. `no_style: true` says the track has no style, so neither a corrected nor the analysed style is shown or matched (422 with a `style` string); sending `style` or `no_style: false` takes it back. Returns the track.",
         "operationId": "putTrackOverrides",
         "parameters": [
           {

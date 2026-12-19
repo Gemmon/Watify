@@ -32,6 +32,7 @@ import kotlinx.serialization.Contextual
  * @param bpm
  * @param genre
  * @param style
+ * @param noStyle You said the track has no style
  */
 @Serializable
 
@@ -44,7 +45,11 @@ data class ExportTrackCorrections (
     val genre: kotlin.String?,
 
     @SerialName(value = "style")
-    val style: kotlin.String?
+    val style: kotlin.String?,
+
+    /* You said the track has no style */
+    @SerialName(value = "no_style")
+    val noStyle: kotlin.Boolean? = false
 
 ) {
 

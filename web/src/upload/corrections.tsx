@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useId, useState, type SubmitEvent } from 'react'
+import { useEffect, useId, useState, type SubmitEvent } from 'react'
 import { listGenres, putTrackOverrides, type OverridesRequest, type Track } from '../api/generated'
 import { FormError } from '../components/form'
 import { Button } from '../components/ui/button'
@@ -50,13 +50,34 @@ export function BpmButtons({
   )
 }
 
+type StyleChoice = 'analysis' | 'none' | 'own'
+
+/** What the form shows for a track as it is saved now. */
+function startingPoint(track: Track) {
+  const overrides = track.overrides
+  const styleChoice: StyleChoice = overrides?.no_style
+    ? 'none'
+    : overrides?.style
+      ? 'own'
+      : 'analysis'
+  return {
+    genre: track.effective.genre ?? '',
+    styleChoice,
+    ownStyle: styleChoice === 'own' ? (overrides?.style ?? '') : '',
+    bpm: track.effective.bpm != null ? formatBpm(track.effective.bpm) : '',
+  }
+}
+
 /** Genre, style and BPM corrections; an empty field clears its correction. */
 export function CorrectionForm({
   track,
   onChanged,
+  onDirtyChange,
 }: {
   track: Track
   onChanged: (track: Track) => void
+  /** Told whether the form holds edits that are not saved yet. */
+  onDirtyChange?: (dirty: boolean) => void
 }) {
   const { t } = useTranslation()
   const ids = { genre: useId(), style: useId(), bpm: useId() }
@@ -65,15 +86,29 @@ export function CorrectionForm({
     queryFn: async () => (await listGenres({ throwOnError: true })).data.genres,
     staleTime: 5 * 60_000,
   })
-  const [genre, setGenre] = useState(track.effective.genre ?? '')
-  const [style, setStyle] = useState(track.effective.style ?? '')
-  const [bpm, setBpm] = useState(track.effective.bpm != null ? formatBpm(track.effective.bpm) : '')
+  const [saved, setSaved] = useState(() => startingPoint(track))
+  const [genre, setGenre] = useState(saved.genre)
+  const [styleChoice, setStyleChoice] = useState<StyleChoice>(saved.styleChoice)
+  const [ownStyle, setOwnStyle] = useState(saved.ownStyle)
+  const [bpm, setBpm] = useState(saved.bpm)
   const correct = useCorrections(track.id, (updated) => {
-    setGenre(updated.effective.genre ?? '')
-    setStyle(updated.effective.style ?? '')
-    setBpm(updated.effective.bpm != null ? formatBpm(updated.effective.bpm) : '')
+    const next = startingPoint(updated)
+    setSaved(next)
+    setGenre(next.genre)
+    setStyleChoice(next.styleChoice)
+    setOwnStyle(next.ownStyle)
+    setBpm(next.bpm)
     onChanged(updated)
   })
+
+  const dirty =
+    genre !== saved.genre ||
+    styleChoice !== saved.styleChoice ||
+    (styleChoice === 'own' && ownStyle.trim() !== saved.ownStyle) ||
+    bpm.trim() !== saved.bpm
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault()
@@ -83,11 +118,21 @@ export function CorrectionForm({
     const analysis = track.analysis
     const wantedBpm = bpm.trim() === '' ? null : Number(bpm)
     if (genre !== (track.effective.genre ?? '')) body.genre = genre || null
-    if (style.trim() !== (track.effective.style ?? '')) body.style = style.trim() || null
+    const overrides = track.overrides
+    if (styleChoice === 'analysis') {
+      if (overrides?.style != null || overrides?.no_style) body.style = null
+    } else if (styleChoice === 'none') {
+      if (!overrides?.no_style) body.no_style = true
+    } else if (ownStyle.trim() && (overrides?.no_style || ownStyle.trim() !== overrides?.style)) {
+      body.style = ownStyle.trim()
+    }
     if (wantedBpm !== (track.effective.bpm ?? null)) body.bpm = wantedBpm
     if (analysis && wantedBpm === analysis.bpm && track.overrides?.bpm != null) body.bpm = null
     if (Object.keys(body).length > 0) correct.mutate(body)
   }
+
+  const suggestions = genres.data?.find((entry) => entry.genre === genre)?.styles ?? []
+  const found = track.analysis?.top_style ?? t('corrections.noStyleFound')
 
   // A genre outside the 15 (none today) still shows as the current value.
   const names = genres.data?.map((entry) => entry.genre) ?? []
@@ -117,16 +162,37 @@ export function CorrectionForm({
           ))}
         </Select>
       </div>
-      <div>
+      <div className="space-y-2">
         <Label htmlFor={ids.style}>{t('corrections.style')}</Label>
-        <Input
+        <Select
           id={ids.style}
-          maxLength={60}
-          value={style}
+          value={styleChoice}
           onChange={(event) => {
-            setStyle(event.target.value)
+            setStyleChoice(event.target.value as StyleChoice)
           }}
-        />
+        >
+          <option value="analysis">{t('corrections.styleAsFound', { value: found })}</option>
+          <option value="none">{t('corrections.noStyle')}</option>
+          <option value="own">{t('corrections.ownStyle')}</option>
+        </Select>
+        {styleChoice === 'own' && (
+          <>
+            <Input
+              aria-label={t('corrections.ownStyle')}
+              list={`${ids.style}-list`}
+              maxLength={60}
+              value={ownStyle}
+              onChange={(event) => {
+                setOwnStyle(event.target.value)
+              }}
+            />
+            <datalist id={`${ids.style}-list`}>
+              {suggestions.map((entry) => (
+                <option key={entry.style} value={entry.style} />
+              ))}
+            </datalist>
+          </>
+        )}
       </div>
       <div>
         <Label htmlFor={ids.bpm}>{t('corrections.bpm')}</Label>

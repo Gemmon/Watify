@@ -34,11 +34,12 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * Corrections of the analysis. A field you send replaces the stored correction and `null` clears it; a field you leave out stays as it is. `bpm_action` sets the BPM to double or half of the effective one, and cannot be sent with `bpm`.
+ * Corrections of the analysis. A field you send replaces the stored correction and `null` clears it; a field you leave out stays as it is. `bpm_action` sets the BPM to double or half of the effective one, and cannot be sent with `bpm`. `no_style: true` says the track has no style (the analysed style is not shown either) and cannot be sent with a `style`; sending `style` (a string or `null`) or `no_style: false` takes it back.
  *
  * @param bpm
  * @param bpmAction
  * @param genre One of the 15 top-level genres, any case
+ * @param noStyle `true`: the track has no style, whatever the analysis found. `false` or `null`: it has the corrected or analysed style again
  * @param style
  */
 @Serializable
@@ -54,6 +55,10 @@ data class OverridesRequest (
     /* One of the 15 top-level genres, any case */
     @SerialName(value = "genre")
     val genre: kotlin.String? = null,
+
+    /* `true`: the track has no style, whatever the analysis found. `false` or `null`: it has the corrected or analysed style again */
+    @SerialName(value = "no_style")
+    val noStyle: kotlin.Boolean? = null,
 
     @SerialName(value = "style")
     val style: kotlin.String? = null

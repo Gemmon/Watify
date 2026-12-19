@@ -34,6 +34,7 @@ import kotlinx.serialization.Contextual
  * @param bpm
  * @param genre
  * @param style
+ * @param noStyle The uploader says the track has no style: the effective style is null, whatever the analysis found (`style` is then null)
  */
 @Serializable
 
@@ -46,7 +47,11 @@ data class TrackOverrides (
     val genre: kotlin.String?,
 
     @SerialName(value = "style")
-    val style: kotlin.String?
+    val style: kotlin.String?,
+
+    /* The uploader says the track has no style: the effective style is null, whatever the analysis found (`style` is then null) */
+    @SerialName(value = "no_style")
+    val noStyle: kotlin.Boolean? = false
 
 ) {
 

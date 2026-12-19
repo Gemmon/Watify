@@ -52,6 +52,7 @@ class ExportTrackCorrections(BaseModel):
     genre: str | None
     style: str | None
     bpm: float | None
+    no_style: bool = Field(default=False, description="You said the track has no style")
 
 
 class ExportTrack(BaseModel):
@@ -189,7 +190,7 @@ async def build_export(session: AsyncSession, storage: Storage, user_id: UUID) -
     tracks = await rows(
         "SELECT t.id, t.title, t.description, t.tags, t.visibility, t.publish_when_ready, "
         "t.status, t.duration_ms, t.published_at, t.created_at, "
-        "o.genre AS o_genre, o.style AS o_style, o.bpm AS o_bpm, "
+        "o.genre AS o_genre, o.style AS o_style, o.bpm AS o_bpm, o.style_cleared AS o_no_style, "
         "o.track_id IS NOT NULL AS has_corrections "
         "FROM tracks t LEFT JOIN track_overrides o ON o.track_id = t.id "
         "WHERE t.owner_id = :id ORDER BY t.created_at, t.id"
@@ -233,6 +234,7 @@ async def build_export(session: AsyncSession, storage: Storage, user_id: UUID) -
                         "genre": row["o_genre"],
                         "style": row["o_style"],
                         "bpm": row["o_bpm"],
+                        "no_style": row["o_no_style"],
                     }
                     if row["has_corrections"]
                     else None,
