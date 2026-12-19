@@ -1,6 +1,8 @@
 package app.watify.ui.account
 
+import app.watify.R
 import app.watify.core.ApiFailure
+import app.watify.data.account.GoogleIdTokenResult
 import app.watify.data.account.SessionState
 import app.watify.ui.navigation.ReturnTarget
 import app.watify.ui.testing.FakeAccountRepository
@@ -13,6 +15,7 @@ import app.watify.ui.testing.fail
 import app.watify.ui.testing.problem
 import app.watify.ui.testing.succeed
 import app.watify.ui.testing.t
+import app.watify.ui.testing.testString
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -81,6 +84,91 @@ class LoginViewModelTest {
         assertTrue(vm.uiState.value.isSubmitting)
         vm.submit()
         assertEquals(1, account.loginCalls.size)
+    }
+
+    private fun TestScope.googleVm(returnTo: ReturnTarget = ReturnTarget.Back): LoginViewModel {
+        account.googleClientIdResponses.succeed("web-client-id")
+        return vm(returnTo)
+    }
+
+    @Test
+    fun `the Google button shows only when the server offers Google sign-in`() = runTest {
+        account.googleClientIdResponses.succeed(null)
+        assertNull(vm().uiState.value.googleClientId)
+        assertEquals("web-client-id", googleVm().uiState.value.googleClientId)
+    }
+
+    @Test
+    fun `no answer about Google keeps the button hidden and email login working`() = runTest {
+        account.googleClientIdResponses.fail()
+        val vm = vm()
+        assertNull(vm.uiState.value.googleClientId)
+        assertNull(vm.uiState.value.error)
+    }
+
+    @Test
+    fun `Google sign-in asks for a token for the server client id and signs in with it`() = runTest {
+        account.googleLoginResponses.succeed(JAN)
+        val vm = googleVm(ReturnTarget.Upload)
+        val effects = collectAll(vm.effects)
+        val asked = mutableListOf<String>()
+        vm.continueWithGoogle { clientId -> asked += clientId; GoogleIdTokenResult.Token("id-token") }
+        assertEquals(listOf("web-client-id"), asked)
+        assertEquals(listOf("id-token"), account.googleLoginCalls)
+        assertEquals(listOf<AuthEffect>(AuthEffect.Done(ReturnTarget.Upload, needsTerms = false)), effects)
+        assertFalse(vm.uiState.value.isSubmitting)
+    }
+
+    @Test
+    fun `a new Google account goes on to the terms`() = runTest {
+        account.googleLoginResponses.succeed(JAN.copy(termsAccepted = false))
+        val vm = googleVm()
+        val effects = collectAll(vm.effects)
+        vm.continueWithGoogle { GoogleIdTokenResult.Token("id-token") }
+        assertEquals(listOf<AuthEffect>(AuthEffect.Done(ReturnTarget.Back, needsTerms = true)), effects)
+    }
+
+    @Test
+    fun `closing the account picker shows nothing`() = runTest {
+        val vm = googleVm()
+        val effects = collectAll(vm.effects)
+        vm.continueWithGoogle { GoogleIdTokenResult.Cancelled }
+        assertNull(vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isSubmitting)
+        assertTrue(account.googleLoginCalls.isEmpty())
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
+    fun `a Credential Manager failure shows a generic message`() = runTest {
+        val vm = googleVm()
+        vm.continueWithGoogle { GoogleIdTokenResult.Failed }
+        assertEquals(testString(R.string.login_google_failed), vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isSubmitting)
+        assertTrue(account.googleLoginCalls.isEmpty())
+    }
+
+    @Test
+    fun `a token the API refuses shows why and stays`() = runTest {
+        val failure = problem(401, "google-token-invalid")
+        account.googleLoginResponses.fail(failure)
+        val vm = googleVm()
+        val effects = collectAll(vm.effects)
+        vm.continueWithGoogle { GoogleIdTokenResult.Token("id-token") }
+        assertEquals(t(failure), vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isSubmitting)
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
+    fun `a second Google tap while signing in asks for nothing`() = runTest {
+        val vm = googleVm()
+        var asked = 0
+        val gate = CompletableDeferred<GoogleIdTokenResult>()
+        vm.continueWithGoogle { asked++; gate.await() }
+        vm.continueWithGoogle { asked++; gate.await() }
+        assertEquals(1, asked)
+        assertTrue(vm.uiState.value.isSubmitting)
     }
 }
 

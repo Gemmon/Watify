@@ -11,6 +11,9 @@ media3 = "1.11.1"
 work = "2.12.0"
 coil = "3.6.3"  # 3.7 needs compileSdk 37.1
 datastore = "1.3.0"
+# Sign in with Google (#15, D-010): Credential Manager and its Google ID token credential.
+credentials = "1.6.0"
+googleid = "1.2.1"
 # Dragging playlist rows (D-087); Apache-2.0.
 reorderable = "3.1.0"
 retrofit = "3.0.0"
@@ -52,6 +55,9 @@ androidx-work-runtime = { group = "androidx.work", name = "work-runtime", versio
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 reorderable = { group = "sh.calvin.reorderable", name = "reorderable", version.ref = "reorderable" }
+androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
+androidx-credentials-play-services-auth = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
+googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-converter-scalars = { group = "com.squareup.retrofit2", name = "converter-scalars", version.ref = "retrofit" }

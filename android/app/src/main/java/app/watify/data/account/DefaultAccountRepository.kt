@@ -2,6 +2,7 @@ package app.watify.data.account
 
 import app.watify.api.models.AcceptTermsRequest
 import app.watify.api.models.ForgotPasswordRequest
+import app.watify.api.models.GoogleTokenRequest
 import app.watify.api.models.LoginRequest
 import app.watify.api.models.Me
 import app.watify.api.models.ProfileChanges
@@ -66,15 +67,27 @@ class DefaultAccountRepository(
         if (stored != null) refreshUser()
     }
 
-    override suspend fun login(email: String, password: String): ApiResult<User> {
-        val tokens = when (
-            val result = apiCall { api.auth.login(LoginRequest(email = email, password = password)) }
-        ) {
-            is ApiResult.Failure -> return result
+    override suspend fun login(email: String, password: String): ApiResult<User> = signIn(
+        apiCall { api.auth.login(LoginRequest(email = email, password = password)) }
+            .map { it.accessToken to it.refreshToken },
+    )
+
+    override suspend fun googleServerClientId(): ApiResult<String?> =
+        apiCall { api.auth.googleConfig() }.map { config -> config.serverClientId?.takeIf { config.enabled } }
+
+    override suspend fun loginWithGoogle(idToken: String): ApiResult<User> = signIn(
+        apiCall { api.auth.googleToken(GoogleTokenRequest(idToken = idToken)) }
+            .map { it.accessToken to it.refreshToken },
+    )
+
+    /** Stores the pair, reads the user and only then is signed in; a failure leaves no tokens (S10). */
+    private suspend fun signIn(answer: ApiResult<Pair<String, String?>>): ApiResult<User> {
+        val tokens = when (answer) {
+            is ApiResult.Failure -> return answer
             is ApiResult.Success -> {
-                val refresh = result.value.refreshToken
-                    ?: return ApiResult.Failure(ApiFailure.Unexpected("login without a refresh token"))
-                Tokens(access = result.value.accessToken, refresh = refresh)
+                val (access, refresh) = answer.value
+                refresh ?: return ApiResult.Failure(ApiFailure.Unexpected("sign-in without a refresh token"))
+                Tokens(access = access, refresh = refresh)
             }
         }
         try {
