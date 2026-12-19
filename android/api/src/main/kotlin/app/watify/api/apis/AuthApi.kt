@@ -70,7 +70,7 @@ interface AuthApi {
     /**
      * GET auth/google/callback
      * Google&#39;s redirect back after consent (a browser navigation)
-     * Checks the &#x60;watify_google&#x60; cookie against &#x60;state&#x60;, swaps &#x60;code&#x60; for Google&#39;s ID token, signs in (linking an account with the same verified email, taking over one whose email was never confirmed, or creating one), sets the refresh cookie and redirects (302) to the page from &#x60;start&#x60; with &#x60;google&#x3D;signed-in&#x60; or &#x60;google&#x3D;new-account&#x60;. Failures redirect to &#x60;/login?google_error&#x3D;&#x60; &#x60;cancelled&#x60;, &#x60;expired&#x60;, &#x60;failed&#x60;, &#x60;email_not_verified&#x60;, &#x60;banned&#x60;, &#x60;unavailable&#x60; or &#x60;rate_limited&#x60;. The flow cookie is always cleared.
+     * Checks the &#x60;watify_google&#x60; cookie against &#x60;state&#x60;, swaps &#x60;code&#x60; for Google&#39;s ID token, signs in (linking an account with the same verified email, taking over one whose email was never confirmed, or creating one; matching by email only when Google runs the mailbox: Gmail, or a Workspace &#x60;hd&#x60; equal to the email&#39;s domain), sets the refresh cookie and redirects (302) to the page from &#x60;start&#x60; with &#x60;google&#x3D;signed-in&#x60; or &#x60;google&#x3D;new-account&#x60;. Failures redirect to &#x60;/login?google_error&#x3D;&#x60; &#x60;cancelled&#x60;, &#x60;expired&#x60;, &#x60;failed&#x60;, &#x60;email_not_verified&#x60;, &#x60;email_not_authoritative&#x60;, &#x60;banned&#x60;, &#x60;unavailable&#x60; or &#x60;rate_limited&#x60;. The flow cookie is always cleared.
      * Responses:
      *  - 302: Successful Response
      *  - 422: Unprocessable Content
@@ -112,7 +112,7 @@ interface AuthApi {
     /**
      * POST auth/google/token
      * Android: sign in with a Google ID token from Credential Manager
-     * Needs &#x60;X-Client: android&#x60; (400 otherwise). The ID token must be Google&#39;s, for the web or the Android client id, with a verified email. Answers like login does for Android, plus &#x60;new_account&#x60;. Problems: 401 &#x60;google-token-invalid&#x60;, 403 &#x60;google-email-not-verified&#x60;, 403 &#x60;account-banned&#x60; (with &#x60;banned_until&#x60; and &#x60;reason&#x60;, as login), 409 while the account is being deleted, 429, 503 &#x60;google-unavailable&#x60; when Google sign-in is off or Google cannot be reached.
+     * Needs &#x60;X-Client: android&#x60; (400 otherwise). The ID token must be Google&#39;s, for the web or the Android client id, with a verified email. Answers like login does for Android, plus &#x60;new_account&#x60;. Problems: 401 &#x60;google-token-invalid&#x60;, 403 &#x60;google-email-not-verified&#x60;, 403 &#x60;google-email-not-authoritative&#x60; (a Google identity not yet linked whose email Google does not run: not Gmail, and no Workspace &#x60;hd&#x60; equal to its domain; sign up or sign in with email and password), 403 &#x60;account-banned&#x60; (with &#x60;banned_until&#x60; and &#x60;reason&#x60;, as login), 409 while the account is being deleted, 429, 503 &#x60;google-unavailable&#x60; when Google sign-in is off or Google cannot be reached.
      * Responses:
      *  - 200: Successful Response
      *  - 400: Bad Request

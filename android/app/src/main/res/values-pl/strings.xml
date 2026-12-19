@@ -61,6 +61,7 @@
     <string name="common_visibility">Widoczność</string>
     <string name="errors_account_banned">To konto ma ograniczenia.</string>
     <string name="errors_email_not_verified">Najpierw potwierdź swój e-mail.</string>
+    <string name="errors_google_email_not_authoritative">Google nie może potwierdzić, że ten adres e-mail nadal należy do Ciebie. Zarejestruj się lub zaloguj e-mailem i hasłem.</string>
     <string name="errors_generic">Coś poszło nie tak. Spróbuj ponownie za chwilę.</string>
     <string name="errors_illegal_transition">Nie można wykonać tej czynności w obecnym stanie utworu.</string>
     <string name="errors_invalid_token">Link jest nieprawidłowy lub wygasł.</string>

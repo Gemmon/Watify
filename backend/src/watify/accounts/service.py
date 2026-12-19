@@ -21,6 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.accounts import emails
+from watify.accounts.google import google_is_authoritative
 from watify.accounts.locales import Locale
 from watify.accounts.passwords import hash_password, verify_password
 from watify.accounts.suspensions import lift_if_expired
@@ -44,6 +45,7 @@ ACCOUNT_BANNED: Final = PROBLEM_TYPE_BASE + "account-banned"
 INVALID_TOKEN: Final = PROBLEM_TYPE_BASE + "invalid-token"
 WRONG_PASSWORD: Final = PROBLEM_TYPE_BASE + "wrong-password"
 PASSWORD_REQUIRED: Final = PROBLEM_TYPE_BASE + "password-required"
+GOOGLE_EMAIL_NOT_AUTHORITATIVE: Final = PROBLEM_TYPE_BASE + "google-email-not-authoritative"
 
 type EmailPurpose = Literal["verify", "reset", "email_change"]
 
@@ -653,6 +655,18 @@ def google_display_name(name: str | None, email: str) -> str:
     return FALLBACK_DISPLAY_NAME
 
 
+def _email_not_authoritative() -> ProblemError:
+    # The same answer whether or not an account has this email: nothing to enumerate.
+    return ProblemError(
+        403,
+        "Google cannot confirm that this email address is still yours. Sign up or sign in "
+        "with your email address and password instead.",
+        type_=GOOGLE_EMAIL_NOT_AUTHORITATIVE,
+        title="Google not authoritative for this email",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 def _account_being_deleted() -> ProblemError:
     # The deletion job removes the row (and its Google identity) within minutes.
     return ProblemError(
@@ -730,6 +744,7 @@ async def _google_sign_in_once(
     *,
     subject: str,
     email: str,
+    hosted_domain: str | None,
     name: str | None,
     locale: Locale | None,
 ) -> GoogleSignIn:
@@ -754,6 +769,12 @@ async def _google_sign_in_once(
         issued = await _issue_tokens(session, signer, known.id, family_id=None)
         await session.commit()
         return GoogleSignIn(issued=issued, new_account=False)
+
+    # D-101: past this point the email decides which account it is, so Google must run its
+    # mailbox. Otherwise refuse before any write: no link, no takeover, no new account.
+    if not google_is_authoritative(email, hosted_domain):
+        logger.info("google sign-in refused: google not authoritative for the email")
+        raise _email_not_authoritative()
 
     # An account with the same email: link it, or take it over when it is unverified.
     existing = (
@@ -806,21 +827,30 @@ async def google_sign_in(
     *,
     subject: str,
     email: str,
+    hosted_domain: str | None,
     name: str | None,
     locale: Locale | None,
 ) -> GoogleSignIn:
     """Sign in the owner of a verified Google identity (D-010), creating the account if needed.
 
     `email` must be one Google reports as verified. In order: a banned identity (D-029) is
-    refused; a known identity signs in its account; otherwise an account with the same email
-    is linked, after a takeover when its email was never confirmed; otherwise a new account is
-    made. Banned accounts answer 403 `account-banned` as login does, an account being deleted
-    409. Two first sign-ins at once both succeed: the loser of the race looks again.
+    refused; a known identity signs in its account; otherwise, unless Google is authoritative
+    for the email (Gmail, or `hosted_domain` is the email's domain, D-101), 403
+    `google-email-not-authoritative`; otherwise an account with the same email is linked,
+    after a takeover when its email was never confirmed; otherwise a new account is made.
+    Banned accounts answer 403 `account-banned` as login does, an account being deleted 409.
+    Two first sign-ins at once both succeed: the loser of the race looks again.
     """
     for attempt in range(2):
         try:
             return await _google_sign_in_once(
-                session, signer, subject=subject, email=email, name=name, locale=locale
+                session,
+                signer,
+                subject=subject,
+                email=email,
+                hosted_domain=hosted_domain,
+                name=name,
+                locale=locale,
             )
         except _Collided, IntegrityError:
             await session.rollback()

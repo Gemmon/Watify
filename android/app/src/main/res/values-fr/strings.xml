@@ -61,6 +61,7 @@
     <string name="common_visibility">Visibilité</string>
     <string name="errors_account_banned">Ce compte est soumis à des restrictions.</string>
     <string name="errors_email_not_verified">Confirme d’abord ton adresse e-mail.</string>
+    <string name="errors_google_email_not_authoritative">Google ne peut pas confirmer que cette adresse e-mail est toujours la tienne. Inscris-toi ou connecte-toi avec ton e-mail et ton mot de passe.</string>
     <string name="errors_generic">Un problème est survenu. Réessaie dans un instant.</string>
     <string name="errors_illegal_transition">Cette action est indisponible dans l’état actuel du titre.</string>
     <string name="errors_invalid_token">Ce lien est invalide ou a expiré.</string>

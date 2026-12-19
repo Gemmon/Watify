@@ -133,7 +133,7 @@ export const googleConfig = <ThrowOnError extends boolean = false>(options?: Opt
 /**
  * Google's redirect back after consent (a browser navigation)
  *
- * Checks the `watify_google` cookie against `state`, swaps `code` for Google's ID token, signs in (linking an account with the same verified email, taking over one whose email was never confirmed, or creating one), sets the refresh cookie and redirects (302) to the page from `start` with `google=signed-in` or `google=new-account`. Failures redirect to `/login?google_error=` `cancelled`, `expired`, `failed`, `email_not_verified`, `banned`, `unavailable` or `rate_limited`. The flow cookie is always cleared.
+ * Checks the `watify_google` cookie against `state`, swaps `code` for Google's ID token, signs in (linking an account with the same verified email, taking over one whose email was never confirmed, or creating one; matching by email only when Google runs the mailbox: Gmail, or a Workspace `hd` equal to the email's domain), sets the refresh cookie and redirects (302) to the page from `start` with `google=signed-in` or `google=new-account`. Failures redirect to `/login?google_error=` `cancelled`, `expired`, `failed`, `email_not_verified`, `email_not_authoritative`, `banned`, `unavailable` or `rate_limited`. The flow cookie is always cleared.
  */
 export const googleCallback = <ThrowOnError extends boolean = false>(options?: Options<GoogleCallbackData, ThrowOnError>): RequestResult<unknown, GoogleCallbackErrors, ThrowOnError> => (options?.client ?? client).get<unknown, GoogleCallbackErrors, ThrowOnError>({ url: '/auth/google/callback', ...options });
 
@@ -147,7 +147,7 @@ export const googleStart = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * Android: sign in with a Google ID token from Credential Manager
  *
- * Needs `X-Client: android` (400 otherwise). The ID token must be Google's, for the web or the Android client id, with a verified email. Answers like login does for Android, plus `new_account`. Problems: 401 `google-token-invalid`, 403 `google-email-not-verified`, 403 `account-banned` (with `banned_until` and `reason`, as login), 409 while the account is being deleted, 429, 503 `google-unavailable` when Google sign-in is off or Google cannot be reached.
+ * Needs `X-Client: android` (400 otherwise). The ID token must be Google's, for the web or the Android client id, with a verified email. Answers like login does for Android, plus `new_account`. Problems: 401 `google-token-invalid`, 403 `google-email-not-verified`, 403 `google-email-not-authoritative` (a Google identity not yet linked whose email Google does not run: not Gmail, and no Workspace `hd` equal to its domain; sign up or sign in with email and password), 403 `account-banned` (with `banned_until` and `reason`, as login), 409 while the account is being deleted, 429, 503 `google-unavailable` when Google sign-in is off or Google cannot be reached.
  */
 export const googleToken = <ThrowOnError extends boolean = false>(options: Options<GoogleTokenData, ThrowOnError>): RequestResult<GoogleTokenResponses, GoogleTokenErrors, ThrowOnError> => (options.client ?? client).post<GoogleTokenResponses, GoogleTokenErrors, ThrowOnError>({
     url: '/auth/google/token',

@@ -372,6 +372,7 @@
     "continueWithGoogle": "Continuer avec Google",
     "errorBanned": "Ce compte ne peut pas se connecter. Consultez les conditions d'utilisation pour contacter Watify.",
     "errorCancelled": "La connexion avec Google a été annulée.",
+    "errorEmailNotAuthoritative": "Google ne peut pas confirmer que cette adresse e-mail est toujours la vôtre. Inscrivez-vous ou connectez-vous plutôt avec votre adresse e-mail et votre mot de passe.",
     "errorEmailNotVerified": "Google ne confirme pas l'adresse e-mail de ce compte ; il ne peut donc pas servir à se connecter.",
     "errorExpired": "La connexion avec Google a pris trop de temps. Réessayez.",
     "errorFailed": "La connexion avec Google a échoué. Réessayez ou connectez-vous avec votre e-mail.",

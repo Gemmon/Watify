@@ -62,6 +62,7 @@
     <string name="common_visibility">Visibility</string>
     <string name="errors_account_banned">This account is restricted.</string>
     <string name="errors_email_not_verified">Confirm your email address first.</string>
+    <string name="errors_google_email_not_authoritative">Google cannot confirm this email address is still yours. Sign up or sign in with your email and password instead.</string>
     <string name="errors_generic">Something went wrong. Try again in a moment.</string>
     <string name="errors_illegal_transition">This action is unavailable in the track’s current state.</string>
     <string name="errors_invalid_token">This link is invalid or has expired.</string>

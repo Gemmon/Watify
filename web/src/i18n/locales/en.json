@@ -372,6 +372,7 @@
     "continueWithGoogle": "Continue with Google",
     "errorBanned": "This account cannot sign in. See the Terms of Use for how to contact Watify.",
     "errorCancelled": "Google sign-in was cancelled.",
+    "errorEmailNotAuthoritative": "Google cannot confirm that this email address is still yours. Sign up or sign in with your email address and password instead.",
     "errorEmailNotVerified": "Google does not confirm the email address of this account, so it cannot be used to sign in.",
     "errorExpired": "The Google sign-in took too long. Try again.",
     "errorFailed": "Google sign-in did not work. Try again, or log in with your email.",

@@ -20,6 +20,7 @@ from tests.fake_google import (
     OMIT,
     WEB_CLIENT_ID,
     WEB_CLIENT_SECRET,
+    WORKSPACE_DOMAIN,
     FakeGoogle,
     public_jwk,
     rsa_key,
@@ -32,6 +33,7 @@ from watify.accounts.google import (
     GoogleIdentity,
     GoogleTokenInvalid,
     GoogleUnavailable,
+    google_is_authoritative,
 )
 from watify.accounts.tokens import AccessTokenSigner, InvalidAccessToken
 from watify.api import create_app
@@ -92,6 +94,59 @@ def test_the_issuer_may_be_spelt_without_the_scheme() -> None:
 def test_email_verified_may_be_the_string_true() -> None:
     fake = FakeGoogle()
     assert verify(fake.client(), fake.id_token(email_verified="true")).subject
+
+
+def test_a_consumer_token_has_no_hosted_domain() -> None:
+    fake = FakeGoogle()
+    assert verify(fake.client(), fake.id_token()).hosted_domain is None
+
+
+def test_a_workspace_token_gives_its_hosted_domain() -> None:
+    fake = FakeGoogle()
+    token = fake.id_token(email=f"ada@{WORKSPACE_DOMAIN}", hd=WORKSPACE_DOMAIN)
+    assert verify(fake.client(), token).hosted_domain == WORKSPACE_DOMAIN
+
+
+@pytest.mark.parametrize("hd", ["", 42, None])
+def test_a_hosted_domain_that_is_not_a_name_counts_as_none(hd: Any) -> None:
+    fake = FakeGoogle()
+    assert verify(fake.client(), fake.id_token(hd=hd)).hosted_domain is None
+
+
+# --- D-101: whether Google speaks for the email -------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("email", "hosted_domain", "expected"),
+    [
+        ("ada@gmail.com", None, True),
+        ("ada@googlemail.com", None, True),
+        ("Ada@GMAIL.COM", None, True),
+        ("ada@GoogleMail.Com", None, True),
+        ("  ada@gmail.com  ", None, True),
+        # A Gmail address is fine whatever `hd` says.
+        ("ada@gmail.com", "workspace.example", True),
+        ("ada@workspace.example", "workspace.example", True),
+        ("ada@Workspace.Example", "WORKSPACE.example", True),
+        ("ada@workspace.example", "other.example", False),
+        ("ada@sub.workspace.example", "workspace.example", False),
+        ("ada@workspace.example", None, False),
+        ("ada@workspace.example", "", False),
+        ("ada@example.com", None, False),
+        ("ada@gmail.com.evil.example", None, False),
+        ("ada@notgmail.com", None, False),
+        ("ada@gmail.com.", None, False),
+        ("ada@", None, False),
+        ("ada@", "", False),
+        ("@gmail.com", None, False),
+        ("gmail.com", None, False),
+        ("", None, False),
+    ],
+)
+def test_google_is_authoritative_only_for_mailboxes_it_runs(
+    email: str, hosted_domain: str | None, expected: bool
+) -> None:
+    assert google_is_authoritative(email, hosted_domain) is expected
 
 
 def _unsigned(fake: FakeGoogle) -> str:

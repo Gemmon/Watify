@@ -22,6 +22,8 @@ WEB_CLIENT_ID = "web-client.apps.googleusercontent.com"
 ANDROID_CLIENT_ID = "android-client.apps.googleusercontent.com"
 WEB_CLIENT_SECRET = "fake"
 KID = "test-key-1"
+# A Google Workspace domain: tokens for its accounts carry `hd` (D-101).
+WORKSPACE_DOMAIN = "workspace.example.com"
 # A claim set to this is left out of the token.
 OMIT: Any = object()
 
@@ -91,9 +93,13 @@ class FakeGoogle:
         key: rsa.RSAPrivateKey | None = None,
         kid: str | None = None,
         algorithm: str = "RS256",
+        hd: str | None = None,
         **claims: Any,
     ) -> str:
-        """A Google-shaped ID token; pass a claim to change it, `OMIT` to leave it out."""
+        """A Google-shaped ID token; pass a claim to change it, `OMIT` to leave it out.
+
+        A consumer account's token has no `hd`; pass `hd` for a Workspace account's (D-101).
+        """
         now = int(time.time())
         values: dict[str, Any] = {
             "iss": "https://accounts.google.com",
@@ -106,6 +112,8 @@ class FakeGoogle:
             "iat": now,
             "exp": now + 3600,
         }
+        if hd is not None:
+            values["hd"] = hd
         values.update(claims)
         payload = {k: v for k, v in values.items() if v is not OMIT}
         return jwt.encode(  # pyright: ignore[reportUnknownMemberType]

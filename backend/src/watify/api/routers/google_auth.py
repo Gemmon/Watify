@@ -55,7 +55,14 @@ CONFIG_CACHE: Final = "public, max-age=300"
 
 # Codes in `/login?google_error=<code>`; the web shows a message per code.
 type FlowError = Literal[
-    "cancelled", "expired", "failed", "email_not_verified", "banned", "unavailable", "rate_limited"
+    "cancelled",
+    "expired",
+    "failed",
+    "email_not_verified",
+    "email_not_authoritative",
+    "banned",
+    "unavailable",
+    "rate_limited",
 ]
 
 
@@ -108,6 +115,13 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 Limiter = Annotated[RateLimiter, Depends(get_rate_limiter)]
 AppSettings = Annotated[Settings, Depends(_settings)]
 AccountLocale = Annotated[Locale | None, Depends(_account_locale)]
+
+
+# Problems from `service.google_sign_in` the login page explains; any other is `failed`.
+_FLOW_ERRORS: Final[dict[str, FlowError]] = {
+    service.ACCOUNT_BANNED: "banned",
+    service.GOOGLE_EMAIL_NOT_AUTHORITATIVE: "email_not_authoritative",
+}
 
 
 def _to_login(error: FlowError) -> RedirectResponse:
@@ -231,11 +245,12 @@ async def _callback(
             signer,
             subject=identity.subject,
             email=identity.email,
+            hosted_domain=identity.hosted_domain,
             name=identity.name,
             locale=locale,
         )
     except ProblemError as exc:
-        return _to_login("banned" if exc.type == service.ACCOUNT_BANNED else "failed")
+        return _to_login(_FLOW_ERRORS.get(exc.type, "failed"))
     response = RedirectResponse(
         google.with_query(
             flow.next_path, google="new-account" if result.new_account else "signed-in"
@@ -254,11 +269,12 @@ async def _callback(
     summary="Google's redirect back after consent (a browser navigation)",
     description="Checks the `watify_google` cookie against `state`, swaps `code` for Google's "
     "ID token, signs in (linking an account with the same verified email, taking over one "
-    "whose email was never confirmed, or creating one), sets the refresh cookie and redirects "
-    "(302) to the page from `start` with `google=signed-in` or `google=new-account`. "
-    "Failures redirect to `/login?google_error=` `cancelled`, `expired`, `failed`, "
-    "`email_not_verified`, `banned`, `unavailable` or `rate_limited`. The flow cookie is "
-    "always cleared.",
+    "whose email was never confirmed, or creating one; matching by email only when Google "
+    "runs the mailbox: Gmail, or a Workspace `hd` equal to the email's domain), sets the "
+    "refresh cookie and redirects (302) to the page from `start` with `google=signed-in` or "
+    "`google=new-account`. Failures redirect to `/login?google_error=` `cancelled`, "
+    "`expired`, `failed`, `email_not_verified`, `email_not_authoritative`, `banned`, "
+    "`unavailable` or `rate_limited`. The flow cookie is always cleared.",
     operation_id="googleCallback",
     responses=problem_responses(422),
 )
@@ -285,9 +301,11 @@ async def google_callback(
     description="Needs `X-Client: android` (400 otherwise). The ID token must be Google's, "
     "for the web or the Android client id, with a verified email. Answers like login does for "
     "Android, plus `new_account`. Problems: 401 `google-token-invalid`, 403 "
-    "`google-email-not-verified`, 403 `account-banned` (with `banned_until` and `reason`, as "
-    "login), 409 while the account is being deleted, 429, 503 `google-unavailable` when "
-    "Google sign-in is off or Google cannot be reached.",
+    "`google-email-not-verified`, 403 `google-email-not-authoritative` (a Google identity "
+    "not yet linked whose email Google does not run: not Gmail, and no Workspace `hd` equal "
+    "to its domain; sign up or sign in with email and password), 403 `account-banned` (with "
+    "`banned_until` and `reason`, as login), 409 while the account is being deleted, 429, "
+    "503 `google-unavailable` when Google sign-in is off or Google cannot be reached.",
     operation_id="googleToken",
     response_model_exclude_none=True,
     responses=problem_responses(400, 401, 403, 409, 422, 429, 503),
@@ -342,6 +360,7 @@ async def google_token(
         signer,
         subject=identity.subject,
         email=identity.email,
+        hosted_domain=identity.hosted_domain,
         name=identity.name,
         locale=locale,
     )

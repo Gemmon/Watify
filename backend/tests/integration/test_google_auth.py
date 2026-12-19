@@ -2,8 +2,9 @@
 
 Covers the account rules (link a verified account, take over an unverified one, create a new
 one without terms, refuse banned identities, banned and deleted accounts, two first sign-ins
-at once), the web flow (start, callback and every redirect code), the Android endpoint, rate
-limits and an unconfigured server.
+at once, and D-101: match by email only when Google runs the mailbox), the web flow (start,
+callback and every redirect code), the Android endpoint, rate limits and an unconfigured
+server.
 """
 
 import asyncio
@@ -23,7 +24,13 @@ from structlog.testing import capture_logs
 
 from tests.conftest import BACKEND_OPTIONS, make_client, make_settings, set_row
 from tests.database import needs_database
-from tests.fake_google import ANDROID_CLIENT_ID, WEB_CLIENT_ID, WEB_CLIENT_SECRET, FakeGoogle
+from tests.fake_google import (
+    ANDROID_CLIENT_ID,
+    WEB_CLIENT_ID,
+    WEB_CLIENT_SECRET,
+    WORKSPACE_DOMAIN,
+    FakeGoogle,
+)
 from tests.integration.test_auth import PASSWORD, WEB_URL, current_terms, register, token_from
 from watify.accounts import google, service
 from watify.accounts.deps import CurrentUser, require_current_terms
@@ -80,7 +87,17 @@ def client(google_app: FastAPI) -> Iterator[TestClient]:
 
 
 def new_email() -> str:
+    """A Gmail address: Google is authoritative for it (D-101)."""
+    return f"user-{uuid.uuid4().hex[:12]}@gmail.com"
+
+
+def foreign_email() -> str:
+    """An address Google does not run: its `email_verified` proves nothing today (D-101)."""
     return f"user-{uuid.uuid4().hex[:12]}@example.com"
+
+
+def workspace_email() -> str:
+    return f"user-{uuid.uuid4().hex[:12]}@{WORKSPACE_DOMAIN}"
 
 
 def new_subject() -> str:
@@ -296,6 +313,179 @@ def test_google_takes_over_an_account_whose_email_was_never_confirmed(
     assert reset.status_code == 400
 
 
+# --- D-101: Google must run the mailbox before the email picks an account ----------------
+
+
+def count_users(db: Engine, email: str) -> int:
+    with db.connect() as connection:
+        return connection.execute(
+            text("SELECT count(*) FROM users WHERE email = CAST(:e AS citext)"), {"e": email}
+        ).scalar_one()
+
+
+def assert_not_authoritative(response: httpx.Response) -> None:
+    assert response.status_code == 403
+    assert response.json()["type"].endswith("/google-email-not-authoritative")
+    assert response.headers["cache-control"] == "no-store"
+    assert "refresh_token" not in response.json()
+
+
+def test_a_foreign_email_never_links_to_a_verified_account(
+    client: TestClient, fake: FakeGoogle, db: Engine
+) -> None:
+    email = foreign_email()
+    with capture_logs() as logs:
+        assert register(client, email).status_code == 202
+    assert (
+        client.post("/auth/verify", json={"token": token_from(logs, "verify-email")}).status_code
+        == 204
+    )
+    before = user_row(db, email)
+
+    android = android_sign_in(client, fake.id_token(email=email, sub=new_subject()))
+    web = web_sign_in(client, fake, email=email.upper(), sub=new_subject())
+
+    assert_not_authoritative(android)
+    assert_login_error(web, "email_not_authoritative")
+    assert REFRESH not in cookies_of(web)
+    assert user_row(db, email) == before
+    assert identities(db, before.id) == []
+    login = client.post("/auth/login", json={"email": email, "password": PASSWORD})
+    assert login.status_code == 200
+
+
+def test_a_foreign_email_never_takes_over_an_unverified_account(
+    client: TestClient, fake: FakeGoogle, db: Engine
+) -> None:
+    email = foreign_email()
+    with capture_logs() as logs:
+        assert register(client, email).status_code == 202
+    verify_token = token_from(logs, "verify-email")
+    before = user_row(db, email)
+    set_row(
+        db,
+        "INSERT INTO refresh_tokens (user_id, token_hash, family_id, expires_at) "
+        "VALUES (:id, :hash, :family, now() + interval '30 days')",
+        id=before.id,
+        hash=uuid.uuid4().bytes,
+        family=uuid.uuid4(),
+    )
+
+    android = android_sign_in(client, fake.id_token(email=email, sub=new_subject()))
+    web = web_sign_in(client, fake, email=email, sub=new_subject())
+
+    assert_not_authoritative(android)
+    assert_login_error(web, "email_not_authoritative")
+    after = user_row(db, email)
+    assert after == before
+    assert after.password_hash is not None
+    assert after.email_verified_at is None
+    assert identities(db, after.id) == []
+    with db.connect() as connection:
+        live_families = connection.execute(
+            text("SELECT count(*) FROM refresh_tokens WHERE user_id = :id AND revoked_at IS NULL"),
+            {"id": after.id},
+        ).scalar_one()
+    assert live_families == 1
+    # The owner's emailed link still works: nothing was taken over.
+    assert client.post("/auth/verify", json={"token": verify_token}).status_code == 204
+
+
+def test_a_foreign_email_without_an_account_creates_none(
+    client: TestClient, fake: FakeGoogle, db: Engine
+) -> None:
+    email = foreign_email()
+
+    android = android_sign_in(client, fake.id_token(email=email, sub=new_subject()))
+    web = web_sign_in(client, fake, email=email, sub=new_subject())
+
+    assert_not_authoritative(android)
+    assert_login_error(web, "email_not_authoritative")
+    assert count_users(db, email) == 0
+
+
+def test_the_answer_does_not_say_whether_the_email_has_an_account(
+    client: TestClient, fake: FakeGoogle
+) -> None:
+    taken = foreign_email()
+    assert register(client, taken).status_code == 202
+
+    with_account = android_sign_in(client, fake.id_token(email=taken, sub=new_subject())).json()
+    without = android_sign_in(
+        client, fake.id_token(email=foreign_email(), sub=new_subject())
+    ).json()
+
+    for body in (with_account, without):
+        body.pop("request_id", None)
+    assert with_account == without
+
+
+def test_an_identity_linked_before_signs_in_whatever_its_email(
+    client: TestClient, fake: FakeGoogle, db: Engine
+) -> None:
+    email, subject = foreign_email(), new_subject()
+    with capture_logs() as logs:
+        assert register(client, email).status_code == 202
+    assert (
+        client.post("/auth/verify", json={"token": token_from(logs, "verify-email")}).status_code
+        == 204
+    )
+    owner = user_row(db, email)
+    set_row(
+        db,
+        "INSERT INTO auth_identities (user_id, provider, subject) VALUES (:id, 'google', :sub)",
+        id=owner.id,
+        sub=subject,
+    )
+
+    android = android_sign_in(client, fake.id_token(email=email, sub=subject))
+    # Matched by `sub`, never by email: another foreign address changes nothing.
+    moved = android_sign_in(client, fake.id_token(email=foreign_email(), sub=subject))
+    web = web_sign_in(client, fake, email=email, sub=subject)
+
+    assert android.status_code == 200 and android.json()["new_account"] is False
+    assert moved.status_code == 200
+    assert location(web)[1] == {"google": "signed-in"}
+    for response in (android, moved):
+        assert response.json()["access_token"]
+    assert identities(db, owner.id) == [subject]
+
+
+def test_a_workspace_email_whose_domain_is_the_hosted_domain_links_as_before(
+    client: TestClient, fake: FakeGoogle, db: Engine
+) -> None:
+    email, subject = workspace_email(), new_subject()
+    with capture_logs() as logs:
+        assert register(client, email).status_code == 202
+    assert (
+        client.post("/auth/verify", json={"token": token_from(logs, "verify-email")}).status_code
+        == 204
+    )
+    before = user_row(db, email)
+
+    other = android_sign_in(
+        client, fake.id_token(email=email, sub=new_subject(), hd="other.example.com")
+    )
+    linked = android_sign_in(
+        client, fake.id_token(email=email, sub=subject, hd=WORKSPACE_DOMAIN.upper())
+    )
+
+    assert_not_authoritative(other)
+    assert linked.status_code == 200
+    assert linked.json()["new_account"] is False
+    assert user_row(db, email).id == before.id
+    assert identities(db, before.id) == [subject]
+
+
+def test_a_new_workspace_account_is_created_when_google_runs_the_domain(
+    client: TestClient, fake: FakeGoogle, db: Engine
+) -> None:
+    email = workspace_email()
+    response = web_sign_in(client, fake, email=email, sub=new_subject(), hd=WORKSPACE_DOMAIN)
+    assert location(response)[1] == {"google": "new-account"}
+    assert count_users(db, email) == 1
+
+
 def test_a_banned_identity_cannot_sign_in_with_google(
     client: TestClient, fake: FakeGoogle, db: Engine
 ) -> None:
@@ -412,7 +602,13 @@ def test_two_first_sign_ins_at_once_end_in_one_account(
         async def one() -> service.GoogleSignIn:
             async with sessions() as session:
                 return await service.google_sign_in(
-                    session, signer, subject=subject, email=email, name=None, locale=None
+                    session,
+                    signer,
+                    subject=subject,
+                    email=email,
+                    hosted_domain=None,
+                    name=None,
+                    locale=None,
                 )
 
         try:

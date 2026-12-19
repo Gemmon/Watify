@@ -9,6 +9,9 @@ minute, so a key Google has just rotated in is found and garbage `kid`s cannot h
   nonce it sent; the Android app's Credential Manager token may carry either client id.
 - Google must report the email as verified; the account rules live in
   `watify.accounts.service.google_sign_in`.
+- `email_verified` only says the address was confirmed once, when the Google account was
+  made; Google speaks for it today only when it runs the mailbox (D-101): a Gmail address, or
+  a Workspace one whose `hd` claim names the email's domain (`google_is_authoritative`).
 - The web flow keeps state, nonce, PKCE verifier and the page to return to in a short-lived
   cookie, an HS256 JWT signed with a key derived from the access token key, with its own
   issuer, audience and type, so it can never pass as an access token (or the other way).
@@ -54,6 +57,8 @@ DEFAULT_KEYS_SECONDS: Final = 3600.0
 MAX_KEYS_SECONDS: Final = 24 * 3600.0
 # An unknown `kid` refetches the keys at most this often.
 REFETCH_SECONDS: Final = 60.0
+# Domains whose mailboxes Google itself runs (D-101).
+GMAIL_DOMAINS: Final = frozenset({"gmail.com", "googlemail.com"})
 # Google ID tokens are about 1 KB; the request model allows 4096 characters.
 MAX_ID_TOKEN_LENGTH: Final = 4096
 
@@ -94,6 +99,8 @@ class GoogleIdentity:
     subject: str
     email: str
     name: str | None
+    # The `hd` claim: the Workspace domain of the Google account, None for consumer accounts.
+    hosted_domain: str | None = None
 
 
 @dataclass(frozen=True)
@@ -104,6 +111,22 @@ class FlowState:
     nonce: str
     code_verifier: str
     next_path: str
+
+
+def google_is_authoritative(email: str, hosted_domain: str | None) -> bool:
+    """Whether Google speaks for `email` today, not just when the account was made (D-101).
+
+    True for a Gmail address (`gmail.com`, `googlemail.com`), or when the token's `hd` claim
+    (the Workspace domain) equals the email's domain; both compared without case. Any other
+    address may belong to someone who no longer controls it: an ex-employee, an expired domain.
+    """
+    local, at, domain = email.strip().rpartition("@")
+    domain = domain.strip().lower()
+    if not at or not local or not domain:
+        return False
+    if domain in GMAIL_DOMAINS:
+        return True
+    return hosted_domain is not None and hosted_domain.strip().lower() == domain
 
 
 def _clock() -> float:
@@ -234,10 +257,12 @@ class GoogleClient:
         if verified is not True and verified != "true":
             raise GoogleEmailNotVerified
         name = claims.get("name")
+        hd = claims.get("hd")
         return GoogleIdentity(
             subject=subject,
             email=email.strip(),
             name=name if isinstance(name, str) else None,
+            hosted_domain=hd if isinstance(hd, str) and hd else None,
         )
 
     async def exchange_code(self, code: str, *, redirect_uri: str, code_verifier: str) -> str:

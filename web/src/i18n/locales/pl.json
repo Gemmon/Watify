@@ -372,6 +372,7 @@
     "continueWithGoogle": "Kontynuuj z Google",
     "errorBanned": "Tym kontem nie można się zalogować. Zajrzyj do Regulaminu, by dowiedzieć się, jak skontaktować się z Watify.",
     "errorCancelled": "Logowanie przez Google zostało anulowane.",
+    "errorEmailNotAuthoritative": "Google nie może potwierdzić, że ten adres e-mail nadal należy do Ciebie. Zarejestruj się lub zaloguj adresem e-mail i hasłem.",
     "errorEmailNotVerified": "Google nie potwierdza adresu e-mail tego konta, więc nie można go użyć do logowania.",
     "errorExpired": "Logowanie przez Google trwało zbyt długo. Spróbuj ponownie.",
     "errorFailed": "Logowanie przez Google nie powiodło się. Spróbuj ponownie lub zaloguj się e-mailem.",

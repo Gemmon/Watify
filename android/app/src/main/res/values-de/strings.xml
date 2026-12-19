@@ -61,6 +61,7 @@
     <string name="common_visibility">Sichtbarkeit</string>
     <string name="errors_account_banned">Dieses Konto ist eingeschränkt.</string>
     <string name="errors_email_not_verified">Bestätige zuerst deine E-Mail-Adresse.</string>
+    <string name="errors_google_email_not_authoritative">Google kann nicht bestätigen, dass diese E-Mail-Adresse noch dir gehört. Registriere dich oder melde dich mit E-Mail und Passwort an.</string>
     <string name="errors_generic">Etwas ist schiefgelaufen. Versuch es gleich noch mal.</string>
     <string name="errors_illegal_transition">Diese Aktion ist im aktuellen Trackstatus nicht verfügbar.</string>
     <string name="errors_invalid_token">Dieser Link ist ungültig oder abgelaufen.</string>

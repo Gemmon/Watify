@@ -8,12 +8,17 @@ describe('googleErrorKey', () => {
       'expired',
       'failed',
       'email_not_verified',
+      'email_not_authoritative',
       'banned',
       'unavailable',
       'rate_limited',
     ]
     const keys = codes.map(googleErrorKey)
     expect(new Set(keys).size).toBe(codes.length)
+  })
+
+  it('tells a non-Gmail address to use email and password instead (D-101)', () => {
+    expect(googleErrorKey('email_not_authoritative')).toBe('google.errorEmailNotAuthoritative')
   })
 
   it('reads an unknown code as a plain failure', () => {

@@ -1,5 +1,6 @@
 package app.watify.core.error
 
+import app.watify.R
 import app.watify.ui.testing.testString
 import app.watify.core.ApiFailure
 import org.junit.Assert.assertEquals
@@ -27,6 +28,7 @@ class ProblemTranslatorTest {
             "email-not-verified", "account-banned", "invalid-token", "wrong-password", "password-required",
             "terms-not-accepted", "terms-outdated", "upload-banned", "upload-quota-exceeded", "upload-not-found",
             "upload-url-expired", "upload-too-large", "upload-not-audio", "illegal-transition", "stream-not-ready",
+            "google-email-not-authoritative",
         )
         for (type in types) {
             val id = ProblemTranslator.BY_TYPE[type]
@@ -34,6 +36,12 @@ class ProblemTranslatorTest {
             val message = testString(requireNotNull(id))
             assertEquals(type, message, say(403, body(403, type, detail = "Raw detail")))
         }
+    }
+
+    @Test
+    fun `a Google email Google does not run says to use email and password (D-101)`() {
+        val body = body(403, "google-email-not-authoritative", detail = "Raw detail")
+        assertEquals(testString(R.string.errors_google_email_not_authoritative), say(403, body))
     }
 
     @Test

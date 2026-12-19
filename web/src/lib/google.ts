@@ -6,6 +6,8 @@ const ERROR_KEYS = {
   expired: 'google.errorExpired',
   failed: 'google.errorFailed',
   email_not_verified: 'google.errorEmailNotVerified',
+  // D-101: Google does not run this mailbox, so it cannot vouch for the address today.
+  email_not_authoritative: 'google.errorEmailNotAuthoritative',
   banned: 'google.errorBanned',
   unavailable: 'google.errorUnavailable',
   rate_limited: 'google.errorRateLimited',
