@@ -188,6 +188,9 @@ class FakeAccountRepository(initial: SessionState = SessionState.Guest) : Accoun
     var restoreCount = 0
 
     val loginResponses = Responses<ApiResult<User>>()
+    val googleClientIdResponses = Responses<ApiResult<String?>>()
+    val googleLoginCalls = mutableListOf<String>()
+    val googleLoginResponses = Responses<ApiResult<User>>()
     val termsVersionResponses = Responses<ApiResult<String>>()
     val registerResponses = Responses<ApiResult<Unit>>()
     val forgotPasswordResponses = Responses<ApiResult<Unit>>()
@@ -205,6 +208,13 @@ class FakeAccountRepository(initial: SessionState = SessionState.Guest) : Accoun
     override suspend fun login(email: String, password: String): ApiResult<User> {
         loginCalls += email to password
         return loginResponses.next().also { if (it is ApiResult.Success) session.value = SessionState.LoggedIn(it.value) }
+    }
+
+    override suspend fun googleServerClientId(): ApiResult<String?> = googleClientIdResponses.next()
+
+    override suspend fun loginWithGoogle(idToken: String): ApiResult<User> {
+        googleLoginCalls += idToken
+        return googleLoginResponses.next().also { if (it is ApiResult.Success) session.value = SessionState.LoggedIn(it.value) }
     }
 
     override suspend fun currentTermsVersion(): ApiResult<String> {

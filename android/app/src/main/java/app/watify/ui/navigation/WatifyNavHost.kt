@@ -611,9 +611,11 @@ private fun Screens(
             val returnTo = entry.toRoute<LoginRoute>().returnTo
             LoginScreen(
                 viewModel = vm { LoginViewModel(container.accountRepository, translator, returnTo) },
-                onDone = { target ->
+                onDone = { done ->
                     navController.popBackStack<LoginRoute>(inclusive = true)
-                    if (target == ReturnTarget.Upload) navController.navigate(UploadRoute)
+                    val next = { if (done.returnTo == ReturnTarget.Upload) navController.navigate(UploadRoute) }
+                    // A new Google account accepts the terms right after its first sign-in (S16, D-100).
+                    if (done.needsTerms) onRequireTerms(next) else next()
                 },
                 onRegister = { navController.navigate(RegisterRoute) },
                 onForgotPassword = { navController.navigate(ForgotPasswordRoute) },

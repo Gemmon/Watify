@@ -149,6 +149,55 @@ class DefaultAccountRepositoryTest {
     }
 
     @Test
+    fun `the Google client id is given only while Google sign-in is on`() = net {
+        val repository = repository(FakeSessionStore())
+        server.answer = { Fixtures.json(200, """{"enabled":true,"server_client_id":"web.apps.googleusercontent.com"}""") }
+        assertEquals(ApiResult.Success("web.apps.googleusercontent.com"), repository.googleServerClientId())
+        server.answer = { Fixtures.json(200, """{"enabled":false,"server_client_id":"web.apps.googleusercontent.com"}""") }
+        assertEquals(ApiResult.Success(null), repository.googleServerClientId())
+        server.answer = { Fixtures.json(200, """{"enabled":false,"server_client_id":null}""") }
+        assertEquals(ApiResult.Success(null), repository.googleServerClientId())
+    }
+
+    @Test
+    fun `Google sign-in posts the ID token as Android, stores the pair and reads the user`() = net {
+        val store = FakeSessionStore()
+        val repository = repository(store)
+        repository.restore()
+        server.answer = { request ->
+            when (request.route) {
+                "POST /auth/google/token" -> Fixtures.json(
+                    200,
+                    """{"access_token":"a1","expires_in":900,"new_account":true,"refresh_token":"r1","token_type":"bearer"}""",
+                )
+                "GET /me" -> Fixtures.json(200, me(termsAccepted = false))
+                else -> Fixtures.empty(404)
+            }
+        }
+        val result = repository.loginWithGoogle("google-id-token")
+        val expected = USER.copy(termsAccepted = false)
+        assertEquals(ApiResult.Success(expected), result)
+        assertEquals(expected, repository.awaitUser())
+        assertEquals(StoredSession(Tokens("a1", "r1"), expected), store.persisted)
+        val sent = server.calls("POST", "/auth/google/token").single()
+        assertEquals("google-id-token", sent.json().str("id_token"))
+        assertEquals("android", sent.headers["X-Client"])
+    }
+
+    @Test
+    fun `a refused Google token leaves no session`() = net {
+        val problem = """{"type":"https://watify.app/problems/google-token-invalid","title":"Google token invalid","status":401}"""
+        server.answer = { Fixtures.json(401, problem) }
+        val store = FakeSessionStore()
+        val repository = repository(store)
+        repository.restore()
+        val result = repository.loginWithGoogle("bad")
+        assertTrue(result is ApiResult.Failure && (result.failure as ApiFailure.Http).status == 401)
+        assertNull(store.persisted)
+        repository.awaitGuest()
+    }
+
+    @Test
     fun `logout sends the refresh token and clears the session`() = net {
         val (repository, store) = signedIn()
         server.answer = { Fixtures.empty(204) }

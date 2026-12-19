@@ -129,7 +129,9 @@
     <string name="track_counts_summary">%1$s · %2$s</string>
     <string name="track_counts_description">%1$s, %2$s</string>
     <string name="likes_you_have_not_liked_any">You have not liked any tracks yet.</string>
+    <string name="login_continue_with_google">Continue with Google</string>
     <string name="login_forgot_password">Forgot password?</string>
+    <string name="login_google_failed">Google sign-in did not work. Try again, or log in with your email and password.</string>
     <string name="login_signup_prompt">No account yet? Create one</string>
     <string name="login_submitting">Logging in…</string>
     <string name="login_title">Log in</string>
