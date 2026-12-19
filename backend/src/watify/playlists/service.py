@@ -6,12 +6,15 @@ interleave, and keeps `playlist_tracks.position` contiguous from 0 inside that t
 the primary key is deferred, so a shift can pass through duplicates.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from watify.api.problems import ProblemError
@@ -21,6 +24,8 @@ from watify.visibility import playlist_visible, track_visible, visibility_params
 
 MAX_TRACKS: Final = 500
 MAX_TITLE: Final = 100
+# The sheets a playlist's cover is drawn with, one track each (D-097).
+COVER_TRACKS: Final = 3
 
 _COLUMNS: Final = (
     "p.id, p.owner_id, p.title, p.visibility, p.removed_at, p.created_at, p.updated_at, "
@@ -45,6 +50,16 @@ class Entry:
     position: int
     added_at: datetime
     track: tracks.Track
+
+
+@dataclass(frozen=True)
+class CoverTrack:
+    """A track on a playlist's cover; the keys are None when it has no picture."""
+
+    track_id: UUID
+    key_512: str | None
+    key_256: str | None
+    version: str | None
 
 
 def _playlist(row: Any) -> Playlist:
@@ -204,6 +219,55 @@ async def list_entries(
         Entry(position=row.position, added_at=row.added_at, track=tracks.track_from_row(row))
         for row in rows
     ]
+
+
+async def cover_tracks(
+    session: AsyncSession, playlist_ids: Sequence[UUID], viewer_id: UUID | None
+) -> dict[UUID, list[CoverTrack]]:
+    """The first tracks of each playlist that the viewer may see, for its cover, in one query.
+
+    The caller has checked that the viewer may open the playlists. An empty one has no key.
+    """
+    if not playlist_ids:
+        return {}
+    rows = (
+        await session.execute(
+            # Only constants and a validated alias are interpolated; user values are bound.
+            # nosemgrep: avoid-sqlalchemy-text
+            text(
+                f"""
+                SELECT ids.id AS playlist_id, first.track_id, large.storage_key AS key_512,
+                  small.storage_key AS key_256, large.sha256
+                FROM unnest(:ids) AS ids(id)
+                CROSS JOIN LATERAL (
+                  SELECT pt.position, t.id AS track_id
+                  FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id
+                  WHERE pt.playlist_id = ids.id AND {track_visible("t")}
+                  ORDER BY pt.position LIMIT {COVER_TRACKS}
+                ) first
+                LEFT JOIN track_files large ON large.track_id = first.track_id
+                  AND large.kind = 'cover' AND large.variant = '512'
+                  AND large.storage_key IS NOT NULL AND large.object_deleted_at IS NULL
+                LEFT JOIN track_files small ON small.track_id = first.track_id
+                  AND small.kind = 'cover' AND small.variant = '256'
+                  AND small.storage_key IS NOT NULL AND small.object_deleted_at IS NULL
+                ORDER BY ids.id, first.position
+                """
+            ).bindparams(bindparam("ids", type_=ARRAY(PG_UUID(as_uuid=True)))),
+            {"ids": list(playlist_ids), **visibility_params(viewer_id)},
+        )
+    ).all()
+    covers: dict[UUID, list[CoverTrack]] = {}
+    for row in rows:
+        covers.setdefault(row.playlist_id, []).append(
+            CoverTrack(
+                track_id=row.track_id,
+                key_512=row.key_512,
+                key_256=row.key_256,
+                version=(row.sha256 or row.key_512)[:16] if row.key_512 else None,
+            )
+        )
+    return covers
 
 
 async def _count(session: AsyncSession, playlist_id: UUID) -> int:

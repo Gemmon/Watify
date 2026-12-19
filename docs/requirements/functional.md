@@ -144,7 +144,7 @@ The inputs do not assign MoSCoW priorities, so this file derives them with one r
 |---|---|---|---|---|
 | FR-066 | Users create, rename and delete playlists that are public or private. | Must | API tests create a private playlist, rename it and delete it, and another user cannot read it while it is private. | plan.md § 7, #19 |
 | FR-067 | Users add, remove and reorder playlist tracks, keeping positions contiguous. | Must | After add, remove and `POST /playlists/{id}/reorder` calls, the playlist's positions form a gap-free sequence without duplicates. | plan.md § 7, #19 |
-| FR-068 | A playlist's cover is built from the covers of its first tracks. | Could | A playlist with tracks returns a cover derived from the covers of its first tracks. | plan.md § 7 |
+| FR-068 | A playlist's cover is built from the covers of its first tracks. | Could | An API test reads a playlist's `covers`: its first three tracks in order, without those hidden from the caller; a web test draws them on the three sheets and an Android test reads them. | plan.md § 7, D-097, #170 |
 | FR-069 | Blocked users do not see each other's playlists. | Must | When A blocks B, B cannot read A's public playlists and A's playlist lists omit B's playlists. | plan.md § 7, #19 |
 | FR-119 | Owners make a playlist unlisted, reorder its tracks by dragging or with move controls, and share its link, which opens the playlist on the web or in the Android app. | Should | An API test opens an unlisted playlist by id as another user and does not find it in their playlist list; web and Android tests move a track and build the shared link; an Android test maps the link to the playlist screen. | #115, D-087 |
 

@@ -398,3 +398,77 @@ def test_an_unlisted_playlist_opens_by_link_and_is_listed_nowhere(
         ).status_code
         == 422
     )
+
+
+def give_cover(db: Engine, track: UUID) -> None:
+    for variant in ("512", "256"):
+        set_row(
+            db,
+            "INSERT INTO track_files (track_id, kind, variant, storage_key) "
+            "VALUES (:id, 'cover', :variant, :key)",
+            id=track,
+            variant=variant,
+            key=f"covers/{track}/{variant}.webp",
+        )
+
+
+def test_the_cover_is_the_first_three_tracks_the_caller_may_see(
+    app: FastAPI, client: TestClient, db: Engine
+) -> None:
+    owner, artist, listener = create_user(db), create_user(db), create_user(db)
+    headers = bearer(app, owner)
+    created = make(client, headers)
+    playlist = created["id"]
+    assert created["covers"] == []
+    empty = make(client, headers)["id"]
+    # The first is the owner's private track: on the cover for them, for nobody else.
+    private = make_track(db, owner, visibility="private")
+    shared = [make_track(db, artist) for _ in range(3)]
+    for track in (private, shared[0], shared[1]):
+        give_cover(db, track)
+    for track in (private, *shared):
+        assert add(client, headers, playlist, track).status_code == 201
+
+    def on_cover(url: str, viewer: dict[str, str] | None) -> list[str]:
+        body = client.get(url, headers=viewer).json()
+        items = body.get("items", [body])
+        found = next(item for item in items if item["id"] == playlist)
+        return [cover["track_id"] for cover in found["covers"]]
+
+    for_owner = [str(track) for track in (private, *shared[:2])]
+    for_others = [str(track) for track in shared]
+    assert on_cover(f"/playlists/{playlist}", headers) == for_owner
+    assert on_cover("/me/playlists", headers) == for_owner
+    for viewer in (bearer(app, listener), None):
+        assert on_cover(f"/playlists/{playlist}", viewer) == for_others
+        assert on_cover(f"/users/{owner}/playlists", viewer) == for_others
+        assert str(private) not in client.get(f"/playlists/{playlist}", headers=viewer).text
+
+    covers = client.get(f"/playlists/{playlist}").json()["covers"]
+    assert f"covers/{shared[0]}/512.webp" in covers[0]["cover_512_url"]
+    assert f"covers/{shared[0]}/256.webp" in covers[0]["cover_256_url"]
+    assert covers[0]["cover_version"]
+    # A track without a picture keeps its place, so the client draws its generated art.
+    assert covers[2] == {
+        "track_id": str(shared[2]),
+        "cover_512_url": None,
+        "cover_256_url": None,
+        "cover_version": None,
+    }
+    assert client.get(f"/playlists/{empty}").json()["covers"] == []
+
+    # The cover follows the order, also in the answer to a rename.
+    moved = client.post(
+        f"/playlists/{playlist}/reorder", json={"from": 3, "to": 0}, headers=headers
+    )
+    assert moved.status_code == 204
+    renamed = client.patch(f"/playlists/{playlist}", json={"title": "Day"}, headers=headers)
+    assert [cover["track_id"] for cover in renamed.json()["covers"]] == [
+        str(shared[2]),
+        str(private),
+        str(shared[0]),
+    ]
+
+    # Someone who blocked the artist sees none of the artist's tracks on it.
+    block(db, listener, artist)
+    assert on_cover(f"/playlists/{playlist}", bearer(app, listener)) == []

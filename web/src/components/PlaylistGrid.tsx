@@ -50,7 +50,10 @@ export function PlaylistGrid({
         </Tile>
       )}
       {playlists.map((playlist) => (
-        <Tile key={playlist.id} cover={<PlaylistCover playlistId={playlist.id} />}>
+        <Tile
+          key={playlist.id}
+          cover={<PlaylistCover playlistId={playlist.id} covers={playlist.covers} large />}
+        >
           <Link
             to="/playlists/$playlistId"
             params={{ playlistId: playlist.id }}

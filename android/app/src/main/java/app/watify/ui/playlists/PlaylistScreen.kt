@@ -366,11 +366,11 @@ private fun PlaylistHeader(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (LocalDensity.current.fontScale >= LARGE_FONT) {
-            PlaylistCover(playlist.id, HeaderCoverSize)
+            PlaylistCover(playlist.id, playlist.covers, HeaderCoverSize)
             PlaylistFacts(state, playlist, onOpenProfile)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                PlaylistCover(playlist.id, HeaderCoverSize)
+                PlaylistCover(playlist.id, playlist.covers, HeaderCoverSize)
                 PlaylistFacts(state, playlist, onOpenProfile, Modifier.weight(1f))
             }
         }

@@ -47,6 +47,7 @@ export function SidebarPlaylists({
             >
               <PlaylistCover
                 playlistId={playlist.id}
+                covers={playlist.covers}
                 className="size-7 shrink-0"
                 coverClassName="rounded-sm"
               />

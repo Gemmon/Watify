@@ -77,7 +77,7 @@ internal fun MenuPlaylistsSection(
         is MenuPlaylists.Shown -> {
             playlists.playlists.forEach { playlist ->
                 MenuPlaylistRow(onClick = { onOpen(playlist.id) }) {
-                    PlaylistCover(playlist.id, 28.dp)
+                    PlaylistCover(playlist.id, playlist.covers, 28.dp)
                     Text(
                         playlist.title,
                         style = MaterialTheme.typography.labelLarge,

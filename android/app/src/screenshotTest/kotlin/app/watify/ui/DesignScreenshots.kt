@@ -115,6 +115,7 @@ private val playlists = listOf(
 
 private val translator = object : ErrorTranslator {
     override fun translate(failure: app.watify.core.ApiFailure) = "Something went wrong. Try again in a moment."
+    override fun string(id: Int, vararg arguments: Any) = translate(app.watify.core.ApiFailure.Network)
 }
 
 private val signedIn = SessionState.LoggedIn(User(id = ME, email = "ala@example.com", displayName = "Ala Kowalska"))

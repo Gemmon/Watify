@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.watify.data.playlists.PlaylistCoverTrack
 import app.watify.data.playlists.PlaylistVisibility
 import app.watify.ui.theme.thumbnail
 
@@ -33,25 +34,39 @@ private val SheetShape = RoundedCornerShape(
 
 /**
  * A playlist's cover: the shape of a track's cover with two more sheets behind it, so a playlist is
- * told from a track at a glance (web/src/components/PlaylistCover.tsx, D-065). The API has no picture
- * of a playlist, so it is drawn from the playlist's id: also for an empty one, and whatever covers its
- * tracks have. Decoration, so TalkBack skips it.
+ * told from a track at a glance (web/src/components/PlaylistCover.tsx, D-065). The sheets are the
+ * covers of its first three tracks, the first in front and a strip of the others behind it (D-097);
+ * sheets without a track are drawn from the playlist's id. Decoration, so TalkBack skips it.
  */
 @Composable
-fun PlaylistCover(playlistId: String, size: Dp, modifier: Modifier = Modifier) {
+fun PlaylistCover(playlistId: String, covers: List<PlaylistCoverTrack>, size: Dp, modifier: Modifier = Modifier) {
     val spec = remember(playlistId) { CoverSpec(playlistId) }
+    val front = covers.getOrNull(0)
     Column(modifier.size(size)) {
-        Sheet(spec.band, 0.72f, Modifier.weight(4f).align(Alignment.CenterHorizontally))
+        Sheet(covers.getOrNull(2), spec.band, 0.72f, Modifier.weight(4f).align(Alignment.CenterHorizontally))
         Spacer(Modifier.weight(2f))
-        Sheet(spec.base, 0.86f, Modifier.weight(4f).align(Alignment.CenterHorizontally))
+        Sheet(covers.getOrNull(1), spec.base, 0.86f, Modifier.weight(4f).align(Alignment.CenterHorizontally))
         Spacer(Modifier.weight(2f))
-        Cover(playlistId, Modifier.weight(88f).fillMaxWidth().clip(coverShape(size)))
+        val shape = Modifier.weight(88f).fillMaxWidth().clip(coverShape(size))
+        if (front == null) {
+            Cover(playlistId, shape)
+        } else {
+            val isLarge = size >= 120.dp
+            TrackCover(front.trackId, if (isLarge) front.largeUrl else front.smallUrl, shape, isLarge, front.version)
+        }
     }
 }
 
+/** The strip of a sheet behind the front one: the middle of its track's cover. */
 @Composable
-private fun Sheet(color: Color, width: Float, modifier: Modifier) =
-    Box(modifier.fillMaxWidth(width).background(color, SheetShape))
+private fun Sheet(track: PlaylistCoverTrack?, color: Color, width: Float, modifier: Modifier) {
+    val strip = modifier.fillMaxWidth(width).clip(SheetShape)
+    if (track == null) {
+        Box(strip.background(color))
+    } else {
+        TrackCover(track.trackId, track.smallUrl, strip, version = track.version)
+    }
+}
 
 /** The corners of a cover by its size (docs/design/tokens.md). */
 @Composable
@@ -85,7 +100,13 @@ internal fun PlaylistCoversPreviewContent() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(120.dp, 56.dp, 28.dp).forEach { size ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PREVIEW_COVER_SEEDS.drop(3).take(2).forEach { PlaylistCover(it, size) }
+                    PREVIEW_COVER_SEEDS.drop(3).take(2).forEach { PlaylistCover(it, emptyList(), size) }
+                }
+                // With three tracks, and with one.
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf(3, 1).forEach { count ->
+                        PlaylistCover(PREVIEW_COVER_SEEDS[0], PREVIEW_COVER_SEEDS.take(count).map { PlaylistCoverTrack(it) }, size)
+                    }
                 }
             }
         }
