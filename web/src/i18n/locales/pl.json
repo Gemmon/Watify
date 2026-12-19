@@ -368,6 +368,19 @@
     "notMetYet": " (jeszcze niespełnione)",
     "passwordRules": "Wymagania dotyczące hasła"
   },
+  "google": {
+    "continueWithGoogle": "Kontynuuj z Google",
+    "errorBanned": "Tym kontem nie można się zalogować. Zajrzyj do Regulaminu, by dowiedzieć się, jak skontaktować się z Watify.",
+    "errorCancelled": "Logowanie przez Google zostało anulowane.",
+    "errorEmailNotVerified": "Google nie potwierdza adresu e-mail tego konta, więc nie można go użyć do logowania.",
+    "errorExpired": "Logowanie przez Google trwało zbyt długo. Spróbuj ponownie.",
+    "errorFailed": "Logowanie przez Google nie powiodło się. Spróbuj ponownie lub zaloguj się e-mailem.",
+    "errorRateLimited": "Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie.",
+    "errorUnavailable": "Logowanie przez Google jest teraz niedostępne.",
+    "or": "lub",
+    "termsIntro": "Twoje konto jest gotowe. Aby publikować utwory i komentarze, zaakceptuj",
+    "welcomeTitle": "Witaj w Watify"
+  },
   "hero": {
     "by": "Autor:"
   },

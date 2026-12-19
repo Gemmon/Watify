@@ -368,6 +368,19 @@
     "notMetYet": " (not met yet)",
     "passwordRules": "Password rules"
   },
+  "google": {
+    "continueWithGoogle": "Continue with Google",
+    "errorBanned": "This account cannot sign in. See the Terms of Use for how to contact Watify.",
+    "errorCancelled": "Google sign-in was cancelled.",
+    "errorEmailNotVerified": "Google does not confirm the email address of this account, so it cannot be used to sign in.",
+    "errorExpired": "The Google sign-in took too long. Try again.",
+    "errorFailed": "Google sign-in did not work. Try again, or log in with your email.",
+    "errorRateLimited": "Too many attempts. Wait a moment and try again.",
+    "errorUnavailable": "Sign in with Google is not available right now.",
+    "or": "or",
+    "termsIntro": "Your account is ready. To post tracks and comments, accept the",
+    "welcomeTitle": "Welcome to Watify"
+  },
   "hero": {
     "by": "By"
   },
