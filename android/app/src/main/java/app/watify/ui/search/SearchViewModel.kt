@@ -17,6 +17,8 @@ import app.watify.ui.common.FieldCheck
 import app.watify.ui.common.PagedState
 import app.watify.ui.common.Pager
 import app.watify.ui.common.checkSearchQuery
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +32,9 @@ val BPM_DOMAIN = 40..220
 
 /** The slider finds tracks this far below and above the chosen tempo (D-067). */
 const val BPM_SPREAD = 10
+
+/** Typing searches once it pauses this long (issue #167). */
+const val TYPING_PAUSE_MS = 300L
 
 /** Where the slider rests until a tempo is chosen. */
 const val DEFAULT_TEMPO = 120
@@ -101,8 +106,25 @@ class SearchViewModel(
         }
     }
 
+    private var typing: Job? = null
+
     fun onFormChange(change: (SearchForm) -> SearchForm) =
         _uiState.update { it.copy(form = change(it.form), queryError = null) }
+
+    /**
+     * The phrase changed: it is searched once typing pauses for [TYPING_PAUSE_MS], one request per
+     * pause. It keeps the filters and the order of the last search; changes in the filters panel
+     * still wait for "Search".
+     */
+    fun onQueryChange(text: String) {
+        onFormChange { it.copy(query = text) }
+        typing?.cancel()
+        typing = viewModelScope.launch {
+            delay(TYPING_PAUSE_MS)
+            val state = _uiState.value
+            search((state.submitted ?: SearchForm()).copy(query = state.form.query), typed = true)
+        }
+    }
 
     /** Clears the filters; the slider stays where it rests, as "Any BPM" turns on. */
     fun clearFilters() = onFormChange { SearchForm(query = it.query, sort = it.sort, tempo = it.tempo) }
@@ -111,8 +133,13 @@ class SearchViewModel(
         viewModelScope.launch { tickStore.set(on) }
     }
 
+    /** "Search" or the keyboard's search action: the whole form, at once. */
     fun submit() {
-        val form = _uiState.value.form
+        typing?.cancel()
+        search(_uiState.value.form, typed = false)
+    }
+
+    private fun search(form: SearchForm, typed: Boolean) {
         val query = when (val check = checkSearchQuery(form.query)) {
             is FieldCheck.Invalid -> {
                 _uiState.update { it.copy(queryError = check.message.resolve(translator)) }
@@ -120,13 +147,17 @@ class SearchViewModel(
             }
             is FieldCheck.Ok -> check.value
         }
-        pager.reset()
+        val searched = form.copy(query = query.orEmpty())
+        // A pause that changed nothing searched (a space typed at the end) sends nothing.
+        if (typed && _uiState.value.submitted == searched) return
         if (query == null && form.filterCount == 0) {
+            pager.reset()
             _uiState.update { it.copy(submitted = null, users = emptyList()) }
             return
         }
-        _uiState.update { it.copy(submitted = form.copy(query = query.orEmpty()), users = emptyList()) }
-        pager.start()
+        _uiState.update { it.copy(submitted = searched) }
+        // The results shown stay until the new ones arrive; a request still running is cancelled.
+        pager.restart()
     }
 
     fun refresh() = ifSearched { pager.refresh() }
