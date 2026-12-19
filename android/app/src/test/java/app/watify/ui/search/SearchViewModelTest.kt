@@ -18,6 +18,8 @@ import app.watify.ui.testing.rec
 import app.watify.ui.testing.succeed
 import app.watify.ui.testing.t
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -108,6 +110,96 @@ class SearchViewModelTest {
         old.complete(ApiResult.Success(found("old", users = listOf(FoundUser("u1", "Jan")))))
         assertEquals(listOf("new"), vm.ids)
         assertEquals(listOf(FoundUser("u2", "Bob")), vm.uiState.value.users)
+    }
+
+    private fun TestScope.type(vm: SearchViewModel, text: String) {
+        text.indices.forEach { end ->
+            vm.onQueryChange(text.substring(0, end + 1))
+            advanceTimeBy(TYPING_PAUSE_MS / 3)
+        }
+    }
+
+    private fun TestScope.pause() {
+        advanceTimeBy(TYPING_PAUSE_MS)
+        runCurrent()
+    }
+
+    @Test
+    fun `typing sends one request after the pause, not one per key`() = runTest {
+        tracks.searchResponses.succeed(found("a", users = listOf(FoundUser("u1", "Jan"))))
+        val vm = vm()
+        type(vm, "house")
+        assertEquals("nothing while the keys come", 0, tracks.searchCalls.size)
+        assertEquals("house", vm.uiState.value.form.query)
+        pause()
+        assertEquals("house", tracks.searchCalls.single().query)
+        assertEquals(listOf("a"), vm.ids)
+        assertEquals(listOf(FoundUser("u1", "Jan")), vm.uiState.value.users)
+    }
+
+    @Test
+    fun `a newer query cancels the older request, and the results shown stay meanwhile`() = runTest {
+        tracks.searchResponses.succeed(found("first"))
+        val old = tracks.searchResponses.enqueueGate()
+        val new = tracks.searchResponses.enqueueGate()
+        val vm = vm()
+        type(vm, "ho")
+        pause()
+        assertEquals(listOf("first"), vm.ids)
+        type(vm, "hou")
+        pause()
+        assertEquals("hou", tracks.searchCalls.last().query)
+        assertEquals("the shown results stay while the next load", listOf("first"), vm.ids)
+        assertTrue(vm.uiState.value.results.isLoading)
+        type(vm, "house")
+        pause()
+        assertEquals("house", tracks.searchCalls.last().query)
+        old.complete(ApiResult.Success(found("old")))
+        assertEquals("the older answer is dropped", listOf("first"), vm.ids)
+        new.complete(ApiResult.Success(found("new")))
+        assertEquals(listOf("new"), vm.ids)
+        assertEquals(3, tracks.searchCalls.size)
+    }
+
+    @Test
+    fun `the search action searches at once, and the pause after it sends nothing more`() = runTest {
+        tracks.searchResponses.succeed(found("a"))
+        val vm = vm()
+        vm.onQueryChange("house")
+        vm.submit()
+        assertEquals("house", tracks.searchCalls.single().query)
+        pause()
+        assertEquals(1, tracks.searchCalls.size)
+    }
+
+    @Test
+    fun `typing keeps the filters and order of the last search, and the panel waits for Search`() = runTest {
+        tracks.searchResponses.succeed(found("a"))
+        tracks.searchResponses.succeed(found("b"))
+        val vm = vm()
+        vm.onFormChange { it.copy(genre = "Rock", sort = SearchSort.New) }
+        vm.submit()
+        vm.onFormChange { it.copy(genre = "Jazz") }
+        type(vm, "live")
+        pause()
+        val call = tracks.searchCalls.last()
+        assertEquals("live", call.query)
+        assertEquals(TrackFilters(genre = "Rock"), call.filters)
+        assertEquals(SearchSort.New, call.sort)
+    }
+
+    @Test
+    fun `emptying the phrase shows what an empty search shows`() = runTest {
+        tracks.searchResponses.succeed(found("a"))
+        val vm = vm()
+        type(vm, "ho")
+        pause()
+        assertNotNull(vm.uiState.value.submitted)
+        vm.onQueryChange("")
+        pause()
+        assertNull(vm.uiState.value.submitted)
+        assertEquals(emptyList<String>(), vm.ids)
+        assertEquals(1, tracks.searchCalls.size)
     }
 
     @Test
