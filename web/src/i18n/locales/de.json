@@ -283,6 +283,9 @@
     "taste": "Dein Geschmacksprofil und Empfehlungsverlauf",
     "tracks": "Deine Tracks und zugehörigen Dateien (Audio, Cover, Wellenformen) samt Analyseergebnissen"
   },
+  "dialog": {
+    "closeWindow": "Fenster schließen"
+  },
   "download": {
     "apkSha256": "SHA-256 der APK",
     "certificateSha256": "SHA-256 des Signaturzertifikats",

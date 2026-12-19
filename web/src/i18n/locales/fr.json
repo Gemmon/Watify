@@ -283,6 +283,9 @@
     "taste": "Ton profil de goûts et ton historique de recommandations",
     "tracks": "Tes titres et leurs fichiers (audio, pochettes, formes d’onde), ainsi que les résultats d’analyse"
   },
+  "dialog": {
+    "closeWindow": "Fermer la fenêtre"
+  },
   "download": {
     "apkSha256": "SHA-256 de l’APK",
     "certificateSha256": "SHA-256 du certificat de signature",

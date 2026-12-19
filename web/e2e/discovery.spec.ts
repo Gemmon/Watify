@@ -190,7 +190,7 @@ test('search, filter by BPM, open a track, like it, add it to a playlist, follow
   await dialog.getByLabel('New playlist name').fill(mix)
   await dialog.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(dialog.getByRole('status').filter({ hasText: `Added to ${mix}` })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Close' }).click()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
 
   // Follow the uploader, from the track's menu.
   await page.getByRole('button', { name: 'Track options' }).click()
