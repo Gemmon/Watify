@@ -29,6 +29,22 @@
     "warnOwner": "Advertir al propietario",
     "warnUser": "Advertir al usuario"
   },
+  "addTracks": {
+    "addAgain": "Añadir de nuevo",
+    "addAgainTitle": "Añadir de nuevo: {{value}}",
+    "addTitle": "Añadir: {{value}}",
+    "addTracks": "Añadir pistas",
+    "added": "Añadida: {{value}}",
+    "adding": "Añadiendo…",
+    "done": "Listo",
+    "foundTracks": "Pistas encontradas",
+    "newestTracks": "Pistas más recientes",
+    "nothingFound": "Sin resultados.",
+    "playlistIsFull": "La lista está llena. Admite {{value}} pistas.",
+    "resultsFor": "Resultados para «{{value}}»",
+    "searchForTracks": "Buscar pistas",
+    "titleTagOrCreator": "Título, etiqueta o artista"
+  },
   "adminModeration": {
     "actions": "Acciones",
     "duplicateOf": "Duplicado de",

@@ -2,15 +2,14 @@ import { formatNumber } from '../lib/format'
 import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { listGenres, search as searchApi } from '../api/generated'
+import { listGenres } from '../api/generated'
 import { EmptyState } from '../components/EmptyState'
 import { SearchForm } from '../components/SearchForm'
 import { TrackList } from '../components/TrackList'
 import { Button } from '../components/ui/button'
 import { problemMessage } from '../lib/problem'
 import { parseSearch, type SearchParams } from '../lib/search-params'
-
-const PAGE_SIZE = 20
+import { searchQuery } from '../lib/search-query'
 
 export const Route = createFileRoute('/search')({
   validateSearch: parseSearch,
@@ -42,22 +41,7 @@ function SearchPage() {
 
 function Results({ params }: { params: SearchParams }) {
   const { t } = useTranslation()
-  const results = useInfiniteQuery({
-    queryKey: ['search', params],
-    initialPageParam: null as string | null,
-    queryFn: async ({ pageParam }) =>
-      (
-        await searchApi({
-          query: {
-            ...params,
-            limit: PAGE_SIZE,
-            ...(pageParam ? { cursor: pageParam } : {}),
-          },
-          throwOnError: true,
-        })
-      ).data,
-    getNextPageParam: (page) => page.tracks.next_cursor ?? null,
-  })
+  const results = useInfiniteQuery(searchQuery(params))
 
   if (results.isPending) {
     return (
