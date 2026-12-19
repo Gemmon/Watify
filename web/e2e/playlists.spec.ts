@@ -10,7 +10,7 @@ function logFile(): string {
 }
 
 /**
- * Playlists after D-087: the owner reorders tracks with the move buttons, makes the playlist
+ * Playlists after D-087: the owner adds a track from the playlist, reorders tracks with the move buttons, makes the playlist
  * "Link only" and copies its link; someone else opens it by that link but does not find it
  * on the owner's profile, and cannot open it at all once it is private. One sign-up only:
  * the CI run verifies every account from one address.
@@ -30,25 +30,33 @@ test('reorder a playlist, share it by link, then make it private', async ({
   const owner = await signUpAs(page.request, logFile(), 'playlist-owner', `Owner ${stamp}`)
   const auth = bearer(owner.token)
   const firstId = await publishTrack(page.request, owner.token, first, 330)
-  const secondId = await publishTrack(page.request, owner.token, second, 392)
+  await publishTrack(page.request, owner.token, second, 392)
   const playlist = await json<{ id: string; owner_id: string }>(
     await page.request.post('/api/playlists', { headers: auth, data: { title } }),
   )
-  for (const trackId of [firstId, secondId]) {
-    await json(
-      await page.request.post(`/api/playlists/${playlist.id}/tracks`, {
-        headers: auth,
-        data: { track_id: trackId },
-      }),
-    )
-  }
+  await json(
+    await page.request.post(`/api/playlists/${playlist.id}/tracks`, {
+      headers: auth,
+      data: { track_id: firstId },
+    }),
+  )
 
-  // Reorder: the second track moves up, and the order stays after a reload.
+  // Add the second track from the playlist itself (#165).
   await page.goto(`/playlists/${playlist.id}`)
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
   const rows = page
     .getByRole('main')
     .getByRole('link', { name: new RegExp(`^(First|Second) ${stamp}$`) })
+  await expect(rows).toHaveText([first])
+  await page.getByRole('button', { name: 'Add tracks' }).click()
+  const adding = page.getByRole('dialog', { name: 'Add tracks' })
+  await adding.getByRole('searchbox', { name: 'Search for tracks' }).fill(second)
+  await adding.getByRole('button', { name: `Add: ${second}`, exact: true }).click()
+  await expect(adding.getByRole('button', { name: `Add again: ${second}` })).toBeVisible()
+  await adding.getByRole('button', { name: 'Done' }).click()
+  await expect(adding).toBeHidden()
+
+  // Reorder: the second track moves up, and the order stays after a reload.
   await expect(rows).toHaveText([first, second])
   await page.getByRole('button', { name: `Move ${second} up` }).click()
   await expect(rows).toHaveText([second, first])

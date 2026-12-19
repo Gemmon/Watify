@@ -29,6 +29,22 @@
     "warnOwner": "Warn owner",
     "warnUser": "Warn user"
   },
+  "addTracks": {
+    "addAgain": "Add again",
+    "addAgainTitle": "Add again: {{value}}",
+    "addTitle": "Add: {{value}}",
+    "addTracks": "Add tracks",
+    "added": "Added: {{value}}",
+    "adding": "Adding…",
+    "done": "Done",
+    "foundTracks": "Found tracks",
+    "newestTracks": "The newest tracks",
+    "nothingFound": "Nothing found.",
+    "playlistIsFull": "The playlist is full: it holds {{value}} tracks.",
+    "resultsFor": "Results for “{{value}}”",
+    "searchForTracks": "Search for tracks",
+    "titleTagOrCreator": "Title, tag or creator"
+  },
   "adminModeration": {
     "actions": "Actions",
     "duplicateOf": "Duplicate of",
