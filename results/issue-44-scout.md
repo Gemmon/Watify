@@ -1,4 +1,4 @@
-receipt: sha256 44d3a230d52c2b4a202097bd6385b4620a6d88b2a77a1cd5c8e5d1c378968e17
+receipt: sha256 7e27e0925b47a4f17c3f0354a48422821aefbbbbddd128bffc907f45eb71c446
 
 # Issue #44 (original #41): API contract tests, ready-to-work report
 
@@ -24,7 +24,7 @@ Worker: claude-sonnet-5-5 · medium
 - Operation ids on routes (useful for OpenAPI links): `backend/src/watify/api/routers/uploads.py:93-100,143-152` (`createTrack`, `completeTrackUpload`), `auth.py:249-252` (`login`).
 - In-memory rate limiter: `backend/src/watify/api/__init__.py:90`; limits in `backend/src/watify/accounts/ratelimit.py` (used at `auth.py:212-213,240,261-262,286,333-334,356`); `register_per_ip_per_hour` default 10, `backend/src/watify/settings.py:58`.
 - Cron endpoint guarded by `X-Cron-Secret`, 401 otherwise: `backend/src/watify/api/routers/internal.py:23-52`.
-- Dependency status, all CLOSED on chrapson551/Watify: #12, #17, #43, #48; #44 OPEN.
+- Dependency status, all CLOSED on GitHub: #12, #17, #43, #48; #44 OPEN.
 
 ## Gaps against Done when
 - "A CI job runs Schemathesis against the API container from `backend/openapi.json`": missing. No Schemathesis anywhere in `ci.yml` or `backend/pyproject.toml` (dev group, `pyproject.toml:30-36`). Also the schema must be the committed file, not `/openapi.json` served live, to match the wording (both are equal when the drift check passes).
@@ -85,13 +85,13 @@ Worker: claude-sonnet-5-5 · medium
 6. Pin Schemathesis through `uv.lock` (dev dependency) or `uvx` with a fixed version? Recommended: `uvx` pin to avoid a lockfile and Trivy/`images` side effects.
 
 ## Sources
-Files read (all under /home/kchrapowicz/repo/Watify):
+Files read (all under <repo>):
 - `briefs/issue-44-scout.md`, `AGENTS.md` (via the task context)
 - `.github/workflows/ci.yml` (whole)
 - `docs/decisions-log.md` (D-026, D-056, D-057 rows), `docs/adr/0026-test-strategy-docker.md`, `docs/adr/0057-ci-minutes-and-verified-merges.md`, `docs/adr/0040-ci-trigger-and-gate-rules.md`, `docs/adr/0044-security-scanning.md` (head)
 - `docs/plan/issues.md` (lines 52, 785-805), `plan.md` (grep), `docs/testing/strategy.md`, `docs/api/overview.md`, `docs/requirements/non-functional.md` (grep), `docs/operations/ci-minutes.md`, `docs/operations/ci-cd.md`
 - `backend/pyproject.toml`, `backend/Dockerfile.api`, `compose.yaml`, `backend/src/watify/export_openapi.py`, `backend/src/watify/api/__init__.py`, `backend/src/watify/api/routers/{auth,uploads,tracks,internal,admin,health}.py` (route and response declarations), `backend/src/watify/settings.py` (grep), `backend/src/watify/seed.py` (grep), `backend/openapi.json` (grep), `web/e2e/helpers.ts` (grep)
-- GitHub issues via `gh issue view` (read-only): #12, #17, #43, #44, #48 on chrapson551/Watify.
+- GitHub issues via `gh issue view` (read-only): #12, #17, #43, #44, #48 on GitHub.
 
 Web pages (seen 2026-12-11):
 - https://schemathesis.readthedocs.io/en/stable/guides/cicd/ · action `schemathesis/action@v3`, inputs `schema`, `authorization`, `args`, `wait-for-schema`, `uvx schemathesis run`, header config; did not confirm `--checks not_a_server_error` or links/stateful flags (unconfirmed; check the CLI reference) and did not confirm Python 3.14 support.

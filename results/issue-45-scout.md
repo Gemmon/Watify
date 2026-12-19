@@ -1,4 +1,4 @@
-receipt: sha256 3a66d01e84fe44d90cc1bd144a2a7b553ce1fdafe78de29e97b2fbd4f4afda1c
+receipt: sha256 49389eb62a15a13a9b5a4cfcdd4554c571ec9bf60aca9d8095f138b2e6df2979
 # Scout report: issue #45 (original #42) Web E2E suite in CI
 
 ## Summary

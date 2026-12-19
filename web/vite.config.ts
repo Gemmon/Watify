@@ -1,7 +1,8 @@
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import { createLogger } from 'vite'
+import { fileURLToPath } from 'node:url'
+import { createLogger, searchForWorkspaceRoot } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 // The API origin the dev server and `vite preview` forward /api to. Set API_ORIGIN in
@@ -31,7 +32,17 @@ export default defineConfig({
   customLogger: logger,
   // The router plugin must come first: it writes src/routeTree.gen.ts from src/routes.
   plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss()],
-  server: { proxy: apiProxy },
+  server: {
+    proxy: apiProxy,
+    // The licences page bundles the notices from docs/ (D-103), outside the web folder. Vite's
+    // dev server (and Vitest) refuse such files unless listed; the build does not check.
+    fs: {
+      allow: [
+        searchForWorkspaceRoot(process.cwd()),
+        fileURLToPath(new URL('../docs/third-party-licenses.md', import.meta.url)),
+      ],
+    },
+  },
   preview: { proxy: apiProxy },
   test: {
     environment: 'jsdom',

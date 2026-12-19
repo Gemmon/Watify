@@ -1,7 +1,7 @@
 Brief: project documentation and requirements · for docs-writer
 
 Job
-Context: Watify (repo folder C:\Users\k.chrapowicz\Repozytoria\watify) is a planned app for sharing and listening to music: accounts (email + password, Google), uploading tracks, streaming playback, automatic genre/style/BPM/key analysis, browse by genre and BPM, search, recommendations ("More like this", "For you", "Because you listened to X"), likes, playlists, follows with a feed, comments, reporting, blocking, moderation, account deletion and data export. Stack: Python 3.14 + FastAPI API and worker, PostgreSQL + pgvector (Neon Free first), Cloudflare R2 storage, React + Vite SPA on Cloudflare Pages, native Android (Kotlin, Compose, Media3), GitHub Actions, Fly.io Free plan, later one VPS. Non-commercial MVP for under 1,000 users. No application code exists yet. Today is 2026-11-22.
+Context: Watify (repo folder <repo>) is a planned app for sharing and listening to music: accounts (email + password, Google), uploading tracks, streaming playback, automatic genre/style/BPM/key analysis, browse by genre and BPM, search, recommendations ("More like this", "For you", "Because you listened to X"), likes, playlists, follows with a feed, comments, reporting, blocking, moderation, account deletion and data export. Stack: Python 3.14 + FastAPI API and worker, PostgreSQL + pgvector (Neon Free first), Cloudflare R2 storage, React + Vite SPA on Cloudflare Pages, native Android (Kotlin, Compose, Media3), GitHub Actions, Fly.io Free plan, later one VPS. Non-commercial MVP for under 1,000 users. No application code exists yet. Today is 2026-11-22.
 
 Write the project's documentation and requirements from these inputs, all inside the repo folder:
 - `plan.md` (the plan, sections § 1 to § 15),
@@ -49,12 +49,12 @@ Skill: watify-docs, version 1
 7. Stay within the listed files: create or change no other file.
 
 Access
-- Read the input files listed in the Job block, inside C:\Users\k.chrapowicz\Repozytoria\watify, with your Read, Glob and Grep tools.
-- Read and hash the file C:\Users\k.chrapowicz\Repozytoria\watify\briefs\docs-writer.md (this brief) with PowerShell `Get-FileHash -Algorithm SHA256 <path>` or Git Bash `sha256sum <path>`.
-- Write the 13 files under C:\Users\k.chrapowicz\Repozytoria\watify\docs\ named in the Job block, and the result file below, with your file tools. No web access is needed; no accounts, no keys.
+- Read the input files listed in the Job block, inside <repo>, with your Read, Glob and Grep tools.
+- Read and hash the file <repo>\briefs\docs-writer.md (this brief) with PowerShell `Get-FileHash -Algorithm SHA256 <path>` or Git Bash `sha256sum <path>`.
+- Write the 13 files under <repo>\docs\ named in the Job block, and the result file below, with your file tools. No web access is needed; no accounts, no keys.
 
 Way home
-Where: C:\Users\k.chrapowicz\Repozytoria\watify\results\docs-writer.md
+Where: <repo>\results\docs-writer.md
 Shape: the Markdown result file described in the Job block. Your final reply is four lines: the result path, the receipt line, the FR count and the NFR count.
-Receipt: line 1 of the result file, exactly `receipt: sha256 <64 lower-case hex>`, the SHA-256 of the file C:\Users\k.chrapowicz\Repozytoria\watify\briefs\docs-writer.md.
+Receipt: line 1 of the result file, exactly `receipt: sha256 <64 lower-case hex>`, the SHA-256 of the file <repo>\briefs\docs-writer.md.
 Check at: main recomputes the SHA-256 of briefs/docs-writer.md in the repo folder and compares the whole hash.

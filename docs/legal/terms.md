@@ -1,18 +1,16 @@
 # Watify terms of use
 
-> **DRAFT. Not legal advice. Pending owner approval (#28).** Text in [square brackets] is a placeholder the owner fills in or confirms. Nothing here is in force until #28 is closed.
-
-Version: `2026-12-04-draft`
+Version: `2026-12-19`
 
 ## 1. Who we are and what Watify is
 
-Watify is a free, non-commercial service for sharing and listening to music. It is run by [OPERATOR NAME], [OPERATOR ADDRESS, EU MEMBER STATE] ("we"). It is in closed beta and is built for a small community (fewer than 1,000 people). You can reach us at [CONTACT EMAIL].
+Watify is a free, non-commercial service for sharing and listening to music. It is run by the Watify team (Zespół Watify), Warsaw, Poland ("we"). It is in closed beta and is built for a small community (fewer than 1,000 people). You can reach us at notificationmail23@gmail.com.
 
 Watify earns no money: there are no ads, no payments and no sale of data. We may change or stop the service at any time.
 
 ## 2. Your account
 
-- You must be at least [MINIMUM AGE, for example 16] years old to create an account.
+- You must be at least 16 years old to create an account.
 - Give a real email address you control. Keep your password secret. You are responsible for what happens under your account.
 - One person, one account. Do not take over someone else's account or pretend to be another person.
 - You accept these terms when you register, and again whenever we publish a new version. Until you accept the current version you can listen but not post (upload tracks, comment or similar).
@@ -25,7 +23,7 @@ When you upload a track, a cover or any other content, you promise ("warrant") t
 2. it does not infringe anyone's copyright, trademark, privacy or other rights;
 3. everything you tell us about it (title, artist, tags) is true as far as you know.
 
-You keep ownership of your content. You give us a worldwide, non-exclusive, royalty-free licence, for as long as the content is on Watify, to store it, convert it (for example to a streaming format), analyse it (genre, tempo, similarity), show it and play it to other users, and recommend it. The licence ends when you delete the content or your account, apart from short-lived backups (see the privacy policy).
+You keep ownership of your content. You give us a worldwide, non-exclusive, royalty-free licence, for as long as the content is on Watify, to store it, convert it (for example to a streaming format), analyse it (genre, tempo, similarity), show it and play it to other users, and recommend it. The licence ends when you delete the content or your account, apart from our database provider's short restore history (see the privacy policy).
 
 You are responsible for your content. We do not check every upload beforehand.
 
@@ -45,7 +43,7 @@ Do not post content, or behave in a way, that:
 - Anyone can report a track, comment, playlist or profile. You can block a user, which hides each other's content.
 - Moderators can remove content, clear a profile's bio or avatar, warn, suspend or ban accounts. We log every moderation action. We try to say why, unless the law or safety says otherwise.
 - Copyright complaints follow the copyright and takedown policy, including the repeat-infringer rule: three upheld copyright strikes mean you can no longer upload.
-- If you think a decision was wrong, write to [CONTACT EMAIL]; a person will look at it.
+- If you think a decision was wrong, write to notificationmail23@gmail.com; a person will look at it.
 
 ## 6. Ending your account
 
@@ -66,4 +64,4 @@ We may publish a new version of these terms. We will tell you in the app, and yo
 
 ## 10. Law and contact
 
-These terms are governed by the law of [GOVERNING LAW, for example the law of the operator's EU member state], without taking away the protection you have under the mandatory law of the country where you live. Disputes go to the courts of [COURT LOCATION] where the law allows. Contact: [CONTACT EMAIL].
+These terms are governed by Polish law, without taking away the protection you have under the mandatory law of the country where you live. Disputes go to the courts of Warsaw where the law allows. Contact: notificationmail23@gmail.com.

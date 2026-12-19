@@ -17,6 +17,7 @@ const titles: Record<string, string> = {
   '/login': 'common.logIn',
   '/playlists/$playlistId': 'trackActions.playlist',
   '/register': 'register.createAnAccount',
+  '/legal/licenses': 'footer.licenses',
   '/reset-password': 'resetPassword.chooseANewPassword',
   '/search': 'common.search',
   '/settings': 'common.settings',

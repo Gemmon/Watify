@@ -179,6 +179,12 @@ class UpdateDownloadTest {
     }
 
     @Test
+    fun `the source and licenses links are the repository and the web licenses page`() {
+        assertEquals("https://github.com/Gemmon/Watify", SOURCE_CODE_URL)
+        assertEquals("https://watify.pages.dev/legal/licenses", licensesUrl("https://watify.pages.dev/"))
+    }
+
+    @Test
     fun `a browser opens it`() {
         val opened = mutableListOf<String>()
         assertTrue(openInBrowser({ opened += it }, "https://x/y"))

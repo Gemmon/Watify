@@ -147,18 +147,18 @@ To show `/download` without a real release (D-096), `uv run python -m watify.app
 
 Google sign-in (D-010, D-100) is off while `GOOGLE_WEB_CLIENT_ID` and `GOOGLE_WEB_CLIENT_SECRET` are unset: `GET /auth/google` answers `enabled: false` and the clients hide the button. To try it locally, ask the owner for the web client's id and secret (Google Cloud project `watify`, client `watify-web`) and put them in `.env.local` with `GOOGLE_ANDROID_CLIENT_ID`; never in a file git tracks. The web client already allows `http://localhost:5173/api/auth/google/callback`, so keep `PUBLIC_WEB_URL` at its default and open the web through the Vite dev server.
 
-The consent screen is in **Testing** until the closed beta (D-100): only Google accounts the owner listed as test users can sign in. Anyone else gets Google's "access blocked" page.
+The consent screen is **In production** (D-104, amends D-100): any Gmail or Workspace account can sign in (D-101). Only your own debug build needs a step from the owner, below.
 
 ### A debug build on your own machine
 
 Google matches an Android app by its package and the SHA-1 of the key that signed it, so every developer's debug keystore needs its own Android OAuth client (D-100). The app needs no change: it asks the API for the web client id.
 
 1. Print your debug key's SHA-1: in `android/`, `./gradlew :app:signingReport` (variant `debug`, line `SHA1`). It reads `~/.android/debug.keystore`, the one Android Studio made for you; never share or commit that file.
-2. Send the SHA-1 (it is not a secret) and the Google account you test with to the owner.
-3. The owner, in Google Cloud project `watify`, Google Auth Platform: Clients, Create client, type Android, name `watify-android-debug-<name>`, package `app.watify`, your SHA-1; then Audience, Test users, add your Google account.
+2. Send the SHA-1 (it is not a secret) to the owner.
+3. The owner, in Google Cloud project `watify`, Google Auth Platform: Clients, Create client, type Android, name `watify-android-debug-<name>`, package `app.watify`, your SHA-1.
 4. Install a debug build and choose "Continue with Google". A Credential Manager error about the developer console usually means the SHA-1 or the package does not match a client yet (new clients can take a few minutes).
 
-The release build is signed with Watify's release key (D-096), which has its own client, so released apps work for every test user.
+The release build is signed with Watify's release key (D-096), which has its own client, so released apps work for everyone.
 
 ## Database tests
 

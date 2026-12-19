@@ -63,3 +63,13 @@ uvx pre-commit run --all-files    # check the whole tree
 ```
 
 The ktlint hook needs a JDK on `PATH`. Never commit `.env`, tokens or keys; `.env.example` holds placeholders only.
+
+## License
+
+The whole repository is licensed under the [GNU Affero General Public License, version 3 or later](LICENSE) (AGPL-3.0-or-later). Watify stays non-commercial (D-103).
+
+It uses these third-party components; details and links are in [docs/third-party-licenses.md](docs/third-party-licenses.md), which the web and Android apps also show:
+
+- Essentia (AGPL-3.0), by MTG-UPF, for audio analysis.
+- The Essentia Discogs-EffNet, Genre Discogs400 and TempoCNN model weights (CC BY-NC-SA 4.0): non-commercial use only, which is why Watify cannot earn money without a new decision.
+- FFmpeg from Debian (GPL-2.0-or-later), run as a separate program.

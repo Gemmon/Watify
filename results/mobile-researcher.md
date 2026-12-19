@@ -1,4 +1,4 @@
-receipt: sha256 c2107c0c88dcf676caec943d16b3bfa855391197cf7d5440db0dd944d9c5d4eb
+receipt: sha256 49632a4f83c1380f9d017c9b05d049af0134f56ea41d064bbf5c0b565cc35bd3
 
 # Watify mobile app options (researched 2026-11-22)
 

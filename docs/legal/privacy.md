@@ -1,12 +1,10 @@
 # Watify privacy policy
 
-> **DRAFT. Not legal advice. Pending owner approval (#28).** Text in [square brackets] is a placeholder the owner fills in or confirms. Nothing here is in force until #28 is closed.
-
-Version: `2026-12-04-draft`
+Version: `2026-12-19`
 
 ## 1. Who is responsible
 
-[OPERATOR NAME], [OPERATOR ADDRESS, EU MEMBER STATE] ("we") is the controller of your personal data for Watify, a free, non-commercial music sharing service in closed beta. Contact for privacy questions, access, deletion and complaints: [CONTACT EMAIL].
+The Watify team (Zespół Watify), Warsaw, Poland ("we") is the controller of your personal data for Watify, a free, non-commercial music sharing service in closed beta. Contact for privacy questions, access, deletion and complaints: notificationmail23@gmail.com.
 
 ## 2. What we collect, why, and on what basis
 
@@ -27,7 +25,7 @@ We do not run ads, we do not sell personal data and we do not use tracking or an
 
 ## 3. Who else handles your data (processors and recipients)
 
-We use these providers to run Watify. Each acts on our instructions, and some may process data outside the EU under the safeguards they offer (such as standard contractual clauses). [OWNER TO CONFIRM each provider's data-processing terms and region before approval.]
+We use these providers to run Watify. Each acts on our instructions, and some may process data outside the EU under the safeguards they offer (such as standard contractual clauses). Each provider processes data under its standard data-processing terms.
 
 | Provider | What it does for us | Data involved |
 |---|---|---|
@@ -35,9 +33,8 @@ We use these providers to run Watify. Each acts on our instructions, and some ma
 | Neon | Hosts the database | All account and service data |
 | Fly.io | Runs the API and background workers | All data the service processes, logs |
 | Sentry | Collects error reports | Technical error data; we configure it to leave out personal data where we can |
-| [EMAIL PROVIDER] | Sends verification and password-reset emails | Your email address and the message |
+| Google (Gmail) | Sends verification and password-reset emails from watify.dev@gmail.com | Your email address and the message |
 | Google | Sign-in with Google, if you choose it | Google account id and email |
-| GitHub | Runs our automated tests and stores nightly database backups | Database backups [OWNER TO CONFIRM they are encrypted] |
 
 Other users see your display name, avatar, bio, public tracks, playlists, likes and comments. We give data to authorities only when the law requires it.
 
@@ -45,11 +42,11 @@ Other users see your display name, avatar, bio, public tracks, playlists, likes 
 
 - Account, profile and content: until you delete them or your account.
 - Email verification and reset tokens: 24 hours at most; refresh (sign-in) tokens: 30 days.
-- Unfinished uploads and drafts: 24 hours. Original uploaded files: [7] days after upload; the streaming copy stays while the track exists.
-- Listening events: [180] days, then rolled up into daily counts and the detailed rows deleted.
-- Database backups: 14 days. Data you delete can remain in backups until they expire, so it is gone from all backups 14 days after deletion.
-- Server logs: [LOG RETENTION, to be set by the owner].
-- Moderation records and strikes: as long as needed to enforce the repeat-infringer rule [OWNER TO CONFIRM period].
+- Unfinished uploads: 24 hours. Original uploaded files: usually deleted within a day of upload, once the track has been analysed; if the analysis fails, after 7 days at most; the streaming copy stays while the track exists.
+- Listening events: 180 days, then rolled up into daily counts and the detailed rows deleted.
+- Backups: we keep no separate backups of the database. Our database provider (Neon) keeps a short restore history of about 6 hours, so data you delete is gone from it within about 6 hours.
+- Server logs: up to 30 days.
+- Moderation records and strikes: as long as the account exists. After an account is deleted, content of it under an open report stays hidden, without the owner's name, with its reports and moderation records, until a moderator decides and for 90 days at most; the email hash described under "Ban list" in section 5 is kept to enforce a ban or strikes.
 
 ## 5. Deleting your account and exporting your data
 
@@ -59,11 +56,11 @@ Other users see your display name, avatar, bio, public tracks, playlists, likes 
 
 ## 6. Your rights
 
-Under the GDPR you may ask us for access, correction, deletion, restriction, a portable copy of your data, and you may object to processing based on legitimate interest. Most of this you can do in the app. For the rest, or to withdraw a choice, write to [CONTACT EMAIL]; we answer within one month. You may complain to your data protection authority: [SUPERVISORY AUTHORITY OF THE OPERATOR'S MEMBER STATE].
+Under the GDPR you may ask us for access, correction, deletion, restriction, a portable copy of your data, and you may object to processing based on legitimate interest. Most of this you can do in the app. For the rest, or to withdraw a choice, write to notificationmail23@gmail.com; we answer within one month. You may complain to a data protection authority, in particular in the EU country where you live or work. Ours is the President of the Personal Data Protection Office (Prezes Urzędu Ochrony Danych Osobowych, UODO), Poland.
 
 ## 7. Children
 
-Watify is not meant for people under [MINIMUM AGE]. If we learn that such a person has an account, we delete it.
+Watify is not meant for people under 16. If we learn that such a person has an account, we delete it.
 
 ## 8. Security
 
