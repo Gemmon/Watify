@@ -640,8 +640,12 @@
     "tracksShown_other": "Se muestran {{number}} pistas."
   },
   "searchBox": {
+    "bestMatches": "Mejores resultados",
+    "couldNotSearch": "La búsqueda falló. Inténtalo de nuevo en un momento.",
+    "noMatches": "Ninguna pista ni persona coincide.",
     "quickSearch": "Búsqueda rápida",
-    "searchForTracksAndPeople": "Busca pistas y personas"
+    "searchForTracksAndPeople": "Busca pistas y personas",
+    "seeAllResults": "Ver todos los resultados"
   },
   "searchForm": {
     "activeFilters": "Filtros activos",
