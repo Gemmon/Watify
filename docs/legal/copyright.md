@@ -1,8 +1,6 @@
 # Watify copyright and takedown policy
 
-> **DRAFT. Not legal advice. Pending owner approval (#28).** Text in [square brackets] is a placeholder the owner fills in or confirms. Nothing here is in force until #28 is closed.
-
-Version: `2026-12-04-draft`
+Version: `2026-12-19`
 
 Watify is a non-commercial music sharing service. We respect the rights of creators and rights holders, and we expect uploaders to do the same. People upload to Watify, so we act on complaints and remove infringing content quickly.
 
@@ -18,7 +16,7 @@ We do not check uploads automatically against other tracks or known releases. Co
 
 Use the report button on a track, comment, playlist or profile, or send a notice to our designated contact:
 
-**Copyright contact:** [COPYRIGHT CONTACT NAME OR ROLE], [CONTACT EMAIL]
+**Copyright contact:** the Watify moderation team (Zespół moderacji Watify), notificationmail23@gmail.com
 
 A notice should contain:
 
@@ -39,14 +37,14 @@ Notices that are incomplete or clearly unfounded may be returned for more inform
 
 ## 5. Counter-notice
 
-If you uploaded removed content and believe it was removed by mistake or misidentification, or that you have the rights, write to [CONTACT EMAIL] with:
+If you uploaded removed content and believe it was removed by mistake or misidentification, or that you have the rights, write to notificationmail23@gmail.com with:
 
 1. your name and contact details and the link to the removed content;
 2. why you believe the removal was wrong (for example proof that you own the rights, or a licence);
 3. a statement that you believe in good faith that the content was removed by mistake or misidentification;
 4. your signature.
 
-We forward the counter-notice to the complainant. If the complainant does not tell us within [10] working days that they have started legal action, we may restore the content. [OWNER AND LEGAL REVIEW TO CONFIRM this period and wording for the operator's jurisdiction.] A moderator who was not involved in the first decision handles counter-notices where we can.
+We forward the counter-notice to the complainant. If the complainant does not tell us within 10 working days that they have started legal action, we may restore the content. A moderator who was not involved in the first decision handles counter-notices where we can.
 
 ## 6. Repeat infringers
 
@@ -58,4 +56,4 @@ For content that is illegal for another reason, report it with the same button o
 
 ## 8. Contact
 
-[COPYRIGHT CONTACT NAME OR ROLE], [OPERATOR NAME], [OPERATOR ADDRESS, EU MEMBER STATE], [CONTACT EMAIL].
+The Watify moderation team (Zespół moderacji Watify), the Watify team (Zespół Watify), Warsaw, Poland, notificationmail23@gmail.com.

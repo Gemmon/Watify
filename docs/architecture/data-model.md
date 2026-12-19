@@ -159,7 +159,7 @@ Every published version of the terms of use (D-029). The current version is the 
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
-| version | text | no | Primary key; seeded with `2026-12-03-placeholder` by migration 0002; migration 0004 adds `2026-12-04-draft`, the drafted texts of #27 (D-038) |
+| version | text | no | Primary key; seeded with `2026-12-03-placeholder` by migration 0002; migration 0004 adds `2026-12-04-draft`, the drafted texts of #27 (D-038); migration 0022 adds `2026-12-19`, the owner-approved texts of #28 (D-102) |
 | published_at | timestamptz | no | Default `now()`; a future value schedules the version |
 | created_at | timestamptz | no | Default `now()` |
 

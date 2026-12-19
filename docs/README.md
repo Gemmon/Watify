@@ -30,7 +30,7 @@ Start here. Watify is a non-commercial app for sharing and listening to music (w
 | [Analyzer versions](operations/embedding-dimensions.md) | Backfilling a new analyzer version, switching reads, and the migration pattern for a new embedding dimension (D-059). |
 | [CI minutes](operations/ci-minutes.md) | Measured Actions minutes per run, and the runs that proved the path filters and the gate. |
 | [Spike 001: free-tier assumptions](spikes/001-free-tier.md) | The research assumptions checked before code depends on them: essentia install and cost, Neon, Fly, R2, Procrastinate, Pages cookies, branch protection, Actions minutes (#3, #57). |
-| [Legal drafts](legal/terms.md) | Drafts of the [terms of use](legal/terms.md), [privacy policy](legal/privacy.md) and [copyright and takedown policy](legal/copyright.md), pending owner approval (#28); served by `GET /legal/{doc}` (#27, D-038). |
+| [Legal texts](legal/terms.md) | The [terms of use](legal/terms.md), [privacy policy](legal/privacy.md) and [copyright and takedown policy](legal/copyright.md), approved by the owner (#28, D-102) as terms version `2026-12-19`; served by `GET /legal/{doc}` (#27, D-038). |
 | [VPS migration](operations/vps-migration.md) | When and how to move to one Hetzner VPS (draft; #52 dry-runs it). |
 | [Android app](mobile/android.md) | App architecture, Media3 playback service, WorkManager uploads, auth, generated client, store and safety checklist, testing, release flow. |
 | [Android behaviour contract](mobile/android-contract.md) | What the Android app does against the API, as numbered rules; the source for its code and tests (D-068). |

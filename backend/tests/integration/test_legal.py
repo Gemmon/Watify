@@ -1,4 +1,4 @@
-"""Legal texts and terms re-acceptance against a real database (#27, D-029, D-038)."""
+"""Legal texts and terms re-acceptance against a real database (#27, #28, D-029, D-038)."""
 
 import uuid
 from collections.abc import Iterator
@@ -19,6 +19,7 @@ from watify.api import create_app
 pytestmark = needs_database
 
 DRAFT_VERSION = "2026-12-04-draft"
+APPROVED_VERSION = "2026-12-19"
 PROXY_SECRET = "proxy-secret-for-tests-" + "x" * 20
 
 
@@ -65,8 +66,10 @@ def unpublish(db: Engine, version: str) -> None:
         connection.execute(text("DELETE FROM terms_versions WHERE version = :v"), {"v": version})
 
 
-def test_the_migration_publishes_the_drafts_as_the_current_version(client: TestClient) -> None:
-    assert client.get("/auth/terms").json()["version"] == DRAFT_VERSION
+def test_the_migrations_publish_the_approved_texts_as_the_current_version(
+    client: TestClient,
+) -> None:
+    assert client.get("/auth/terms").json()["version"] == APPROVED_VERSION
 
 
 @pytest.mark.parametrize("doc", list(legal.DOCUMENTS))
@@ -78,10 +81,10 @@ def test_each_legal_document_is_served_for_the_current_version(
     assert response.status_code == 200
     body = response.json()
     assert body["doc"] == doc
-    assert body["version"] == DRAFT_VERSION
+    assert body["version"] == APPROVED_VERSION
     assert body["media_type"] == "text/markdown"
-    assert "DRAFT" in body["content"]
-    assert "#28" in body["content"]
+    assert f"Version: `{APPROVED_VERSION}`" in body["content"]
+    assert "DRAFT" not in body["content"]
 
 
 def test_an_unknown_document_is_a_404_problem(client: TestClient) -> None:
