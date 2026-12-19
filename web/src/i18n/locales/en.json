@@ -283,6 +283,9 @@
     "taste": "Your taste profile and recommendations history",
     "tracks": "Your tracks and their files (audio, covers, waveforms), with their analysis results"
   },
+  "dialog": {
+    "closeWindow": "Close window"
+  },
   "download": {
     "apkSha256": "APK SHA-256",
     "certificateSha256": "Signing certificate SHA-256",

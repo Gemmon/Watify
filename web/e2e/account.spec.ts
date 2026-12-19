@@ -78,7 +78,7 @@ test.describe('report, moderate and block', () => {
     await dialog.getByRole('button', { name: 'Send report' }).click()
     const sent = page.getByRole('dialog', { name: 'Report sent' })
     await expect(sent.getByRole('status')).toContainText('A moderator will look')
-    await sent.getByRole('button', { name: 'Close' }).click()
+    await sent.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(sent).toBeHidden()
 
     await page.goto('/settings')
