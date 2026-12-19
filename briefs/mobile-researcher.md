@@ -1,7 +1,7 @@
 Brief: mobile app options · for mobile-researcher
 
 Job
-Context: Watify (repo folder C:\Users\k.chrapowicz\Repozytoria\watify) is a planned app for sharing and listening to audio, mainly music. Core: user accounts; users upload audio tracks; others stream and listen; the system groups music automatically by genre and BPM (tempo); search; recommendations based on a listener's taste and similar previous listens. Clients: a web site and a mobile app; the backend exposes a REST API described with OpenAPI. The team's languages and size are not decided yet: cover a Python-centric team (backend in Python, so the mobile language is free) and a TypeScript-centric team (wants code sharing with a React web app). Today is 2026-11-22.
+Context: Watify (repo folder <repo>) is a planned app for sharing and listening to audio, mainly music. Core: user accounts; users upload audio tracks; others stream and listen; the system groups music automatically by genre and BPM (tempo); search; recommendations based on a listener's taste and similar previous listens. Clients: a web site and a mobile app; the backend exposes a REST API described with OpenAPI. The team's languages and size are not decided yet: cover a Python-centric team (backend in Python, so the mobile language is free) and a TypeScript-centric team (wants code sharing with a React web app). Today is 2026-11-22.
 
 Research, on the public web, how to build Watify's mobile app in 2026:
 1. Framework comparison: React Native with Expo, Flutter, native (Kotlin + Swift), Kotlin/Compose Multiplatform, and a PWA or Capacitor wrapper. Criteria: background playback, lock-screen and notification media controls, queue, gapless playback, caching and offline downloads, picking an audio file on the device and uploading it (large file, resumable), OAuth sign-in (Google, Apple) with PKCE, push notifications, Android Auto / CarPlay potential, code sharing with a web app, team learning curve.
@@ -35,11 +35,11 @@ Skill: stack-research, version 1
 
 Access
 - The public web, through your own WebSearch and WebFetch tools (load them with ToolSearch if they are deferred). No accounts, no keys.
-- Read and hash the file C:\Users\k.chrapowicz\Repozytoria\watify\briefs\mobile-researcher.md (this brief) with PowerShell `Get-FileHash -Algorithm SHA256 <path>` or Git Bash `sha256sum <path>`.
-- Write the file C:\Users\k.chrapowicz\Repozytoria\watify\results\mobile-researcher.md with your file tool.
+- Read and hash the file <repo>\briefs\mobile-researcher.md (this brief) with PowerShell `Get-FileHash -Algorithm SHA256 <path>` or Git Bash `sha256sum <path>`.
+- Write the file <repo>\results\mobile-researcher.md with your file tool.
 
 Way home
-Where: C:\Users\k.chrapowicz\Repozytoria\watify\results\mobile-researcher.md
+Where: <repo>\results\mobile-researcher.md
 Shape: the Markdown described in the Job block. Your final reply is three lines: the path, the receipt line, and the number of sources.
-Receipt: line 1 of the result, exactly `receipt: sha256 <64 lower-case hex>`, the SHA-256 of the file C:\Users\k.chrapowicz\Repozytoria\watify\briefs\mobile-researcher.md.
+Receipt: line 1 of the result, exactly `receipt: sha256 <64 lower-case hex>`, the SHA-256 of the file <repo>\briefs\mobile-researcher.md.
 Check at: main recomputes the SHA-256 of briefs/mobile-researcher.md in the repo folder and compares the whole hash.

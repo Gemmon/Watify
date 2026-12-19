@@ -1,7 +1,7 @@
 Brief: CI/CD, testing and hosting options · for ops-researcher
 
 Job
-Context: Watify (repo folder C:\Users\k.chrapowicz\Repozytoria\watify, hosted on GitHub as a private or public repository) is a planned app for sharing and listening to audio, mainly music. Core: user accounts; users upload audio tracks; others stream and listen; the system groups music automatically by genre and BPM (tempo); search; recommendations. Expected components: a backend API, Python background workers for audio analysis (ffmpeg plus ML models, a few hundred MB of image), PostgreSQL (with pgvector), a queue/cache (Redis-compatible), S3-compatible object storage for audio, a web frontend, and a mobile app (React Native/Expo or Flutter, undecided). The team wants tests that run in Docker and CI/CD that deploys a hosted site. Team size and hosting budget are not decided: cover budgets of $0 (free tiers), up to about $25/month, and up to about $100/month. Today is 2026-11-22.
+Context: Watify (repo folder <repo>, hosted on GitHub as a private or public repository) is a planned app for sharing and listening to audio, mainly music. Core: user accounts; users upload audio tracks; others stream and listen; the system groups music automatically by genre and BPM (tempo); search; recommendations. Expected components: a backend API, Python background workers for audio analysis (ffmpeg plus ML models, a few hundred MB of image), PostgreSQL (with pgvector), a queue/cache (Redis-compatible), S3-compatible object storage for audio, a web frontend, and a mobile app (React Native/Expo or Flutter, undecided). The team wants tests that run in Docker and CI/CD that deploys a hosted site. Team size and hosting budget are not decided: cover budgets of $0 (free tiers), up to about $25/month, and up to about $100/month. Today is 2026-11-22.
 
 Research, on the public web, and compare the options for each area:
 1. CI: GitHub Actions (free minutes for public and private repos, macOS runner cost), caching Docker layers (buildx, GHA cache), monorepo path filters, required checks and branch protection.
@@ -40,11 +40,11 @@ Skill: stack-research, version 1
 
 Access
 - The public web, through your own WebSearch and WebFetch tools (load them with ToolSearch if they are deferred). No accounts, no keys.
-- Read and hash the file C:\Users\k.chrapowicz\Repozytoria\watify\briefs\ops-researcher.md (this brief) with PowerShell `Get-FileHash -Algorithm SHA256 <path>` or Git Bash `sha256sum <path>`.
-- Write the file C:\Users\k.chrapowicz\Repozytoria\watify\results\ops-researcher.md with your file tool.
+- Read and hash the file <repo>\briefs\ops-researcher.md (this brief) with PowerShell `Get-FileHash -Algorithm SHA256 <path>` or Git Bash `sha256sum <path>`.
+- Write the file <repo>\results\ops-researcher.md with your file tool.
 
 Way home
-Where: C:\Users\k.chrapowicz\Repozytoria\watify\results\ops-researcher.md
+Where: <repo>\results\ops-researcher.md
 Shape: the Markdown described in the Job block. Your final reply is three lines: the path, the receipt line, and the number of sources.
-Receipt: line 1 of the result, exactly `receipt: sha256 <64 lower-case hex>`, the SHA-256 of the file C:\Users\k.chrapowicz\Repozytoria\watify\briefs\ops-researcher.md.
+Receipt: line 1 of the result, exactly `receipt: sha256 <64 lower-case hex>`, the SHA-256 of the file <repo>\briefs\ops-researcher.md.
 Check at: main recomputes the SHA-256 of briefs/ops-researcher.md in the repo folder and compares the whole hash.

@@ -1,4 +1,4 @@
-receipt: sha256 b0e6f27268d492c5986b13c5ab10e957acc3d4df7386309db33055ec81deb4a8
+receipt: sha256 1d676a108dfdc673642642c0b024a873640bf2b451883d72231d494d2021687d
 
 # Ready-to-work report: issue #47 (original #44), Load test with k6
 
@@ -99,14 +99,14 @@ Worker: claude-sonnet-5-5 · high
 - If the thresholds fail on the shared runner, should the worker raise them for the runner and record why, or leave the run red and close with the numbers?
 
 ## Sources
-Repository files read (all under /home/kchrapowicz/repo/Watify):
+Repository files read (all under <repo>):
 - `briefs/issue-47-scout.md`, `AGENTS.md` (via the task context), `plan.md` (§ 13 to 15)
 - `docs/decisions-log.md` (D-026, D-056, D-057), `docs/adr/0026-test-strategy-docker.md`, `docs/plan/issues.md`, `docs/testing/strategy.md`, `docs/operations/ci-minutes.md`, `docs/architecture/search.md`
 - `.github/workflows/ci.yml`, `.github/workflows/cron.yml`
 - `backend/src/watify/accounts/ratelimit.py`, `settings.py`, `seed.py`, `accounts/tokens.py`, `domain/tracks.py`, `tracks/service.py`
 - `backend/src/watify/api/routers/uploads.py`, `tracks.py`, `search.py`, `browse.py`, `recs.py`, `health.py`, `api/pagination.py`
 - `backend/tests/integration/test_search_benchmark.py`, `infra/compose/smoke.py`, `web/e2e/helpers.ts`
-- `gh issue view` (read only) for #47, #16, #28, #29 on chrapson551/Watify.
+- `gh issue view` (read only) for #47, #16, #28, #29 on GitHub.
 
 Web:
 - https://github.com/grafana/setup-k6-action · the action only installs k6, optional `k6-version` input, `@v1` in examples, the test run needs `run-k6-action` or a `k6 run` step · 2026-12-11. The newest release tag was not confirmed: the page shows no releases, so the worker should pin a commit SHA after looking at the repository.

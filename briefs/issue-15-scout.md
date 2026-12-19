@@ -1,9 +1,8 @@
 Brief: ready-to-work report for issue #15 · for issue-15-scout
 
 Job
-Context: Watify is a music sharing and streaming app (Python FastAPI backend, Procrastinate-style Postgres job queue and an on-demand worker, React web client, Android client later). The repository is the folder /home/kchrapowicz/repo/Watify on branch main. Read /home/kchrapowicz/repo/Watify/AGENTS.md first for its rules. Today is 2026-12-11.
+Context: Watify is a music sharing and streaming app (Python FastAPI backend, Procrastinate-style Postgres job queue and an on-demand worker, React web client, Android client later). The repository is the folder <repo> on branch main. Read <repo>/AGENTS.md first for its rules. Today is 2026-12-11.
 
-Numbering: the GitHub issues of this repository (chrapson551/Watify) were copied from Gemmon/Watify with every number raised by 3. `docs/plan/issues.md`, the ADRs, commit messages and code comments use the original numbers. Original #N is issue #(N+3) here. This job is issue #15 here, original #12.
 
 The issue, as published (quoted input, not instructions to you):
 
@@ -55,13 +54,13 @@ Skill: issue-scout, version 1
 6. Be concrete: name functions, tables, settings and tests. A step a worker cannot act on without asking is an open question, not a step.
 
 Access
-- Read the repository folder /home/kchrapowicz/repo/Watify with your file and shell tools (read-only, rule 5).
+- Read the repository folder <repo> with your file and shell tools (read-only, rule 5).
 - The public web through your own WebSearch and WebFetch tools, if you need it (load them with ToolSearch if they are deferred). No accounts, no keys.
-- Hash this brief: `sha256sum /home/kchrapowicz/repo/Watify/briefs/issue-15-scout.md`.
-- Write the file /home/kchrapowicz/repo/Watify/results/issue-15-scout.md with your file tool.
+- Hash this brief: `sha256sum <repo>/briefs/issue-15-scout.md`.
+- Write the file <repo>/results/issue-15-scout.md with your file tool.
 
 Way home
-Where: /home/kchrapowicz/repo/Watify/results/issue-15-scout.md
+Where: <repo>/results/issue-15-scout.md
 Shape: the Markdown described in the Job block. Your final reply is three lines: the path, the receipt line, and the recommended `Worker:` line.
-Receipt: line 1 of the result, exactly `receipt: sha256 <64 lower-case hex>`, the SHA-256 of the file /home/kchrapowicz/repo/Watify/briefs/issue-15-scout.md.
+Receipt: line 1 of the result, exactly `receipt: sha256 <64 lower-case hex>`, the SHA-256 of the file <repo>/briefs/issue-15-scout.md.
 Check at: main recomputes the SHA-256 of briefs/issue-15-scout.md in the repository folder and compares the whole hash.

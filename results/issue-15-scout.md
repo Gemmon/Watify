@@ -1,4 +1,4 @@
-receipt: sha256 8a8116f46cad3f13438f018c5c191b45ca7983f3f6fdfc3658d552e2e85b6d19
+receipt: sha256 5a1df0da9de8aa9f182cb768d87384caee947cbb42b13edcd281266ba184cbfe
 
 # Issue #15 (original #12): duplicate and known-recording detection, ready-to-work report
 
@@ -94,7 +94,7 @@ Worker: claude-opus-5-5 · high
 7. Should a fingerprint or fpcalc failure hold, pass, or fail the track?
 
 ## Sources
-Repository (all opened under /home/kchrapowicz/repo/Watify):
+Repository (all opened under <repo>):
 - briefs/issue-15-scout.md, AGENTS.md (via system context), plan.md (grep), docs/decisions-log.md (grep), docs/adr/0019, 0037, 0051, 0060 (read), docs/plan/issues.md (grep), docs/glossary.md (grep), docs/legal/privacy.md (grep), docs/requirements/non-functional.md (grep)
 - docs/architecture/audio-pipeline.md, docs/architecture/data-model.md (grep)
 - backend/src/watify/tracks/processing.py, transcode.py, analyze.py, jobs.py, service.py (grep); backend/src/watify/domain/tracks.py; backend/src/watify/settings.py; backend/src/watify/analysis/reads.py; backend/src/watify/moderation/actions.py; backend/src/watify/api/routers/admin.py (grep); backend/src/watify/migrations/versions/0001_baseline.py, 0009 (grep)

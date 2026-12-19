@@ -1,7 +1,7 @@
 Brief: audio analysis options · for audio-ml-researcher
 
 Job
-Context: Watify (repo folder C:\Users\k.chrapowicz\Repozytoria\watify) is a planned app for sharing and listening to audio, mainly music. Core: user accounts; users upload audio tracks; others stream and listen; the system groups music automatically by genre and BPM (tempo); search; recommendations based on a listener's taste and similar previous listens. Clients: a web site and a mobile app. The team's languages, size and hosting budget are not decided yet: cover a Python-centric and a TypeScript-centric team, and budgets of $0 (free tiers), up to about $25/month, and up to about $100/month. Today is 2026-11-22.
+Context: Watify (repo folder <repo>) is a planned app for sharing and listening to audio, mainly music. Core: user accounts; users upload audio tracks; others stream and listen; the system groups music automatically by genre and BPM (tempo); search; recommendations based on a listener's taste and similar previous listens. Clients: a web site and a mobile app. The team's languages, size and hosting budget are not decided yet: cover a Python-centric and a TypeScript-centric team, and budgets of $0 (free tiers), up to about $25/month, and up to about $100/month. Today is 2026-11-22.
 
 Research, on the public web, how Watify can analyse uploaded audio automatically:
 1. BPM / tempo detection (also beat confidence; optional: musical key, loudness/LUFS, duration).
@@ -38,11 +38,11 @@ Skill: stack-research, version 1
 
 Access
 - The public web, through your own WebSearch and WebFetch tools (load them with ToolSearch if they are deferred). No accounts, no keys.
-- Read and hash the file C:\Users\k.chrapowicz\Repozytoria\watify\briefs\audio-ml-researcher.md (this brief) with PowerShell `Get-FileHash -Algorithm SHA256 <path>` or Git Bash `sha256sum <path>`.
-- Write the file C:\Users\k.chrapowicz\Repozytoria\watify\results\audio-ml-researcher.md with your file tool.
+- Read and hash the file <repo>\briefs\audio-ml-researcher.md (this brief) with PowerShell `Get-FileHash -Algorithm SHA256 <path>` or Git Bash `sha256sum <path>`.
+- Write the file <repo>\results\audio-ml-researcher.md with your file tool.
 
 Way home
-Where: C:\Users\k.chrapowicz\Repozytoria\watify\results\audio-ml-researcher.md
+Where: <repo>\results\audio-ml-researcher.md
 Shape: the Markdown described in the Job block. Your final reply is three lines: the path, the receipt line, and the number of sources.
-Receipt: line 1 of the result, exactly `receipt: sha256 <64 lower-case hex>`, the SHA-256 of the file C:\Users\k.chrapowicz\Repozytoria\watify\briefs\audio-ml-researcher.md.
+Receipt: line 1 of the result, exactly `receipt: sha256 <64 lower-case hex>`, the SHA-256 of the file <repo>\briefs\audio-ml-researcher.md.
 Check at: main recomputes the SHA-256 of briefs/audio-ml-researcher.md in the repo folder and compares the whole hash.

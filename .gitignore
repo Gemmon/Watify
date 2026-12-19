@@ -61,3 +61,10 @@ openapi-ts-error-*.log
 
 # Schemathesis cache (contract run, #41)
 .schemathesis/
+
+# Local Claude Code settings, worktrees and key material
+.claude/settings.local.json
+.claude/worktrees/
+*.p12
+*.pem
+*.pfx
