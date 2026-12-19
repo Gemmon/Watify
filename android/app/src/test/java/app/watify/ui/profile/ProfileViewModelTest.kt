@@ -3,6 +3,7 @@ package app.watify.ui.profile
 import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.data.Page
+import app.watify.data.account.SessionState
 import app.watify.ui.testing.FakeAccountRepository
 import app.watify.ui.testing.FakeErrorTranslator
 import app.watify.ui.testing.FakePlaylistsRepository
@@ -117,6 +118,16 @@ class ProfileViewModelTest {
         vm.toggleFollow()
         assertEquals(listOf<ProfileEffect>(ProfileEffect.RequireLogin), effects)
         assertTrue(follows.isEmpty())
+    }
+
+    @Test
+    fun `only the own profile has a picture`() = runTest {
+        val account = FakeAccountRepository(SessionState.LoggedIn(JAN.copy(avatarUrl = "http://s/av")))
+        val own = vm("u1", account)
+        assertEquals("http://s/av", own.uiState.value.avatarUrl)
+        assertNull(vm("u2", account).uiState.value.avatarUrl)
+        account.session.value = SessionState.LoggedIn(JAN.copy(avatarUrl = "http://s/new"))
+        assertEquals("http://s/new", own.uiState.value.avatarUrl)
     }
 
     @Test

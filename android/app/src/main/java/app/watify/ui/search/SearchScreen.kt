@@ -11,17 +11,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -148,11 +153,10 @@ internal fun SearchScreen(viewModel: SearchViewModel, actions: RowActions) {
                 item(key = "filters") {
                     Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.queryError?.let { ErrorMessage(it) }
-                        val count = state.form.filterCount
                         SecondaryButton(onClick = { showFilters = !showFilters }) {
-                            val label = stringResource(if (showFilters) R.string.search_hide_filters else R.string.search_filters)
-                            Text(if (count > 0) stringResource(R.string.search_filter_count, label, count) else label)
+                            Text(stringResource(if (showFilters) R.string.search_hide_filters else R.string.search_filters))
                         }
+                        ActiveFilters(state.form, onRemove = viewModel::removeFilter, onClear = viewModel::clearFilters)
                         if (showFilters) {
                             Filters(state, viewModel, { actions.player?.state?.value?.isActive == true }, submit)
                         }
@@ -203,6 +207,46 @@ private fun People(users: List<FoundUser>, onOpenProfile: (String) -> Unit) {
     }
 }
 
+/** A chip for every filter that is set, which takes it away, and one button for all of them. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ActiveFilters(form: SearchForm, onRemove: (SearchFilter) -> Unit, onClear: () -> Unit) {
+    val active = form.activeFilters
+    if (active.isEmpty()) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        active.forEach { filter ->
+            val label = filterLabel(form, filter)
+            InputChip(
+                selected = false,
+                onClick = { onRemove(filter) },
+                label = { Text(label) },
+                trailingIcon = {
+                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize))
+                },
+                modifier = Modifier.describe(stringResource(R.string.search_remove_filter, label)),
+            )
+        }
+        LinkButton(onClick = onClear) { Text(stringResource(R.string.search_clear_all)) }
+    }
+}
+
+@Composable
+private fun filterLabel(form: SearchForm, filter: SearchFilter): String = when (filter) {
+    SearchFilter.Genre -> form.genre.orEmpty()
+    SearchFilter.Tempo -> tempoLabel(form.chosenTempo)
+    SearchFilter.Key -> listOfNotNull(form.note, form.scale?.let { scaleLabels()[it] }).joinToString(" ")
+}
+
+/** The API's names of the scales with the ones shown. */
+@Composable
+private fun scaleLabels() = mapOf(
+    MAJOR to stringResource(R.string.search_major),
+    MINOR to stringResource(R.string.search_minor),
+)
+
 @Composable
 private fun Filters(
     state: SearchUiState,
@@ -212,6 +256,7 @@ private fun Filters(
 ) {
     val form = state.form
     val sortLabels = sortLabels()
+    val scaleLabels = scaleLabels()
     WatCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ChoiceField(
@@ -230,8 +275,11 @@ private fun Filters(
                     emptyLabel = stringResource(R.string.search_any_key),
                 )
                 ChoiceField(
-                    stringResource(R.string.search_scale), form.scale, listOf(stringResource(R.string.search_major), stringResource(R.string.search_minor)),
-                    onChange = { scale -> viewModel.onFormChange { it.copy(scale = scale) } },
+                    stringResource(R.string.search_scale), form.scale?.let { scaleLabels[it] }, scaleLabels.values.toList(),
+                    onChange = { label ->
+                        val scale = scaleLabels.entries.firstOrNull { it.value == label }?.key
+                        viewModel.onFormChange { it.copy(scale = scale) }
+                    },
                     enabled = form.note != null,
                     modifier = Modifier.weight(1f),
                     emptyLabel = stringResource(R.string.search_either),
@@ -246,10 +294,7 @@ private fun Filters(
                 },
                 emptyLabel = sortLabels.getValue(SearchSort.Relevance),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionButton(onClick = onSubmit) { Text(stringResource(R.string.search_title)) }
-                LinkButton(onClick = viewModel::clearFilters) { Text(stringResource(R.string.search_clear_filters)) }
-            }
+            ActionButton(onClick = onSubmit) { Text(stringResource(R.string.search_title)) }
         }
     }
 }

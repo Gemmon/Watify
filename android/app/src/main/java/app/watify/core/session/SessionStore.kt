@@ -19,6 +19,8 @@ data class User(
     val isAdmin: Boolean = false,
     val termsAccepted: Boolean = true,
     val locale: String? = null,
+    /** A presigned link, so it can be out of date; see [app.watify.ui.common.UserAvatar]. */
+    val avatarUrl: String? = null,
 )
 
 /** [user] is null between storing a new pair and the first `GET /me` (S10). */

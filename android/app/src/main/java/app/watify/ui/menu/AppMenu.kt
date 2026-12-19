@@ -59,7 +59,7 @@ import app.watify.core.settings.THEME_OPTIONS
 import app.watify.core.settings.ThemeChoice
 import app.watify.core.settings.themeLabel
 import app.watify.data.account.SessionState
-import app.watify.ui.common.InitialAvatar
+import app.watify.ui.common.UserAvatar
 import app.watify.ui.common.WatIcons
 import app.watify.ui.theme.BricolageGrotesque
 import app.watify.ui.theme.Ink700
@@ -72,7 +72,7 @@ import app.watify.ui.theme.onAction
 
 /** Entries of the drawer; WatifyNavHost does the navigation. */
 enum class MenuDestination {
-    Home, Search, Browse, Upload, Library, Likes, History, NewPlaylist, MyProfile, Settings, Login, Register
+    Home, Search, Browse, Upload, Library, MyUploads, Likes, History, NewPlaylist, MyProfile, Settings, Login, Register
 }
 
 /** One row of the drawer. Entries that open a panel, such as the queue, have no [MenuDestination]. */
@@ -119,7 +119,11 @@ fun AppMenu(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 16.dp),
         ) {
-            MenuHeader(session)
+            WatifyLogo(
+                Modifier
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
+                    .semantics(mergeDescendants = true) { heading() },
+            )
             MenuItem(entry(stringResource(R.string.menu_home), WatIcons.Home, MenuDestination.Home))
             MenuItem(entry(stringResource(R.string.search_title), WatIcons.Search, MenuDestination.Search))
             MenuItem(entry(stringResource(R.string.browse_title), WatIcons.Browse, MenuDestination.Browse))
@@ -130,6 +134,7 @@ fun AppMenu(
                 is SessionState.LoggedIn -> {
                     MenuDivider()
                     MenuItem(entry(stringResource(R.string.menu_library), WatIcons.Playlists, MenuDestination.Library))
+                    MenuItem(entry(stringResource(R.string.uploads_title), WatIcons.Upload, MenuDestination.MyUploads))
                     MenuItem(entry(stringResource(R.string.menu_likes), WatIcons.Heart, MenuDestination.Likes))
                     MenuItem(entry(stringResource(R.string.history_title), WatIcons.History, MenuDestination.History))
                     MenuItem(entry(stringResource(R.string.menu_new_playlist), WatIcons.NewPlaylist, MenuDestination.NewPlaylist))
@@ -142,7 +147,8 @@ fun AppMenu(
                     MenuDivider()
                     MenuItem(
                         entry(stringResource(R.string.menu_my_profile), WatIcons.Register, MenuDestination.MyProfile),
-                        icon = { InitialAvatar(session.user.displayName, 24.dp) },
+                        icon = { UserAvatar(session.user.displayName, session.user.avatarUrl, 32.dp) },
+                        name = session.user.displayName,
                     )
                     // NavigationDrawerItem cannot be disabled, so the tap does nothing and TalkBack is told.
                     MenuItem(
@@ -176,13 +182,24 @@ private val CornerSizeZero = androidx.compose.foundation.shape.CornerSize(0.dp)
 private fun MenuItem(
     entry: MenuEntry,
     modifier: Modifier = Modifier,
+    /** Whose entry it is, in a second line under a smaller label. */
+    name: String? = null,
     icon: @Composable () -> Unit = {
         Icon(entry.icon, contentDescription = null, modifier = Modifier.size(20.dp))
     },
 ) {
     val colors = MaterialTheme.colorScheme
     NavigationDrawerItem(
-        label = { Text(entry.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        label = {
+            if (name == null) {
+                Text(entry.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                Column {
+                    Text(entry.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        },
         selected = entry.selected,
         onClick = entry.onClick,
         icon = icon,
@@ -211,25 +228,6 @@ private fun MenuBadge(count: Int, label: String?) {
                 .padding(horizontal = 6.dp)
                 .semantics { if (label != null) contentDescription = label },
         )
-    }
-}
-
-@Composable
-private fun MenuHeader(session: SessionState) {
-    Column(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        WatifyLogo(Modifier.semantics(mergeDescendants = true) { heading() })
-        if (session is SessionState.LoggedIn) {
-            Text(
-                session.user.displayName,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 

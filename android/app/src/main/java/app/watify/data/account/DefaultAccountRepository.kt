@@ -161,4 +161,5 @@ private fun Me.toUser() = User(
     isAdmin = role == Me.Role.ADMIN,
     termsAccepted = termsAccepted,
     locale = locale?.value,
+    avatarUrl = avatarUrl,
 )

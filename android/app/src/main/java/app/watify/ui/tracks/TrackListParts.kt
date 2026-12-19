@@ -249,6 +249,8 @@ internal fun TrackListItem(
     isLast: Boolean = true,
     /** Shown in place of the genre and tempo, such as when the user played it. */
     detail: String? = null,
+    /** Under the row, inside the same card. */
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = trackListShape(isFirst, isLast)
@@ -307,6 +309,7 @@ internal fun TrackListItem(
             )
             RowMoreMenu(track.title, menuItems)
         }
+        footer?.invoke()
     }
 }
 

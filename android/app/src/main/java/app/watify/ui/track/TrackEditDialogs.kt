@@ -54,10 +54,10 @@ import kotlinx.coroutines.withContext
  * sheet, the delete confirmation, and an error from either once the sheet is closed.
  */
 @Composable
-fun TrackEditDialogs(viewModel: TrackEditViewModel, files: ContentResolverFiles) {
+fun TrackEditDialogs(viewModel: TrackEditViewModel, ownerViewModel: TrackOwnerViewModel, files: ContentResolverFiles) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val track = state.track ?: return
-    if (state.isOpen) EditSheet(viewModel, files)
+    if (state.isOpen) EditSheet(viewModel, ownerViewModel, files)
     if (state.confirmDelete) {
         ConfirmDialog(
             title = stringResource(R.string.track_delete_confirm, track.title),
@@ -80,7 +80,7 @@ fun TrackEditDialogs(viewModel: TrackEditViewModel, files: ContentResolverFiles)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles) {
+private fun EditSheet(viewModel: TrackEditViewModel, ownerViewModel: TrackOwnerViewModel, files: ContentResolverFiles) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val track = state.track ?: return
     val enabled = !state.isBusy
@@ -190,6 +190,7 @@ private fun EditSheet(viewModel: TrackEditViewModel, files: ContentResolverFiles
                 ActionButton(onClick = { leaving(viewModel::save) }, enabled = enabled) { Text(stringResource(if (state.isBusy) R.string.common_saving else R.string.track_edit_save)) }
                 LinkButton(onClick = { leaving(viewModel::close) }, enabled = enabled) { Text(stringResource(R.string.common_cancel)) }
             }
+            CorrectionsForm(ownerViewModel)
         }
     }
 }
