@@ -9,7 +9,18 @@ const api = vi.hoisted(() => ({ currentTerms: vi.fn(), acceptTerms: vi.fn() }))
 const replace = vi.hoisted(() => vi.fn())
 vi.mock('../api/generated', () => api)
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <a href="/legal/terms">{children}</a>,
+  // Passes onClick on like the real Link does; jsdom cannot navigate, so the default is stopped.
+  Link: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
+    <a
+      href="/legal/terms"
+      onClick={(event) => {
+        event.preventDefault()
+        onClick?.()
+      }}
+    >
+      {children}
+    </a>
+  ),
   useRouter: () => ({ history: { replace } }),
 }))
 
@@ -56,6 +67,40 @@ describe('GoogleReturn', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Accept the terms' })).toBeNull()
     })
+  })
+
+  // The callback set the cookie, but the silent refresh on load did not make a session (the
+  // cookie was blocked, the refresh failed, or an old address with the marker was opened).
+  // Accepting the terms needs an access token, so the dialog must not open; the marker still goes.
+  it('shows no terms dialog to a new account that is not signed in', () => {
+    window.history.replaceState(null, '', '/?google=new-account')
+    renderReturn()
+    expect(replace).toHaveBeenCalledWith('/')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.currentTerms).not.toHaveBeenCalled()
+    expect(api.acceptTerms).not.toHaveBeenCalled()
+  })
+
+  // Closing without accepting is allowed: posting still answers `terms-not-accepted`, and every
+  // posting surface shows the terms prompt again then.
+  it('closes with the X without accepting the terms', async () => {
+    setSession('token', 900)
+    window.history.replaceState(null, '', '/?google=new-account')
+    renderReturn()
+    await screen.findByRole('button', { name: 'Accept the terms' })
+    await userEvent.click(screen.getByRole('button', { name: 'Close window' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.acceptTerms).not.toHaveBeenCalled()
+  })
+
+  it('closes when the user opens the terms to read them', async () => {
+    setSession('token', 900)
+    window.history.replaceState(null, '', '/?google=new-account')
+    renderReturn()
+    await screen.findByRole('button', { name: 'Accept the terms' })
+    await userEvent.click(screen.getByRole('link', { name: 'Terms of Use' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.acceptTerms).not.toHaveBeenCalled()
   })
 
   it('does nothing without the marker', () => {
