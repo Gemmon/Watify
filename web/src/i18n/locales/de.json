@@ -368,6 +368,19 @@
     "notMetYet": " (noch nicht erfüllt)",
     "passwordRules": "Passwortregeln"
   },
+  "google": {
+    "continueWithGoogle": "Weiter mit Google",
+    "errorBanned": "Mit diesem Konto ist keine Anmeldung möglich. Wie du Watify erreichst, steht in den Nutzungsbedingungen.",
+    "errorCancelled": "Die Anmeldung mit Google wurde abgebrochen.",
+    "errorEmailNotVerified": "Google bestätigt die E-Mail-Adresse dieses Kontos nicht, daher kann es nicht zur Anmeldung genutzt werden.",
+    "errorExpired": "Die Anmeldung mit Google hat zu lange gedauert. Versuche es erneut.",
+    "errorFailed": "Die Anmeldung mit Google hat nicht geklappt. Versuche es erneut oder melde dich mit deiner E-Mail an.",
+    "errorRateLimited": "Zu viele Versuche. Warte einen Moment und versuche es erneut.",
+    "errorUnavailable": "Die Anmeldung mit Google ist gerade nicht verfügbar.",
+    "or": "oder",
+    "termsIntro": "Dein Konto ist bereit. Um Titel und Kommentare zu veröffentlichen, akzeptiere die",
+    "welcomeTitle": "Willkommen bei Watify"
+  },
   "hero": {
     "by": "Von"
   },

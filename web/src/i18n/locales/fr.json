@@ -368,6 +368,19 @@
     "notMetYet": " (pas encore respectée)",
     "passwordRules": "Règles du mot de passe"
   },
+  "google": {
+    "continueWithGoogle": "Continuer avec Google",
+    "errorBanned": "Ce compte ne peut pas se connecter. Consultez les conditions d'utilisation pour contacter Watify.",
+    "errorCancelled": "La connexion avec Google a été annulée.",
+    "errorEmailNotVerified": "Google ne confirme pas l'adresse e-mail de ce compte ; il ne peut donc pas servir à se connecter.",
+    "errorExpired": "La connexion avec Google a pris trop de temps. Réessayez.",
+    "errorFailed": "La connexion avec Google a échoué. Réessayez ou connectez-vous avec votre e-mail.",
+    "errorRateLimited": "Trop de tentatives. Patientez un instant et réessayez.",
+    "errorUnavailable": "La connexion avec Google n'est pas disponible pour le moment.",
+    "or": "ou",
+    "termsIntro": "Votre compte est prêt. Pour publier des morceaux et des commentaires, acceptez les",
+    "welcomeTitle": "Bienvenue sur Watify"
+  },
   "hero": {
     "by": "Par"
   },
