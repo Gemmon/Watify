@@ -115,7 +115,10 @@ import app.watify.ui.common.formatDuration
 import app.watify.ui.common.visibilityLabel
 import app.watify.ui.player.LocalPlayerMessages
 import app.watify.ui.player.SpeedButton
+import app.watify.ui.player.rememberTrackSwipeState
 import app.watify.ui.player.tempoDetail
+import app.watify.ui.player.trackSwipeArea
+import app.watify.ui.player.trackSwipeContent
 import app.watify.ui.common.TrackCountsFull
 import app.watify.ui.social.LikeToggle
 import app.watify.ui.theme.Ink950
@@ -144,7 +147,8 @@ data class PlayerMenuAction(
 
 /**
  * A track as a full-screen player. The player fills the height of the screen; details, similar tracks
- * and comments follow below it. The chevron, "back" and pulling down all minimise it.
+ * and comments follow below it. The chevron, "back" and pulling down all minimise it. Swiping the cover
+ * sideways changes the track (P7).
  */
 @Composable
 fun TrackScreen(
@@ -271,6 +275,7 @@ private fun PlayerContent(
 ) {
     val scroll = rememberScrollState()
     val dismiss = rememberDragToDismiss(scroll, onMinimize)
+    val swipe = rememberTrackSwipeState(playback.canPrevious, playback.canNext, onPrevious, onNext)
     // Without a Scaffold nobody sets this, and the icons would be black on black.
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Box(
@@ -298,6 +303,7 @@ private fun PlayerContent(
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .dragToDismiss(dismiss)
+                                .trackSwipeArea(swipe)
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -307,6 +313,7 @@ private fun PlayerContent(
                                 isLarge = true,
                                 version = track.coverVersion,
                                 modifier = Modifier
+                                    .trackSwipeContent(swipe)
                                     .widthIn(max = 420.dp)
                                     .aspectRatio(1f, matchHeightConstraintsFirst = true)
                                     .shadow(24.dp, MaterialTheme.shapes.large, ambientColor = Ink950, spotColor = Ink950)
