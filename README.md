@@ -75,20 +75,7 @@ An onboarding guide to the whole system: how the parts talk, where each feature 
 
 Two clients, one API, one worker, one Postgres and one bucket.
 
-```mermaid
-flowchart LR
-  SPA["Web SPA (React)"] -- "/api JSON" --> PF["Pages Function /api/* proxy"]
-  AND["Android app (Kotlin)"] -- "/api JSON" --> PF
-  PF -- "API_ORIGIN" --> API["API: FastAPI on Fly.io"]
-  API -- "SQL: data + job queue" --> PG[("Postgres 18 on Neon: pgvector, FTS, queue")]
-  API -- "POST /wake over Flycast" --> WK["Worker: ffmpeg + Essentia on Fly.io"]
-  WK -- "SQL" --> PG
-  SPA -. "presigned PUT / GET" .-> R2[("Cloudflare R2: audio, peaks, covers, APKs")]
-  AND -. "presigned PUT / GET" .-> R2
-  API -- "presign, HEAD, DELETE" --> R2
-  WK -- "original in; stream, peaks, covers out" --> R2
-  GH["GitHub Actions"] -- "CI, deploy, daily cron, Android release" --> API
-```
+![Watify system map: the web SPA and the Android app call the Pages Function proxy on Cloudflare, which forwards to the FastAPI API on Fly.io; the API uses Postgres on Neon and wakes the worker; clients upload to and stream from R2 on presigned URLs; GitHub Actions deploys everything](docs/images/architecture.svg)
 
 - **Every client request** goes client → Pages Function → API → Postgres.
 - **Audio bytes** never pass through the API: clients upload to and stream from R2 directly, on short-lived presigned URLs.
