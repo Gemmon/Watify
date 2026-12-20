@@ -8,6 +8,14 @@ Watify is an app for sharing and listening to music: upload tracks, stream them 
 - How work is planned, split and closed: [AGENTS.md](AGENTS.md)
 - How the whole system works, end to end: [How Watify works](#how-watify-works) below · [po polsku: README.pl.md](README.pl.md)
 
+![Watify system map: the web SPA and the Android app call the Pages Function proxy on Cloudflare, which forwards to the FastAPI API on Fly.io; the API uses Postgres on Neon and wakes the worker; clients upload to and stream from R2 on presigned URLs; GitHub Actions deploys everything](docs/images/architecture.svg)
+
+## Screenshots
+
+![The Watify web app: search results with genre, style, BPM, plays and likes for each track, the side menu with playlists, and the player at the bottom with the waveform, speed and volume](docs/images/screenshots/web-search-player.png)
+
+*Web, Polish interface: search results with genre, style and BPM from the analysis, and the player with the track's waveform.*
+
 ## Layout
 
 | Folder | What it holds |
@@ -75,7 +83,7 @@ An onboarding guide to the whole system: how the parts talk, where each feature 
 
 Two clients, one API, one worker, one Postgres and one bucket.
 
-![Watify system map: the web SPA and the Android app call the Pages Function proxy on Cloudflare, which forwards to the FastAPI API on Fly.io; the API uses Postgres on Neon and wakes the worker; clients upload to and stream from R2 on presigned URLs; GitHub Actions deploys everything](docs/images/architecture.svg)
+The [system map](#watify) at the top shows the parts.
 
 - **Every client request** goes client → Pages Function → API → Postgres.
 - **Audio bytes** never pass through the API: clients upload to and stream from R2 directly, on short-lived presigned URLs.

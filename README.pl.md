@@ -2,7 +2,13 @@
 
 Przewodnik po całym systemie: jak części ze sobą rozmawiają, gdzie jest każda funkcja i jak to sprawdzać. English version: [README.md](README.md#how-watify-works). Szczegółowa dokumentacja (po angielsku) jest w [`docs/`](docs/README.md); ten plik do niej linkuje. Numery decyzji typu D-023 wskazują na [`docs/adr/`](docs/adr/) i [dziennik decyzji](docs/decisions-log.md). Zasady pracy w repo: [AGENTS.md](AGENTS.md).
 
-[Całość](#całość) · [Jak części rozmawiają](#jak-części-rozmawiają) · [Upload i konwersja](#upload-i-konwersja) · [Kolejka zadań](#kolejka-zadań) · [Analiza audio](#analiza-audio-essentia) · [Baza danych](#baza-danych) · [Backend](#backend) · [Web](#web) · [Android](#android) · [CI/CD i testy](#cicd-i-testy) · [Gdzie jest każda funkcja](#gdzie-jest-każda-funkcja) · [Biblioteki](#biblioteki)
+[Zrzuty ekranu](#zrzuty-ekranu) · [Całość](#całość) · [Jak części rozmawiają](#jak-części-rozmawiają) · [Upload i konwersja](#upload-i-konwersja) · [Kolejka zadań](#kolejka-zadań) · [Analiza audio](#analiza-audio-essentia) · [Baza danych](#baza-danych) · [Backend](#backend) · [Web](#web) · [Android](#android) · [CI/CD i testy](#cicd-i-testy) · [Gdzie jest każda funkcja](#gdzie-jest-każda-funkcja) · [Biblioteki](#biblioteki)
+
+## Zrzuty ekranu
+
+![Aplikacja webowa Watify: wyniki wyszukiwania z gatunkiem, stylem, BPM, odtworzeniami i polubieniami, menu boczne z playlistami i odtwarzacz na dole z przebiegiem fali, prędkością i głośnością](docs/images/screenshots/web-search-player.png)
+
+*Web, polski interfejs: wyniki wyszukiwania z gatunkiem, stylem i BPM z analizy oraz odtwarzacz z przebiegiem fali utworu.*
 
 ## Całość
 
