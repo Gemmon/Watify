@@ -190,39 +190,39 @@ class PlaybackEngineTest {
     // EN6', EN6a, EN6b — „Play na nagraniu spoza kolejki (29.11, zastępuje EN6)”.
 
     @Test
-    fun `EN6' playNow podczas grania pomija biezacy - x na jego miejscu i gra`() = runTest {
+    fun `EN6' playNow podczas grania - x za biezacym i gra, biezacy w historii`() = runTest {
         val e = playing(listOf(a, b))
         repo.streamLinkResponses.enqueue(link("ux"))
         e.playNow(x)
         runCurrent()
         val s = e.s()
-        assertEquals(QueueState(listOf(x, b), 0), s.queue)
+        assertEquals(QueueState(listOf(a, x, b), 1), s.queue)
         assertEquals(setOf(x.uid), s.manual)
         assertEquals(listOf(a.id, x.id), repo.streamLinkCalls)
         assertEquals("load(ux,0,true)", low.loads().last())
     }
 
     @Test
-    fun `EN6' playNow w srodku kolejki - historia zostaje, reczny biezacy znika z manual`() = runTest {
+    fun `EN6' playNow w srodku kolejki - reczny biezacy zostaje w historii i w manual`() = runTest {
         val e = playingManualB() // [a, b, c], bieżący b (ręczny)
         repo.streamLinkResponses.enqueue(link("ux"))
         e.playNow(x)
         runCurrent()
         val s = e.s()
-        assertEquals(QueueState(listOf(a, x, c), 1), s.queue)
-        assertEquals(setOf(x.uid), s.manual)
+        assertEquals(QueueState(listOf(a, b, x, c), 2), s.queue)
+        assertEquals(setOf(b.uid, x.uid), s.manual)
         assertEquals(x.id, repo.streamLinkCalls.last())
         assertEquals("load(ux,0,true)", low.loads().last())
     }
 
     @Test
-    fun `EN6' playNow w pauzie tez pomija biezacy i gra x od 0`() = runTest {
+    fun `EN6' playNow w pauzie gra x od 0, biezacy w historii`() = runTest {
         val e = paused(listOf(a, b, c), start = 1, positionMs = 20_000)
         repo.streamLinkResponses.enqueue(link("ux"))
         e.playNow(x)
         runCurrent()
         val s = e.s()
-        assertEquals(QueueState(listOf(a, x, c), 1), s.queue)
+        assertEquals(QueueState(listOf(a, b, x, c), 2), s.queue)
         assertEquals(setOf(x.uid), s.manual)
         assertEquals(x.id, repo.streamLinkCalls.last())
         assertEquals("load(ux,0,true)", low.loads().last())
@@ -230,14 +230,14 @@ class PlaybackEngineTest {
     }
 
     @Test
-    fun `EN6' playNow po restore (biezacy nieskonczony) pomija biezacy`() = runTest {
+    fun `EN6' playNow po restore (biezacy nieskonczony) zostawia biezacy w historii`() = runTest {
         val e = engine(Persisted(QueueState(listOf(a, b), 0), positionMs = 5_000, manual = listOf(a.uid)))
         repo.streamLinkResponses.enqueue(link("ux"))
         e.playNow(x)
         runCurrent()
         val s = e.s()
-        assertEquals(QueueState(listOf(x, b), 0), s.queue)
-        assertEquals(setOf(x.uid), s.manual)
+        assertEquals(QueueState(listOf(a, x, b), 1), s.queue)
+        assertEquals(setOf(a.uid, x.uid), s.manual)
         assertEquals(listOf(x.id), repo.streamLinkCalls)
         assertEquals(listOf("load(ux,0,true)"), low.loads())
     }
@@ -433,12 +433,12 @@ class PlaybackEngineTest {
     // --- EN14–EN19: następne / poprzednie ---
 
     @Test
-    fun `EN14' next podczas grania pomija biezacy - usuwa go i gra nastepny`() = runTest {
+    fun `EN14' next podczas grania gra nastepny, pominiety zostaje w historii`() = runTest {
         val e = playing(listOf(a, b, c))
         repo.streamLinkResponses.enqueue(link("u2"))
         e.next()
         runCurrent()
-        assertEquals(QueueState(listOf(b, c), 0), e.s().queue)
+        assertEquals(QueueState(listOf(a, b, c), 1), e.s().queue)
         assertEquals(listOf(a.id, b.id), repo.streamLinkCalls)
         assertEquals("load(u2,0,true)", low.loads().last())
     }
@@ -449,20 +449,20 @@ class PlaybackEngineTest {
         repo.streamLinkResponses.enqueue(link("uc"))
         e.next()
         runCurrent()
-        assertEquals(QueueState(listOf(a, c, d), 1), e.s().queue)
+        assertEquals(QueueState(listOf(a, b, c, d), 2), e.s().queue)
         assertEquals(c.id, repo.streamLinkCalls.last())
         assertEquals("load(uc,0,true)", low.loads().last())
     }
 
     @Test
-    fun `EN14' next pomijajac reczny usuwa jego uid z manual`() = runTest {
+    fun `EN14' next pomijajac reczny zostawia jego uid w manual`() = runTest {
         val e = playingManualB() // [a, b, c], bieżący b (ręczny)
         repo.streamLinkResponses.enqueue(link("uc"))
         e.next()
         runCurrent()
         val s = e.s()
-        assertEquals(QueueState(listOf(a, c), 1), s.queue)
-        assertFalse(b.uid in s.manual)
+        assertEquals(QueueState(listOf(a, b, c), 2), s.queue)
+        assertTrue(b.uid in s.manual)
         assertEquals(c.id, repo.streamLinkCalls.last())
         assertEquals("load(uc,0,true)", low.loads().last())
     }
@@ -478,13 +478,13 @@ class PlaybackEngineTest {
     }
 
     @Test
-    fun `EN15' next w pauzie pomija biezacy bez pobierania linku`() = runTest {
+    fun `EN15' next w pauzie przechodzi dalej bez pobierania linku`() = runTest {
         val e = paused(listOf(a, b, c), positionMs = 20_000)
         val lowMark = low.calls.size
         e.next()
         runCurrent()
         val s = e.s()
-        assertEquals(QueueState(listOf(b, c), 0), s.queue)
+        assertEquals(QueueState(listOf(a, b, c), 1), s.queue)
         assertEquals(listOf("unload"), low.calls.drop(lowMark))
         assertEquals(1, repo.streamLinkCalls.size)
         assertEquals(0L, s.positionMs)
@@ -584,6 +584,38 @@ class PlaybackEngineTest {
         assertEquals(1, repo.streamLinkCalls.size)
     }
 
+    /** The bug of #182: skipping used to remove the tracks, so there was nothing to go back to. */
+    @Test
+    fun `from the first track to the fifth with next, and back with previous`() = runTest {
+        val tracks = listOf(a, b, c, d, x, y)
+        val e = playing(tracks)
+        fun step(expected: Int, move: () -> Unit) {
+            repo.streamLinkResponses.enqueue(link("u$expected"))
+            move()
+            runCurrent()
+            low.emitPlaying()
+            runCurrent()
+            assertEquals(QueueState(tracks, expected), e.s().queue)
+            assertEquals("load(u$expected,0,true)", low.loads().last())
+        }
+        for (i in 1..4) step(i) { e.next() }
+        for (i in 3 downTo 0) step(i) { e.previous() }
+    }
+
+    @Test
+    fun `previous goes back after a jump ahead and after a track from outside the queue`() = runTest {
+        val e = paused(listOf(a, b, c))
+        repeat(2) { repo.streamLinkResponses.enqueue(link("u")) }
+        e.jumpTo(2)
+        runCurrent()
+        e.previous()
+        assertEquals(a, e.s().current)
+        e.playNow(x)
+        runCurrent()
+        e.previous()
+        assertEquals(a, e.s().current)
+    }
+
     // --- EN20–EN21: koniec utworu ---
 
     @Test
@@ -623,12 +655,12 @@ class PlaybackEngineTest {
     // --- EN22–EN30: skok, usuwanie, przesuwanie, źródło ---
 
     @Test
-    fun `EN22' jumpTo w przod pomija biezacy, wskazany na jego miejsce, przeskoczone zostaja w nadchodzacych`() = runTest {
+    fun `EN22' jumpTo w przod - wskazany za biezacym, przeskoczone zostaja w nadchodzacych`() = runTest {
         val e = playing(listOf(a, b, c, d), start = 1)
         repo.streamLinkResponses.enqueue(link("ud"))
         e.jumpTo(3)
         runCurrent()
-        assertEquals(QueueState(listOf(a, d, c), 1), e.s().queue)
+        assertEquals(QueueState(listOf(a, b, d, c), 2), e.s().queue)
         assertEquals(d.id, repo.streamLinkCalls.last())
         assertEquals("load(ud,0,true)", low.loads().last())
     }
@@ -639,21 +671,21 @@ class PlaybackEngineTest {
         repo.streamLinkResponses.enqueue(link("u2"))
         e.jumpTo(1)
         runCurrent()
-        assertEquals(QueueState(listOf(b, c), 0), e.s().queue)
+        assertEquals(QueueState(listOf(a, b, c), 1), e.s().queue)
         assertEquals(b.id, repo.streamLinkCalls.last())
         assertEquals("load(u2,0,true)", low.loads().last())
         assertTrue(e.s().isActive)
     }
 
     @Test
-    fun `EN22' jumpTo w przod pomijajac reczny usuwa jego uid z manual`() = runTest {
+    fun `EN22' jumpTo w przod pomijajac reczny zostawia jego uid w manual`() = runTest {
         val e = playingManualB() // [a, b, c], bieżący b (ręczny)
         repo.streamLinkResponses.enqueue(link("uc"))
         e.jumpTo(2)
         runCurrent()
         val s = e.s()
-        assertEquals(QueueState(listOf(a, c), 1), s.queue)
-        assertFalse(b.uid in s.manual)
+        assertEquals(QueueState(listOf(a, b, c), 2), s.queue)
+        assertTrue(b.uid in s.manual)
         assertEquals("load(uc,0,true)", low.loads().last())
     }
 
@@ -1130,8 +1162,7 @@ class PlaybackEngineTest {
         gateA.complete(link("ua-stary"))
         runCurrent()
         assertEquals(listOf("load(ub,0,true)"), low.loads())
-        // EN14': Następne usuwa pominięte a z kolejki.
-        assertEquals(QueueState(listOf(b), 0), e.s().queue)
+        assertEquals(QueueState(listOf(a, b), 1), e.s().queue)
         assertFalse(e.s().isPreparing)
     }
 
@@ -1512,7 +1543,7 @@ class PlaybackEngineTest {
         e.next()
         runCurrent()
         val s = e.s()
-        assertEquals(QueueState(listOf(b, c), 0), s.queue) // EN15'
+        assertEquals(QueueState(listOf(a, b, c), 1), s.queue) // EN15'
         assertEquals(PlaybackStatus.Paused, s.status)
         assertFalse(s.isActive)
         assertEquals(0L, s.positionMs)
@@ -1562,8 +1593,7 @@ class PlaybackEngineTest {
         runCurrent()
         assertEquals(listOf(a.id, b.id), repo.streamLinkCalls)
 
-        // EN14': Następne usunęło a — bieżący b na indeksie 0.
-        val afterNext = QueueState(listOf(b, c), 0)
+        val afterNext = QueueState(listOf(a, b, c), 1)
         assertEquals(afterNext, e.s().queue)
 
         low.emitEnded() // koniec a — nie dotyczy b
@@ -1589,7 +1619,7 @@ class PlaybackEngineTest {
         runCurrent()
         val linkMark = repo.streamLinkCalls.size
 
-        val afterNext = QueueState(listOf(b, c), 0) // EN15'
+        val afterNext = QueueState(listOf(a, b, c), 1)
 
         low.emitEnded()
         runCurrent()

@@ -338,76 +338,47 @@ class QueueTest {
         assertEquals(EMPTY_QUEUE, clearManual(q(-1, a, b), setOf(a.uid, b.uid)))
     }
 
-    // --- QM22 skipCurrent ---
+    // --- QM23 jumpAhead (P9) ---
 
     @Test
-    fun `QM22 skipCurrent na pierwszym - biezacym zostaje nastepny`() {
-        assertEquals(q(0, b, c), skipCurrent(q(0, a, b, c)))
+    fun `jumpAhead keeps the current track in the history and the ones jumped over upcoming`() {
+        assertEquals(q(2, a, b, d, c, e), jumpAhead(q(1, a, b, c, d, e), 3))
+        assertEquals(q(1, a, d, b, c), jumpAhead(q(0, a, b, c, d), 3))
     }
 
     @Test
-    fun `QM22a skipCurrent w srodku - historia zostaje, biezacym nastepny`() {
-        assertEquals(q(1, a, c), skipCurrent(q(1, a, b, c)))
-    }
-
-    @Test
-    fun `QM22b skipCurrent na ostatnim, bez biezacego albo na pustej - null`() {
-        assertNull(skipCurrent(q(2, a, b, c)))
-        assertNull(skipCurrent(q(0, a)))
-        assertNull(skipCurrent(q(-1, a, b, c)))
-        assertNull(skipCurrent(EMPTY_QUEUE))
-    }
-
-    // --- QM23 jumpSkipping ---
-
-    @Test
-    fun `QM23 jumpSkipping w przod - wybrany na miejsce biezacego, przeskoczone zostaja w nadchodzacych`() {
-        assertEquals(q(1, a, d, c, e), jumpSkipping(q(1, a, b, c, d, e), 3))
-    }
-
-    @Test
-    fun `QM23 jumpSkipping z pierwszego i z dluzsza historia - index bez zmian`() {
-        assertEquals(q(0, d, b, c), jumpSkipping(q(0, a, b, c, d), 3))
-        assertEquals(q(2, a, b, e, d), jumpSkipping(q(2, a, b, c, d, e), 4))
-        // Kilka przeskoczonych — zachowują kolejność za nowym bieżącym.
-        assertEquals(q(1, a, e, c, d), jumpSkipping(q(1, a, b, c, d, e), 4))
-    }
-
-    @Test
-    fun `QM23d jumpSkipping na sasiedni jak skipCurrent`() {
+    fun `jumpAhead to the neighbour is next`() {
         val s = q(1, a, b, c, d)
-        assertEquals(q(1, a, c, d), jumpSkipping(s, 2))
-        assertEquals(skipCurrent(s), jumpSkipping(s, 2))
+        assertEquals(next(s), jumpAhead(s, 2))
     }
 
     @Test
-    fun `QM23a jumpSkipping wstecz jak jumpTo`() {
+    fun `QM23a jumpAhead wstecz jak jumpTo`() {
         val s = q(3, a, b, c, d)
-        assertEquals(jumpTo(s, 1), jumpSkipping(s, 1))
-        assertEquals(q(0, a, b, c, d), jumpSkipping(s, 0))
+        assertEquals(jumpTo(s, 1), jumpAhead(s, 1))
+        assertEquals(q(0, a, b, c, d), jumpAhead(s, 0))
     }
 
     @Test
-    fun `QM23b jumpSkipping bez biezacego jak jumpTo`() {
+    fun `QM23b jumpAhead bez biezacego jak jumpTo`() {
         val s = q(-1, a, b, c)
-        assertEquals(q(0, a, b, c), jumpSkipping(s, 0))
-        assertEquals(q(2, a, b, c), jumpSkipping(s, 2))
+        assertEquals(q(0, a, b, c), jumpAhead(s, 0))
+        assertEquals(q(2, a, b, c), jumpAhead(s, 2))
     }
 
     @Test
-    fun `QM23c jumpSkipping na biezacy albo poza zakresem - ta sama referencja`() {
+    fun `QM23c jumpAhead na biezacy albo poza zakresem - ta sama referencja`() {
         val s = q(1, a, b, c)
-        assertSame(s, jumpSkipping(s, 1))
-        assertSame(s, jumpSkipping(s, 3))
-        assertSame(s, jumpSkipping(s, -1))
-        assertSame(EMPTY_QUEUE, jumpSkipping(EMPTY_QUEUE, 0))
+        assertSame(s, jumpAhead(s, 1))
+        assertSame(s, jumpAhead(s, 3))
+        assertSame(s, jumpAhead(s, -1))
+        assertSame(EMPTY_QUEUE, jumpAhead(EMPTY_QUEUE, 0))
     }
 
     @Test
-    fun `QM22 QM23 nie mutuja argumentow`() {
+    fun `QM23 nie mutuja argumentow`() {
         val ops: List<Pair<String, (QueueState) -> Any?>> = listOf(
-            "skipCurrent" to { s -> skipCurrent(s) },
-            "jumpSkipping" to { s -> jumpSkipping(s, 3) },
+            "jumpAhead" to { s -> jumpAhead(s, 3) },
         )
         for ((name, op) in ops) {
             val s = QueueState(mutableListOf(a, b, c, d), 1)
