@@ -40,6 +40,7 @@
     "foundTracks": "Found tracks",
     "newestTracks": "The newest tracks",
     "nothingFound": "Nothing found.",
+    "nothingFoundInTempo": "Nothing found at {{value}}.",
     "playlistIsFull": "The playlist is full: it holds {{value}} tracks.",
     "resultsFor": "Results for “{{value}}”",
     "searchForTracks": "Search for tracks",

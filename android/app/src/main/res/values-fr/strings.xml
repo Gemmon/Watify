@@ -186,6 +186,7 @@
     <string name="playlist_move_up">Monter</string>
     <string name="playlist_none_of_its_tracks_is">Aucun de ses titres ne t’est accessible.</string>
     <string name="playlist_nothing_found">Aucun résultat.</string>
+    <string name="playlist_nothing_found_in_tempo">Aucun résultat à %1$s.</string>
     <string name="playlist_only_you_can_see_a">Toi seul peux voir une playlist privée.</string>
     <string name="playlist_playlist">playlist</string>
     <string name="playlist_playlists">Playlists</string>

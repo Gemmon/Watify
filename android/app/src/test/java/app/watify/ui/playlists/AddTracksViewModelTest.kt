@@ -4,11 +4,13 @@ import app.watify.core.ApiFailure
 import app.watify.core.ApiResult
 import app.watify.data.Page
 import app.watify.data.tracks.SearchPage
+import app.watify.data.tracks.TrackFilters
 import app.watify.data.tracks.TrackSort
 import app.watify.ui.common.PLAYLIST_MAX_TRACKS
 import app.watify.ui.common.SEARCH_MAX_LENGTH
 import app.watify.ui.testing.FakeErrorTranslator
 import app.watify.ui.testing.FakePlaylistsRepository
+import app.watify.ui.testing.FakeTempoTickStore
 import app.watify.ui.testing.FakeTracksRepository
 import app.watify.ui.testing.MainDispatcherRule
 import app.watify.ui.testing.collectAll
@@ -17,6 +19,7 @@ import app.watify.ui.testing.rec
 import app.watify.ui.testing.succeed
 import app.watify.ui.testing.t
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,9 +34,10 @@ class AddTracksViewModelTest {
     val main = MainDispatcherRule()
     private val tracks = FakeTracksRepository()
     private val playlists = FakePlaylistsRepository()
+    private val tick = FakeTempoTickStore()
 
     private fun TestScope.vm() =
-        AddTracksViewModel("p1", tracks, playlists, FakeErrorTranslator()).also { collectAll(it.uiState) }
+        AddTracksViewModel("p1", tracks, playlists, FakeErrorTranslator(), tick).also { collectAll(it.uiState) }
 
     @Test
     fun `it starts with the newest tracks`() = runTest {
@@ -60,6 +64,49 @@ class AddTracksViewModelTest {
         vm.submit()
         assertNull(vm.uiState.value.submittedQuery)
         assertEquals(listOf("c"), vm.uiState.value.results.map { it.id })
+    }
+
+    @Test
+    fun `a chosen tempo filters once the slider rests, with and without a phrase`() = runTest {
+        tracks.listResponses.succeed(Page(listOf(rec("a"))))
+        tracks.listResponses.succeed(Page(listOf(rec("b"))))
+        tracks.searchResponses.succeed(SearchPage(Page(listOf(rec("c"))), emptyList()))
+        tracks.searchResponses.succeed(SearchPage(Page(listOf(rec("d"))), emptyList()))
+        val around128 = TrackFilters(bpmMin = 118.0, bpmMax = 138.0)
+        val vm = vm()
+        vm.onTempoChange(90)
+        vm.onTempoChange(128)
+        assertEquals(1, tracks.listCalls.size)
+        advanceUntilIdle()
+        assertEquals(listOf(TrackFilters(), around128), tracks.listCalls.map { it.filters })
+        assertEquals(listOf("b"), vm.uiState.value.results.map { it.id })
+        assertEquals(128, vm.uiState.value.submittedTempo)
+
+        vm.onQueryChange("house")
+        vm.submit()
+        assertEquals(around128, tracks.searchCalls.last().filters)
+
+        vm.onAnyBpmChange(true)
+        advanceUntilIdle()
+        assertEquals("house", tracks.searchCalls.last().query)
+        assertEquals(TrackFilters(), tracks.searchCalls.last().filters)
+        assertNull(vm.uiState.value.submittedTempo)
+        assertEquals(128, vm.uiState.value.tempo)
+    }
+
+    @Test
+    fun `the tempo stays after a track is added`() = runTest {
+        tracks.listResponses.succeed(Page(listOf(rec("a"))))
+        tracks.listResponses.succeed(Page(listOf(rec("b"))))
+        playlists.addTrackResponses.succeed(1)
+        val vm = vm()
+        vm.onTempoChange(128)
+        advanceUntilIdle()
+        vm.add(rec("b"))
+        advanceUntilIdle()
+        assertEquals(128, vm.uiState.value.chosenTempo)
+        assertEquals(listOf("b"), vm.uiState.value.results.map { it.id })
+        assertEquals(2, tracks.listCalls.size)
     }
 
     @Test

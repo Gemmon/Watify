@@ -1,8 +1,5 @@
 package app.watify.ui.search
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,14 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,7 +24,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -49,9 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -81,7 +73,6 @@ import app.watify.ui.tracks.RowActions
 import app.watify.ui.tracks.trackItems
 import app.watify.ui.tracks.withoutBlocked
 import kotlinx.coroutines.flow.filter
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -264,7 +255,13 @@ private fun Filters(
                 onChange = { genre -> viewModel.onFormChange { it.copy(genre = genre) } },
                 emptyLabel = stringResource(R.string.search_any_genre),
             )
-            TempoFilter(state, viewModel, musicPlaying)
+            TempoFilter(
+                form.tempo, form.anyBpm, state.tick,
+                onTempoChange = { tempo -> viewModel.onFormChange { it.withTempo(tempo) } },
+                onAnyBpmChange = { any -> viewModel.onFormChange { it.copy(anyBpm = any) } },
+                onTickChange = viewModel::setTick,
+                musicPlaying = musicPlaying,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ChoiceField(
                     stringResource(R.string.search_key), form.note, NOTES,
@@ -305,74 +302,3 @@ private fun sortLabels() = mapOf(
     SearchSort.New to stringResource(R.string.browse_newest),
     SearchSort.Popular to stringResource(R.string.browse_most_played),
 )
-
-/**
- * One slider that looks around a tempo, and "Any BPM" for no tempo filter (D-067).
- * Moving the slider turns "Any BPM" off; turning that off by hand takes the tempo it rests on.
- * While the slider moves, it ticks quietly in the chosen tempo.
- */
-@Composable
-private fun TempoFilter(state: SearchUiState, viewModel: SearchViewModel, musicPlaying: () -> Boolean) {
-    val form = state.form
-    val ticker = rememberTempoTicker(musicPlaying)
-    val interaction = remember { MutableInteractionSource() }
-    val dragged by interaction.collectIsDraggedAsState()
-    val pressed by interaction.collectIsPressedAsState()
-    LaunchedEffect(state.tick) { if (!state.tick) ticker.stop() }
-
-    Column {
-        Text(stringResource(R.string.search_tempo_label, tempoLabel(form.chosenTempo)), style = MaterialTheme.typography.labelLarge)
-        // The line is there also without a tempo, so the slider does not jump under the finger
-        // when its first move turns "Any BPM" off.
-        Text(
-            form.chosenTempo?.let { rangeLabel(it) } ?: stringResource(R.string.search_all_tempos),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Slider(
-                value = form.tempo.toFloat(),
-                onValueChange = { value ->
-                    val tempo = value.roundToInt()
-                    if (tempo != form.tempo || form.anyBpm) viewModel.onFormChange { it.withTempo(tempo) }
-                    if (state.tick) ticker.tickAt(tempo.coerceIn(BPM_DOMAIN), held = dragged || pressed)
-                },
-                onValueChangeFinished = ticker::letGo,
-                valueRange = BPM_DOMAIN.first.toFloat()..BPM_DOMAIN.last.toFloat(),
-                interactionSource = interaction,
-                modifier = Modifier.weight(1f).describe(stringResource(R.string.browse_tempo)),
-            )
-            IconButton(onClick = { viewModel.setTick(!state.tick) }) {
-                Icon(
-                    painterResource(if (state.tick) R.drawable.ic_volume else R.drawable.ic_muted),
-                    contentDescription = if (state.tick) stringResource(R.string.search_turn_tempo_ticking_off) else stringResource(R.string.search_turn_tempo_ticking_on),
-                )
-            }
-        }
-        CheckRow(stringResource(R.string.search_any_bpm), form.anyBpm) { any -> viewModel.onFormChange { it.copy(anyBpm = any) } }
-    }
-}
-
-@Composable
-private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null)
-        Text(label)
-    }
-}
-
-@Composable
-private fun tempoLabel(tempo: Int?): String =
-    if (tempo == null) stringResource(R.string.search_any_bpm)
-    else stringResource(R.string.search_tempo_value, tempo, BPM_SPREAD)
-
-@Composable
-private fun rangeLabel(tempo: Int): String =
-    stringResource(R.string.search_tempo_range, tempo - BPM_SPREAD, tempo + BPM_SPREAD)

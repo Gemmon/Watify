@@ -43,6 +43,12 @@ const val DEFAULT_TEMPO = 120
 const val MAJOR = "major"
 const val MINOR = "minor"
 
+/** The limits around [tempo]; null finds any. */
+fun tempoFilters(tempo: Int?) = TrackFilters(
+    bpmMin = tempo?.let { (it - BPM_SPREAD).toDouble() },
+    bpmMax = tempo?.let { (it + BPM_SPREAD).toDouble() },
+)
+
 /** A filter that can be taken away on its own; the note and the scale are one. */
 enum class SearchFilter { Genre, Tempo, Key }
 
@@ -64,10 +70,8 @@ data class SearchForm(
     fun withTempo(value: Int): SearchForm = copy(tempo = value.coerceIn(BPM_DOMAIN), anyBpm = false)
 
     val filters: TrackFilters
-        get() = TrackFilters(
+        get() = tempoFilters(chosenTempo).copy(
             genre = genre,
-            bpmMin = chosenTempo?.let { (it - BPM_SPREAD).toDouble() },
-            bpmMax = chosenTempo?.let { (it + BPM_SPREAD).toDouble() },
             key = note?.let { listOfNotNull(it, scale).joinToString(" ") },
         )
 

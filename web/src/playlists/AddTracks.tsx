@@ -8,11 +8,13 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addPlaylistTrack, type Playlist, type Track } from '../api/generated'
 import { Cover } from '../components/Cover'
+import { TempoField } from '../components/filters'
 import { TermsPrompt } from '../components/TermsPrompt'
 import { Button } from '../components/ui/button'
 import { Dialog } from '../components/ui/dialog'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
+import { rangeAround, rangeLabel } from '../lib/bpm-range'
 import { formatNumber } from '../lib/format'
 import { problemMessage } from '../lib/problem'
 import { searchQuery } from '../lib/search-query'
@@ -47,10 +49,17 @@ function AddTracks({ playlist, presentIds, onClose }: Props) {
   const inputId = useId()
   const [text, setText] = useState('')
   const phrase = useSettled(text.trim())
+  // Null is any tempo. It stays while tracks are added one after another (#178).
+  const [chosenTempo, setChosenTempo] = useState<number | null>(null)
+  const tempo = useSettled(chosenTempo)
+  const range = tempo === null ? null : rangeAround(tempo)
   // Also what was added here: on a long playlist the page has not loaded its end.
   const [addedIds, setAddedIds] = useState<ReadonlySet<string>>(new Set())
   const results = useInfiniteQuery({
-    ...searchQuery(phrase ? { q: phrase } : {}),
+    ...searchQuery({
+      ...(phrase ? { q: phrase } : {}),
+      ...(range ? { bpm_min: range.min, bpm_max: range.max } : {}),
+    }),
     placeholderData: keepPreviousData,
   })
   const add = useMutation({
@@ -86,6 +95,7 @@ function AddTracks({ playlist, presentIds, onClose }: Props) {
           }}
         />
       </div>
+      <TempoField tempo={chosenTempo} onChange={setChosenTempo} />
       {full && (
         <p className="text-danger">
           {t('addTracks.playlistIsFull', { value: formatNumber(MAX_TRACKS) })}
@@ -108,6 +118,7 @@ function AddTracks({ playlist, presentIds, onClose }: Props) {
       </p>
       <p className="text-muted-foreground">
         {phrase ? t('addTracks.resultsFor', { value: phrase }) : t('addTracks.newestTracks')}
+        {tempo !== null && ` · ${rangeLabel(tempo)}`}
       </p>
       {/* A fixed height: the dialog is centred and would jump with every answer. */}
       <div className="h-[45dvh] overflow-y-auto" aria-busy={results.isFetching}>
@@ -129,7 +140,11 @@ function AddTracks({ playlist, presentIds, onClose }: Props) {
             </Button>
           </div>
         ) : tracks.length === 0 ? (
-          <p role="status">{t('addTracks.nothingFound')}</p>
+          <p role="status">
+            {tempo === null
+              ? t('addTracks.nothingFound')
+              : t('addTracks.nothingFoundInTempo', { value: rangeLabel(tempo) })}
+          </p>
         ) : (
           <ul aria-label={t('addTracks.foundTracks')} className="divide-y divide-border">
             {tracks.map((track) => {
