@@ -749,6 +749,7 @@ private fun TrackDestination(
             player = container.musicPlayer,
             peaks = container.peaksRepository,
             translator = translator,
+            known = container.trackPreloader::known,
         )
     }
     val likeVm = vm("like-$shownId") {

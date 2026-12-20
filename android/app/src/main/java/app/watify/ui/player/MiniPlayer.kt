@@ -64,7 +64,7 @@ import app.watify.ui.theme.onAction
 /**
  * The bar with the current track under every screen except the player, while the queue has tracks. Its
  * background goes under the navigation bar of the system, its content stays above it. Swiping it sideways
- * changes the track (P7).
+ * changes the track, swiping it up opens the player (P7).
  */
 @Composable
 fun MiniPlayer(
@@ -81,7 +81,7 @@ fun MiniPlayer(
     val track = state.current ?: state.queue.items.firstOrNull() ?: return
     val colors = MaterialTheme.colorScheme
     val canPrevious = state.current != null
-    val swipe = rememberTrackSwipeState(canPrevious, state.hasNext, onPrevious, onNext)
+    val swipe = rememberTrackSwipeState(track.uid, canPrevious, state.hasNext, onPrevious, onNext)
     val previousLabel = stringResource(R.string.track_previous)
     val nextLabel = stringResource(R.string.player_next)
     // The swipes for TalkBack.
@@ -99,6 +99,7 @@ fun MiniPlayer(
         Column(
             Modifier
                 .trackSwipeArea(swipe)
+                .openOnSwipeUp { onOpenTrack(track.id) }
                 .semantics { customActions = swipeActions }
                 .clickable(onClickLabel = stringResource(R.string.player_open_the_player), role = Role.Button) { onOpenTrack(track.id) }
                 .windowInsetsPadding(WindowInsets.navigationBars),

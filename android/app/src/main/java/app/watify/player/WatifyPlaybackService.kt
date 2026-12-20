@@ -80,6 +80,7 @@ class WatifyPlaybackService : MediaSessionService() {
             clock = container.clock,
             scope = scope,
             listens = container.listenTracker,
+            preloader = container.trackPreloader,
         )
         // Closing the notification, or a stop from outside while paused, ends the service.
         val sessionPlayer = EnginePlayer(engine, exo, getString(R.string.app_name), onStop = { mainHandler.post { stopIfIdle() } })

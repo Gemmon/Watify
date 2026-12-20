@@ -48,4 +48,20 @@ class TrackSwipeTest {
         assertEquals(-10f, swipeOffset(-50f, canPrevious = true, canNext = false), 0.001f)
         assertEquals(10f, swipeOffset(50f, canPrevious = false, canNext = true), 0.001f)
     }
+
+    @Test
+    fun `swiping up opens the player once per gesture`() {
+        var opened = 0
+        val gesture = SwipeUp(thresholdPx = 50f) { opened++ }
+        gesture.start()
+        gesture.move(-49f)
+        gesture.move(40f)
+        assertEquals(0, opened)
+        gesture.move(-60f)
+        gesture.move(-60f)
+        assertEquals(1, opened)
+        gesture.start()
+        gesture.move(80f)
+        assertEquals(1, opened)
+    }
 }

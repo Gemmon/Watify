@@ -1,5 +1,7 @@
 package app.watify.ui.track
 
+import app.watify.core.ApiFailure
+import app.watify.core.ApiResult
 import app.watify.data.tracks.PeaksRepository
 import app.watify.ui.testing.FakeErrorTranslator
 import app.watify.ui.testing.FakeMusicPlayer
@@ -56,4 +58,29 @@ class TrackViewModelExtrasTest {
         vm.onTrackChanged(rec("t1").copy(bpm = 130.0, isCorrected = true))
         assertEquals(130.0, vm.uiState.value.track?.bpm)
     }
+
+    @Test
+    fun `a known track shows at once and is read again`() = runTest {
+        val gate = tracks.getResponses.enqueueGate()
+        val vm = knownVm()
+        assertEquals("Old", vm.uiState.value.track?.title)
+        assertEquals(false, vm.uiState.value.isLoading)
+        gate.complete(ApiResult.Success(rec("t1", title = "New")))
+        testScheduler.runCurrent()
+        assertEquals("New", vm.uiState.value.track?.title)
+    }
+
+    @Test
+    fun `a known track stays when reading it again fails, but not when it is gone`() = runTest {
+        tracks.getResponses.fail()
+        val offline = knownVm().uiState.value
+        assertEquals("Old", offline.track?.title)
+        assertNull(offline.error)
+        tracks.getResponses.fail(ApiFailure.Http(404, null))
+        assertTrue(knownVm().uiState.value.notFound)
+    }
+
+    private fun TestScope.knownVm() = TrackViewModel(
+        "t1", tracks, FakeMusicPlayer(), PeaksRepository { null }, FakeErrorTranslator(), known = { rec(it, title = "Old") },
+    ).also { collectAll(it.uiState) }
 }

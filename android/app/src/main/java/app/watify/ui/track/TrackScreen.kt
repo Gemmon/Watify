@@ -275,7 +275,7 @@ private fun PlayerContent(
 ) {
     val scroll = rememberScrollState()
     val dismiss = rememberDragToDismiss(scroll, onMinimize)
-    val swipe = rememberTrackSwipeState(playback.canPrevious, playback.canNext, onPrevious, onNext)
+    val swipe = rememberTrackSwipeState(track.id, playback.canPrevious, playback.canNext, onPrevious, onNext)
     // Without a Scaffold nobody sets this, and the icons would be black on black.
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Box(

@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -19,6 +20,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.sign
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class TrackSwipe { Previous, Next }
 
@@ -52,8 +55,11 @@ fun swipeOffset(dragPx: Float, canPrevious: Boolean, canNext: Boolean): Float {
 
 private const val BLOCKED_RESISTANCE = 0.2f
 private const val SLIDE_MS = 140
+private const val NEXT_WAIT_MS = 600L
+private const val PREVIOUS_WAIT_MS = 150L
 private val DistanceThreshold = 80.dp
 private val VelocityThreshold = 800.dp
+private val OpenThreshold = 32.dp
 
 /** The swipe of one surface: [trackSwipeArea] takes the finger, [trackSwipeContent] moves with it. */
 @Stable
@@ -62,6 +68,7 @@ class TrackSwipeState internal constructor(
     private val velocityThresholdPx: Float,
     private val canPrevious: () -> Boolean,
     private val canNext: () -> Boolean,
+    private val trackKey: () -> Any?,
     private val onSwipe: (TrackSwipe) -> Unit,
 ) {
     internal var offset by mutableFloatStateOf(0f)
@@ -71,49 +78,68 @@ class TrackSwipeState internal constructor(
     /** The way of the finger, without the resistance. */
     private var drag = 0f
 
-    /** The content is on its way out or back in: one swipe changes one track. */
-    private var isChanging = false
+    /** A new gesture takes over from the animation of the one before. */
+    private var gesture = 0
+
+    /** Accepted, and done when the content has slid out, or at once when the next gesture starts. */
+    private var pending: TrackSwipe? = null
+    private var isEntering = false
 
     internal val draggable = DraggableState { delta ->
-        if (!isChanging) {
-            drag += delta
-            offset = swipeOffset(drag, canPrevious(), canNext())
-        }
+        drag += delta
+        offset = swipeOffset(drag, canPrevious(), canNext())
     }
 
     internal fun onStarted() {
-        if (!isChanging) drag = offset
+        gesture++
+        val unfinished = pending
+        if (unfinished != null || isEntering) offset = 0f
+        pending = null
+        isEntering = false
+        drag = offset
+        unfinished?.let(onSwipe)
     }
 
     internal suspend fun onStopped(velocity: Float) {
-        if (isChanging) return
+        val own = gesture
         val swipe = trackSwipe(drag, velocity, distanceThresholdPx, velocityThresholdPx, canPrevious(), canNext())
-        drag = 0f
         if (swipe == null) {
-            animate(offset, 0f) { value, _ -> if (!isChanging && drag == 0f) offset = value }
+            slide(own, from = offset, to = 0f)
             return
         }
-        isChanging = true
-        try {
-            val exit = if (swipe == TrackSwipe.Next) -widthPx else widthPx
-            animate(offset, exit, animationSpec = tween(SLIDE_MS)) { value, _ -> offset = value }
-            onSwipe(swipe)
-            animate(-exit, 0f, animationSpec = tween(SLIDE_MS)) { value, _ -> offset = value }
-        } finally {
-            offset = 0f
-            isChanging = false
-        }
+        pending = swipe
+        val exit = if (swipe == TrackSwipe.Next) -widthPx else widthPx
+        slide(own, from = offset, to = exit)
+        if (gesture != own) return
+        pending = null
+        isEntering = true
+        val before = trackKey()
+        onSwipe(swipe)
+        // The player answers a moment later; sliding in before that would show the old track again.
+        // "Previous" may only go back to the start, and then no other track comes.
+        val wait = if (swipe == TrackSwipe.Next) NEXT_WAIT_MS else PREVIOUS_WAIT_MS
+        withTimeoutOrNull(wait) { snapshotFlow { trackKey() }.first { it != before } }
+        slide(own, from = -exit, to = 0f)
+        if (gesture == own) isEntering = false
+    }
+
+    private suspend fun slide(own: Int, from: Float, to: Float) {
+        if (gesture != own) return
+        animate(from, to, animationSpec = tween(SLIDE_MS)) { value, _ -> if (gesture == own) offset = value }
     }
 }
 
 @Composable
 fun rememberTrackSwipeState(
+    /** Another value once another track shows. */
+    trackKey: Any?,
     canPrevious: Boolean,
     canNext: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
 ): TrackSwipeState {
     val density = LocalDensity.current
+    val currentKey = rememberUpdatedState(trackKey)
     val currentCanPrevious by rememberUpdatedState(canPrevious)
     val currentCanNext by rememberUpdatedState(canNext)
     val currentOnPrevious by rememberUpdatedState(onPrevious)
@@ -124,6 +150,7 @@ fun rememberTrackSwipeState(
             velocityThresholdPx = with(density) { VelocityThreshold.toPx() },
             canPrevious = { currentCanPrevious },
             canNext = { currentCanNext },
+            trackKey = { currentKey.value },
             onSwipe = { swipe ->
                 when (swipe) {
                     TrackSwipe.Previous -> currentOnPrevious()
@@ -146,6 +173,37 @@ fun Modifier.trackSwipeArea(state: TrackSwipeState): Modifier = this
         onDragStarted = { state.onStarted() },
         onDragStopped = { velocity -> state.onStopped(velocity) },
     )
+
+/** Calls [onOpen] once per gesture, as soon as the finger has gone up far enough (P7). */
+@Composable
+fun Modifier.openOnSwipeUp(onOpen: () -> Unit): Modifier {
+    val threshold = with(LocalDensity.current) { OpenThreshold.toPx() }
+    val currentOnOpen by rememberUpdatedState(onOpen)
+    val gesture = remember(threshold) { SwipeUp(threshold) { currentOnOpen() } }
+    return draggable(
+        state = gesture.draggable,
+        orientation = Orientation.Vertical,
+        onDragStarted = { gesture.start() },
+    )
+}
+
+internal class SwipeUp(private val thresholdPx: Float, private val onOpen: () -> Unit) {
+    private var drag = 0f
+    private var isOpened = false
+    val draggable = DraggableState(::move)
+
+    fun start() {
+        drag = 0f
+        isOpened = false
+    }
+
+    fun move(delta: Float) {
+        drag += delta
+        if (isOpened || drag > -thresholdPx) return
+        isOpened = true
+        onOpen()
+    }
+}
 
 /** What moves with the finger, fading towards the edge. */
 fun Modifier.trackSwipeContent(state: TrackSwipeState): Modifier = graphicsLayer {
