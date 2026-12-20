@@ -1,0 +1,55 @@
+<svg viewBox="0 0 1000 500" width="1000" height="500" xmlns="http://www.w3.org/2000/svg" role="img">
+<title>Mapa systemu Watify</title>
+<style>
+svg{--hero:#ffae1f;--hero-ink:#131224;--node:#ffffff;--node-line:#131224;--zone:rgba(19,18,36,.07);--wire:#131224;--hot:#7a3d00;--ink:#1d1b33;--muted:#565176;--soft:#ecebf4;--action:#ffae1f}
+@media (prefers-color-scheme:dark){svg{--hero:#1a182e;--hero-ink:#ecebf4;--node:#25223f;--node-line:#ffc24d;--zone:rgba(255,194,77,.06);--wire:#ecebf4;--hot:#ffae1f;--ink:#ecebf4;--muted:#a5a0be;--soft:#221f3a}}
+text{font-family:Figtree,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.bg{fill:var(--hero)}
+.n{fill:var(--node);stroke:var(--node-line);stroke-width:2}
+.z{fill:var(--zone);stroke:var(--hero-ink);stroke-opacity:.35;stroke-dasharray:5 5}
+.zl{fill:var(--hero-ink);font-size:13px;font-weight:700;opacity:.75}
+.t{fill:var(--ink);font-size:15px;font-weight:700}
+.s{fill:var(--muted);font-size:12px}
+.w{stroke:var(--wire);stroke-width:2;fill:none}
+.wd{stroke:var(--hot);stroke-width:2.2;fill:none;stroke-dasharray:7 5}
+.wl{fill:var(--hero-ink);font-size:12px;font-weight:600}
+.wlh{fill:var(--hot);font-size:12px;font-weight:700}
+.ac{fill:var(--action)}
+</style>
+<rect class="bg" width="1000" height="500" rx="16"/>
+<defs>
+<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--wire)"/></marker>
+<marker id="ahh2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--hot)"/></marker>
+</defs>
+<rect class="z" x="262" y="18" width="250" height="466" rx="16"/><text class="zl" x="280" y="42">Cloudflare</text>
+<rect class="z" x="580" y="118" width="226" height="366" rx="16"/><text class="zl" x="598" y="142">Fly.io · fra</text>
+<rect class="n" x="20" y="60" width="196" height="132" rx="12"/>
+<rect x="20" y="60" width="196" height="26" rx="12" class="ac"/><rect x="20" y="74" width="196" height="12" class="ac"/>
+<circle cx="36" cy="73" r="4" fill="#131224"/><circle cx="50" cy="73" r="4" fill="#131224"/><circle cx="64" cy="73" r="4" fill="#131224"/>
+<text class="t" x="36" y="116">Web SPA</text><text class="s" x="36" y="136">React 19 · Vite · TanStack</text><text class="s" x="36" y="154">odtwarzacz HTMLAudioElement</text><text class="s" x="36" y="172">web/</text>
+<rect class="n" x="62" y="282" width="116" height="200" rx="20"/><rect x="76" y="302" width="88" height="150" rx="6" fill="var(--soft)"/>
+<rect x="104" y="290" width="32" height="5" rx="2.5" fill="var(--node-line)"/>
+<circle cx="120" cy="467" r="7" fill="none" stroke="var(--node-line)" stroke-width="2"/>
+<text class="t" x="84" y="330">Android</text><text class="s" x="84" y="350">Kotlin</text><text class="s" x="84" y="366">Compose</text><text class="s" x="84" y="382">Media3</text><text class="s" x="84" y="398">WorkManager</text><text class="s" x="84" y="430">android/</text>
+<rect class="n" x="282" y="60" width="210" height="72" rx="10"/><text class="t" x="298" y="90">Pages: statyczne SPA</text><text class="s" x="298" y="112">web/dist, wrangler deploy</text>
+<rect class="n" x="282" y="172" width="210" height="88" rx="10"/><rect x="282" y="172" width="8" height="88" class="ac"/><text class="t" x="302" y="202">Pages Function</text><text class="s" x="302" y="222">/api/* → API_ORIGIN</text><text class="s" x="302" y="240">ciasteczko first-party</text>
+<path class="n" d="M302 352v86c0 14 38 26 85 26s85-12 85-26v-86"/><ellipse class="n" cx="387" cy="352" rx="85" ry="24"/>
+<text class="t" x="340" y="405">Bucket R2</text><text class="s" x="322" y="425">oryginały · stream.m4a</text><text class="s" x="322" y="442">peaki · okładki · APK</text>
+<rect class="n" x="600" y="164" width="186" height="98" rx="10"/><rect x="600" y="164" width="8" height="98" class="ac"/><text class="t" x="620" y="194">API · FastAPI</text><text class="s" x="620" y="214">watify-api, 512 MB</text><text class="s" x="620" y="232">auth, REST, podpisy,</text><text class="s" x="620" y="248">maszyna stanów, wake</text>
+<rect class="n" x="600" y="352" width="186" height="104" rx="10"/><text class="t" x="620" y="382">Worker</text><text class="s" x="620" y="402">watify-worker, 1 GB</text><text class="s" x="620" y="420">zadania Procrastinate,</text><text class="s" x="620" y="438">ffmpeg, Essentia</text>
+<path class="n" d="M852 230v150c0 13 30 24 66 24s66-11 66-24v-150"/><ellipse class="n" cx="918" cy="230" rx="66" ry="20"/>
+<text class="t" x="866" y="282">Postgres</text><text class="s" x="866" y="302">Neon, PG 18</text><text class="s" x="866" y="320">pgvector</text><text class="s" x="866" y="338">FTS + trigramy</text><text class="s" x="866" y="356">kolejka zadań</text>
+<rect class="n" x="600" y="24" width="186" height="62" rx="10"/><text class="t" x="620" y="52">GitHub Actions</text><text class="s" x="620" y="72">CI, deploy, cron, release</text>
+<path class="w" d="M216 100H280" marker-end="url(#ah2)"/><text class="wl" x="224" y="94">ładuje</text>
+<path class="w" d="M216 160C250 170 255 200 280 205" marker-end="url(#ah2)"/><text class="wl" x="222" y="186">/api JSON</text>
+<path class="w" d="M178 320C230 300 250 260 280 240" marker-end="url(#ah2)"/><text class="wl" x="200" y="282">/api JSON</text>
+<path class="w" d="M492 214H598" marker-end="url(#ah2)"/><text class="wl" x="506" y="206">przekazuje</text>
+<path class="w" d="M786 230H850" marker-end="url(#ah2)"/><text class="wl" x="792" y="222">SQL</text>
+<path class="w" d="M786 400C820 400 830 380 852 370" marker-end="url(#ah2)"/><text class="wl" x="792" y="420">zadania</text>
+<path class="w" d="M690 262V350" marker-end="url(#ah2)"/><text class="wl" x="698" y="304">POST /wake</text><text class="wl" x="698" y="320">(Flycast)</text>
+<path class="w" d="M600 410H474" marker-end="url(#ah2)"/><text class="wl" x="490" y="402">pliki we/wy</text>
+<path class="wd" d="M216 180C250 260 260 330 300 372" marker-end="url(#ahh2)"/>
+<path class="wd" d="M178 430H300" marker-end="url(#ahh2)"/><text class="wlh" x="180" y="452">podpisany PUT / GET</text>
+<path class="w" d="M640 86V162" marker-end="url(#ah2)" stroke-dasharray="3 4"/><text class="wl" x="648" y="120">deploy</text>
+<path class="w" d="M600 50C540 50 520 70 492 86" marker-end="url(#ah2)" stroke-dasharray="3 4"/>
+</svg>

@@ -2,26 +2,19 @@
 
 Przewodnik po całym systemie: jak części ze sobą rozmawiają, gdzie jest każda funkcja i jak to sprawdzać. English version: [README.md](README.md#how-watify-works). Szczegółowa dokumentacja (po angielsku) jest w [`docs/`](docs/README.md); ten plik do niej linkuje. Numery decyzji typu D-023 wskazują na [`docs/adr/`](docs/adr/) i [dziennik decyzji](docs/decisions-log.md). Zasady pracy w repo: [AGENTS.md](AGENTS.md).
 
-[Całość](#całość) · [Jak części rozmawiają](#jak-części-rozmawiają) · [Upload i konwersja](#upload-i-konwersja) · [Kolejka zadań](#kolejka-zadań) · [Analiza audio](#analiza-audio-essentia) · [Baza danych](#baza-danych) · [Backend](#backend) · [Web](#web) · [Android](#android) · [CI/CD i testy](#cicd-i-testy) · [Gdzie jest każda funkcja](#gdzie-jest-każda-funkcja) · [Biblioteki](#biblioteki)
+[Zrzuty ekranu](#zrzuty-ekranu) · [Całość](#całość) · [Jak części rozmawiają](#jak-części-rozmawiają) · [Upload i konwersja](#upload-i-konwersja) · [Kolejka zadań](#kolejka-zadań) · [Analiza audio](#analiza-audio-essentia) · [Baza danych](#baza-danych) · [Backend](#backend) · [Web](#web) · [Android](#android) · [CI/CD i testy](#cicd-i-testy) · [Gdzie jest każda funkcja](#gdzie-jest-każda-funkcja) · [Biblioteki](#biblioteki)
+
+## Zrzuty ekranu
+
+![Aplikacja webowa Watify: wyniki wyszukiwania z gatunkiem, stylem, BPM, odtworzeniami i polubieniami, menu boczne z playlistami i odtwarzacz na dole z przebiegiem fali, prędkością i głośnością](docs/images/screenshots/web-search-player.png)
+
+*Web, polski interfejs: wyniki wyszukiwania z gatunkiem, stylem i BPM z analizy oraz odtwarzacz z przebiegiem fali utworu.*
 
 ## Całość
 
 Watify to niekomercyjna aplikacja do udostępniania i słuchania muzyki dla mniej niż 1000 użytkowników (D-001). Dwóch klientów, jedno API, jeden worker, jeden Postgres i jeden bucket.
 
-```mermaid
-flowchart LR
-  SPA["Web SPA (React)"] -- "/api JSON" --> PF["Pages Function: proxy /api/*"]
-  AND["Aplikacja Android (Kotlin)"] -- "/api JSON" --> PF
-  PF -- "API_ORIGIN" --> API["API: FastAPI na Fly.io"]
-  API -- "SQL: dane + kolejka zadań" --> PG[("Postgres 18 na Neon: pgvector, FTS, kolejka")]
-  API -- "POST /wake przez Flycast" --> WK["Worker: ffmpeg + Essentia na Fly.io"]
-  WK -- "SQL" --> PG
-  SPA -. "podpisany PUT / GET" .-> R2[("Cloudflare R2: audio, peaki, okładki, APK")]
-  AND -. "podpisany PUT / GET" .-> R2
-  API -- "podpisy, HEAD, DELETE" --> R2
-  WK -- "oryginał do środka; stream, peaki, okładki na zewnątrz" --> R2
-  GH["GitHub Actions"] -- "CI, deploy, codzienny cron, wydanie Androida" --> API
-```
+![Mapa systemu Watify: web SPA i aplikacja Android wołają proxy Pages Function na Cloudflare, które przekazuje do API FastAPI na Fly.io; API korzysta z Postgresa na Neon i budzi workera; klienci wysyłają do R2 i odtwarzają z R2 po podpisanych linkach; GitHub Actions wdraża wszystko](docs/images/architecture.pl.svg)
 
 - **Każde żądanie klienta** idzie: klient → Pages Function → API → Postgres.
 - **Bajty audio** nigdy nie przechodzą przez API: klienci wysyłają do R2 i odtwarzają z R2 bezpośrednio, po krótko ważnych podpisanych linkach.
