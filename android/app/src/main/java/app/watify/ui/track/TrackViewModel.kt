@@ -68,6 +68,8 @@ class TrackViewModel(
     private val player: MusicPlayer,
     private val peaks: PeaksRepository,
     private val translator: ErrorTranslator,
+    /** A track read before (P8): it shows at once and is read again behind it. */
+    private val known: (trackId: String) -> Track? = { null },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(TrackUiState())
     val uiState: StateFlow<TrackUiState> = _uiState.asStateFlow()
@@ -168,7 +170,9 @@ class TrackViewModel(
     }
 
     private fun load() {
-        _uiState.update { it.copy(isLoading = true, error = null, notFound = false) }
+        val ready = known(trackId)
+        _uiState.update { it.copy(isLoading = ready == null, error = null, notFound = false, track = ready ?: it.track) }
+        ready?.let(::loadPeaks)
         loadJob = viewModelScope.launch {
             when (val result = tracks.get(trackId)) {
                 is ApiResult.Success -> {
@@ -182,6 +186,9 @@ class TrackViewModel(
                     _uiState.update {
                         if (failure is ApiFailure.Http && failure.status == 404) {
                             it.copy(isLoading = false, notFound = true)
+                        } else if (ready != null) {
+                            // The screen keeps what it shows.
+                            it
                         } else {
                             it.copy(isLoading = false, error = translator.translate(failure))
                         }
@@ -215,13 +222,17 @@ class TrackViewModel(
 
     /** The waveform and the similar tracks: nice to have, so their failures stay silent. */
     private fun loadExtras(track: Track) {
-        viewModelScope.launch {
-            val found = peaks.peaks(track)
-            _uiState.update { it.copy(peaks = found) }
-        }
+        loadPeaks(track)
         if (track.status != TrackStatus.Published) return
         viewModelScope.launch {
             (tracks.similar(trackId) as? ApiResult.Success)?.let { r -> _uiState.update { it.copy(similar = r.value) } }
+        }
+    }
+
+    private fun loadPeaks(track: Track) {
+        viewModelScope.launch {
+            val found = peaks.peaks(track)
+            _uiState.update { it.copy(peaks = found) }
         }
     }
 

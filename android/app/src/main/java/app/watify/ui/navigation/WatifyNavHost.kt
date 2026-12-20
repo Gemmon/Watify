@@ -340,6 +340,7 @@ fun WatifyNavHost(
                     PlayerBar(
                         state = playerState,
                         onPlayPause = playerVm::togglePlayPause,
+                        onPrevious = playerVm::previous,
                         onNext = playerVm::next,
                         onOpenTrack = { id -> navController.navigate(TrackRoute(id)) { launchSingleTop = true } },
                         modifier = Modifier.onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
@@ -713,12 +714,13 @@ private fun PlaylistDestination(
 private fun PlayerBar(
     state: State<PlayerUiState>,
     onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
     onNext: () -> Unit,
     onOpenTrack: (String) -> Unit,
     modifier: Modifier,
     like: @Composable () -> Unit,
 ) {
-    MiniPlayer(state.value, onPlayPause, onNext, onOpenTrack, modifier, like)
+    MiniPlayer(state.value, onPlayPause, onPrevious, onNext, onOpenTrack, modifier, like)
 }
 
 @Composable
@@ -747,6 +749,7 @@ private fun TrackDestination(
             player = container.musicPlayer,
             peaks = container.peaksRepository,
             translator = translator,
+            known = container.trackPreloader::known,
         )
     }
     val likeVm = vm("like-$shownId") {

@@ -73,6 +73,7 @@ import app.watify.data.users.DefaultUsersRepository
 import app.watify.data.users.UserNames
 import app.watify.data.users.UsersRepository
 import app.watify.player.AudioCache
+import app.watify.player.TrackPreloader
 import app.watify.player.ListenEnd
 import app.watify.player.ListenTracker
 import app.watify.player.MediaControllerMusicPlayer
@@ -82,8 +83,11 @@ import app.watify.player.queue.PlayerStateStore
 import app.watify.player.queue.playerDataStore
 import app.watify.ui.common.CoverInterceptor
 import app.watify.ui.common.CoverLinks
+import app.watify.ui.common.CoverRef
 import coil3.ImageLoader
 import coil3.PlatformContext
+import coil3.request.ImageRequest
+import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import kotlinx.coroutines.CoroutineScope
@@ -92,6 +96,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -107,6 +112,7 @@ class AppContainer(context: Context) {
 
     /** Lives as long as the process. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val clock: Clock = SystemClock
     val errorTranslator: ErrorTranslator = ProblemTranslator { id, args ->
         ContextCompat.getContextForLanguage(appContext).getString(id, *args)
@@ -197,6 +203,21 @@ class AppContainer(context: Context) {
     val musicPlayer = MediaControllerMusicPlayer(appContext, playerStateHolder)
     val audioCache: AudioCache by lazy { AudioCache(appContext, network.storageClient) }
 
+    /** Main thread only, like the engine that asks it. */
+    val trackPreloader = TrackPreloader(
+        tracks = tracksRepository,
+        peaks = peaksRepository,
+        clock = clock,
+        scope = mainScope,
+        audio = { id, url -> audioCache.preload(id, url) },
+        cover = { track ->
+            track.coverLargeUrl?.let { url ->
+                val ref = CoverRef(track.id, isLarge = true, url = url, version = track.coverVersion)
+                SingletonImageLoader.get(appContext).enqueue(ImageRequest.Builder(appContext).data(ref).build())
+            }
+        },
+    )
+
     private val listenStore: ListenStore = DataStoreListenStore(appContext.listensDataStore)
     val listenSender = ListenSender(api.engagement, listenStore)
     private val listenRecorder = ListenRecorder(
@@ -236,6 +257,7 @@ class AppContainer(context: Context) {
     /** Restores the session; after that, and after every login, goes on with interrupted work. */
     fun start() {
         appScope.launch { accountRepository.restore() }
+        mainScope.launch { userId.drop(1).collect { trackPreloader.clear() } }
         appScope.launch {
             userId.collect { id ->
                 if (id != null) {

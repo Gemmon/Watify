@@ -51,6 +51,7 @@ class PlaybackEngine(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val listens: ListenTracker? = null,
+    private val preloader: TrackPreloader? = null,
 ) : MusicPlayer {
     private val _state = MutableStateFlow(PlayerUiState())
     override val state: StateFlow<PlayerUiState> = _state.asStateFlow()
@@ -349,8 +350,18 @@ class PlaybackEngine(
     private fun loadAndPlay(track: QueueTrack) {
         val seq = ++requestSeq
         wantPlay = true
-        linkPending = true
         ended = false
+        val ready = preloader?.link(track.id)
+        if (ready != null) {
+            // Prepared while the earlier track played (P8): no request and no silence in between.
+            linkPending = false
+            positionMs = pendingPositionMs
+            loadedUid = track.uid
+            low.load(track.id, ready.url, pendingPositionMs, playWhenReady = true)
+            publish()
+            return
+        }
+        linkPending = true
         if (loadedUid != null && loadedUid != track.uid) {
             // The earlier track goes silent at once, not after the answer.
             loadedUid = null
@@ -364,6 +375,7 @@ class PlaybackEngine(
             linkPending = false
             when (result) {
                 is ApiResult.Success -> {
+                    preloader?.remember(track.id, result.value)
                     loadedUid = track.uid
                     low.load(track.id, result.value.url, pendingPositionMs, playWhenReady = true)
                     publish()
@@ -474,6 +486,7 @@ class PlaybackEngine(
         // The second failure of the same track within 10 s: no new link this time (P3).
         val recentlyRefreshed = refreshedUid == track.uid && now - refreshedAt < REFRESH_INTERVAL_MS
         // The next play asks for a new link and starts where the error was.
+        preloader?.forgetLink(track.id)
         loadedUid = null
         pendingPositionMs = position
         positionMs = position
@@ -530,6 +543,7 @@ class PlaybackEngine(
         val track = next.current
         if (track != null && next.status == PlaybackStatus.Playing) {
             listens?.playing(track, positionMs)
+            preloader?.prepare(track.id, queueNext(queue)?.let(::queueCurrent)?.id, queuePrev(queue)?.let(::queueCurrent)?.id)
         } else {
             listens?.paused()
         }

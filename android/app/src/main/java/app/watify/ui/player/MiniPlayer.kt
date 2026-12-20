@@ -32,11 +32,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -60,12 +63,14 @@ import app.watify.ui.theme.onAction
 
 /**
  * The bar with the current track under every screen except the player, while the queue has tracks. Its
- * background goes under the navigation bar of the system, its content stays above it.
+ * background goes under the navigation bar of the system, its content stays above it. Swiping it sideways
+ * changes the track, swiping it up opens the player (P7).
  */
 @Composable
 fun MiniPlayer(
     state: PlayerUiState,
     onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
     onNext: () -> Unit,
     onOpenTrack: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -75,6 +80,15 @@ fun MiniPlayer(
     // Without a current track it shows the one that Play would start with.
     val track = state.current ?: state.queue.items.firstOrNull() ?: return
     val colors = MaterialTheme.colorScheme
+    val canPrevious = state.current != null
+    val swipe = rememberTrackSwipeState(track.uid, canPrevious, state.hasNext, onPrevious, onNext)
+    val previousLabel = stringResource(R.string.track_previous)
+    val nextLabel = stringResource(R.string.player_next)
+    // The swipes for TalkBack.
+    val swipeActions = listOfNotNull(
+        CustomAccessibilityAction(previousLabel) { onPrevious(); true }.takeIf { canPrevious },
+        CustomAccessibilityAction(nextLabel) { onNext(); true }.takeIf { state.hasNext },
+    )
     Surface(
         color = colors.surface,
         modifier = modifier
@@ -84,6 +98,9 @@ fun MiniPlayer(
         // A tap anywhere but the buttons opens the player; for TalkBack the bar is one node with that action.
         Column(
             Modifier
+                .trackSwipeArea(swipe)
+                .openOnSwipeUp { onOpenTrack(track.id) }
+                .semantics { customActions = swipeActions }
                 .clickable(onClickLabel = stringResource(R.string.player_open_the_player), role = Role.Button) { onOpenTrack(track.id) }
                 .windowInsetsPadding(WindowInsets.navigationBars),
         ) {
@@ -97,6 +114,8 @@ fun MiniPlayer(
                 Row(
                     Modifier
                         .weight(1f)
+                        .clipToBounds()
+                        .trackSwipeContent(swipe)
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -127,7 +146,7 @@ fun MiniPlayer(
                 like()
                 SmallPlayPauseButton(state, onPlayPause)
                 IconButton(onClick = onNext, enabled = state.hasNext) {
-                    Icon(WatIcons.Next, contentDescription = stringResource(R.string.player_next), modifier = Modifier.size(20.dp))
+                    Icon(WatIcons.Next, contentDescription = nextLabel, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -209,6 +228,7 @@ internal fun MiniPlayerPreviewContent(state: PlayerUiState = previewPlayerState)
             MiniPlayer(
                 state,
                 onPlayPause = {},
+                onPrevious = {},
                 onNext = {},
                 onOpenTrack = {},
                 like = { LikeToggle(liked = true, enabled = true, onToggle = {}) },
