@@ -20,7 +20,7 @@ import app.watify.player.queue.clearManual as queueClearManual
 import app.watify.player.queue.current as queueCurrent
 import app.watify.player.queue.enqueueAll
 import app.watify.player.queue.enqueueManual
-import app.watify.player.queue.jumpSkipping as queueJumpSkipping
+import app.watify.player.queue.jumpAhead as queueJumpAhead
 import app.watify.player.queue.moveItem
 import app.watify.player.queue.next as queueNext
 import app.watify.player.queue.playList as queuePlayList
@@ -28,7 +28,6 @@ import app.watify.player.queue.playNow as queuePlayNow
 import app.watify.player.queue.prev as queuePrev
 import app.watify.player.queue.removeAt as queueRemoveAt
 import app.watify.player.queue.shouldRestart
-import app.watify.player.queue.skipCurrent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -156,15 +155,7 @@ class PlaybackEngine(
         }
         if (queue.items.isEmpty()) source = null
         manual = manual + track.uid
-        if (cur != null && buildState().status != PlaybackStatus.Ended) {
-            // Interrupting the current track skips it: it leaves the queue and the new one takes its place.
-            manual = manual - cur.uid
-            val items = queue.items.toMutableList()
-            items[queue.index] = track
-            switchTo(QueueState(items, queue.index), autoplay = true)
-            return
-        }
-        // Without a current track, or after it ended by itself, that one stays in the history.
+        // The current track stays in the history, so "previous" goes back to it (P9).
         switchTo(queuePlayNow(queue, track), autoplay = true)
     }
 
@@ -185,23 +176,14 @@ class PlaybackEngine(
             play()
             return
         }
-        // A jump ahead skips the current track: it leaves the queue and `manual`.
-        if (cur != null && index > queue.index) manual = manual - cur.uid
-        switchTo(queueJumpSkipping(queue, index), autoplay = true)
+        switchTo(queueJumpAhead(queue, index), autoplay = true)
     }
 
     override fun next() {
         if (!begin()) return
-        val cur = queueCurrent(queue)
-        if (cur == null) {
-            // Without a current track it starts from the first one and removes nothing.
-            val following = queueNext(queue) ?: return
-            switchTo(following, autoplay = wantsPlayback())
-            return
-        }
-        // The skipped track leaves the queue and `manual`; at the last one nothing happens.
-        val following = skipCurrent(queue) ?: return
-        manual = manual - cur.uid
+        // The skipped track stays in the history (P9). Without a current track it starts from the first one;
+        // at the last one nothing happens.
+        val following = queueNext(queue) ?: return
         switchTo(following, autoplay = wantsPlayback())
     }
 

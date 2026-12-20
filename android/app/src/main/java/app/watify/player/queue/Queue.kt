@@ -179,20 +179,12 @@ fun enqueueManual(state: QueueState, track: QueueTrack, manual: Set<String>): Qu
     return QueueState(insertAt(state.items, at, track), cur)
 }
 
-/** Skips the current track: removes it and the next one becomes current; null without either. */
-fun skipCurrent(state: QueueState): QueueState? {
-    val cur = currentIndex(state)
-    if (cur == -1 || cur + 1 >= state.items.size) return null
-    return QueueState(state.items.filterIndexed { k, _ -> k != cur }, cur)
-}
-
-/** Jumps ahead and skips: the current track is removed and entry [i] takes its place; the ones jumped over stay upcoming. Otherwise like [jumpTo]. */
-fun jumpSkipping(state: QueueState, i: Int): QueueState {
+/**
+ * Jumps ahead: entry [i] moves to right after the current track and plays, so the current one stays in the
+ * history and the ones jumped over stay upcoming (P9). Otherwise like [jumpTo].
+ */
+fun jumpAhead(state: QueueState, i: Int): QueueState {
     val cur = currentIndex(state)
     if (cur == -1 || !inRange(i, state.items.size) || i <= cur) return jumpTo(state, i)
-    // The skipped track goes, the chosen one takes its place and the ones jumped over follow it.
-    val items = state.items.toMutableList()
-    val target = items.removeAt(i)
-    items[cur] = target
-    return QueueState(items, cur)
+    return QueueState(moveItem(state, i, cur + 1).items, cur + 1)
 }
