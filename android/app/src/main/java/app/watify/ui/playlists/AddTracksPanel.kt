@@ -37,6 +37,8 @@ import app.watify.ui.common.PLAYLIST_MAX_TRACKS
 import app.watify.ui.common.SecondaryButton
 import app.watify.ui.common.TrackCover
 import app.watify.ui.common.formatDuration
+import app.watify.ui.search.TempoFilter
+import app.watify.ui.search.rangeLabel
 import app.watify.ui.theme.TABULAR_NUMS
 
 /** The "Add tracks" panel as items of the playlist's own list: a search and one page of results. */
@@ -45,10 +47,12 @@ internal fun LazyListScope.addTracksPanel(
     viewModel: AddTracksViewModel,
     onClose: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    musicPlaying: () -> Boolean,
 ) {
-    item(key = "add-header") { PanelHeader(state, viewModel, onClose) }
+    item(key = "add-header") { PanelHeader(state, viewModel, onClose, musicPlaying) }
     when {
-        state.isLoading -> item(key = "add-loading") {
+        // Earlier results stay until the new ones arrive: a shorter list would move the slider under the finger.
+        state.isLoading && state.results.isEmpty() -> item(key = "add-loading") {
             Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
@@ -65,7 +69,8 @@ internal fun LazyListScope.addTracksPanel(
         }
         state.results.isEmpty() -> item(key = "add-empty") {
             Text(
-                stringResource(R.string.playlist_nothing_found),
+                state.submittedTempo?.let { stringResource(R.string.playlist_nothing_found_in_tempo, rangeLabel(it)) }
+                    ?: stringResource(R.string.playlist_nothing_found),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -79,7 +84,7 @@ internal fun LazyListScope.addTracksPanel(
 }
 
 @Composable
-private fun PanelHeader(state: AddTracksUiState, viewModel: AddTracksViewModel, onClose: () -> Unit) {
+private fun PanelHeader(state: AddTracksUiState, viewModel: AddTracksViewModel, onClose: () -> Unit, musicPlaying: () -> Boolean) {
     Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider(Modifier.padding(bottom = 4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -106,13 +111,27 @@ private fun PanelHeader(state: AddTracksUiState, viewModel: AddTracksViewModel, 
             ActionButton(onClick = viewModel::submit) { Text(stringResource(R.string.search_title)) }
         }
         state.queryError?.let { ErrorMessage(it) }
+        TempoFilter(
+            state.tempo, state.anyBpm, state.tick,
+            onTempoChange = viewModel::onTempoChange,
+            onAnyBpmChange = viewModel::onAnyBpmChange,
+            onTickChange = viewModel::setTick,
+            musicPlaying = musicPlaying,
+        )
         if (state.isFull) ErrorMessage(stringResource(R.string.playlist_the_playlist_is_full_it, PLAYLIST_MAX_TRACKS))
         state.addError?.let { ErrorMessage(it) }
-        Text(
-            state.submittedQuery?.let { stringResource(R.string.playlist_search_results, it) } ?: stringResource(R.string.playlist_the_newest_tracks),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        val found = state.submittedQuery?.let { stringResource(R.string.playlist_search_results, it) } ?: stringResource(R.string.playlist_the_newest_tracks)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                listOfNotNull(found, state.submittedTempo?.let { rangeLabel(it) }).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (state.isLoading && state.results.isNotEmpty()) {
+                CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 2.dp)
+            }
+        }
     }
 }
 

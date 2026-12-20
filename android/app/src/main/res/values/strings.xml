@@ -192,6 +192,7 @@
     <string name="playlist_move_up">Move up</string>
     <string name="playlist_none_of_its_tracks_is">None of its tracks is available to you.</string>
     <string name="playlist_nothing_found">Nothing found.</string>
+    <string name="playlist_nothing_found_in_tempo">Nothing found at %1$s.</string>
     <string name="playlist_only_you_can_see_a">Only you can see a private playlist.</string>
     <string name="playlist_playlist">Playlist</string>
     <string name="playlist_playlists">Playlists</string>

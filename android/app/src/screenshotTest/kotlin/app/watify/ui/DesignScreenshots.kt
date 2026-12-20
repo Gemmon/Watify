@@ -19,6 +19,7 @@ import app.watify.core.ApiResult
 import app.watify.core.error.ErrorTranslator
 import app.watify.core.session.User
 import app.watify.core.settings.ThemeChoice
+import app.watify.core.settings.TempoTickStore
 import app.watify.data.Page
 import app.watify.data.account.AccountRepository
 import app.watify.data.account.SessionState
@@ -153,6 +154,12 @@ private fun Library(items: List<Playlist> = playlists) {
     MyPlaylistsScreen(viewModel, {}, {}, {}, flash = null, onFlashShown = {})
 }
 
+private object TickOn : TempoTickStore {
+    override val on = MutableStateFlow(true)
+    override suspend fun load() = true
+    override suspend fun set(on: Boolean) = Unit
+}
+
 @Composable
 private fun PlaylistPage(
     playlist: Playlist = playlists[1],
@@ -168,7 +175,7 @@ private fun PlaylistPage(
         )
         val names = UserNames { ids -> ids.associateWith { "Ala Kowalska" } }
         PlaylistViewModel(playlist.id, repository, names, account(session), translator) to
-            AddTracksViewModel(playlist.id, tracksRepository(), repository, translator)
+            AddTracksViewModel(playlist.id, tracksRepository(), repository, translator, TickOn)
     } }
     val player = remember { ready { player() } }
     PlaylistScreen(

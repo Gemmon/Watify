@@ -3,17 +3,18 @@ import { useEffect, useState } from 'react'
 /** How long typing must pause before a search goes out: one request per pause, not per key. */
 export const TYPING_PAUSE_MS = 300
 
-/** The text once typing pauses, so a search is not sent for every letter. */
-export function useSettled(text: string): string {
-  const [settled, setSettled] = useState(text)
+/** The value once it stops changing, so a search is not sent for every letter typed or every
+ * step of a slider. */
+export function useSettled<T extends string | number | null>(value: T): T {
+  const [settled, setSettled] = useState(value)
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setSettled(text)
+      setSettled(value)
     }, TYPING_PAUSE_MS)
     return () => {
       window.clearTimeout(timer)
     }
-  }, [text])
+  }, [value])
   return settled
 }
 

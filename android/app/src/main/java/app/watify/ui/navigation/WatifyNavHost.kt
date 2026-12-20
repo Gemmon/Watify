@@ -676,7 +676,7 @@ private fun PlaylistDestination(
             startAdding = route.addTracks,
         )
     }
-    val addVm = vm { AddTracksViewModel(route.id, container.tracksRepository, container.playlistsRepository, translator) }
+    val addVm = vm { AddTracksViewModel(route.id, container.tracksRepository, container.playlistsRepository, translator, container.tempoTickStore) }
     val state by playlistVm.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.entries, state.playlist?.trackCount) {
         addVm.onPlaylist(state.entries.mapTo(HashSet()) { it.track.id }, state.playlist?.trackCount ?: 0)

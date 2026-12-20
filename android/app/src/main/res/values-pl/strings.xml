@@ -186,6 +186,7 @@
     <string name="playlist_move_up">Przenieś wyżej</string>
     <string name="playlist_none_of_its_tracks_is">Żaden z utworów nie jest dla Ciebie dostępny.</string>
     <string name="playlist_nothing_found">Brak wyników.</string>
+    <string name="playlist_nothing_found_in_tempo">Brak wyników w tempie %1$s.</string>
     <string name="playlist_only_you_can_see_a">Tylko Ty widzisz prywatną playlistę.</string>
     <string name="playlist_playlist">playlista</string>
     <string name="playlist_playlists">Playlisty</string>

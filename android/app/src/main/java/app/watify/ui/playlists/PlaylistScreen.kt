@@ -241,7 +241,10 @@ private fun PlaylistContent(
             }
         }
         if (panelOpen) {
-            addTracksPanel(addState, addTracksViewModel, onClose = viewModel::closeAddTracks, onOpenProfile)
+            addTracksPanel(
+                addState, addTracksViewModel, onClose = viewModel::closeAddTracks, onOpenProfile,
+                musicPlaying = { player.state.value.isActive },
+            )
         }
         state.entriesError?.let { error -> item(key = "entriesError") { ErrorMessage(error, Modifier.padding(bottom = 8.dp)) } }
         if (entries.isEmpty()) {

@@ -40,6 +40,7 @@
     "foundTracks": "Pistas encontradas",
     "newestTracks": "Pistas más recientes",
     "nothingFound": "Sin resultados.",
+    "nothingFoundInTempo": "Sin resultados a {{value}}.",
     "playlistIsFull": "La lista está llena. Admite {{value}} pistas.",
     "resultsFor": "Resultados para «{{value}}»",
     "searchForTracks": "Buscar pistas",

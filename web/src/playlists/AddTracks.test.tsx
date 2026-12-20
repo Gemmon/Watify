@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Playlist } from '../api/generated'
@@ -72,6 +72,47 @@ describe('adding tracks from the playlist', () => {
     expect(api.search).toHaveBeenLastCalledWith(
       expect.objectContaining({ query: { q: 'night', limit: 20 } }),
     )
+  })
+
+  it('finds tracks in the chosen tempo, with and without a phrase', async () => {
+    openDialog()
+    await screen.findByText('Dawn')
+    api.search.mockResolvedValue(answer(track('t3', 'Night bus')))
+    const slider = screen.getByRole('slider', { name: 'Tempo' })
+    fireEvent.change(slider, { target: { value: '90' } })
+    fireEvent.change(slider, { target: { value: '128' } })
+    expect(await screen.findByText('Night bus')).toBeInTheDocument()
+    expect(screen.getByText('The newest tracks · 118 to 138 BPM')).toBeInTheDocument()
+    // One request for the whole move.
+    expect(api.search).toHaveBeenCalledTimes(2)
+    expect(api.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: { bpm_min: 118, bpm_max: 138, limit: 20 } }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add: Night bus' }))
+    expect(await screen.findByRole('button', { name: 'Add again: Night bus' })).toBeEnabled()
+    expect(slider).toHaveValue('128')
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search for tracks' }), 'bus')
+    await waitFor(() => {
+      expect(api.search).toHaveBeenLastCalledWith(
+        expect.objectContaining({ query: { q: 'bus', bpm_min: 118, bpm_max: 138, limit: 20 } }),
+      )
+    })
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Any BPM' }))
+    await waitFor(() => {
+      expect(api.search).toHaveBeenLastCalledWith(
+        expect.objectContaining({ query: { q: 'bus', limit: 20 } }),
+      )
+    })
+  })
+
+  it('says when nothing is in the chosen tempo', async () => {
+    api.search.mockResolvedValue(answer())
+    openDialog()
+    fireEvent.change(screen.getByRole('slider', { name: 'Tempo' }), { target: { value: '60' } })
+    expect(await screen.findByText('Nothing found at 50 to 70 BPM.')).toBeInTheDocument()
   })
 
   it('says when nothing matches', async () => {
